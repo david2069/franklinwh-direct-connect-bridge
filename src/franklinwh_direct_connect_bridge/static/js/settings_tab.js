@@ -32,7 +32,7 @@ function settingsTab(opts = {}) {
             // the other dynamic-pricing attributes (dynamic_price, owner 2026-11-16)
             tariff_price_forecast_entity: '', tariff_feedin_forecast_entity: '',
             tariff_price_descriptor_entity: '', tariff_feedin_descriptor_entity: '',
-            tariff_renewables_entity: '' },
+            tariff_renewables_entity: '', price_buy_name: '', price_sell_name: '' },
     priceRel: null, priceRelMsg: null,   // "Fill from the same integration": found, and the result
     nemSpot: null,   // {region, spot:{price_c_kwh,...}, regions[]} — AEMO NEM wholesale
     cloudTesting: false,
@@ -1145,7 +1145,7 @@ function settingsTab(opts = {}) {
       if (!this.nemSpot) this.loadNemSpot();   // the site's region, for Dynamic (live)
       this.loadHaPriceOpts();                  // friendly HA price-entity names
       this.tariffMsg = null; this.tariffEdit = { locked: false, unlock: false, id: '', utility_id: uid, meter_id: this._meterFor(uid), name: '', billing_cycle_day: 1, effective_start: '', effective_end: '',
-      pricing: { default_rate: { buy: '', sell: '' }, seasons: [], kind: 'static', dynamic: { source: 'nem', region: '', buy_entity: '', feedin_entity: '' } },
+      pricing: { default_rate: { buy: '', sell: '' }, seasons: [], kind: 'static', dynamic: { source: '', region: '', buy_entity: '', feedin_entity: '' } },
       demand: { on: false, start: '15:00', end: '21:00', rate: '', interval_min: 30, basis: 'per_kw_day', months: [], days: [] },
       bonus: { on: false, start: '17:00', end: '21:00', rate: '', months: [], days: [] },
       charge: { on: false, start: '10:00', end: '15:00', rate: '', free_kwh_per_day: '', months: [], days: [] },
@@ -1253,6 +1253,9 @@ function settingsTab(opts = {}) {
     async useRelated() {
       const patch = {};
       for (const f of (this.priceRel && this.priceRel.found) || []) { patch[f.setting] = f.entity; this.form[f.setting] = f.entity; }
+      // The integration's names for buy and sell (#870), unless the user has their own.
+      if (!this.form.price_buy_name && !this.form.price_sell_name)
+        for (const [k, v] of Object.entries((this.priceRel && this.priceRel.names) || {})) { patch[k] = v; this.form[k] = v; }
       try {
         const r = await fetch('api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
         if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
@@ -1273,6 +1276,9 @@ function settingsTab(opts = {}) {
           .map(e => ({ id: `ha:${e.instance_id}:${e.entity_id}`, label: e.name || e.entity_id, group: e.instance || 'HA' })) };
       } catch (e) { /* the exposed list still filters */ }
     },
+    /** The retailer's names for the buy and sell price (#870), else Buy / Sell. */
+    priceBuyName() { return (this.form.price_buy_name || '').trim() || 'Buy'; },
+    priceSellName() { return (this.form.price_sell_name || '').trim() || 'Sell'; },
     haPriceLabel(id) {
       if (!id) return '';
       if (this.haPriceNames[id]) return this.haPriceNames[id];
@@ -1462,10 +1468,13 @@ function settingsTab(opts = {}) {
             ...(b.days && b.days.length ? { days: b.days.map(Number) } : {}) })) };
       });
       const p = { ...t.pricing, default_rate: { buy: rate(dr.buy), sell: rate(dr.sell) }, seasons };
-      // Dynamic (live) from AusNEM prices at the site's region; keep it in the tariff so an
-      // export carries it, as the Modbus Bridge's profile does (#651).
-      if (p.kind === 'dynamic' && p.dynamic && p.dynamic.source === 'nem' && this.nemSpot && this.nemSpot.site_region)
-        p.dynamic = { ...p.dynamic, region: this.nemSpot.site_region };
+      // Dynamic (live) is priced from the Dynamic tariff source (#870); keep it in the tariff
+      // so an export carries it, as the Modbus Bridge's profile does (#651).
+      if (p.kind === 'dynamic' && this.priceSrc === 'ha')
+        p.dynamic = { source: 'ha', region: '', buy_entity: this.form.tariff_price_entity || '',
+                      feedin_entity: this.form.tariff_feedin_entity || '' };
+      else if (p.kind === 'dynamic' && this.priceSrc === 'nem')
+        p.dynamic = { source: 'nem', region: (this.nemSpot && this.nemSpot.site_region) || '', buy_entity: '', feedin_entity: '' };
       const d = t.demand || {}, b = t.bonus || {}, c = t.charge || {};
       if (d.on) { p.demand_rate = num(d.rate); p.demand_interval_min = Number(d.interval_min) || 30; p.demand_charge_basis = d.basis || 'per_kw_day'; }
       if (b.on) { p.export_bonus_rate = num(b.rate); }
@@ -1621,7 +1630,7 @@ function settingsTab(opts = {}) {
       this.form.demand_window_entity = pr.demand_window_entity || '';
       for (const k of ['tariff_price_forecast_entity', 'tariff_feedin_forecast_entity',
                        'tariff_price_descriptor_entity', 'tariff_feedin_descriptor_entity',
-                       'tariff_renewables_entity']) this.form[k] = pr[k] || '';
+                       'tariff_renewables_entity', 'price_buy_name', 'price_sell_name']) this.form[k] = pr[k] || '';
       const loc = this.cfg.location || {};
       if (this.locView && !this.locView.is_default) loc.skip = true;   // another site is shown (#675)
       if (!loc.skip) {

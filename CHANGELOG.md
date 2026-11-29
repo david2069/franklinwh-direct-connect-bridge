@@ -13,6 +13,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Changed
 
+- Dynamic tariff: one place to choose the live price, **Billing & Utilities → Dynamic tariff**: **AusNEM (AEMO spot) — demo** or **Home Assistant price entities**. A plan with the **Dynamic (live)** rate type is now billed from it; the plan editor shows the source with **Change in Dynamic tariff** instead of its own provider picker (a plan set up earlier keeps its own until a source is chosen). Your retailer's names for the buy and sell price (Amber: **General** / **Feed-in**) label the prices, proposed by **Fill from the same integration** ([#870](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/870))
+
+### Changed
+
 - Device DB: the AU Smart Circuits module (302) records the conflict over V2L (its table says none; the FranklinWH app offered V2L on the AU reference gateway on 2026-11-26); an owner-stated AU Generator Module V2 (V2L-capable, no SKU known) is listed, with the V2L-disables-generator note; the aHub row says there is no data on what it reports. Each is marked with its source ([#849](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/849))
 
 ### Changed
