@@ -12,6 +12,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ## [Unreleased]
 
 ### Added
+- **Solar tab: the Solar Forecast card** (owner 2026-11-25), under the live figures: the same
+  card as the Dashboard's, refreshing while the Solar tab is open
+  ([guide](docs/guide/energy-and-costs.md#solar-forecast)).
 - Smart Dispatch: a **Plan inputs** card says what the plan is using (home load history and
   always-on load, solar, battery, tariff), with **Re-run HEMS setup**, which opens the setup
   wizard at its Usage step. The Usage step shows the days of local history.
