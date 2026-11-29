@@ -30,15 +30,28 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
 
+## 2026-11-28
+
+### [0.5.60](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.60.md)
+
+Changed 1 · Fixed 1
+
+- Home Assistant: the bridge no longer moves your devices to the `fwh_dc` ids on its own
+- 0.5.59 pulled from the Home Assistant add-on store
+
+### [0.5.59](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.59.md)
+
+Changed 1
+
+- Home Assistant: the gateway devices move to the `fwh_dc` ids (#252, #92)
+
 ## 2026-11-25
 
 ### [0.5.58](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.58.md)
 
 Added 2 · Fixed 1
 
-- Smart Dispatch: Actuals and the tariff on the plan
-- Smart Dispatch: the plan's energy at the top
-- Smart Dispatch: Create schedules always answers
+- Smart Dispatch: Create schedules always answers (#831)
 
 ### [0.5.57](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.57.md)
 
