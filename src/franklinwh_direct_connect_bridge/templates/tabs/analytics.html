@@ -266,6 +266,9 @@
                a clear heading each, a divider and room between them and between items -->
           <section data-testid="explain-trends">
             <h5 class="text-base font-semibold mb-3" style="color:var(--text-primary)">Trends</h5>
+            <!-- #852: a period under way is compared on the same span, and says so -->
+            <p x-show="explainData.compare" class="text-xs mb-2" style="color:var(--text-secondary)"
+               data-testid="explain-compare" x-text="explainData.compare"></p>
             <p x-show="!(explainData.trends || []).length" class="text-sm" style="color:var(--text-secondary)">
               No earlier period to compare with yet.</p>
             <ul class="space-y-2">

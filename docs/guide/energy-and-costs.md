@@ -149,6 +149,12 @@ both.
   year, such as "Grid imported up 25% on the previous period", and a run of rises or falls
   ("falling 3 periods running"). Local compares only with a window it recorded at least
   half of; Cloud reads the two earlier periods from the cloud (two more reads, cached).
+  A period still under way (today, this week, month or year) is compared with **the same
+  span** of the previous period and of last year, never with their whole: Local with the
+  same hours and minutes so far, Cloud with the same whole hours, days or months. The
+  dialog says so, e.g. *"Today so far (to 11:00), against the same hours of the previous
+  day and of last year."* Before the first whole hour, day or month it says it is too early
+  to compare (#852).
 - **What it shows**: self-sufficiency, how much solar went to the grid, how hard the
   battery works, and the mode the gateway runs in now.
 - **For your objectives**: what to change, why, with the numbers, and an estimated effect a
