@@ -13,6 +13,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Changed
 
+- Device DB: the AU Smart Circuits module (302) records the conflict over V2L (its table says none; the FranklinWH app offered V2L on the AU reference gateway on 2026-11-26); an owner-stated AU Generator Module V2 (V2L-capable, no SKU known) is listed, with the V2L-disables-generator note; the aHub row says there is no data on what it reports. Each is marked with its source ([#849](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/849))
+
+### Changed
+
 - Home Assistant → Dashboard card: each row has its own short name (e.g. *State of charge*), so Home Assistant no longer puts the device name ("FranklinWH Direct Connect 1234abcd …") in front of every row; the card title names the device once ([#851](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/851))
 
 ### Changed
