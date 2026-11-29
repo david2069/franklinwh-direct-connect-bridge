@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Fixed
+
+- Analytics → Explain: a period still under way (today, this week, month or year) read as a large fall, because it was compared with whole earlier periods ("Home load down 62%" at 11 am). It is now compared with the same span of the previous period and of last year, and the dialog says what is compared, e.g. "Today so far (to 11:00)" ([#852](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/852))
+
 ### Removed
 
 - Generator: the **Enable generator** / **Disable** buttons and `PUT /api/generator/enable`. Installing or removing a generator is the installer's job in the FranklinWH app (owner 2026-11-27); the tab now says to contact FranklinWH Support or your authorised installer ([#848](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/848))

@@ -7008,7 +7008,9 @@ def create_app() -> FastAPI:
         bad = [o for o in objs if o not in ca.insights.OBJECTIVES]
         if bad:
             raise HTTPException(status_code=400, detail=f"unknown objective(s): {', '.join(bad)}")
-        today = site_time.now_known(gw.active_host or gw.configured_host).date()
+        now_site = site_time.now_known(gw.active_host or gw.configured_host)
+        today = now_site.date()
+        compare = ""                            # #852: what an in-progress period is set against
         if source == "local":
             if start is None or end is None or end <= start:
                 raise HTTPException(status_code=400, detail="start and end (epoch s), end after start")
@@ -7022,8 +7024,14 @@ def create_app() -> FastAPI:
                 return ai.local_totals(api_metrics_energy(edges=f"{a},{b}", gateway=gateway),
                                        (min(b, now) - a) / 86400)
             current = local(start, end)
-            previous = local(start - span, start)
-            last_year = local(start - back, end - back)
+            # #852: a window still under way is set against the same elapsed span of the
+            # previous one and last year's, never their whole.
+            run = min(end, now) - start
+            previous = local(start - span, start - span + run)
+            last_year = local(start - back, start - back + run)
+            if end > now:
+                compare = (f"So far (to {now_site.strftime('%H:%M')}), against the same span "
+                           "of the previous period and of last year.")
             month = _dt.datetime.fromtimestamp(start).month
         elif source == "cloud":
             if not (s.fwh_cloud_email and s.fwh_cloud_password):
@@ -7042,24 +7050,40 @@ def create_app() -> FastAPI:
             from . import cloud_status
             tomorrow = today + _dt.timedelta(days=1)
 
-            def cloud(day):
+            def cloud(day, first=None):
                 r = ca.resolve(p, day, today)
                 days = (None if p == "lifetime"
+                        else ai.bucket_days(p, r.start, first) if first is not None
                         else (min(r.next or tomorrow, tomorrow) - r.start).days)
                 return ai.cloud_totals(cloud_status.read_energy(
-                    s.fwh_cloud_email, s.fwh_cloud_password, gw.serial, p, day, today), days)
+                    s.fwh_cloud_email, s.fwh_cloud_password, gw.serial, p, day, today),
+                    days, first)
+            # #852: a period under way is compared on its whole buckets so far (hours, days
+            # or months), with the same buckets of the previous period and last year.
+            res = ca.resolve(p, on, today) if p != "lifetime" else None
+            first = None
+            if res and res.current:
+                n, unit = ai.complete_buckets(p, res.start, now_site)
+                if n:
+                    first = n
+                    compare = ("Today so far (to " + f"{n:02d}:00), against the same hours "
+                               "of the previous day and of last year." if p == "dayhour" else
+                               f"So far ({n} whole {unit[:-1] if n == 1 else unit}), against "
+                               f"the same {unit} of the previous period and of last year.")
+                else:
+                    compare = (f"Too early in the period to compare: no whole "
+                               f"{unit[:-1]} has passed yet.")
             try:
-                current = cloud(on)
+                current = cloud(on, first)
             except Exception as e:  # noqa: BLE001 — shown in the dialog, never a 500
                 log.warning("cloud call failed: explain — %s: %s", type(e).__name__, e)
                 return {"error": f"The FranklinWH cloud didn't answer: {type(e).__name__}"}
             previous = last_year = None
-            if p != "lifetime":
-                res = ca.resolve(p, on, today)
+            if res and not (res.current and first is None):
                 try:
-                    previous = cloud(res.prev) if res.prev else None
+                    previous = cloud(res.prev, first) if res.prev else None
                     ly = on.replace(year=on.year - 1) if (on.month, on.day) != (2, 29) else on.replace(year=on.year - 1, day=28)
-                    last_year = cloud(ly)
+                    last_year = cloud(ly, first)
                 except Exception as e:  # noqa: BLE001 — trends need them, the rest doesn't
                     log.info("explain: an earlier cloud period wasn't read: %s", e)
             month = on.month
@@ -7082,7 +7106,7 @@ def create_app() -> FastAPI:
                             "time-of-use advice and $ estimates.", "tab": "energy_costs",
                             "open": {"tab": "energy_costs", "billing": "plans"},
                             "link": "Open Billing & Utilities (Plans & meters)"})
-        out.update(source=source, site=site, current=current, missing=missing,
+        out.update(source=source, site=site, current=current, missing=missing, compare=compare,
                    objective_choices=ca.insights.OBJECTIVES)
         return out
 

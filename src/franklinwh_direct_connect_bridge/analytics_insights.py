@@ -22,20 +22,42 @@ def cloud_period(period: str) -> str:
     return "dayhour" if period == "day5" else period
 
 
-def cloud_totals(payload: dict, days: float | None) -> dict | None:
+def cloud_totals(payload: dict, days: float | None, first: int | None = None) -> dict | None:
     """A kWh payload's totals as positive numbers, plus ``days``; None when it isn't kWh
-    or holds nothing."""
+    or holds nothing. ``first``: only the first that many buckets (#852: the same span of
+    an earlier period as the one in progress has run)."""
     if not isinstance(payload, dict) or payload.get("unit") != "kWh":
         return None
     out: dict = {}
     for s in payload.get("series") or []:
         if s.get("key") in _TOTAL_KEYS:
-            vals = [abs(v) for v in s.get("values") or [] if isinstance(v, (int, float))]
+            vals = [abs(v) for v in (s.get("values") or [])[:first] if isinstance(v, (int, float))]
             out[s["key"]] = round(sum(vals), 3) if vals else None
     if not any(v is not None for v in out.values()):
         return None
     out["days"] = days
     return out
+
+
+def complete_buckets(period: str, start, now) -> tuple[int, str]:
+    """How many whole buckets of a cloud ``period`` that began on ``start`` have passed at
+    ``now`` (site time), and what they are called: hours of a day, days of a week or month,
+    months of a year (#852)."""
+    if period == "dayhour":
+        return now.hour, "hours"
+    if period in ("week", "month"):
+        return (now.date() - start).days, "days"
+    return now.month - 1, "months"
+
+
+def bucket_days(period: str, start, n: int) -> float:
+    """The length in days of the first ``n`` buckets of a period that began on ``start``."""
+    import datetime as _dt
+    if period == "dayhour":
+        return n / 24
+    if period in ("week", "month"):
+        return float(n)
+    return float((_dt.date(start.year + (n // 12), n % 12 + 1, 1) - start).days)
 
 
 #: Below this share of a window recorded, it isn't compared with: a week the bridge saw for
