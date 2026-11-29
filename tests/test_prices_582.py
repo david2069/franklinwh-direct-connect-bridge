@@ -145,7 +145,7 @@ def test_the_price_filter_searches_all_of_home_assistant():
     items = js[js.index("haPriceItems(q) {"):]
     assert "haPriceFound" in items[:items.index("\n    },")]
     filters = [l for l in HTML.splitlines() if 'x-model="q"' in l and "Filter" in l]
-    assert len(filters) == 5        # buy, feed-in, the attribute picker macro (#582) + Plans & meters' two
+    assert len(filters) == 3        # buy, feed-in, the attribute picker macro (#582); Plans & meters has none (#870)
     for l in filters:
         assert "haPriceSearch(q)" in l, l
     assert "No exposed price entities" not in HTML

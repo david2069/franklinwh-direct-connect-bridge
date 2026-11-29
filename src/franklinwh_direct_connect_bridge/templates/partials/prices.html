@@ -28,19 +28,19 @@
   </div>
   <div class="card space-y-4" data-testid="prices-section">
     <div class="space-y-2">
-      <div class="text-xs font-semibold" style="color:var(--text-primary)">Price signal for automation</div>
+      <div class="text-xs font-semibold" style="color:var(--text-primary)">Dynamic price source</div>
       <p class="text-[11px]" style="color:var(--text-faint)">
-        Feeds <span class="font-mono">tariff.spot_price</span> (buy) and <span class="font-mono">tariff.feed_in_price</span>
-        (sell) to the <span class="font-medium">scheduler only</span>, for a fixed or TOU bill that still wants a
-        wholesale signal. To <span class="font-medium">bill</span> at the live price, give your plan the
-        <span class="font-medium">Dynamic (live)</span> rate type on Plans &amp; meters: its source then drives billing and the scheduler.
+        The one place to choose the live price (#870). It feeds <span class="font-mono">tariff.spot_price</span> (buy) and
+        <span class="font-mono">tariff.feed_in_price</span> (sell) to the scheduler and Smart Dispatch, and a plan with the
+        <span class="font-medium">Dynamic (live)</span> rate type on Plans &amp; meters is billed from it. With a fixed or TOU
+        plan it is a price signal only.
       </p>
       <label class="text-xs text-slate-500 block">Source
         <select class="form-control form-control-sm w-full mt-1" data-testid="price-signal-source"
                 :value="priceSrc" @change="setPriceSignal($event.target.value)">
           <option value="off" :selected="priceSrc === 'off'">Off</option>
           <option value="nem" :selected="priceSrc === 'nem'" :disabled="!(nemSpot && nemSpot.site_region)"
-                  x-text="nemSpot && nemSpot.site_region ? 'AEMO NEM (' + nemSpot.site_region + ', your site\'s region)' : 'AEMO NEM (set your site\'s Region first)'"></option>
+                  x-text="nemSpot && nemSpot.site_region ? 'AusNEM (AEMO spot, ' + nemSpot.site_region + ') — demo' : 'AusNEM (AEMO spot) — demo: set your site\'s Region first'"></option>
           <option value="ha" :selected="priceSrc === 'ha'">Home Assistant price entities</option>
         </select></label>
       <span class="text-[11px] block" style="color:var(--text-faint)" x-show="priceSrc === 'nem'">
@@ -48,10 +48,20 @@
           <span>spot now <span class="font-semibold" :style="nemSpot.spot.price_c_kwh < 0 ? 'color:#34d399' : 'color:var(--text-primary)'" x-text="nemSpot.spot.price_c_kwh + ' c/kWh'"></span> · <span x-text="nemSpot.spot.settlement"></span></span>
         </template>
         <template x-if="!(nemSpot && nemSpot.spot)"><span>fetching AEMO spot…</span></template>
+        <span class="block">The wholesale price, not a retailer's: for trying things out.</span>
       </span>
+      <!-- The retailer's own names for buy and sell (#870), e.g. Amber General / Feed-in. -->
+      <div x-show="priceSrc !== 'off'" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label class="text-xs text-slate-500 block">Your retailer's name for the buy (import) price
+          <input type="text" maxlength="32" class="form-control form-control-sm w-full mt-1" data-testid="price-buy-name"
+                 placeholder="Buy" x-model="form.price_buy_name" @change="saveOne({ price_buy_name: form.price_buy_name })"></label>
+        <label class="text-xs text-slate-500 block">Your retailer's name for the sell (export) price
+          <input type="text" maxlength="32" class="form-control form-control-sm w-full mt-1" data-testid="price-sell-name"
+                 placeholder="Sell" x-model="form.price_sell_name" @change="saveOne({ price_sell_name: form.price_sell_name })"></label>
+      </div>
       <div x-show="priceSrc === 'ha'" class="space-y-2">
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <div class="text-xs text-slate-500">Buy price entity (Home Assistant)
+      <div class="text-xs text-slate-500"><span x-text="priceBuyName()"></span> (buy) price entity, Home Assistant
         <div class="relative mt-1" x-data="{ open:false, q:'' }" @click.outside="open=false; q=''">
           <button type="button" class="form-control form-control-sm w-full text-left flex items-center justify-between gap-1" @click="open=!open">
             <span class="truncate" :style="form.tariff_price_entity ? '' : 'color:var(--text-faint)'" x-text="haPriceLabel(form.tariff_price_entity) || 'Choose an entity'"></span>
@@ -71,7 +81,7 @@
           </div>
         </div>
       </div>
-      <div class="text-xs text-slate-500">Feed-in (sell) entity — optional
+      <div class="text-xs text-slate-500"><span x-text="priceSellName()"></span> (sell) price entity — optional
         <div class="relative mt-1" x-data="{ open:false, q:'' }" @click.outside="open=false; q=''">
           <button type="button" class="form-control form-control-sm w-full text-left flex items-center justify-between gap-1" @click="open=!open">
             <span class="truncate" :style="form.tariff_feedin_entity ? '' : 'color:var(--text-faint)'" x-text="haPriceLabel(form.tariff_feedin_entity) || 'None'"></span>
@@ -94,10 +104,10 @@
     <div class="text-[11px]" style="color:var(--text-faint)" x-show="nemSpot && nemSpot.ha && (nemSpot.ha.buy_c_kwh != null || nemSpot.ha.sell_c_kwh != null)">
       live —
       <template x-if="nemSpot && nemSpot.ha && nemSpot.ha.buy_c_kwh != null">
-        <span>buy <span class="font-semibold" :style="nemSpot.ha.buy_c_kwh < 0 ? 'color:#34d399' : 'color:var(--text-primary)'" x-text="nemSpot.ha.buy_c_kwh + ' c/kWh'"></span></span>
+        <span><span x-text="priceBuyName()"></span> <span class="font-semibold" :style="nemSpot.ha.buy_c_kwh < 0 ? 'color:#34d399' : 'color:var(--text-primary)'" x-text="nemSpot.ha.buy_c_kwh + ' c/kWh'"></span></span>
       </template>
       <template x-if="nemSpot && nemSpot.ha && nemSpot.ha.sell_c_kwh != null">
-        <span> · sell <span class="font-semibold" x-text="nemSpot.ha.sell_c_kwh + ' c/kWh'"></span></span>
+        <span> · <span x-text="priceSellName()"></span> <span class="font-semibold" x-text="nemSpot.ha.sell_c_kwh + ' c/kWh'"></span></span>
       </template>
     </div>
     <p class="text-[11px]" style="color:var(--text-faint)">
@@ -124,6 +134,10 @@
               <div><span style="color:var(--text-secondary)" x-text="r.label"></span>: <span style="color:var(--text-primary)" x-text="r.name || haPriceEid(r.entity)"></span>
                 <span x-show="r.name" class="block font-mono text-[10px]" style="color:var(--text-faint)" x-text="haPriceEid(r.entity)"></span></div>
             </template>
+            <div x-show="priceRel.names && priceRel.names.price_buy_name" data-testid="prices-related-names">
+              <span style="color:var(--text-secondary)">Names</span>: <span style="color:var(--text-primary)"
+                x-text="(priceRel.names || {}).price_buy_name + ' (buy) · ' + (priceRel.names || {}).price_sell_name + ' (sell)'"></span>
+              <span x-show="form.price_buy_name || form.price_sell_name" style="color:var(--text-faint)">: yours are kept</span></div>
             <div class="flex gap-2 pt-1">
               <button type="button" class="btn btn-primary btn-sm" data-testid="prices-use-related" @click="useRelated()">Use these</button>
               <button type="button" class="btn btn-secondary btn-sm" @click="priceRel = null">Cancel</button>

@@ -114,6 +114,10 @@ class Settings(BaseSettings):
     tariff_price_descriptor_entity: str = ""
     tariff_feedin_descriptor_entity: str = ""
     tariff_renewables_entity: str = ""
+    # The retailer's own names for the buy and sell price (#870), e.g. Amber "General" /
+    # "Feed-in"; empty = Buy / Sell.
+    price_buy_name: str = ""
+    price_sell_name: str = ""
     billing_dynamic: bool = False     # price BILLING at the live wholesale rate (spot/feed-in), not the static tariff
     pv_tilt: float = 20.0
     pv_azimuth: float = 0.0
@@ -199,6 +203,7 @@ _OVERRIDE_KEYS = {"allow_writes", "log_level", "ha_notify", "ha_url", "ha_token"
                   "tariff_price_forecast_entity", "tariff_feedin_forecast_entity",
                   "tariff_price_descriptor_entity", "tariff_feedin_descriptor_entity",
                   "tariff_renewables_entity",                                       # dynamic_price
+                  "price_buy_name", "price_sell_name",                              # #870
                   "dispatch_interrupt_policy",
                   # MQTT publishing, live-editable so the add-on can adopt the Supervisor's
                   # broker in one click instead of sending the user to the add-on options

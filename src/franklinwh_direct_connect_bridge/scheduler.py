@@ -1936,6 +1936,20 @@ def tariff_dynamic_provider(store, gateway_id) -> dict | None:
     return None
 
 
+def shared_dynamic_provider(settings) -> dict | None:
+    """The source chosen on Billing & Utilities → Dynamic tariff (#870), in the same shape as
+    a tariff's own provider: HA entities when a buy entity is set, else AusNEM when a region
+    is, else None. A Dynamic (live) plan is billed from it."""
+    buy = (getattr(settings, "tariff_price_entity", "") or "").strip()
+    if buy:
+        return {"source": "ha", "buy_entity": buy,
+                "feedin_entity": (getattr(settings, "tariff_feedin_entity", "") or "").strip()}
+    region = (getattr(settings, "nem_region", "") or "").strip()
+    if region:
+        return {"source": "nem", "region": region}
+    return None
+
+
 def resolve_dynamic_price(dyn: dict, store) -> tuple:
     """(buy_c_kwh, sell_c_kwh) for a dynamic provider config, or (None, None). NEM uses the
     tariff's own region; HA uses the tariff's own buy/feed-in entities (sell falls back to buy)."""
@@ -1957,12 +1971,16 @@ def resolve_dynamic_price(dyn: dict, store) -> tuple:
 
 
 def apply_dynamic_pricing(snapshot: dict, settings, store, gateway_id) -> dict | None:
-    """FEAT-BILLING-WHOLESALE (per-tariff): when the ACTIVE tariff is ``kind:dynamic``, resolve
-    the live price from THAT tariff's own provider (AusNEM region or HA entity), OVERRIDE the
+    """FEAT-BILLING-WHOLESALE: when the ACTIVE tariff is ``kind:dynamic``, resolve the live
+    price from the Dynamic tariff source (#870; else the tariff's own provider), OVERRIDE the
     tariff.spot_price/feed_in_price + buy_rate/sell_rate sensors (option B: an active dynamic
     tariff wins over the global sensor source), and return the live ``{buy, sell}`` $/kWh for
     billing. Returns None (static tariff) otherwise — the global nem/ha sensors then stand."""
     dyn = tariff_dynamic_provider(store, gateway_id)
+    if dyn is None:
+        return None
+    # The Dynamic tariff sub-tab's source (#870); a plan set up before it keeps its own.
+    dyn = shared_dynamic_provider(settings) or dyn
     if not dyn:
         return None
     if dyn.get("source") == "nem":                 # the site's region (#582)

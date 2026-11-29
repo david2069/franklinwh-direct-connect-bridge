@@ -54,6 +54,25 @@ FAMILIES: dict[str, dict[str, tuple[str, str]]] = {
 }
 
 
+#: The names each retailer integration gives its buy and sell price (#870), proposed for
+#: the user to confirm: {family: (buy, sell)}.
+FAMILY_NAMES: dict[str, tuple[str, str]] = {"Amber Electric": ("General", "Feed-in")}
+
+
+def family_names(sid: str) -> dict[str, str]:
+    """``{price_buy_name, price_sell_name}`` for the integration ``sid`` belongs to, or {}."""
+    parts = _split(sid)
+    if not parts:
+        return {}
+    eid = parts[1]
+    for fam, settings in FAMILIES.items():
+        if fam in FAMILY_NAMES and any(eid.startswith(d + ".") and eid.endswith(s)
+                                       for d, s in settings.values()):
+            buy, sell = FAMILY_NAMES[fam]
+            return {"price_buy_name": buy, "price_sell_name": sell}
+    return {}
+
+
 def _split(sid: str) -> tuple[str, str] | None:
     sid = (sid or "").strip()
     if sid.startswith("ha:") and sid.count(":") >= 2:

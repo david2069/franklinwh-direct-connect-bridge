@@ -316,81 +316,33 @@
                     :class="tariffEdit.pricing.kind==='dynamic' ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-500 hover:text-slate-300'">Dynamic (live)</button>
           </span>
         </div>
-        <!-- Wholesale (live) provider — AusNEM or an HA price entity, per this tariff -->
-        <div x-show="tariffEdit.pricing.kind==='dynamic'" x-cloak class="rounded border border-emerald-500/20 p-2 space-y-2">
+        <!-- Dynamic (live): priced from the one source on Billing & Utilities → Dynamic tariff (#870) -->
+        <div x-show="tariffEdit.pricing.kind==='dynamic'" x-cloak class="rounded border border-emerald-500/20 p-2 space-y-2"
+             data-testid="tariff-dynamic-source">
           <div class="text-[11px] text-emerald-300">Dynamic — priced at the live rate
             <span class="text-slate-500">(drives billing + <span class="font-mono">tariff.spot_price</span> while this tariff is active)</span></div>
-          <!-- Provider — styled dropdown (explicit set, so it always persists) -->
-          <div class="flex items-center gap-2 text-xs">
-            <span class="text-slate-500 w-16 shrink-0">Provider</span>
-            <div class="relative flex-1" x-data="{ open:false }" @click.outside="open=false">
-              <button type="button" class="form-control form-control-sm w-full text-left flex items-center justify-between gap-1" @click="open=!open">
-                <span x-text="tariffEdit.pricing.dynamic.source==='ha' ? 'Home Assistant price entity' : 'AusNEM (AEMO spot)'"></span>
-                <span style="color:var(--text-faint)">&#9662;</span>
-              </button>
-              <div x-show="open" x-cloak class="absolute z-40 mt-1 rounded-lg border shadow-xl py-1" style="background:var(--surface-0);border-color:var(--border);left:0;right:0">
-                <button type="button" class="w-full text-left px-3 py-1.5 text-sm hover:bg-white/5" :style="tariffEdit.pricing.dynamic.source!=='ha' ? 'color:var(--accent);font-weight:600' : 'color:var(--text-primary)'" @click="tariffEdit.pricing.dynamic.source='nem'; open=false">AusNEM (AEMO spot)</button>
-                <button type="button" class="w-full text-left px-3 py-1.5 text-sm hover:bg-white/5" :style="tariffEdit.pricing.dynamic.source==='ha' ? 'color:var(--accent);font-weight:600' : 'color:var(--text-primary)'" @click="tariffEdit.pricing.dynamic.source='ha'; open=false">Home Assistant price entity</button>
-              </div>
-            </div>
-          </div>
-          <!-- Region: the site's (#582), Sites & Meters → Region (AU-NSW → NSW1). -->
-          <div class="flex items-center gap-2 text-xs" x-show="tariffEdit.pricing.dynamic.source==='nem'"
-               data-testid="tariff-nem-region">
-            <span class="text-slate-500 w-16 shrink-0">Region</span>
-            <span class="flex-1" style="color:var(--text-secondary)"
-                  x-text="nemSpot && nemSpot.site_region ? nemSpot.site_region + ', from your site (Sites & Meters → Region)' : 'Set your site\'s Region (e.g. AU-NSW) under Sites & Meters'"></span>
-          </div>
-          <template x-if="tariffEdit.pricing.dynamic.source==='ha'">
-            <div class="space-y-1.5">
-              <!-- Buy price entity — styled, filterable, friendly-name combobox (like the scheduler) -->
-              <div class="flex items-center gap-2 text-xs">
-                <span class="text-slate-500 w-16 shrink-0">Buy</span>
-                <div class="relative flex-1" x-data="{ open:false, q:'' }" @click.outside="open=false; q=''">
-                  <button type="button" class="form-control form-control-sm w-full text-left flex items-center justify-between gap-1" @click="open=!open">
-                    <span class="truncate" :style="tariffEdit.pricing.dynamic.buy_entity ? '' : 'color:var(--text-faint)'"
-                          x-text="haPriceLabel(tariffEdit.pricing.dynamic.buy_entity) || 'choose price entity…'"></span>
-                    <span style="color:var(--text-faint)">&#9662;</span>
-                  </button>
-                  <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => $refs.bq && $refs.bq.focus()) })"
-                       class="absolute z-40 mt-1 rounded-lg border shadow-xl" style="background:var(--surface-0);border-color:var(--border);left:0;right:0">
-                    <div class="p-1.5 border-b" style="border-color:var(--border)"><input x-ref="bq" x-model="q" @input.debounce.300ms="haPriceSearch(q)" @click.stop type="text" placeholder="Filter&#8230;" class="form-control form-control-sm w-full"></div>
-                    <div class="max-h-56 overflow-y-auto py-1">
-                      <button type="button" class="w-full text-left px-3 py-1.5 text-xs" style="color:var(--text-faint)" @click="tariffEdit.pricing.dynamic.buy_entity=''; open=false; q=''">&#8212; Clear &#8212;</button>
-                      <template x-for="it in haPriceItems(q)" :key="'b'+it.key"><div>
-                        <div x-show="it.kind==='group'" class="px-2.5 pt-1.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wide" style="color:var(--text-faint)" x-text="it.name"></div>
-                        <button x-show="it.kind==='item'" type="button" class="w-full text-left px-3 py-1.5 text-sm hover:bg-white/5" :style="tariffEdit.pricing.dynamic.buy_entity===it.id ? { color: 'var(--accent)', fontWeight: '600' } : { color: 'var(--text-primary)' }" @click="tariffEdit.pricing.dynamic.buy_entity=it.id; open=false; q=''" x-text="it.label"></button>
-                      </div></template>
-                      <div x-show="!haPriceItems(q).length" class="px-3 py-2 text-xs" style="color:var(--text-faint)"><span x-text="q.trim() ? 'No sensor matches “' + q.trim() + '”.' : 'Type to search Home Assistant, or expose entities under HA &#8594; Browse entities.'"></span></div>
-                    </div>
-                  </div>
+          <div class="text-xs flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0 space-y-0.5">
+              <div class="text-slate-500">Source, from <span class="font-medium">Dynamic tariff</span></div>
+              <template x-if="priceSrc === 'ha'">
+                <div style="color:var(--text-primary)">
+                  <div>Home Assistant · <span x-text="priceBuyName()"></span>: <span x-text="haPriceLabel(form.tariff_price_entity)"></span></div>
+                  <div><span x-text="priceSellName()"></span>: <span x-text="form.tariff_feedin_entity ? haPriceLabel(form.tariff_feedin_entity) : 'none (the buy price is used)'"></span></div>
                 </div>
-              </div>
-              <!-- Feed-in (sell) entity — optional -->
-              <div class="flex items-center gap-2 text-xs">
-                <span class="text-slate-500 w-16 shrink-0">Feed-in</span>
-                <div class="relative flex-1" x-data="{ open:false, q:'' }" @click.outside="open=false; q=''">
-                  <button type="button" class="form-control form-control-sm w-full text-left flex items-center justify-between gap-1" @click="open=!open">
-                    <span class="truncate" :style="tariffEdit.pricing.dynamic.feedin_entity ? '' : 'color:var(--text-faint)'"
-                          x-text="haPriceLabel(tariffEdit.pricing.dynamic.feedin_entity) || 'none (use buy price)'"></span>
-                    <span style="color:var(--text-faint)">&#9662;</span>
-                  </button>
-                  <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => $refs.fq && $refs.fq.focus()) })"
-                       class="absolute z-40 mt-1 rounded-lg border shadow-xl" style="background:var(--surface-0);border-color:var(--border);left:0;right:0">
-                    <div class="p-1.5 border-b" style="border-color:var(--border)"><input x-ref="fq" x-model="q" @input.debounce.300ms="haPriceSearch(q)" @click.stop type="text" placeholder="Filter&#8230;" class="form-control form-control-sm w-full"></div>
-                    <div class="max-h-56 overflow-y-auto py-1">
-                      <button type="button" class="w-full text-left px-3 py-1.5 text-xs" style="color:var(--text-faint)" @click="tariffEdit.pricing.dynamic.feedin_entity=''; open=false; q=''">&#8212; None (use buy) &#8212;</button>
-                      <template x-for="it in haPriceItems(q)" :key="'f'+it.key"><div>
-                        <div x-show="it.kind==='group'" class="px-2.5 pt-1.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wide" style="color:var(--text-faint)" x-text="it.name"></div>
-                        <button x-show="it.kind==='item'" type="button" class="w-full text-left px-3 py-1.5 text-sm hover:bg-white/5" :style="tariffEdit.pricing.dynamic.feedin_entity===it.id ? { color: 'var(--accent)', fontWeight: '600' } : { color: 'var(--text-primary)' }" @click="tariffEdit.pricing.dynamic.feedin_entity=it.id; open=false; q=''" x-text="it.label"></button>
-                      </div></template>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              </template>
+              <template x-if="priceSrc === 'nem'">
+                <div style="color:var(--text-primary)" x-text="'AusNEM (AEMO spot' + (nemSpot && nemSpot.site_region ? ', ' + nemSpot.site_region : '') + ') — demo'"></div>
+              </template>
+              <template x-if="priceSrc === 'off'">
+                <div style="color:var(--warn)" x-text="tariffEdit.pricing.dynamic && tariffEdit.pricing.dynamic.source
+                  ? 'None chosen yet: this plan keeps its earlier source (' + (tariffEdit.pricing.dynamic.source === 'ha' ? 'Home Assistant entity' : 'AusNEM') + ') until you choose one.'
+                  : 'None chosen yet: choose AusNEM or Home Assistant entities.'"></div>
+              </template>
             </div>
-          </template>
-          <p class="text-[10px] text-slate-500">Only <span class="font-medium">exposed</span> HA entities appear (HA → Browse entities). Prices in c/kWh ($/kWh auto-scaled). Demand / export charges / standing charges below still apply.</p>
+            <button type="button" class="btn btn-secondary btn-sm shrink-0" data-testid="tariff-dynamic-change"
+                    @click="window.dispatchEvent(new CustomEvent('fwh-open-billing', { detail: { sub: 'dynamic' } }))">Change in Dynamic tariff</button>
+          </div>
+          <p class="text-[10px] text-slate-500">Demand / export charges / standing charges below still apply.</p>
         </div>
         <!-- Static rate section (hidden when Wholesale) -->
         <div x-show="tariffEdit.pricing.kind!=='dynamic'" class="space-y-2">
