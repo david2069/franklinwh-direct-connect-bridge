@@ -340,8 +340,9 @@ installs have it on; an upgraded install keeps it off until you turn it on. See
   Also **System Setup**, the install profile.
 - **Billing & Utilities** — sites, meters, retailers and tariffs: the same editors as the
   **Billing & Utilities** page's **Plans & meters**.
-- **Location & Prices** — the site's **Location & Solar** (forecast location and array) and
-  **Prices**: the price signal for automation and the price events (spike, demand window).
+- **Location & Prices** — the site's **Location & Solar** (forecast location and array), and
+  a link to **Billing & Utilities → Dynamic tariff**, where the price signal for automation
+  and the price events (spike, demand window) are set (#850).
 - **Integrations** — MQTT broker, notifications, battery dispatch, the Cloud API
   credentials, and **Integration → Mapping** (below).
 - **Admin** — storage, vacuum, database backup / restore / download.

@@ -481,10 +481,14 @@ between installs or shared.
 
 ### Prices
 
-**Settings → Location & Prices → Prices** holds the rest of what prices the scheduler sees
-(#582). The same card is on **Billing & Utilities → Plans & meters**, under the plans, so
-prices sit with billing too. Before 0.5.42 these were under Integrations (Dynamic price,
-and the Wholesale region under Location & Solar).
+**Billing & Utilities → Dynamic tariff** holds the rest of what prices the scheduler sees
+(#582), on its own sub-tab (#850). **Settings → Location & Prices** has a link to it. Before
+0.5.42 these were under Integrations (Dynamic price, and the Wholesale region under Location
+& Solar).
+
+Each Home Assistant entity picker shows the entity's **friendly name**, whether or not it is
+exposed to the bridge, with its entity id in small grey text under it. **Fill from the same
+integration** lists what it found by name too.
 
 - **Price signal for automation** — for a fixed or TOU bill that still wants a wholesale
   signal. **Source**: Off, **AEMO NEM** (your site's region, as above) or **Home Assistant
