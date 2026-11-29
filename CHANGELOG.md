@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Fixed
+
+- Solar Forecast card (Dashboard and Solar tab): while there was no forecast for today or tomorrow, the page logged "Cannot read properties of null (reading 'peak_kw')"; the card's Peak line no longer reads a missing forecast
+
 ### Added
 
 - Analytics: **Show range** above the cards adds each measure's range for the period shown — the peak with its time, median and low on a Day; the highest and lowest day (or month) with its date, median and average on the longer periods; SoC high and low — on Local and Cloud. Explain has the same in a collapsible **Range** section. Both choices are remembered in the browser ([#853](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/853))
