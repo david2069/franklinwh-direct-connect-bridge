@@ -11,6 +11,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Fixed
+
+- Operating mode: switching from the top bar, Control or the Dashboard now keeps the dialog open until the aGate reports the new mode, refuses it or 60 s pass, instead of closing with only a toast. The mode and off-grid dialogs show the time against the maximum and offer **Try again** after a failure ([#847](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/847), [#258](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/258))
 ### Added
 - **Solar tab: the Solar Forecast card** (owner 2026-11-25), under the live figures: the same
   card as the Dashboard's, refreshing while the Solar tab is open
