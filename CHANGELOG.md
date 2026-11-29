@@ -17,16 +17,21 @@ Full notes for each release are on the [docs site](https://david2069.github.io/f
 
 ## 2026-11-30
 
+### [0.5.63](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.63.md)
+
+Added 1
+
+- Smart Dispatch tasks check their basis
+
 ### [0.5.62](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.62.md)
 
 Added 1 · Changed 4 · Fixed 4 · Removed 1
 
-- Analytics
-- Prices
-- Solar Forecast card (Dashboard and Solar tab)
-- Analytics → Explain
-- Reserve SoC
-- Device DB
+- Reserve SoC: counts as set only when the cloud accepts it, then checks the aGate (#846)
+- Generator: the tab shows installed / not installed / V2L
+- Analytics: Explain compares a period still under way fairly (#852)
+- Billing & Utilities: prices on their own **Dynamic tariff** sub-tab, with friendly names…
+- Home Assistant: short row names on the dashboard card (#851)
 
 ## 2026-11-29
 

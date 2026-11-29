@@ -47,6 +47,9 @@ DEFAULT_TRIGGERS: dict = {
                          "label": "Run aborted (stopped, deferred or ended early)"},
     "schedule_no_reply": {"enabled": True, "group": "Scheduler",
                           "label": "No reply to an actionable notification"},
+    # #876 (owner 2026-11-30): a Smart Dispatch task starting, and why; ending early, and why.
+    "smart_dispatch": {"enabled": True, "group": "Scheduler",
+                       "label": "Smart Dispatch task started / ended early"},
 }
 
 #: The off-grid reminder's interval, in minutes: at least this, at most a day.
@@ -205,7 +208,8 @@ def _enabled(cfg: dict, key: str) -> bool:
 TRIGGER = {"aGate_online": "aGate_offline", "on_grid": "off_grid",
            "dispatch_start": "dispatch", "dispatch_end": "dispatch", "dispatch_at_boot": "dispatch",
            "bridge_started": "bridge", "bridge_restarted": "bridge", "bridge_stopped": "bridge",
-           "agate_on_wifi": "agate_on_4g"}
+           "agate_on_wifi": "agate_on_4g",
+           "smart_dispatch_started": "smart_dispatch", "smart_dispatch_ended": "smart_dispatch"}
 
 #: Every companion-push event and its default text (#374 P2). ``{gateway}`` is the
 #: gateway's label (#361).
@@ -240,6 +244,10 @@ EVENTS = (
           "Schedule '{schedule}' missed its window [{gateway}]: {detail}.", ("schedule", "detail")),
     Event("schedule_aborted", "FranklinWH schedule aborted",
           "Schedule '{schedule}' did not finish [{gateway}]: {detail}.", ("schedule", "detail")),
+    Event("smart_dispatch_started", "FranklinWH Smart Dispatch",
+          "'{schedule}' started [{gateway}]. Why: {detail}.", ("schedule", "detail")),
+    Event("smart_dispatch_ended", "FranklinWH Smart Dispatch",
+          "'{schedule}' ended early [{gateway}]: {detail}.", ("schedule", "detail")),
     Event("schedule_no_reply", "FranklinWH schedule: no reply",
           "Schedule '{schedule}' got no reply [{gateway}]: {detail}.", ("schedule", "detail")),
     Event("bridge_started", "FranklinWH bridge", "Bridge started (v{version}).", ("version",)),

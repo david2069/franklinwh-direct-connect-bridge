@@ -239,6 +239,39 @@ def _direction(step: dict) -> str | None:
     return None
 
 
+#: Slack on a price check ($/kWh): a task ends early only on a real move from the plan's price.
+PRICE_SLACK = 0.005
+
+
+def _basis(step: dict) -> str:
+    """What a step relies on (#876): a Hold that lets solar export, or any other action."""
+    if step["action"] == "hold" and str(step.get("reason") or "").startswith("Let solar export"):
+        return "export_solar"
+    return step["action"]
+
+
+def _exits(run: list[dict], direction: str) -> list[dict]:
+    """The run's exit conditions (#876): what its plan relied on, each with ``why`` (said when
+    it ends the task early). Any one ends it."""
+    imp = [float(s["import_price"]) for s in run if s.get("import_price") is not None]
+    exp = [float(s["export_price"]) for s in run if s.get("export_price") is not None]
+    basis = _basis(run[0])
+    out: list[dict] = []
+    if basis == "hold" and direction == "standby":
+        out.append({"sensor": "solar.power_w", "op": ">", "value_kind": "sensor",
+                    "value_sensor": "load.power_w",
+                    "why": "solar is more than the home uses, so the battery can store it"})
+    if basis in ("hold", "charge") and imp:
+        top = round(max(imp) + PRICE_SLACK, 4)
+        out.append({"sensor": "tariff.buy_rate", "op": ">", "value": top,
+                    "why": f"the import price rose above the plan's {max(imp):.2f}/kWh"})
+    if basis in ("export_solar", "discharge") and exp:
+        low = round(min(exp) - PRICE_SLACK, 4)
+        out.append({"sensor": "tariff.sell_rate", "op": "<", "value": low,
+                    "why": f"the feed-in price fell below the plan's {min(exp):.2f}/kWh"})
+    return out
+
+
 def drafts(result: dict, gateway_id: str, tz, *, existing: list | None = None,
            mode: str | None = None, force: tuple[bool, str] = (True, "")) -> dict:
     """The plan as one-off scheduler tasks: each run of the same action and force is one
@@ -252,7 +285,7 @@ def drafts(result: dict, gateway_id: str, tz, *, existing: list | None = None,
             continue
         day = dt.datetime.fromtimestamp(s["start"], tz).date()
         last = runs[-1][-1] if runs else None
-        if (last is not None and last["action"] == s["action"] and _direction(last) == d
+        if (last is not None and _basis(last) == _basis(s) and _direction(last) == d
                 and last["start"] + last["duration_s"] == s["start"]
                 and dt.datetime.fromtimestamp(last["start"], tz).date() == day):
             runs[-1].append(s)
@@ -271,7 +304,10 @@ def drafts(result: dict, gateway_id: str, tz, *, existing: list | None = None,
         spec = {"trigger_type": "once", "start_date": start.date().isoformat(),
                 "end_date": start.date().isoformat(), "fire_at": start.strftime("%H:%M"),
                 "duration_min": int((end - start).total_seconds() // 60),
-                "gateway_id": gateway_id, "action": action}
+                "gateway_id": gateway_id, "action": action, "origin_reason": run[0]["reason"]}
+        exits = _exits(run, d)
+        if exits:
+            spec.update(exit_conditions=exits, exit_match="any")
         tasks.append({"name": f"Smart Dispatch: {label} {start:%H:%M}–{end:%H:%M}",
                       "action": run[0]["action"], "label": label, "start": run[0]["start"],
                       "end": run[-1]["start"] + run[-1]["duration_s"],
@@ -425,7 +461,8 @@ def _window(entry: dict, tz) -> tuple[float, float]:
 
 def _same(spec: dict) -> str:
     """What makes two one-off tasks the same task."""
-    return json.dumps([spec.get(k) for k in ("start_date", "fire_at", "duration_min", "action")],
+    return json.dumps([spec.get(k) for k in ("start_date", "fire_at", "duration_min", "action",
+                                              "exit_conditions")],
                       sort_keys=True)
 
 
