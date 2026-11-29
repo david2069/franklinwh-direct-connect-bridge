@@ -5,7 +5,8 @@ questions, pre-filled answers "please confirm"). The 24-hour plan is worked out 
 
 - prices: the meter's OUTUS plan in force (``billing_page``), per 30 minutes;
 - solar: the site's solar forecast (``solar_forecast``), when the location and size are set;
-- home load: the load forecast (``load_forecast.predict``);
+- home load: the load forecast (``load_forecast.predict``); an hour it has no history for
+  is the hour-of-day average, else the always-on load from HEMS setup (owner 2026-11-25);
 - the battery: SoC and off grid from the last poll, capacity and power from System setup or
   the user's constants, wear per kWh and round trip from Battery warranty & wear.
 
@@ -108,18 +109,79 @@ def _solar(store, settings, gateway_id: str) -> tuple[dict | None, dict[int, flo
     return fc, out, float(loc["kwp"])
 
 
+#: How each load-forecast method reads in the plan's assumptions.
+LOAD_METHODS = {"model": "the load model", "cold_start": "the weekday-hour average",
+                "hour_of_day": "the hour-of-day average",
+                "baseline": "your always-on load (HEMS setup)"}
+
+
+def _always_on(store, gateway_id: str) -> float | None:
+    """The always-on load (kW) the user gave in HEMS setup; None when not given."""
+    from . import hems_setup
+    v = hems_setup._answers(store, gateway_id).get("always_on_kw")
+    try:
+        return float(v) if v not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
 def _load(store, settings, gateway_id: str, fc: dict | None, now: float
-          ) -> tuple[dict[int, float], str | None]:
-    """({hour start: kW}, method) from the load forecast; empty when it can't predict."""
+          ) -> dict[int, tuple[float, str]]:
+    """{hour start: (kW, method)} from the load forecast; empty when it can't predict. An
+    hour with no history is the always-on load from HEMS setup, when given."""
     from . import load_forecast, site_location
     try:
         loc = site_location.for_gateway(settings, store, gateway_id)
-        pts = load_forecast.predict(store, gateway_id, loc, fc, now)
+        pts = load_forecast.predict(store, gateway_id, loc, fc, now,
+                                    baseline_kwh=_always_on(store, gateway_id))
     except Exception as e:                                       # noqa: BLE001
         log.debug("Smart Dispatch: no load forecast: %s", e)
-        return {}, None
-    return ({p["start"]: float(p["kwh"]) for p in pts if p.get("kwh") is not None},
-            (pts[0].get("method") if pts else None))
+        return {}
+    return {p["start"]: (float(p["kwh"]), p["method"]) for p in pts if p.get("kwh") is not None}
+
+
+def _inputs(store, settings, gateway_id: str, now: float, plan: dict | None,
+            kwp: float | None, battery: dict) -> list[dict]:
+    """What the plan is using, each ``{key, label, value, status (ok, partial, missing),
+    action}``: home load, solar, battery and tariff (owner 2026-11-25)."""
+    from . import load_forecast
+    from hems import forecast as hforecast
+    try:
+        days = load_forecast.history_days(store, gateway_id, now)
+    except Exception:                                            # noqa: BLE001
+        days = 0
+    always = _always_on(store, gateway_id)
+    full = hforecast.MIN_HISTORY_DAYS
+    if days:
+        value = f"{days} day{'s' if days != 1 else ''} of local history"
+        value += "" if days >= full else f" (the full load model needs {full})"
+    else:
+        value = "No local history yet"
+    value += (f"; always-on load {always:g} kW from HEMS setup for hours with no history"
+              if always is not None else "; no always-on load in HEMS setup")
+    n = len(load_forecast.heavy_loads(store, gateway_id))
+    if n:
+        value += f"; {n} heavy load{'s' if n != 1 else ''} from HEMS setup on their own days"
+    value += "; FranklinWH cloud history isn't used yet"
+    home = {"key": "home_load", "label": "Home load", "value": value,
+            "status": "ok" if days >= full else "partial" if days or always is not None
+            else "missing",
+            "action": {"label": "Re-run HEMS setup", "wizard": "hems", "step": "usage"}}
+    solar = {"key": "solar", "label": "Solar", "value": f"{kwp:g} kWp, forecast for your location"
+             if kwp else "No solar size or location: planned without solar",
+             "status": "ok" if kwp else "missing",
+             "action": {"label": "Open Location & Solar", "tab": "settings"}}
+    cap = battery.get("capacity_kwh")
+    bat = {"key": "battery", "label": "Battery",
+           "value": f"{cap:g} kWh, SoC {battery['soc_pct']:g}%" if cap and battery.get(
+               "soc_pct") is not None else f"{cap:g} kWh" if cap else "Capacity not known",
+           "status": "ok" if cap and battery.get("soc_pct") is not None else "partial" if cap
+           else "missing", "action": {"label": "Open System setup", "tab": "settings"}}
+    tariff = {"key": "tariff", "label": "Tariff",
+              "value": (plan.get("name") or "Utility plan") if plan else "No utility plan",
+              "status": "ok" if plan else "missing",
+              "action": {"label": "Open Billing & Utilities", "tab": "energy_costs"}}
+    return [home, solar, bat, tariff]
 
 
 def _battery(store, gateway_id: str, now: float) -> tuple[dict, list[str]]:
@@ -284,7 +346,8 @@ def view(store, settings, gateway_id: str, now: float | None = None, *,
            "timezone": (plan or {}).get("timezone") or str(tz), "sources": sources,
            "mode": power.get("mode"), "off_grid": bool(power.get("off_grid")),
            "controls": False, "result": None, "decision": None, "drafts": None,
-           "auto": _auto_view(store, gateway_id)}
+           "auto": _auto_view(store, gateway_id),
+           "inputs": _inputs(store, settings, gateway_id, now, plan, kwp, battery)}
     if missing or issues:
         return out
 
@@ -295,14 +358,15 @@ def view(store, settings, gateway_id: str, now: float | None = None, *,
         return {**out, **hit[2], "decision": hdispatch.decide(hit[2]["result"], now),
                 "drafts": _drafts(store, gateway_id, hit[2]["result"], power)}
 
-    load, method = _load(store, settings, gateway_id, fc, now)
+    load = _load(store, settings, gateway_id, fc, now)
     steps = hdispatch.step_prices(plan, start, STEPS, STEP_S)
-    no_load = 0
+    no_load, methods = 0, {}
     for s in steps:
         hour = s["start"] // 3600 * 3600
         s["solar_kw"] = solar.get(hour, 0.0)
         if hour in load:
-            s["load_kw"] = load[hour]
+            s["load_kw"], m = load[hour]
+            methods[m] = methods.get(m, 0) + 1
         else:
             s["load_kw"], no_load = 0.0, no_load + 1
     result = hdispatch.plan_24h(steps, battery, values, state={
@@ -313,12 +377,18 @@ def view(store, settings, gateway_id: str, now: float | None = None, *,
         notes.append("No solar forecast: set your location and solar size in Settings")
     if no_load:
         notes.append(f"No load forecast for {no_load} of {STEPS} steps: planned with 0 kW")
-    if method:
-        notes.append(f"Home load from the load forecast ({method})")
+    if methods:
+        notes.append("Home load: " + ", ".join(
+            f"{n} of {STEPS} steps from {LOAD_METHODS.get(m, m)}" for m, n in methods.items()))
     if power.get("mode") == "Emergency Backup" and values.get("objective") != "backup":
         notes.append("The gateway is in Emergency Backup: on its own it keeps the battery "
                      "charged; the comparison is with Self-Consumption")
     result["assumptions"] = result["assumptions"] + notes
+    # The tariff under each step, for the tab's shading and bands (owner 2026-11-25).
+    for s, p in zip(result["steps"], steps):
+        s["band"], s["demand_rate"] = p.get("band"), float(p.get("demand_rate") or 0.0)
+        s["solar_kw"], s["load_kw"] = float(p.get("solar_kw") or 0.0), float(p.get("load_kw") or 0.0)
+    result["energy"] = _energy(result["steps"])
     planned = {"result": result, "planned_at": int(now), "currency": plan.get("currency")}
     if answers is None:
         _cache[gateway_id] = (time.monotonic(), key, planned)
@@ -514,3 +584,44 @@ def _log(store, sid: str, name: str, status: str, result: str, gateway_id: str) 
         store.log_schedule_event(sid, name, status, result, gateway_id=gateway_id)
     except Exception:                                            # noqa: BLE001
         pass
+
+
+def _energy(steps: list[dict]) -> dict:
+    """The plan's 24 hours in kWh (owner 2026-11-25): sources (solar, grid import, battery
+    discharge), loads (home, battery charge) and exports (to the grid, from the battery,
+    and solar curtailed)."""
+    def total(f):
+        return round(sum(f(s) * (s.get("duration_s") or STEP_S) / 3600.0 for s in steps), 2)
+    return {"solar_kwh": total(lambda s: s.get("solar_kw") or 0.0),
+            "import_kwh": round(sum(s.get("grid_import_kwh") or 0.0 for s in steps), 2),
+            "battery_discharge_kwh": total(lambda s: max(-(s.get("battery_kw") or 0.0), 0.0)),
+            "load_kwh": total(lambda s: s.get("load_kw") or 0.0),
+            "battery_charge_kwh": total(lambda s: max(s.get("battery_kw") or 0.0, 0.0)),
+            "export_kwh": round(sum(s.get("grid_export_kwh") or 0.0 for s in steps), 2),
+            "battery_export_kwh": total(lambda s: s.get("battery_export_kw") or 0.0),
+            "curtailed_kwh": round(sum(s.get("curtailed_kwh") or 0.0 for s in steps), 2)}
+
+
+def actuals(store, gateway_id: str, now: float | None = None) -> dict:
+    """What the battery and the grid did each half hour from the site's midnight to now, for
+    the tab's Actuals (owner 2026-11-25). ``battery_kw`` uses the plan's sign (+ charging);
+    import and export are from the half hour's mean grid power."""
+    from . import load_forecast
+    now = time.time() if now is None else now
+    tz = load_forecast._zone(store)
+    local = dt.datetime.fromtimestamp(now, tz)
+    start = int(local.replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+    rows = (store.query(start, int(now), STEP_S, gateway=load_forecast.metrics_key(gateway_id))
+            if store is not None else [])
+
+    def kw(w, sign=1.0):
+        return None if w is None else round(sign * w / 1000.0, 2)
+    out = []
+    for r in rows:
+        g = r.get("grid_w")
+        out.append({"start": r["ts"], "battery_kw": kw(r.get("battery_w"), -1.0),
+                    "soc_pct": r.get("soc"),
+                    "import_kw": None if g is None else kw(max(g, 0.0)),
+                    "export_kw": None if g is None else kw(max(-g, 0.0)),
+                    "solar_kw": kw(r.get("solar_w")), "load_kw": kw(r.get("load_w"))})
+    return {"start": start, "end": int(now), "timezone": str(tz), "steps": out}

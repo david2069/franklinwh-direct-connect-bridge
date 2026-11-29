@@ -19,10 +19,37 @@ tasks, and the Scheduler runs them (see [Draft schedules](#draft-schedules)). Wi
 | Battery capacity | **Settings → Gateways → System setup** (aPower model), or your constants |
 | A first reading from the gateway | Automatic |
 | Solar forecast (optional) | **Settings → Location & Prices → Location & Solar** (location and solar size) |
-| Load forecast (automatic) | Learnt from the bridge's history; with less than a few days it plans with what it has and says so |
+| Load forecast (automatic) | Learnt from the bridge's history (see [Home load](#home-load)) |
 
 While something is missing, the tab lists it under **Needed for a plan**, with **Open** to go
 there.
+
+### Plan inputs
+
+The **Plan inputs** card at the top says what the plan is using, each with a dot (green:
+complete, amber: partial, red: missing) and a button to where it is set:
+
+- **Home load:** the days of local history, the always-on load from HEMS setup, and that the
+  FranklinWH cloud's history isn't used yet. **Re-run HEMS setup** opens the setup wizard at
+  its Usage step, which shows how many days of history there are.
+- **Solar:** the solar size, or that the plan has no solar.
+- **Battery:** the capacity and the SoC now.
+- **Tariff:** the utility plan.
+
+### Home load
+
+Each hour of the plan takes the home load from the first of these that has a value, and the
+plan's notes say how many steps came from each:
+
+1. the load model (with 28 days of history or more);
+2. the weekday-hour average (the same weekday and hour in the last 11 weeks);
+3. the hour-of-day average (that hour on any day: one day of history is enough);
+4. your always-on load from **HEMS setup**, a guide for hours with no history at all.
+
+Without any of these, the hour is planned at 0 kW and the notes say so.
+
+The heavy loads in **HEMS setup** (with run times and a power) are added on their own days
+and hours; the **Plan inputs** card counts them.
 
 ## Your target and your utility's limits
 
@@ -50,8 +77,25 @@ your plan and site are asked.
 - **Planned cost** against **self-consumption alone** (what the aGate does without a plan),
   the **saving** (counting the value of the energy left in the battery at the end), and the
   **value of 10 % charge**.
+- **The plan's next 24 hours, in kWh** (owner 2026-11-25): the sources (solar, grid import,
+  battery discharge), the loads (home, battery charge) and the exports (to the grid, how much
+  of it from the battery, and solar curtailed), from the forecasts and the plan.
 - **Next 24 hours:** planned SoC, battery kW, and import and export prices.
-- **Each half hour:** the action and why. The actions are relative to self-consumption:
+  - **Tariff shading** (owner 2026-11-25): the chart shades your tariff's windows, each with
+    its own filter, shown only when your plan has it: **TOU bands** (off-peak green, shoulder
+    amber, peak red), **Demand charge** (when a demand charge applies), **Export bonus** (when
+    export pays more than its lowest rate in these 24 hours) and **Export penalty** (when
+    exporting costs money). Where two overlap, the penalty, then demand, then bonus, then the
+    band is shown.
+  - **Tariff** (beside **Chart**) shows the same as bands, like the FranklinWH emulator's TOU
+    schedule: the plan's action, the tariff band, and demand and export windows when there are
+    any. Hover a band for its name and times.
+  - **Actuals** adds what the battery did from the site's midnight to now, from the bridge's
+    own history: actual SoC and battery kW (+ charging) on the chart, and earlier half hours
+    above the plan in the table, with **Actual kW** and **Actual SoC** columns. The half hour
+    under way shows both.
+- **Each half hour** (folded; open it with the arrow): the action, the tariff band (and *demand* inside a demand-charge
+  window), the prices and why. The actions are relative to self-consumption:
 
 | Action | Means |
 |---|---|

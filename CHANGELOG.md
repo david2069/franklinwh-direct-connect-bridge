@@ -15,23 +15,62 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 - **Solar tab: the Solar Forecast card** (owner 2026-11-25), under the live figures: the same
   card as the Dashboard's, refreshing while the Solar tab is open
   ([guide](docs/guide/energy-and-costs.md#solar-forecast)).
+- Smart Dispatch: a **Plan inputs** card says what the plan is using (home load history and
+  always-on load, solar, battery, tariff), with **Re-run HEMS setup**, which opens the setup
+  wizard at its Usage step. The Usage step shows the days of local history.
+- HEMS setup: each heavy load's run times can be limited to days of the week (**Days**, with
+  Every day, Weekdays and Weekends), in the setup wizard and on the HEMS setup card.
+- The load forecast (the Load Forecast sensor and Smart Dispatch) uses the heavy loads from
+  HEMS setup: each is taken out of the learnt home load and added back on its own days and
+  hours (hems 0.3.2).
+
+### Fixed
+- Smart Dispatch planned the home at 0 kWh with little history: an hour with no history now
+  uses the hour-of-day average (one day is enough), then the always-on load from HEMS setup,
+  and the plan's notes say how many steps came from each (hems 0.3.1).
+- On a real aGate, the load forecast (the Load Forecast sensor and Smart Dispatch), the HEMS
+  setup pre-fills ("Not enough history yet") and Smart Dispatch Actuals found no history:
+  they looked it up by the gateway's id, but history is stored under its serial.
+- Smart Dispatch on a phone: the questions' dropdowns (what to optimise for, grid charging,
+  export) ran past the card's edge; they now fit the card.
 
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
 
+## 2026-11-28
+
+### [0.5.60](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.60.md)
+
+Changed 1 · Fixed 1
+
+- Home Assistant: the bridge no longer moves your devices to the `fwh_dc` ids on its own
+- 0.5.59 pulled from the Home Assistant add-on store
+
+### [0.5.59](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.59.md)
+
+Changed 1
+
+- Home Assistant: the gateway devices move to the `fwh_dc` ids (#252, #92)
+
 ## 2026-11-25
+
+### [0.5.58](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.58.md)
+
+Added 2 · Fixed 1
+
+- Smart Dispatch: Create schedules always answers (#831)
 
 ### [0.5.57](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.57.md)
 
 Added 5 · Changed 3 · Fixed 10
 
-- Scheduler: where each schedule came from
-- Smart Dispatch: Auto (#612 phase 2, step 3)
-- Smart Dispatch: Create schedules (#612 phase 2, step 2)
-- Smart Dispatch: draft schedules (#612 phase 2, step 1)
-- Smart Dispatch tab, plan only
-- Network: the CloudFront PoPs map showed "Access blocked" tiles
+- Smart Dispatch: the 24-hour plan, draft schedules, Create schedules and Auto (Shadow…
+- Scheduler: where each schedule came from, smaller cards with Compact and Table views, and…
+- Clocks: billing and schedules on the gateway's clock
+- Setup: the Home Assistant step installs Mosquitto first
+- Settings: the Allow writes switch is gone, and no screen asks for it
+- Network: the PoPs map's tiles follow OpenStreetMap's tile policy
 
 ## 2026-11-23
 
