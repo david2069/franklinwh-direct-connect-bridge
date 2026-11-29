@@ -104,6 +104,13 @@ def test_without_a_plan_nothing_is_created(st):  # noqa: F811
 
 def test_the_api_needs_writes_and_is_a_schedules_action(planned, monkeypatch):
     monkeypatch.setattr(db, "get_store", lambda *a, **k: planned)
+    # The endpoint plans from the clock: pin it to the fixture's NOW, which the tariff and
+    # load are seeded around. On the real clock it failed late in the day (no drafts left).
+    import time as _time
+    import types
+    clock = types.SimpleNamespace(**{k: getattr(_time, k) for k in dir(_time) if not k.startswith("_")})
+    clock.time = lambda: NOW
+    monkeypatch.setattr(smart_dispatch, "time", clock)
     c = TestClient(app_module.create_app())
     q = {"gateway": "gw1"}
     monkeypatch.setattr(client, "writes_enabled", lambda *a, **k: False)
