@@ -122,6 +122,21 @@ left empty. The cards under the chart, on Local and Cloud alike, show the period
   22 Jul 2024". Local counts from the bridge's oldest sample; Cloud from the day the aGate
   was activated on the FranklinWH cloud.
 
+**Show range**, above the cards, adds a line under each one with the range of that measure
+for the period shown (#853), from the readings already on the chart, on Local and Cloud:
+
+- **Day (5-min)**: the peak with its time, the median and the low, e.g. *"peak 4.2 kW at
+  18:40 · median 0.6 kW · low 0.2 kW"*.
+- **Week, Month, Year, Lifetime** (and Day hourly): the highest and lowest slot with its
+  date, the median and the average a slot, e.g. *"highest day 14.1 kWh (12 Nov) · median
+  6.8 · lowest 2.3 (3 Nov) · average 7.0 a day"*. The median is shown because one heavy day
+  (an EV charge) doesn't move it.
+- **Avg SoC**: the highest and lowest with their times. Self-sufficiency, Solar used on
+  site, Battery cycles and History have no range. With fewer than two readings the card
+  says there aren't enough.
+
+The switch is one for all the cards and is remembered in this browser.
+
 A day of power (Day, 5-min) shows the peak solar, home load and grid import instead of
 the kWh totals. A period older than the
 stored history is shown empty. The chips
@@ -141,6 +156,9 @@ both.
 ### Explain: trends and what to change
 
 **Explain**, next to Refresh, opens a dialog about the period shown, on Local or Cloud:
+
+- **Range** (collapsible, closed until you open it; remembered in this browser): the same
+  highest, median and lowest of each measure as **Show range** puts under the cards (#853).
 
 - **Your objectives**: pick one or two of **Lowest bill**, **Most self-sufficiency**,
   **Backup ready**, **Most export earnings** and **Battery care**. They are remembered for the
