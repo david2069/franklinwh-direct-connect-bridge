@@ -1,6 +1,5 @@
-{#- Prices (#582) and the generic dynamic-pricing attributes (owner 2026-11-16): one card,
-    on Settings → Location & Prices and on Billing & Utilities → Plans & meters. Rendered
-    inside a settingsTab() component. -#}
+{#- Prices (#582) and the generic dynamic-pricing attributes (owner 2026-11-16): one card, on
+    Billing & Utilities → Dynamic tariff (#850). Rendered inside a settingsTab() component. -#}
 {% macro entity_pick(field, ref, label) -%}
       <div class="text-xs text-slate-500">{{ label }}
         <div class="relative mt-1" x-data="{ open:false, q:'' }" @click.outside="open=false; q=''">
@@ -8,6 +7,7 @@
             <span class="truncate" :style="form.{{ field }} ? '' : 'color:var(--text-faint)'" x-text="haPriceLabel(form.{{ field }}) || 'None'"></span>
             <span style="color:var(--text-faint)">&#9662;</span>
           </button>
+          <div x-show="form.{{ field }}" class="text-[10px] font-mono truncate mt-0.5" style="color:var(--text-faint)" x-text="haPriceEid(form.{{ field }})"></div>
           <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => $refs.{{ ref }} && $refs.{{ ref }}.focus()) })" class="absolute z-40 mt-1 rounded-lg border shadow-xl" style="background:var(--surface-0);border-color:var(--border);left:0;right:0">
             <div class="p-1.5 border-b" style="border-color:var(--border)"><input x-ref="{{ ref }}" x-model="q" @input.debounce.300ms="haPriceSearch(q)" @click.stop type="text" placeholder="Filter&#8230;" class="form-control form-control-sm w-full"></div>
             <div class="max-h-56 overflow-y-auto py-1">
@@ -33,7 +33,7 @@
         Feeds <span class="font-mono">tariff.spot_price</span> (buy) and <span class="font-mono">tariff.feed_in_price</span>
         (sell) to the <span class="font-medium">scheduler only</span>, for a fixed or TOU bill that still wants a
         wholesale signal. To <span class="font-medium">bill</span> at the live price, give your plan the
-        <span class="font-medium">Dynamic (live)</span> rate type above: its source then drives billing and the scheduler.
+        <span class="font-medium">Dynamic (live)</span> rate type on Plans &amp; meters: its source then drives billing and the scheduler.
       </p>
       <label class="text-xs text-slate-500 block">Source
         <select class="form-control form-control-sm w-full mt-1" data-testid="price-signal-source"
@@ -57,6 +57,7 @@
             <span class="truncate" :style="form.tariff_price_entity ? '' : 'color:var(--text-faint)'" x-text="haPriceLabel(form.tariff_price_entity) || 'Choose an entity'"></span>
             <span style="color:var(--text-faint)">&#9662;</span>
           </button>
+          <div x-show="form.tariff_price_entity" class="text-[10px] font-mono truncate mt-0.5" style="color:var(--text-faint)" x-text="haPriceEid(form.tariff_price_entity)"></div>
           <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => $refs.gbq && $refs.gbq.focus()) })" class="absolute z-40 mt-1 rounded-lg border shadow-xl" style="background:var(--surface-0);border-color:var(--border);left:0;right:0">
             <div class="p-1.5 border-b" style="border-color:var(--border)"><input x-ref="gbq" x-model="q" @input.debounce.300ms="haPriceSearch(q)" @click.stop type="text" placeholder="Filter&#8230;" class="form-control form-control-sm w-full"></div>
             <div class="max-h-56 overflow-y-auto py-1">
@@ -76,6 +77,7 @@
             <span class="truncate" :style="form.tariff_feedin_entity ? '' : 'color:var(--text-faint)'" x-text="haPriceLabel(form.tariff_feedin_entity) || 'None'"></span>
             <span style="color:var(--text-faint)">&#9662;</span>
           </button>
+          <div x-show="form.tariff_feedin_entity" class="text-[10px] font-mono truncate mt-0.5" style="color:var(--text-faint)" x-text="haPriceEid(form.tariff_feedin_entity)"></div>
           <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => $refs.gfq && $refs.gfq.focus()) })" class="absolute z-40 mt-1 rounded-lg border shadow-xl" style="background:var(--surface-0);border-color:var(--border);left:0;right:0">
             <div class="p-1.5 border-b" style="border-color:var(--border)"><input x-ref="gfq" x-model="q" @input.debounce.300ms="haPriceSearch(q)" @click.stop type="text" placeholder="Filter&#8230;" class="form-control form-control-sm w-full"></div>
             <div class="max-h-56 overflow-y-auto py-1">
@@ -119,7 +121,8 @@
           <div class="space-y-1">
             <div style="color:var(--text-secondary)">Found in the same integration (please confirm):</div>
             <template x-for="r in priceRel.found" :key="r.setting">
-              <div><span style="color:var(--text-primary)" x-text="r.label"></span>: <span class="font-mono" x-text="r.entity.split(':').slice(2).join(':')"></span></div>
+              <div><span style="color:var(--text-secondary)" x-text="r.label"></span>: <span style="color:var(--text-primary)" x-text="r.name || haPriceEid(r.entity)"></span>
+                <span x-show="r.name" class="block font-mono text-[10px]" style="color:var(--text-faint)" x-text="haPriceEid(r.entity)"></span></div>
             </template>
             <div class="flex gap-2 pt-1">
               <button type="button" class="btn btn-primary btn-sm" data-testid="prices-use-related" @click="useRelated()">Use these</button>
@@ -157,7 +160,7 @@
                   :value="form.price_spike_entity" @change="form.price_spike_entity = $event.target.value; saveOne({price_spike_entity: form.price_spike_entity})">
             <option value="" :selected="!form.price_spike_entity">None: use the threshold</option>
             <template x-if="form.price_spike_entity && !haEventOpts.some(o => o.id === form.price_spike_entity)">
-              <option :value="form.price_spike_entity" selected x-text="form.price_spike_entity.split(':').slice(2).join(':')"></option>
+              <option :value="form.price_spike_entity" selected x-text="haPriceLabel(form.price_spike_entity)"></option>
             </template>
             <template x-for="o in haEventOpts" :key="'sp' + o.id">
               <option :value="o.id" :selected="form.price_spike_entity === o.id" x-text="o.label + ' · ' + o.group"></option>
@@ -173,7 +176,7 @@
                 :value="form.demand_window_entity" @change="form.demand_window_entity = $event.target.value; saveOne({demand_window_entity: form.demand_window_entity})">
           <option value="" :selected="!form.demand_window_entity">From the tariff's demand window</option>
           <template x-if="form.demand_window_entity && !haEventOpts.some(o => o.id === form.demand_window_entity)">
-            <option :value="form.demand_window_entity" selected x-text="form.demand_window_entity.split(':').slice(2).join(':')"></option>
+            <option :value="form.demand_window_entity" selected x-text="haPriceLabel(form.demand_window_entity)"></option>
           </template>
           <template x-for="o in haEventOpts" :key="'dw' + o.id">
             <option :value="o.id" :selected="form.demand_window_entity === o.id" x-text="o.label + ' · ' + o.group"></option>

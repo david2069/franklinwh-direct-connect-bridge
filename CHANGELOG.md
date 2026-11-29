@@ -11,6 +11,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Changed
+
+- Prices have their own Billing & Utilities sub-tab, **Dynamic tariff** (the price signal, forecasts, descriptors, renewables and price events), instead of sitting under Plans & meters; Settings → Location & Prices links to it instead of repeating the card (owner 2026-11-28) ([#850](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/850))
+
+### Fixed
+
+- Prices: a picker set to a Home Assistant entity that isn't exposed showed its entity id; every picker now shows the friendly name, with the entity id in small grey text under it, and **Fill from the same integration** lists what it found by name ([#850](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/850))
+
 ### Fixed
 
 - Solar Forecast card (Dashboard and Solar tab): while there was no forecast for today or tomorrow, the page logged "Cannot read properties of null (reading 'peak_kw')"; the card's Peak line no longer reads a missing forecast

@@ -117,10 +117,9 @@ def test_each_gateway_is_checked_against_its_site():
 
 # ── the page ─────────────────────────────────────────────────────────────────
 def test_location_and_solar_has_a_site_picker_and_the_gateways_check():
-    html = (PKG / "templates" / "tabs" / "settings.html").read_text().replace(   # the Prices card inlined, as it renders
-        '{% include "partials/prices.html" %}', (PKG / "templates" / "partials" / "prices.html").read_text())
+    html = (PKG / "templates" / "tabs" / "settings.html").read_text()
     i = html.index("<!-- ══ Location & Solar ══ -->")
-    card = html[i:html.index("<!-- ══ Prices (#582)")]
+    card = html[i:html.index('data-testid="prices-moved"')]    # Prices moved to Billing (#850)
     for tid in ("location-site", "location-gateways"):
         assert f'data-testid="{tid}"' in card, tid
     assert "saveLoc(" in card and "saveOne({pv_" not in card     # the picked site's, not always the default's

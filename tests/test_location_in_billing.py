@@ -6,8 +6,7 @@ import pathlib
 from franklinwh_direct_connect_bridge import scheduler
 
 PKG = pathlib.Path(__file__).resolve().parents[1] / "src" / "franklinwh_direct_connect_bridge"
-HTML = (PKG / "templates" / "tabs" / "settings.html").read_text().replace(   # the Prices card inlined, as it renders
-    '{% include "partials/prices.html" %}', (PKG / "templates" / "partials" / "prices.html").read_text())
+HTML = (PKG / "templates" / "tabs" / "settings.html").read_text()
 PLANS = (PKG / "templates" / "partials" / "plans_meters.html").read_text()
 
 
@@ -20,7 +19,7 @@ def _sub_of(i):
 def test_location_and_solar_is_under_location_and_prices():
     i = HTML.index("<!-- ══ Location & Solar ══ -->")
     assert _sub_of(i) == "billing"
-    prices = HTML.index("<!-- ══ Prices (#582)")
+    prices = HTML.index('data-testid="prices-moved"')    # the link to Billing → Dynamic tariff (#850)
     assert i < prices
 
 
@@ -31,7 +30,7 @@ def test_messages_point_to_the_new_place():
 
 def test_the_card_and_the_solar_tab_link_each_other():
     i = HTML.index("<!-- ══ Location & Solar ══ -->")
-    card = HTML[i:HTML.index("<!-- ══ Prices (#582)")]
+    card = HTML[i:HTML.index('data-testid="prices-moved"')]
     assert 'id="settings-location"' in card
     assert "setActiveTab('solar')" in card and 'data-testid="location-solar-link"' in card
     solar = (PKG / "templates" / "tabs" / "solar.html").read_text()

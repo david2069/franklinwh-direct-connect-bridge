@@ -6370,8 +6370,9 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=502, detail=f"Couldn't read Home Assistant: {e}")
         found = dynamic_price.related(entity, states)
         labels = {a["setting"]: a["label"] for a in dynamic_price.ATTRIBUTES}
-        return {"found": [{"setting": k, "label": labels.get(k, k), "entity": v}
-                          for k, v in found.items()]}
+        names = dynamic_price.friendly_names(states, parts[1])     # #850: names, not ids
+        return {"found": [{"setting": k, "label": labels.get(k, k), "entity": v,
+                           "name": names.get(v)} for k, v in found.items()]}
 
     @app.get("/api/tariff/spot")
     def api_tariff_spot(region: str | None = Query(None)):

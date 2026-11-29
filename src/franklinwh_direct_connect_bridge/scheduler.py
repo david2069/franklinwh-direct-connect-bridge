@@ -2219,7 +2219,7 @@ _DYN_SETTING = {"price_forecast": "tariff_price_forecast_entity",
                 "renewables": "tariff_renewables_entity"}
 
 _SETUP_SOLAR = "set your location in Settings → Location & Prices → Location & Solar"
-_SETUP_PRICE = "set it in Settings → Location & Prices → Prices"
+_SETUP_PRICE = "set it in Billing & Utilities → Dynamic tariff"
 _SETUP_TARIFF = "give the meter a tariff in Billing & Utilities → Plans & meters"
 _SETUP_UTILITY = "give the meter a retailer in Billing & Utilities → Plans & meters"
 

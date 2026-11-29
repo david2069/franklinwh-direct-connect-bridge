@@ -62,6 +62,17 @@ def _split(sid: str) -> tuple[str, str] | None:
     return None
 
 
+def friendly_names(states: list[dict], instance: str) -> dict[str, str]:
+    """``ha:<instance>:<entity_id>`` -> Home Assistant's friendly name, for every entity that
+    has one, exposed or not (#850: pickers show names, not ids)."""
+    out = {}
+    for st in states or []:
+        name = ((st.get("attributes") or {}).get("friendly_name") or "").strip()
+        if name and st.get("entity_id"):
+            out[f"ha:{instance}:{st['entity_id']}"] = name
+    return out
+
+
 def related(sid: str, states: list[dict]) -> dict[str, str]:
     """The settings a retailer integration can fill, from one of its sensors (``sid``,
     ``ha:<inst>:<entity>``) and that HA's states: only sensors that exist. ``{}`` when

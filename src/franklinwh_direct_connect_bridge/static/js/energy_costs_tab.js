@@ -21,12 +21,17 @@ function energyCostsTab() {
       { key: 'detail', label: 'Bill detail' },
       { key: 'history', label: 'History' },
       { key: 'plans', label: 'Plans & meters' },
+      { key: 'dynamic', label: 'Dynamic tariff' },     // the Prices card (#850)
     ],
     sub: (function () { try { return localStorage.getItem('fwh-billing-sub') || 'summary'; } catch (e) { return 'summary'; } })(),
+    // The sub-tab again, for the embedded settingsTab(), which has its own `sub` (#850). A
+    // plain property, not a getter: a getter's `this` would be the inner component's scope.
+    billingSub: (function () { try { return localStorage.getItem('fwh-billing-sub') || 'summary'; } catch (e) { return 'summary'; } })(),
     setSub(k) {
       this.sub = k;
+      this.billingSub = k;
       try { localStorage.setItem('fwh-billing-sub', k); } catch (e) { /* per-viewer only */ }
-      if (k !== 'plans') this.load();
+      if (k !== 'plans' && k !== 'dynamic') this.load();
     },
     modbusImport: { open: false, url: 'http://host.docker.internal:8100', user: 'admin', pass: 'admin', busy: false, preview: null, msg: null },
 

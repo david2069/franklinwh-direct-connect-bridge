@@ -560,11 +560,13 @@
   </div>
   </div>
   <div x-show="sub==='billing'" x-cloak class="space-y-6">
-
-
-
-  {% include "partials/prices.html" %}
-
+  <!-- Prices moved to Billing & Utilities → Dynamic tariff (#850, owner 2026-11-28) -->
+  <div class="card flex flex-wrap items-center justify-between gap-3" data-testid="prices-moved">
+    <div class="text-sm" style="color:var(--text-secondary)">Prices (the price signal, forecasts and price
+      events) are set under <span class="font-medium" style="color:var(--text-primary)">Billing &amp; Utilities → Dynamic tariff</span>.</div>
+    <button type="button" class="btn btn-secondary btn-sm"
+            @click="$store.app.setActiveTab('energy_costs'); setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-billing', { detail: { sub: 'dynamic' } })), 50)">Open Dynamic tariff</button>
+  </div>
   </div>
   <div x-show="sub==='gateways'" x-cloak class="space-y-6">
   <!-- ══ Gateways ══ -->
