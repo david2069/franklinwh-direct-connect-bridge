@@ -187,3 +187,84 @@ def fill_missing(snapshot: dict) -> None:
     """Every attribute in the snapshot: a source without one leaves it None."""
     for a in ATTRIBUTES:
         snapshot.setdefault(a["sensor"], None)
+
+
+# ── The Prices card (#870): now, and the forecast's low and high ─────────────────────────
+
+def _epoch(v) -> int | None:
+    import datetime as dt
+    try:
+        return int(dt.datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp())
+    except (TypeError, ValueError):
+        return None
+
+
+def forecast_intervals(st: dict | None, now: float, hours: int = 24) -> list[dict]:
+    """A forecast sensor's ``forecasts`` attribute (Amber: ``start_time``, ``end_time``,
+    ``per_kwh``) as ``[{start, end, c_kwh}]`` from now for ``hours``, in the sensor's unit
+    scaled as its price is ($/kWh -> c/kWh). [] when it has none."""
+    from .scheduler import _ha_price_to_c_kwh
+    attrs = (st or {}).get("attributes") or {}
+    out = []
+    for f in attrs.get("forecasts") or []:
+        if not isinstance(f, dict):
+            continue
+        start, end = _epoch(f.get("start_time")), _epoch(f.get("end_time"))
+        if start is None or end is None or end <= now or start >= now + hours * 3600:
+            continue
+        c = _ha_price_to_c_kwh({"state": f.get("per_kwh"), "attributes": attrs})
+        if c is not None:
+            out.append({"start": start, "end": end, "c_kwh": round(c, 2)})
+    return sorted(out, key=lambda i: i["start"])
+
+
+def forecast_stats(intervals: list[dict]) -> dict | None:
+    """The forecast's low and high, each with its interval's start; None without one."""
+    if not intervals:
+        return None
+    lo = min(intervals, key=lambda i: (i["c_kwh"], i["start"]))
+    hi = max(intervals, key=lambda i: (i["c_kwh"], -i["start"]))
+    return {"low": {"c_kwh": lo["c_kwh"], "start": lo["start"]},
+            "high": {"c_kwh": hi["c_kwh"], "start": hi["start"]}}
+
+
+def summary(settings, store, now: float) -> dict[str, Any]:
+    """The Dynamic tariff source's prices now and its forecast (#870), under the retailer's
+    names. AusNEM has the spot price only; a source without a value leaves it None."""
+    from .scheduler import _ha_price_to_c_kwh, shared_dynamic_provider, site_nem_region
+    src = shared_dynamic_provider(settings)
+    names = {"buy": (getattr(settings, "price_buy_name", "") or "").strip() or "Buy",
+             "sell": (getattr(settings, "price_sell_name", "") or "").strip() or "Sell"}
+    cur = dict.fromkeys(("buy_c_kwh", "sell_c_kwh", "buy_descriptor", "sell_descriptor",
+                         "renewables_pct"))
+    fc: dict[str, list] = {"buy": [], "sell": []}
+    if src and src["source"] == "nem":
+        from . import aemo_nem
+        try:
+            region = (site_nem_region(store, None) if store is not None else None) or src["region"]
+            sp = aemo_nem.spot_price(region)
+        except Exception:                                       # noqa: BLE001
+            sp = None
+        cur["buy_c_kwh"] = (sp or {}).get("price_c_kwh")
+    elif src and src["source"] == "ha":
+        ids = {k: (getattr(settings, k, "") or "").strip() for k in (
+            "tariff_price_entity", "tariff_feedin_entity", "tariff_price_forecast_entity",
+            "tariff_feedin_forecast_entity", "tariff_price_descriptor_entity",
+            "tariff_feedin_descriptor_entity", "tariff_renewables_entity")}
+        got = _states(store, [i for i in ids.values() if i])
+        g = lambda k: got.get(ids[k]) if ids[k] else None       # noqa: E731
+        for side, ent in (("buy", "tariff_price_entity"), ("sell", "tariff_feedin_entity")):
+            if g(ent) is not None:
+                c = _ha_price_to_c_kwh(g(ent))
+                cur[f"{side}_c_kwh"] = round(c, 2) if c is not None else None
+        for side, ent in (("buy", "tariff_price_descriptor_entity"),
+                          ("sell", "tariff_feedin_descriptor_entity")):
+            if g(ent) is not None:
+                cur[f"{side}_descriptor"] = _value("text", g(ent))
+        if g("tariff_renewables_entity") is not None:
+            cur["renewables_pct"] = _value("pct", g("tariff_renewables_entity"))
+        fc["buy"] = forecast_intervals(g("tariff_price_forecast_entity"), now)
+        fc["sell"] = forecast_intervals(g("tariff_feedin_forecast_entity"), now)
+    return {"source": src["source"] if src else None, "names": names, "now": cur,
+            "forecast": fc, "has_forecast": bool(fc["buy"] or fc["sell"]),
+            "stats": {"buy": forecast_stats(fc["buy"]), "sell": forecast_stats(fc["sell"])}}

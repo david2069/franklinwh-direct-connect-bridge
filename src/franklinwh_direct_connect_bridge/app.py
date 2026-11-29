@@ -6382,6 +6382,18 @@ def create_app() -> FastAPI:
                            "name": names.get(v)} for k, v in found.items()],
                 "names": dynamic_price.family_names(entity) if found else {}}   # #870
 
+    @app.get("/api/prices/summary")
+    def api_prices_summary():
+        """The Prices card (#870): the Dynamic tariff source's buy and sell price now, under
+        the retailer's names, its descriptors and renewables, and the next 24 h forecast with
+        its low and high. Never fails on an unreachable source: its values are null."""
+        from . import dynamic_price
+        try:
+            store = _ha_store()
+        except Exception:  # noqa: BLE001
+            store = None
+        return dynamic_price.summary(get_settings(), store, time.time())
+
     @app.get("/api/tariff/spot")
     def api_tariff_spot(region: str | None = Query(None)):
         """Live dynamic-tariff price — the two providers in one view (see FEAT-BILLING-WHOLESALE):
