@@ -46,18 +46,22 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ### Removed
 
 - Generator: the **Enable generator** / **Disable** buttons and `PUT /api/generator/enable`. Installing or removing a generator is the installer's job in the FranklinWH app (owner 2026-11-27); the tab now says to contact FranklinWH Support or your authorised installer ([#848](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/848))
-
-### Changed
-
-- Generator tab: shows the generator as installed, not installed or not reported by the firmware, and when V2L is installed says that the generator is unavailable. State, Output and Rated are labelled raw, and the mode is named as in the FranklinWH app (Auto Schedule / Manual) beside its raw value ([#848](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/848))
-
-### Fixed
-
-- Reserve SoC: a reserve the FranklinWH cloud refused was reported as set. It now counts as set only when the cloud replies with success (code 200), and the cloud's reason is shown otherwise. The bridge then reads the reserve back from the aGate (up to 10 s) and the dialog says **the aGate confirms it** or **Not yet confirmed**, with **Try again**. Home Assistant and the scheduler say *"accepted by the cloud, not yet confirmed by the aGate"* instead of *"applied via cloud"* ([#846](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/846))
-
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
+
+## 2026-11-30
+
+### [0.5.62](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.62.md)
+
+Added 1 · Changed 4 · Fixed 4 · Removed 1
+
+- Analytics
+- Prices
+- Solar Forecast card (Dashboard and Solar tab)
+- Analytics → Explain
+- Reserve SoC
+- Device DB
 
 ## 2026-11-29
 
@@ -65,12 +69,10 @@ Full notes for each release are on the [docs site](https://david2069.github.io/f
 
 Added 4 · Fixed 4
 
+- Operating mode: the switch dialog now waits for the aGate to report the new mode, shows…
+- Smart Dispatch: a Plan inputs card
+- HEMS setup: heavy loads can run on chosen days, and they feed the load forecast
 - Solar tab: the Solar Forecast card
-- Smart Dispatch
-- HEMS setup
-- The load forecast (the Load Forecast sensor and Smart Dispatch) uses the heavy…
-- Operating mode
-- Smart Dispatch planned the home at 0 kWh with little history
 
 ## 2026-11-28
 
