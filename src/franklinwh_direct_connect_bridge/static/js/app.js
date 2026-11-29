@@ -2037,7 +2037,7 @@ document.addEventListener('alpine:init', () => {
     // {ok, status, detail} so the caller can keep its modal open and render the
     // outcome (success / failure / timeout / retry). Bounded by a hard timeout so a
     // hung cloud never leaves the modal spinning forever.
-    async applyReserve(mode, soc, timeoutMs = 30000) {
+    async applyReserve(mode, soc, timeoutMs = 40000) {
       const pct = parseInt(soc, 10);
       if (isNaN(pct) || pct < 0 || pct > 100) return { ok: false, status: 422, detail: 'Reserve must be 0–100%.' };
       const ctrl = new AbortController();
@@ -2050,7 +2050,9 @@ document.addEventListener('alpine:init', () => {
         let d = {}; try { d = await r.json(); } catch (e) { /* non-JSON error body */ }
         if (r.status === 403) return { ok: false, status: 403, detail: 'Control writes are disabled (read-only).' };
         if (r.status === 503) return { ok: false, status: 503, detail: 'No cloud provider configured — set cloud credentials in Settings → Cloud.' };
-        if (r.ok && d.ok) return { ok: true, status: r.status, detail: d.note || 'Applied via the FranklinWH cloud.', data: d };
+        // #846: ok = the cloud accepted it; confirmed = the aGate reads the new value back.
+        if (r.ok && d.ok) return { ok: true, status: r.status, detail: d.note || 'Accepted by the FranklinWH cloud.',
+                                   confirmed: !!d.confirmed, reads: d.reads, data: d };
         return { ok: false, status: r.status, detail: d.detail || d.error || `Cloud returned HTTP ${r.status}.` };
       } catch (e) {
         if (e.name === 'AbortError') return { ok: false, status: 0, detail: `Timed out after ${Math.round(timeoutMs / 1000)}s waiting for the cloud — it may still have applied; re-check in ~8s.` };
@@ -2351,7 +2353,7 @@ document.addEventListener('alpine:init', () => {
     // A long command's dialog stays open: sent → the aGate confirms (read back from the
     // poll), or it refuses, or the time limit passes. Closing early only hides it; the
     // result then comes as a toast.
-    cmdProgress: { open: false, title: '', steps: [], result: '', level: '', elapsed: 0, done: false },
+    cmdProgress: { open: false, title: '', steps: [], result: '', level: '', elapsed: 0, done: false, limit: 0 },
     CMD_POLL_MS: 3000,
     async trackCommand({ title, waitLabel, send, confirmed, doneText, limitS = 120,
                          notifyWhenDone = false }) {

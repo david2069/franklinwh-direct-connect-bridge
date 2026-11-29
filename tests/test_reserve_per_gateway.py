@@ -30,7 +30,9 @@ def env(monkeypatch):
     written = []
     monkeypatch.setattr(providers, "_cloud_set_reserve",
                         lambda email, pw, gw, wm, soc: written.append(gw)
-                        or {"cloud": {"result": 0}, "prior": None})
+                        or {"cloud": {"code": 200}, "prior": None})
+    monkeypatch.setattr(client_module, "reserve_for_workmode", lambda s, wm, host=None: 20)
+    monkeypatch.setattr(app_module, "RESERVE_READBACK", (0.0, 0.01))
     store = _Store()
     monkeypatch.setattr(db, "get_store", lambda s: store)
     monkeypatch.setenv("FWH_CLOUD_EMAIL", "a@b.c")

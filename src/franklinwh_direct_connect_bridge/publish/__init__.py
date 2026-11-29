@@ -67,8 +67,9 @@ def handle_command(key: str, payload: str, *, settings, client, store=None,
             out = providers.set_reserve(settings, mode, soc, serial=gateway.serial.upper())
         except Exception as e:  # noqa: BLE001 — the result IS the answer, logged by the caller
             return f"reserve {mode} -> {soc}%: failed: {type(e).__name__}: {e}"
-        ok = out.get("ok", True) if isinstance(out, dict) else True
-        return f"reserve {mode} -> {soc}%: {'applied via cloud' if ok else out}"
+        if not out.get("ok"):                     # #846: the cloud's reply code
+            return f"reserve {mode} -> {soc}%: failed: {out.get('detail') or out}"
+        return f"reserve {mode} -> {soc}%: accepted by the cloud, not yet confirmed by the aGate"
 
     if key.startswith("battery_command"):
         # The Battery tab's Battery Command (#705): a number stages a value, the select

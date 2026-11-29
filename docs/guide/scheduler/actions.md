@@ -191,7 +191,9 @@ behaves the same. A smart-circuit write counts *NOT confirmed* as a failure. <!-
 **Set reserve SoC goes through the FranklinWH cloud** (#129). The aGate discards a local
 reserve write, so the schedule sets it the way **POST /api/cloud/reserve** does: on the
 schedule's own gateway, with the cloud credentials in Settings. It is logged *"reserve tou
--> 25%: applied via cloud"*. With no cloud credentials, or when the credentials are for a
+-> 25%: accepted by the cloud, not yet confirmed by the aGate"*; a reply the cloud refuses
+(any code but 200) is logged *"… failed: the cloud refused it: code 181: …"* and is a failed
+run (#846). With no cloud credentials, or when the credentials are for a
 different gateway, it is skipped with the reason (*"reserve_soc skipped: …"*); a skip counts
 as success. A cloud error is a failed run, tried once: a failing sign-in is never retried.
 <!-- @b ACT-32 ;; src: scheduler.py (_run_action_body reserve_soc) ;; tested: tests/test_scheduler_reserve_soc_129.py ;; write: yes ;; b: reserve_soc is set through providers.set_reserve for the schedule's gateway; no provider or another gateway is a skip ;; test: — -->
