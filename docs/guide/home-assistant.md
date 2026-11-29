@@ -31,7 +31,7 @@ Settings → Integrations → MQTT shows them read-only, with a Connected chip.
 | `MQTT_HOST` | `core-mosquitto` |
 | `MQTT_PORT` | `1883` |
 | `MQTT_USERNAME` / `MQTT_PASSWORD` | empty |
-| `MQTT_PREFIX` | `franklinwh-local` |
+| `MQTT_PREFIX` | `franklinwh-local` (`fwh_dc` on an install 0.5.59 moved, #855) |
 | `HA_DISCOVERY_PREFIX` | `homeassistant` |
 
 As a Home Assistant add-on, set these in the add-on's configuration; the default host
@@ -54,7 +54,8 @@ charts read only the local store, so they went empty; since #136 an unset value 
 ![The MQTT tab with an entity's topics expanded](../images/home-assistant/03-topics.png)
 
 The bridge uses one JSON state topic per device. With the defaults, and writing `<node>`
-for the node id:
+for the node id (an install that 0.5.59 moved uses `fwh_dc/` and `fwh_dc_<node>` instead; see
+[below](#the-fwh_dc-ids-252)):
 
 | Purpose | Topic |
 |---|---|
@@ -62,7 +63,7 @@ for the node id:
 | Availability | `franklinwh-local/<node>/availability` |
 | TOU entities (#421) | `franklinwh-local/<node>/tou` |
 | Commands in | `franklinwh-local/<node>/control/<key>/set` |
-| Discovery configs | `homeassistant/<sensor\|binary_sensor\|select\|switch>/<node>/<key>/config` |
+| Discovery configs | `homeassistant/<sensor\|binary_sensor\|select\|switch>/franklinwh_<node>/<key>/config` |
 
 **The node id is your gateway's serial number, lower-cased.** Each discovery config pulls
 its own field out of the shared state JSON with a `value_template`, and availability is a
@@ -74,12 +75,55 @@ succeeds (#176).
 In Home Assistant the device appears as **"FranklinWH Direct &lt;last 8 characters of the
 serial&gt;"**, so several gateways are told apart (`device_name()` in
 `publish/entities.py`). The name is only a label. The device's identity is its
-`identifiers`, `franklinwh_<node>`; changing those would create a second device and
-orphan every entity already discovered. `sw_version` reads "Direct Connect Bridge v" and
+`identifiers`, `franklinwh_<node>` (`fwh_dc_<node>` once moved); changing those would create a
+second device and orphan every entity already discovered (the move below is the one planned change). `sw_version` reads "Direct Connect Bridge v" and
 this bridge's version, and that prefix is how the bridge recognises its *own* entities
 on a broker shared with other FranklinWH publishers. The aGate's firmware is shown as
 the hardware version when known. Developer detail:
 [Sending data to Home Assistant over MQTT](../developers/mqtt.md#identity).
+
+
+### The `fwh_dc` ids (#252)
+
+!!! warning "Field test only (#855)"
+    **This release keeps the original ids** (`franklinwh_<node>`, `franklinwh-local/`) and never
+    moves on its own. 0.5.59 moved existing installs automatically on their first start; it
+    has been withdrawn, and an install it already moved **stays on `fwh_dc`** (moving back
+    would break it again). The move described here is being field-tested in a separate
+    pre-release, run only after a Home Assistant backup and your confirmation.
+
+The `fwh_dc` ids are device `fwh_dc_<node>`, entities `fwh_dc_<node>_<key>` and topics under
+`fwh_dc/`, replacing `franklinwh_<node>` and `franklinwh-local/`, names the Modbus Bridge and
+FWHAI use too. **Entity ids and device names don't change.**
+
+Where the move runs (0.5.59, or the field-test build), it runs once per gateway:
+
+1. The new entities are published on the **same device** (it carries both identifiers
+   while it moves), so Home Assistant adds them with `_2` ids.
+2. The old discovery configs are removed (QoS 1, read back), and Home Assistant drops the
+   old entities.
+3. Each new entity is renamed into the old entity's id, and what you set on it is copied
+   across: name, icon, area, labels, aliases, hidden or disabled by you, and its display
+   options. History and long-term statistics follow the entity id.
+4. The old retained topics under `franklinwh-local/` are removed.
+
+The **MQTT** tab shows the ids and what the move did (entities moved, how many kept your
+settings, and any problem). The values published while the move runs (about a minute)
+land under the `_2` ids, not in the main history.
+
+**Automations that pick an entity through its device** (a *Device* trigger, condition or
+action, which names the entity by its registry row) don't follow: the rows are new, and
+Home Assistant turns those automations off on its next restart ("Unknown entity").
+The MQTT tab and the log name each one; open it and choose the entity again. Automations
+that use the entity id (*Entity* or *State* triggers, templates) keep working.
+
+It needs Home Assistant's API to rename entities: the add-on has it; in Docker, add your
+Home Assistant under **Settings → Home Assistant** with an administrator's token. **Without
+it, or while another bridge still publishes the old topics, nothing moves**: the old ids
+stay, the MQTT tab says why, and the move is tried again on the next start.
+
+On a moved install, if you read the topics yourself (Node-RED, your own MQTT automations),
+change `franklinwh-local/` to `fwh_dc/`. A prefix you set yourself (`MQTT_PREFIX`) is kept.
 
 ---
 
