@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- Analytics: **Show range** above the cards adds each measure's range for the period shown — the peak with its time, median and low on a Day; the highest and lowest day (or month) with its date, median and average on the longer periods; SoC high and low — on Local and Cloud. Explain has the same in a collapsible **Range** section. Both choices are remembered in the browser ([#853](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/853))
+
 ### Fixed
 
 - Analytics → Explain: a period still under way (today, this week, month or year) read as a large fall, because it was compared with whole earlier periods ("Home load down 62%" at 11 am). It is now compared with the same span of the previous period and of last year, and the dialog says what is compared, e.g. "Today so far (to 11:00)" ([#852](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/852))

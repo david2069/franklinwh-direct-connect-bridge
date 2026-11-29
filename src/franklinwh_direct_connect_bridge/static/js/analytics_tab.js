@@ -58,6 +58,20 @@ function analyticsStepDay(period, day, dir) {
   return new Date(t).toISOString().slice(0, 10);
 }
 
+/** #853: the range of a measure, from its readings ``[{v, t}]`` (t: the reading's time or
+ *  slot label): highest and lowest with the label of each, the median (one heavy day does not
+ *  skew it) and the average. Null with fewer than two readings. */
+function analyticsRange(pts) {
+  const ok = (pts || []).filter(p => p && typeof p.v === 'number' && isFinite(p.v));
+  if (ok.length < 2) return null;
+  let high = ok[0], low = ok[0];
+  for (const p of ok) { if (p.v > high.v) high = p; if (p.v < low.v) low = p; }
+  const vs = ok.map(p => p.v).sort((a, b) => a - b), mid = vs.length >> 1;
+  const median = vs.length % 2 ? vs[mid] : (vs[mid - 1] + vs[mid]) / 2;
+  return { high: { v: high.v, t: high.t }, low: { v: low.v, t: low.t }, median,
+           avg: vs.reduce((a, v) => a + v, 0) / vs.length, n: vs.length };
+}
+
 /** Where each kWh slot starts and ends: hours for Day (hourly), days for Week and Month,
  *  months for Year, years for Lifetime; epoch seconds on the site's calendar. */
 function analyticsSlotEdges(period, win, offMin, now) {
@@ -213,6 +227,9 @@ function analyticsTab() {
     // Explain (#588): the dialog's state; its results stay in the dialog
     explainOpen: false, explainBusy: false, explainErr: '', explainData: null,
     explainObjs: [], explainChoices: [],
+    // Range (#853): under the cards, and Explain's section open; each remembered per browser
+    showRange: (() => { try { return localStorage.getItem('fwh-analytics-range') === '1'; } catch (e) { return false; } })(),
+    rangeOpen: (() => { try { return localStorage.getItem('fwh-analytics-range-open') === '1'; } catch (e) { return false; } })(),
     colourPalette: ANALYTICS_PALETTE,
     colourEdit: null,     // the series whose palette is open in the dialog
     // Day views: the stretch shown (owner, 2026-11-10), 'HH:MM' each; null = the day's own edge
@@ -959,6 +976,86 @@ function analyticsTab() {
       const tab = ['mode', 'reserve'].includes((a || {}).type) ? 'control' : 'scheduler';
       this.explainOpen = false;
       this.$store.app.setActiveTab(tab);
+    },
+
+    setShowRange(on) {
+      this.showRange = !!on;
+      try { localStorage.setItem('fwh-analytics-range', on ? '1' : '0'); } catch (e) { /* private mode */ }
+    },
+    setRangeOpen(on) {
+      this.rangeOpen = !!on;
+      try { localStorage.setItem('fwh-analytics-range-open', on ? '1' : '0'); } catch (e) { /* private mode */ }
+    },
+    /** A Cloud label as a short name: 18:40, 12 Nov, Nov 2026, 2025. */
+    cloudRangeLabel(l) {
+      l = String(l ?? '');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(l)) {
+        return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })
+          .format(new Date(l + 'T00:00:00Z'));
+      }
+      if (/^\d{4}-\d{2}$/.test(l)) {
+        return new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' })
+          .format(new Date(l + '-01T00:00:00Z'));
+      }
+      const hm = l.match(/(\d{2}:\d{2})(:\d{2})?$/);
+      return hm ? hm[1] : l;
+    },
+    /** #853: each card's range for the period shown, by card label, from the readings already
+     *  loaded (no extra read). Day: power readings (peak at a time, median, low). Week, Month,
+     *  Year, Lifetime: the slots' kWh (highest and lowest slot, median, average a slot). */
+    get ranges() {
+      const out = {};
+      let pick, unit, socPts = [];
+      if (this.source === 'cloud') {
+        const d = this.cloudData;
+        if (!d || d.empty) return out;
+        const labels = d.labels || [];
+        const pts = (k, f) => (((d.series || []).find(x => x.key === k) || {}).values || [])
+          .map((v, i) => ({ v: typeof v === 'number' ? f(v) : null, t: this.cloudRangeLabel(labels[i]) }));
+        unit = d.unit === 'kWh' ? 'kWh' : 'kW';
+        pick = (k) => pts(k, v => unit === 'kWh' ? Math.abs(v) : (k === 'grid' ? Math.max(0, v) : v));
+        socPts = pts('soc', v => v);
+      } else {
+        const s = this.series;
+        if (!s.length) return out;
+        if (this.energyMode) {
+          unit = 'kWh';
+          pick = (k) => s.map(p => ({ v: typeof p[k] === 'number' ? Math.abs(p[k]) : null, t: this.slotTickLabel(p.ts) }));
+        } else {
+          unit = 'kW';
+          const local = { solar: 'solar_w', home: 'load_w', grid: 'grid_w' };
+          pick = (k) => s.map(p => ({ v: typeof p[local[k]] === 'number'
+                                        ? (k === 'grid' ? Math.max(0, p[local[k]]) : p[local[k]]) / 1000 : null,
+                                      t: this.hhmm(p.ts) }));
+        }
+        socPts = s.map(p => ({ v: p.soc, t: this.energyMode ? this.slotTickLabel(p.ts) : this.hhmm(p.ts) }));
+      }
+      const n1 = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1));
+      const slot = { dayhour: 'hour', week: 'day', month: 'day', year: 'month', lifetime: 'year' }[this.kind] || 'slot';
+      const put = (label, key) => {
+        const r = analyticsRange(pick(key));
+        if (!r) { out[label] = 'Range: not enough readings for this period.'; return; }
+        out[label] = unit === 'kWh'
+          ? `highest ${slot} ${n1(r.high.v)} kWh (${r.high.t}) · median ${n1(r.median)} · lowest ${n1(r.low.v)} (${r.low.t}) · average ${n1(r.avg)} a ${slot}`
+          : `peak ${n1(r.high.v)} kW at ${r.high.t} · median ${n1(r.median)} kW · low ${n1(r.low.v)} kW`;
+      };
+      if (unit === 'kWh') {
+        for (const [label, key] of [['Solar', 'solar'], ['Home load', 'home'], ['Grid imported', 'grid_import'],
+                                     ['Grid exported', 'grid_export'], ['Battery discharged', 'battery_discharge'],
+                                     ['Battery charged', 'battery_charge']]) put(label, key);
+      } else {
+        put('Peak solar', 'solar'); put('Peak home', 'home'); put('Peak grid import', 'grid');
+      }
+      const soc = analyticsRange(socPts);
+      if (soc) out['Avg SoC'] = `high ${Math.round(soc.high.v)}% at ${soc.high.t} · low ${Math.round(soc.low.v)}% at ${soc.low.t}`;
+      return out;
+    },
+    /** A card's range line; none for the ratio cards, cycles and history. */
+    rangeFor(label) { return this.ranges[label] || ''; },
+    /** Explain's Range section: every measure that has one, in the cards' order. */
+    get rangeLines() {
+      const r = this.ranges;
+      return this.stats.filter(c => r[c.label]).map(c => ({ label: c.label, text: r[c.label] }));
     },
 
     get stats() {
