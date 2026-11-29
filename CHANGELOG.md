@@ -15,37 +15,6 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 - Dynamic tariff: one place to choose the live price, **Billing & Utilities → Dynamic tariff**: **AusNEM (AEMO spot) — demo** or **Home Assistant price entities**. A plan with the **Dynamic (live)** rate type is now billed from it; the plan editor shows the source with **Change in Dynamic tariff** instead of its own provider picker (a plan set up earlier keeps its own until a source is chosen). Your retailer's names for the buy and sell price (Amber: **General** / **Feed-in**) label the prices, proposed by **Fill from the same integration** ([#870](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/870))
 
-### Changed
-
-- Device DB: the AU Smart Circuits module (302) records the conflict over V2L (its table says none; the FranklinWH app offered V2L on the AU reference gateway on 2026-11-26); an owner-stated AU Generator Module V2 (V2L-capable, no SKU known) is listed, with the V2L-disables-generator note; the aHub row says there is no data on what it reports. Each is marked with its source ([#849](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/849))
-
-### Changed
-
-- Home Assistant → Dashboard card: each row has its own short name (e.g. *State of charge*), so Home Assistant no longer puts the device name ("FranklinWH Direct Connect 1234abcd …") in front of every row; the card title names the device once ([#851](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/851))
-
-### Changed
-
-- Prices have their own Billing & Utilities sub-tab, **Dynamic tariff** (the price signal, forecasts, descriptors, renewables and price events), instead of sitting under Plans & meters; Settings → Location & Prices links to it instead of repeating the card (owner 2026-11-28) ([#850](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/850))
-
-### Fixed
-
-- Prices: a picker set to a Home Assistant entity that isn't exposed showed its entity id; every picker now shows the friendly name, with the entity id in small grey text under it, and **Fill from the same integration** lists what it found by name ([#850](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/850))
-
-### Fixed
-
-- Solar Forecast card (Dashboard and Solar tab): while there was no forecast for today or tomorrow, the page logged "Cannot read properties of null (reading 'peak_kw')"; the card's Peak line no longer reads a missing forecast
-
-### Added
-
-- Analytics: **Show range** above the cards adds each measure's range for the period shown — the peak with its time, median and low on a Day; the highest and lowest day (or month) with its date, median and average on the longer periods; SoC high and low — on Local and Cloud. Explain has the same in a collapsible **Range** section. Both choices are remembered in the browser ([#853](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/853))
-
-### Fixed
-
-- Analytics → Explain: a period still under way (today, this week, month or year) read as a large fall, because it was compared with whole earlier periods ("Home load down 62%" at 11 am). It is now compared with the same span of the previous period and of last year, and the dialog says what is compared, e.g. "Today so far (to 11:00)" ([#852](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/852))
-
-### Removed
-
-- Generator: the **Enable generator** / **Disable** buttons and `PUT /api/generator/enable`. Installing or removing a generator is the installer's job in the FranklinWH app (owner 2026-11-27); the tab now says to contact FranklinWH Support or your authorised installer ([#848](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/848))
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
