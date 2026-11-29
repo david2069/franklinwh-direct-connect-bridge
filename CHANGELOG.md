@@ -13,6 +13,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Changed
 
+- Home Assistant → Dashboard card: each row has its own short name (e.g. *State of charge*), so Home Assistant no longer puts the device name ("FranklinWH Direct Connect 1234abcd …") in front of every row; the card title names the device once ([#851](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/851))
+
+### Changed
+
 - Prices have their own Billing & Utilities sub-tab, **Dynamic tariff** (the price signal, forecasts, descriptors, renewables and price events), instead of sitting under Plans & meters; Settings → Location & Prices links to it instead of repeating the card (owner 2026-11-28) ([#850](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/850))
 
 ### Fixed
