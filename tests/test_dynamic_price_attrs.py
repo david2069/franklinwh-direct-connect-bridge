@@ -113,8 +113,9 @@ def test_prices_are_on_the_billing_page_too_from_one_partial():
               "tariff_price_descriptor_entity", "tariff_feedin_descriptor_entity",
               "tariff_renewables_entity"):
         assert f in part, f
-    for page in ("tabs/settings.html", "tabs/energy_costs.html"):
-        assert '{% include "partials/prices.html" %}' in (PKG / "templates" / page).read_text(), page
+    # its own Billing & Utilities sub-tab (#850); Settings links to it instead
+    assert '{% include "partials/prices.html" %}' in (PKG / "templates" / "tabs" / "energy_costs.html").read_text()
+    assert 'data-testid="prices-moved"' in (PKG / "templates" / "tabs" / "settings.html").read_text()
 
 
 def test_spike_and_demand_window_work_from_entities_that_are_not_exposed(monkeypatch):

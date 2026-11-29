@@ -14,9 +14,11 @@ from franklinwh_direct_connect_bridge import client as client_module
 from franklinwh_direct_connect_bridge.db import MetricsStore
 
 PKG = pathlib.Path(__file__).resolve().parents[1] / "src" / "franklinwh_direct_connect_bridge"
-HTML = ((PKG / "templates" / "tabs" / "settings.html").read_text().replace(   # the Prices card inlined, as it renders
-           '{% include "partials/prices.html" %}', (PKG / "templates" / "partials" / "prices.html").read_text())   # + Plans & meters (#613)
-        + (PKG / "templates" / "partials" / "plans_meters.html").read_text())
+HTML = ((PKG / "templates" / "tabs" / "settings.html").read_text()
+        # the Prices card, inlined as it renders on Billing & Utilities → Dynamic tariff (#850)
+        + (PKG / "templates" / "tabs" / "energy_costs.html").read_text().replace(
+           '{% include "partials/prices.html" %}', (PKG / "templates" / "partials" / "prices.html").read_text())
+        + (PKG / "templates" / "partials" / "plans_meters.html").read_text())   # + Plans & meters (#613)
 
 
 @pytest.mark.parametrize("site,nem", [("AU-NSW", "NSW1"), ("au-act", "NSW1"), ("VIC", "VIC1"),
@@ -129,7 +131,8 @@ def test_prices_sit_under_billing_and_leave_integrations():
                 "price-spike-entity", "demand-window-entity"):
         assert f'data-testid="{tid}"' in HTML, tid
     i = HTML.index('data-testid="prices-section"')
-    assert HTML.rfind("x-show=\"sub==='billing'\"", 0, i) > HTML.rfind("x-show=\"sub==='integrations'\"", 0, i)
+    # its own Billing & Utilities sub-tab (#850), not Settings
+    assert HTML.rfind("billingSub === 'dynamic'", 0, i) > HTML.rfind("billingSub === 'plans'", 0, i)
 
 
 def test_the_price_filter_searches_all_of_home_assistant():

@@ -40,7 +40,7 @@
                  x-text="today ? new Date(today.date).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}) : 'Today'"></div>
             <div class="mt-1"><span class="text-xl font-semibold" style="color:var(--text-primary)" x-text="today ? fmt(today.total_kwh,1) : '–'"></span>
               <span class="text-xs" style="color:var(--text-secondary)">kWh</span></div>
-            <div class="text-xs" style="color:var(--text-faint)" x-show="today">Peak <span x-text="fmt(today.peak_kw,2)"></span> kW @ <span x-text="today && today.peak_time"></span></div>
+            <div class="text-xs" style="color:var(--text-faint)" x-show="today">Peak <span x-text="today && fmt(today.peak_kw,2)"></span> kW @ <span x-text="today && today.peak_time"></span></div>
             <div class="mt-1.5 pt-1.5" style="border-top:1px solid var(--border)" x-show="today && actualSolarKwh != null" x-cloak>
               <div class="flex items-baseline justify-between text-[11px]">
                 <span style="color:var(--text-secondary)">Actual so far</span>
@@ -73,7 +73,7 @@
                  x-text="tomorrow ? new Date(tomorrow.date).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}) : 'Tomorrow'"></div>
             <div class="mt-1"><span class="text-xl font-semibold" style="color:var(--text-primary)" x-text="tomorrow ? fmt(tomorrow.total_kwh,1) : '–'"></span>
               <span class="text-xs" style="color:var(--text-secondary)">kWh</span></div>
-            <div class="text-xs" style="color:var(--text-faint)" x-show="tomorrow">Peak <span x-text="fmt(tomorrow.peak_kw,2)"></span> kW @ <span x-text="tomorrow && tomorrow.peak_time"></span></div>
+            <div class="text-xs" style="color:var(--text-faint)" x-show="tomorrow">Peak <span x-text="tomorrow && fmt(tomorrow.peak_kw,2)"></span> kW @ <span x-text="tomorrow && tomorrow.peak_time"></span></div>
           </div>
         </div>
 

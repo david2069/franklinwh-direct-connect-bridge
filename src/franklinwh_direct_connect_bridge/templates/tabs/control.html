@@ -304,12 +304,17 @@
            const val = (this.edit[row.alias] ?? this.reservePct(row.name));
            this.status[row.alias] = 'saving'; this.msg[row.alias] = '';
            const res = await this.$store.app.applyReserve(row.alias, val);
-           if (res.ok) {
+           if (res.ok && res.confirmed) {
              this.status[row.alias] = 'ok';
-             this.msg[row.alias] = 'Set to ' + parseInt(val, 10) + '% · syncing ~8s';
+             this.msg[row.alias] = 'Set to ' + parseInt(val, 10) + '% · the aGate confirms it';
              this.edit[row.alias] = '';
-             setTimeout(() => this.$store.app.poll(), 8500);
-             setTimeout(() => { this.status[row.alias] = ''; this.msg[row.alias] = ''; }, 6000);
+             this.$store.app.poll();
+           } else if (res.ok) {
+             // #846: accepted by the cloud; the aGate does not show it yet. Save re-sends.
+             this.status[row.alias] = 'error';
+             this.msg[row.alias] = 'Accepted by the cloud, not yet confirmed: the aGate shows '
+               + (res.reads == null ? 'no value' : res.reads + '%') + '.';
+             this.$store.app.poll();
            } else {
              this.status[row.alias] = 'error';
              this.msg[row.alias] = res.detail || 'Reserve change failed.';
@@ -351,7 +356,7 @@
                    x-text="msg[row.alias]"></div>
             </div>
           </template>
-          <p class="text-[0.7rem] text-slate-500">Reserve is applied via the FranklinWH cloud and syncs to the aGate within ~8&nbsp;s. Emergency Backup is fixed at 100%.</p>
+          <p class="text-[0.7rem] text-slate-500">Reserve is written via the FranklinWH cloud, then read back from the aGate (up to 10&nbsp;s). Emergency Backup is fixed at 100%.</p>
         </div>
       </template>
       <!-- Read-only explanation when no cloud provider -->

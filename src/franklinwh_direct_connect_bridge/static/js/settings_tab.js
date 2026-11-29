@@ -14,6 +14,7 @@ function settingsTab(opts = {}) {
     apowerSpecs: [], apowerModel: '', apowerCount: 1,
     haPriceOpts: [],   // {id:'ha:<inst>:<eid>', label:friendly, group:instance}
     haEventOpts: [],   // on/off HA entities for the price events (#582)
+    haPriceNames: {},  // id -> friendly name for chosen entities that aren't exposed (#850)
     haPriceFound: {},  // filter text → matching HA sensors, exposed or not
     priceSrc: 'off',   // the price signal's source: off | nem | ha (#582)
     cfg: { connection: {}, mqtt: {}, control: {}, notifications: {},
@@ -1202,7 +1203,28 @@ function settingsTab(opts = {}) {
         this.haEventOpts = (d.entities || [])
           .filter(e => ['binary_sensor', 'calendar', 'input_boolean', 'switch'].includes(e.domain)).map(opt);
       } catch (e) { this.haPriceOpts = []; this.haEventOpts = []; }
+      this.resolveHaPriceNames();
     },
+    /** #850: the friendly name of every chosen price entity that isn't in the exposed list,
+     *  looked up in all of Home Assistant, so a picker never shows a bare entity id. */
+    async resolveHaPriceNames() {
+      const fields = ['tariff_price_entity', 'tariff_feedin_entity', 'tariff_price_forecast_entity',
+                      'tariff_feedin_forecast_entity', 'tariff_price_descriptor_entity',
+                      'tariff_feedin_descriptor_entity', 'tariff_renewables_entity',
+                      'price_spike_entity', 'demand_window_entity'];
+      const known = new Set([...this.haPriceOpts, ...this.haEventOpts].map(o => o.id));
+      for (const id of new Set(fields.map(f => this.form[f]).filter(Boolean))) {
+        if (known.has(id) || this.haPriceNames[id]) continue;
+        const eid = id.split(':').slice(2).join(':');
+        try {
+          const d = await (await fetch('api/ha/entities?search=' + encodeURIComponent(eid) + '&limit=50')).json();
+          const e = (d.entities || []).find(x => `ha:${x.instance_id}:${x.entity_id}` === id);
+          if (e && e.name) this.haPriceNames = { ...this.haPriceNames, [id]: e.name };
+        } catch (err) { /* the id stays */ }
+      }
+    },
+    /** The entity id, shown small under a picker's friendly name (#850). */
+    haPriceEid(id) { return id ? (id.split(':').slice(2).join(':') || id) : ''; },
     // The price signal's source (#582): off, AEMO NEM (the site's region) or HA entities.
     async setPriceSignal(v) {
       this.priceSrc = v;
@@ -1253,7 +1275,8 @@ function settingsTab(opts = {}) {
     },
     haPriceLabel(id) {
       if (!id) return '';
-      const o = this.haPriceOpts.find(x => x.id === id)
+      if (this.haPriceNames[id]) return this.haPriceNames[id];
+      const o = this.haPriceOpts.find(x => x.id === id) || this.haEventOpts.find(x => x.id === id)
         || Object.values(this.haPriceFound).flat().find(x => x.id === id);
       return o ? o.label : (id.split(':').slice(2).join(':') || id);
     },

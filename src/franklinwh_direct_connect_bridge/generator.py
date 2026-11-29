@@ -31,6 +31,18 @@ STATE = {0: "Standby / OFF", 1: "Running / ON", 2: "Cooldown", 3: "Fault"}
 #: not their meanings, so both are reported raw and neither is written by the bridge.
 MODE_TO_VALUE = {"auto": 1, "manual": 2}
 
+#: ``mode`` as the FranklinWH app names it: B60D00, one site, 3 observations (2026-11-26,
+#: library FIRMWARE_MAP §6). Shown beside the raw value; the bridge never writes it (#848).
+MODE_LABEL = {1: "Auto Schedule", 2: "Manual"}
+
+
+def install_state(payload: dict) -> str:
+    """``installed`` / ``not_installed`` from genEn, which the installer sets in the
+    FranklinWH app; ``not_reported`` when the firmware does not send it (#848)."""
+    if "genEn" not in payload:
+        return "not_reported"
+    return "installed" if payload.get("genEn") == 1 else "not_installed"
+
 
 def enabled(payload: dict) -> bool:
     """Is the generator feature turned ON (``genEn``)?
@@ -81,6 +93,10 @@ def build(payload: dict) -> dict[str, Any]:
 
     return {
         "installed": installed(p),
+        "install_state": install_state(p),
+        # V2L in the same block (firmware V12R02B60D00 on): with V2L installed the
+        # generator is unavailable (#848). None when the firmware does not report it.
+        "v2l_installed": (p.get("v2LModeEnable") == 1) if "v2LModeEnable" in p else None,
         "enabled": enabled(p),
         "configured": configured(p),
         # Editing generator config is pointless — and misleading — while the feature
@@ -101,6 +117,7 @@ def build(payload: dict) -> dict[str, Any]:
         },
         # Unmapped (#237): reported raw under their own keys, never interpreted.
         "mode_raw": p.get("mode"),
+        "mode_label": MODE_LABEL.get(p.get("mode")),
         "manuSw_raw": p.get("manuSw"),
         "model": (p.get("genModel") or "").strip() or None,
         "rated_power_w": p.get("genRatedPower") or None,

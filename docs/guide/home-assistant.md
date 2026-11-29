@@ -485,7 +485,9 @@ Step by step, with what each event sends and what is not yet available:
 A ready-made Home Assistant card with this gateway's entities. The bridge reads Home
 Assistant to put in the entity ids Home Assistant gave them, so the card works whatever
 Home Assistant named them. Choose **Grouped** or **Single card**, and whether to include
-the **Diagnostics**.
+the **Diagnostics**. Each row has its own short name, such as *State of charge*, so Home
+Assistant doesn't put the device name in front of every row; the card's title names the
+device once (#851).
 
 1. **Build**, then **Copy**.
 2. In Home Assistant, open a dashboard → **⋮** (top right) → **Edit dashboard**.

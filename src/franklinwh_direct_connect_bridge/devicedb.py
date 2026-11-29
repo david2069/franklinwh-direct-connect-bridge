@@ -66,17 +66,35 @@ ACCESSORIES: dict[int, dict[str, Any]] = {
           "note": "FWHAI lists AU gateway 102; vendor doc scopes SCV2 to 1.3/1.3.1"},
     # DISCOVER_IMPLEMENTATION_PLAN.md:102 ("AU SC (302) has no V2L port") refers to
     # this row — 302 is the FWHAI id, not a FranklinWH one.
+    # DISCREPANCY (#849): FWHAI says no V2L, but on 2026-11-26 the official app offered V2L
+    # on the AU reference gateway and installing it set v2LModeEnable 1. One site, and the
+    # V2L may come from the generator module (below), so neither source settles it.
     302: {"name": "Smart Circuits", "sku": "ACCY-SCV1-AU", "kind": "smart_circuits",
-          "api_type": 4, "gateways": [102], "v2l": False},
+          "api_type": 4, "gateways": [102], "v2l": False,
+          "v2l_conflict": "FWHAI: no V2L. The FranklinWH app offered V2L on the AU reference "
+                          "gateway (SyHdVersion 102) on 2026-11-26, and installing it set "
+                          "v2LModeEnable 1 (one site)."},
     251: {"name": "aPbox", "sku": "ACCY-RCV1-US", "kind": "apbox",
           "api_type": None, "gateways": "all"},
     252: {"name": "Split-CT", "sku": "ACCY-CT200V1-US", "kind": "split_ct",
           "api_type": None, "gateways": "all", "vendor_fit": "aGate X 1.0/1.1"},
     253: {"name": "aHub", "sku": "ACCY-AHUBV1-US", "kind": "ahub",
-          "api_type": None, "gateways": "all"},
+          "api_type": None, "gateways": "all",
+          "note": "no data on what an aHub reports (owner 2026-11-27); left as listed"},
     254: {"name": "Meter Adapter Controller", "sku": "MAC-R1V1-US", "kind": "mac1",
           "api_type": None, "gateways": "all"},
 }
+
+#: Accessories known only from the owner's statement, with no FWHAI id or SKU (#849). Not
+#: given an id: one is not invented. One site is a candidate, not a fact.
+OWNER_STATED_ACCESSORIES: tuple[dict[str, Any], ...] = (
+    {"name": "Generator Module (V2, V2L-capable)", "sku": None, "kind": "generator",
+     "api_type": 3, "gateways": [102], "v2l": True,
+     "source": "owner 2026-11-27; one site (the AU reference aGate, SyHdVersion 102)",
+     "note": "With V2L installed the generator is unavailable (v2LModeEnable 1, genEn 0). "
+             "The exclusion belongs to this module version, not to the original aGate X V2L "
+             "support."},
+)
 
 #: Accessories in the vendor document that FWHAI's table does not carry. Listed for
 #: completeness of the parts catalogue; none are software-visible.
@@ -139,14 +157,17 @@ def compatible(sy_hd_version: Any, kind: str | None = None) -> list[dict[str, An
     except (TypeError, ValueError):
         return []
     out = []
-    for aid, a in ACCESSORIES.items():
+    rows = [(aid, a, False) for aid, a in ACCESSORIES.items()]
+    rows += [(None, a, True) for a in OWNER_STATED_ACCESSORIES]
+    for aid, a, owner in rows:
         gws = a["gateways"]
         if gws != "all" and gid not in gws:
             continue
         if kind and a["kind"] != kind:
             continue
-        out.append({"id": aid, **a})
-    return sorted(out, key=lambda a: a["id"])
+        out.append({"id": aid, **a, "owner_stated": owner})
+    # FWHAI rows by id, then the owner-stated ones (no id)
+    return sorted(out, key=lambda a: (a["id"] is None, a["id"] or 0))
 
 
 def describe(manifest: dict | None) -> dict[str, Any]:

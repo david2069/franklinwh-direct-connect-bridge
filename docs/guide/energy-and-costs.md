@@ -122,6 +122,21 @@ left empty. The cards under the chart, on Local and Cloud alike, show the period
   22 Jul 2024". Local counts from the bridge's oldest sample; Cloud from the day the aGate
   was activated on the FranklinWH cloud.
 
+**Show range**, above the cards, adds a line under each one with the range of that measure
+for the period shown (#853), from the readings already on the chart, on Local and Cloud:
+
+- **Day (5-min)**: the peak with its time, the median and the low, e.g. *"peak 4.2 kW at
+  18:40 · median 0.6 kW · low 0.2 kW"*.
+- **Week, Month, Year, Lifetime** (and Day hourly): the highest and lowest slot with its
+  date, the median and the average a slot, e.g. *"highest day 14.1 kWh (12 Nov) · median
+  6.8 · lowest 2.3 (3 Nov) · average 7.0 a day"*. The median is shown because one heavy day
+  (an EV charge) doesn't move it.
+- **Avg SoC**: the highest and lowest with their times. Self-sufficiency, Solar used on
+  site, Battery cycles and History have no range. With fewer than two readings the card
+  says there aren't enough.
+
+The switch is one for all the cards and is remembered in this browser.
+
 A day of power (Day, 5-min) shows the peak solar, home load and grid import instead of
 the kWh totals. A period older than the
 stored history is shown empty. The chips
@@ -142,6 +157,9 @@ both.
 
 **Explain**, next to Refresh, opens a dialog about the period shown, on Local or Cloud:
 
+- **Range** (collapsible, closed until you open it; remembered in this browser): the same
+  highest, median and lowest of each measure as **Show range** puts under the cards (#853).
+
 - **Your objectives**: pick one or two of **Lowest bill**, **Most self-sufficiency**,
   **Backup ready**, **Most export earnings** and **Battery care**. They are remembered for the
   gateway.
@@ -149,6 +167,12 @@ both.
   year, such as "Grid imported up 25% on the previous period", and a run of rises or falls
   ("falling 3 periods running"). Local compares only with a window it recorded at least
   half of; Cloud reads the two earlier periods from the cloud (two more reads, cached).
+  A period still under way (today, this week, month or year) is compared with **the same
+  span** of the previous period and of last year, never with their whole: Local with the
+  same hours and minutes so far, Cloud with the same whole hours, days or months. The
+  dialog says so, e.g. *"Today so far (to 11:00), against the same hours of the previous
+  day and of last year."* Before the first whole hour, day or month it says it is too early
+  to compare (#852).
 - **What it shows**: self-sufficiency, how much solar went to the grid, how hard the
   battery works, and the mode the gateway runs in now.
 - **For your objectives**: what to change, why, with the numbers, and an estimated effect a
@@ -457,10 +481,14 @@ between installs or shared.
 
 ### Prices
 
-**Settings → Location & Prices → Prices** holds the rest of what prices the scheduler sees
-(#582). The same card is on **Billing & Utilities → Plans & meters**, under the plans, so
-prices sit with billing too. Before 0.5.42 these were under Integrations (Dynamic price,
-and the Wholesale region under Location & Solar).
+**Billing & Utilities → Dynamic tariff** holds the rest of what prices the scheduler sees
+(#582), on its own sub-tab (#850). **Settings → Location & Prices** has a link to it. Before
+0.5.42 these were under Integrations (Dynamic price, and the Wholesale region under Location
+& Solar).
+
+Each Home Assistant entity picker shows the entity's **friendly name**, whether or not it is
+exposed to the bridge, with its entity id in small grey text under it. **Fill from the same
+integration** lists what it found by name too.
 
 - **Price signal for automation** — for a fixed or TOU bill that still wants a wholesale
   signal. **Source**: Off, **AEMO NEM** (your site's region, as above) or **Home Assistant

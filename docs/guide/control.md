@@ -35,6 +35,12 @@ One page per gateway, scoped to whichever gateway the top-bar selector names.
 - **Try again** — after a refusal or a timeout, the mode and off-grid dialogs offer **Try
   again**, which sends the command once more. The bridge never re-sends a command on its
   own: while it waits it only reads the aGate back.
+- **Reserve SoC** — the reserve is written through the FranklinWH cloud. It counts as set
+  only when the cloud's reply says success (code 200); otherwise the dialog shows the
+  cloud's reason. The bridge then reads the reserve back from the aGate for up to 10 s:
+  **the aGate confirms it**, or **Not yet confirmed** with the value the aGate shows, and
+  **Try again**. The dialog shows the time against the maximum (40 s). HA and the
+  scheduler log *"accepted by the cloud, not yet confirmed by the aGate"* (#846).
 - **The OFF-GRID pill** in the top bar opens the Off-grid dialog: each off-grid gateway, why
   (user requested / grid outage), how long it has been off-grid, SoC, stored kWh and time
   left at the current usage, and **Go on-grid (reconnect)** for an off-grid you requested.

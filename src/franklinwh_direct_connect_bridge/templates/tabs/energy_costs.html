@@ -275,12 +275,17 @@
 
   <!-- ══ Plans & meters ══ Site → meter → plan in force → its tariffs, retailers, import /
        export: the editors Settings had, unchanged (#613). -->
-  <!-- x-show stays on the outer div: settingsTab() has its own `sub`. -->
-  <div x-show="sub === 'plans'" x-cloak data-testid="billing-plans">
+  <!-- x-show stays on the outer div: settingsTab() has its own `sub`. One settingsTab()
+       serves Plans & meters and Dynamic tariff (#850), so it loads and polls once. -->
+  <div x-show="sub === 'plans' || sub === 'dynamic'" x-cloak>
     <div class="space-y-6" x-data="settingsTab({ embedded: true })">
-      {% include "partials/plans_meters.html" %}
-      {# Prices sit with billing (#582, owner 2026-11-16): the same card as Settings'. #}
-      {% include "partials/prices.html" %}
+      <div x-show="billingSub === 'plans'" class="space-y-6" data-testid="billing-plans">
+        {% include "partials/plans_meters.html" %}
+      </div>
+      <!-- ══ Dynamic tariff ══ the Prices card (#582), its own sub-tab (#850, owner 2026-11-28) -->
+      <div x-show="billingSub === 'dynamic'" class="space-y-6" data-testid="billing-dynamic">
+        {% include "partials/prices.html" %}
+      </div>
     </div>
   </div>
 

@@ -17,6 +17,7 @@ was changed by hand in HA is reported missing: visible, and not a wrong id.
 """
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -116,7 +117,24 @@ def resolve_ids(rows: list[dict], ha_entity_ids: set[str],
     return found, missing
 
 
-def _entities_card(title: str, ids: list[str]) -> list[str]:
+def _yaml_str(text: str) -> str:
+    """A YAML scalar for ``text``: plain when that reads back the same, else double-quoted."""
+    if text and text == text.strip() and not re.search(r"[:#{}\[\],&*?|<>=!%@`\"'\\]", text) \
+            and not text[0] in "-?":
+        return text
+    return json.dumps(text, ensure_ascii=False)
+
+
+def _row(r: dict, indent: str) -> list[str]:
+    """One entities row with our own short name (#851): without it Home Assistant shows the
+    device name before every entity name, and a phone truncates it."""
+    out = [f"{indent}- entity: {r['entity_id']}"]
+    if r.get("name"):
+        out.append(f"{indent}  name: {_yaml_str(r['name'])}")
+    return out
+
+
+def _entities_card(title: str, rows: list[dict]) -> list[str]:
     out = [
         "  - type: entities",
         f"    title: {title}",
@@ -124,7 +142,8 @@ def _entities_card(title: str, ids: list[str]) -> list[str]:
         "    state_color: true",
         "    entities:",
     ]
-    out += [f"      - entity: {e}" for e in ids]
+    for r in rows:
+        out += _row(r, "      ")
     return out
 
 
@@ -139,12 +158,13 @@ def build_yaml(found: list[dict], *, layout: str = "grouped",
     if layout == "single":
         lines = ["type: entities", f"title: {integration}",
                  "show_header_toggle: false", "state_color: true", "entities:"]
-        lines += [f"  - entity: {r['entity_id']}" for r in rows]
+        for r in rows:
+            lines += _row(r, "  ")
         return "\n".join(lines) + "\n"
 
     lines = ["type: vertical-stack", "cards:"]
     for group, title in GROUP_TITLES:
-        ids = [r["entity_id"] for r in rows if r["group"] == group]
-        if ids:
-            lines += _entities_card(f"{integration} — {title}", ids)
+        mine = [r for r in rows if r["group"] == group]
+        if mine:
+            lines += _entities_card(f"{integration} — {title}", mine)
     return "\n".join(lines) + "\n"

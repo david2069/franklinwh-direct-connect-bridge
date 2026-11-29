@@ -15,18 +15,29 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
 
+## 2026-11-30
+
+### [0.5.62](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.62.md)
+
+Added 1 · Changed 4 · Fixed 4 · Removed 1
+
+- Analytics
+- Prices
+- Solar Forecast card (Dashboard and Solar tab)
+- Analytics → Explain
+- Reserve SoC
+- Device DB
+
 ## 2026-11-29
 
 ### [0.5.61](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.61.md)
 
 Added 4 · Fixed 4
 
+- Operating mode: the switch dialog now waits for the aGate to report the new mode, shows…
+- Smart Dispatch: a Plan inputs card
+- HEMS setup: heavy loads can run on chosen days, and they feed the load forecast
 - Solar tab: the Solar Forecast card
-- Smart Dispatch
-- HEMS setup
-- The load forecast (the Load Forecast sensor and Smart Dispatch) uses the heavy…
-- Operating mode
-- Smart Dispatch planned the home at 0 kWh with little history
 
 ## 2026-11-28
 

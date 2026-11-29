@@ -155,7 +155,7 @@ Rows marked "(inferred)" were not read from code line by line.
 |---|---|---|---|---|---|---|---|---|---|
 | Generator | Read state / config | `GET /api/generator` (2473), `/raw` (2491) | Generator Power (ent:22) | — | — | data | Generator Power, Generator Relay, Generator Enabled (fw/ent:213,449,515) | missing in HA (enabled / relay) | |
 | Generator | Run / mode | `POST /api/generator/mode` (2502, 409 if no generator) | — | — | — | control `generator_run` (control:30) | — | none (REST) | not exercised on real generator hardware |
-| Generator | Enable, charge windows, exercise, SoC thresholds | `PUT /api/generator/enable` (3924), `/window/{n}` (3942), `/exercise` (3956), `/soc` (3969) | — | — | — | — | — | Direct-only | local 1901, verified 2026-09-14 |
+| Generator | Charge windows, exercise, SoC thresholds (install state read-only, #848) | `PUT /api/generator/window/{n}` (3942), `/exercise` (3956), `/soc` (3969) | — | — | — | — | — | Direct-only | local 1901, verified 2026-09-14 |
 
 ### 1.10 Grid (limits, status, off-grid)
 

@@ -194,7 +194,7 @@ def test_set_reserve_uses_cloud_lib(monkeypatch):
     calls = {}
     monkeypatch.setattr(providers, "_cloud_set_reserve",
                         lambda email, pw, gw, wm, soc: calls.update(
-                            email=email, gw=gw, wm=wm, soc=soc) or {"cloud": {"result": 0}, "prior": {"soc": 8}})
+                            email=email, gw=gw, wm=wm, soc=soc) or {"cloud": {"code": 200}, "prior": {"soc": 8}})
     out = providers.set_reserve(_s(fwh_cloud_email="a@b.c", fwh_cloud_password="x",
                                    fwh_cloud_gateway="GW1"), "self", 12, serial="GW1")
     assert out["ok"] and out["mode"] == "self" and out["workMode"] == 2 and out["requested_soc"] == 12

@@ -217,6 +217,13 @@
 
 </div><!-- /local -->
 
+  <!-- Range (#853): one switch adds the range under every card; remembered per browser -->
+  <div x-show="chartType !== 'flow' && stats.length" class="flex justify-end">
+    <label class="inline-flex items-center gap-2 text-xs cursor-pointer select-none" style="color:var(--text-secondary)"
+           data-testid="range-switch">
+      <input type="checkbox" class="accent-emerald-500" :checked="showRange" @change="setShowRange($event.target.checked)">
+      Show range</label>
+  </div>
   <!-- Stats strip -->
   <!-- the period's totals from whichever source is shown, and how much history it holds (owner, 2026-11-12) -->
   <div x-show="chartType !== 'flow'" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -225,6 +232,9 @@
         <div class="text-[10px] uppercase tracking-widest text-slate-500" x-text="s.label"></div>
         <div class="text-lg font-semibold tabular-nums" style="color:var(--text-primary)" x-text="s.value"></div>
         <div x-show="s.note" class="text-[11px] text-slate-500" x-text="s.note"></div>
+        <div x-show="showRange && rangeFor(s.label)" class="text-[11px] leading-snug mt-1 pt-1 border-t"
+             style="color:var(--text-secondary);border-color:var(--border)" data-role="range"
+             x-text="rangeFor(s.label)"></div>
       </div>
     </template>
   </div>
@@ -257,6 +267,21 @@
         </div>
       </div>
 
+      <!-- Range (#853): from the chart's readings, so it shows even when the rest can't be
+           worked out; closed by default, open or closed remembered per browser -->
+      <section x-show="!explainBusy && rangeLines.length" class="border-b pb-4 mb-4" style="border-color:var(--border)">
+        <details data-testid="explain-range" :open="rangeOpen" @toggle="setRangeOpen($event.target.open)">
+          <summary class="text-base font-semibold cursor-pointer" style="color:var(--text-primary)">Range</summary>
+          <p class="text-xs mt-2" style="color:var(--text-secondary)">Highest, median and lowest of each
+            measure for the period shown, from the readings on the chart.</p>
+          <ul class="space-y-2 mt-2">
+            <template x-for="r in rangeLines" :key="r.label">
+              <li class="text-sm leading-relaxed"><span class="font-medium" style="color:var(--text-primary)" x-text="r.label"></span>
+                <span class="block text-xs" style="color:var(--text-secondary)" x-text="r.text"></span></li>
+            </template>
+          </ul>
+        </details>
+      </section>
       <div x-show="explainBusy" class="text-sm" style="color:var(--text-secondary)">Working it out…</div>
       <div x-show="explainErr && !explainBusy" x-cloak class="text-sm" style="color:var(--danger,#f87171)" x-text="explainErr"></div>
 
@@ -266,6 +291,9 @@
                a clear heading each, a divider and room between them and between items -->
           <section data-testid="explain-trends">
             <h5 class="text-base font-semibold mb-3" style="color:var(--text-primary)">Trends</h5>
+            <!-- #852: a period under way is compared on the same span, and says so -->
+            <p x-show="explainData.compare" class="text-xs mb-2" style="color:var(--text-secondary)"
+               data-testid="explain-compare" x-text="explainData.compare"></p>
             <p x-show="!(explainData.trends || []).length" class="text-sm" style="color:var(--text-secondary)">
               No earlier period to compare with yet.</p>
             <ul class="space-y-2">

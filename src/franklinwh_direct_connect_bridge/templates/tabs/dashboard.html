@@ -415,18 +415,26 @@
   <div class="card lg:col-span-3" style="padding:0;overflow:hidden"
        x-data="{
          resvOpen:false, resvMode:null, resvVal:'', resvStatus:'form', resvMsg:'', resvBusy:false,
+         RESERVE_MAX_S: 40, resvElapsed: 0,
          resvReset(m){ this.resvMode=m; this.resvVal=(m.reserved_soc ?? ''); this.resvStatus='form'; this.resvMsg=''; this.resvBusy=false; this.resvOpen=true; },
          async resvSave(){
            const pct = parseInt(this.resvVal, 10);
            if (isNaN(pct) || pct<0 || pct>100){ this.resvStatus='error'; this.resvMsg='Reserve must be 0–100%.'; return; }
-           this.resvBusy=true; this.resvStatus='saving'; this.resvMsg='';
-           const res = await this.$store.app.applyReserve(this.$store.app.modeAlias(this.resvMode.name), pct);
-           this.resvBusy=false;
-           if (res.ok){
+           this.resvBusy=true; this.resvStatus='saving'; this.resvMsg=''; this.resvElapsed=0;
+           const t0=Date.now(), tick=setInterval(()=>{ this.resvElapsed=Math.round((Date.now()-t0)/1000); }, 1000);
+           const res = await this.$store.app.applyReserve(this.$store.app.modeAlias(this.resvMode.name), pct, this.RESERVE_MAX_S*1000);
+           clearInterval(tick); this.resvBusy=false;
+           if (res.ok && res.confirmed){
              this.resvStatus='ok';
-             this.resvMsg='Reserve set to '+pct+'% — syncing to the aGate (~8s).';
+             this.resvMsg='Reserve is '+pct+'% — the aGate confirms it.';
              this.$store.app.noteReserveApplied(this.resvMode.name, pct);
-             setTimeout(()=>this.$store.app.poll(), 8500);
+             this.$store.app.poll();
+           } else if (res.ok){
+             // #846: the cloud accepted it, but the aGate does not show it yet.
+             this.resvStatus='unconfirmed';
+             this.resvMsg='The cloud accepted '+pct+'%, but the aGate still shows '
+               +(res.reads==null ? 'no value' : res.reads+'%')+'. It may still change: check the reserve shortly.';
+             this.$store.app.poll();
            } else {
              this.resvStatus='error';
              this.resvMsg=res.detail || 'Reserve change failed.';
@@ -510,7 +518,8 @@
               <path class="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"/>
             </svg>
             <div class="text-sm" style="color:var(--text-primary)">Writing to the FranklinWH cloud…</div>
-            <div class="text-[11px]" style="color:var(--text-faint)">Waiting for the cloud to confirm (updateSocV2).</div>
+            <div class="text-[11px]" style="color:var(--text-faint)">Then reading it back from the aGate.</div>
+            <div class="text-[11px] tabular-nums" style="color:var(--text-muted)" x-text="resvElapsed + ' s of max ' + RESERVE_MAX_S + ' s'"></div>
           </div>
         </template>
 
@@ -520,10 +529,24 @@
             <div class="px-5 py-5 flex flex-col items-center gap-2 text-center">
               <svg class="w-7 h-7" style="color:var(--ok,#10b981)" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
               <div class="text-sm font-semibold" style="color:var(--text-primary)" x-text="resvMsg"></div>
-              <div class="text-[11px]" style="color:var(--text-faint)">The aGate's mode list reflects it within ~8s.</div>
             </div>
             <div class="px-5 py-3 border-t flex justify-end" style="border-color:var(--border)">
               <button class="btn btn-primary btn-sm" @click="resvOpen=false">Done</button>
+            </div>
+          </div>
+        </template>
+
+        <!-- 3b · accepted by the cloud, not yet confirmed by the aGate (#846) -->
+        <template x-if="resvStatus==='unconfirmed'">
+          <div>
+            <div class="px-5 py-5 flex flex-col items-center gap-2 text-center">
+              <svg class="w-7 h-7" style="color:var(--warning,#fbbf24)" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
+              <div class="text-sm font-semibold" style="color:var(--text-primary)">Not yet confirmed</div>
+              <div class="text-[11px]" style="color:var(--text-secondary)" x-text="resvMsg"></div>
+            </div>
+            <div class="px-5 py-3 border-t flex justify-end gap-2" style="border-color:var(--border)">
+              <button class="btn btn-secondary btn-sm" @click="resvOpen=false">Close</button>
+              <button class="btn btn-primary btn-sm" @click="resvSave()">Try again</button>
             </div>
           </div>
         </template>

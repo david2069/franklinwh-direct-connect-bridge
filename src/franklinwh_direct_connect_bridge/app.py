@@ -849,10 +849,6 @@ class RawCmdReq(BaseModel):
     confirm: bool = False               # required for any non-read (opt != 0)
 
 
-class GenEnableReq(BaseModel):
-    enabled: bool
-
-
 class GenSocReq(BaseModel):
     start_below: int
     stop_above: int
@@ -1095,6 +1091,11 @@ def _site_today(store) -> _dt.date:
     except (ZoneInfoNotFoundError, ValueError):
         pass
     return _dt.date.today()
+
+
+#: Reserve read-back after a cloud write (#846): every 2 s, for up to 10 s (the aGate
+#: shows a cloud reserve within ~8 s).
+RESERVE_READBACK = (2.0, 10.0)
 
 
 def create_app() -> FastAPI:
@@ -5488,24 +5489,8 @@ def create_app() -> FastAPI:
     # Generator config writes — hardware-verified 2026-09-14 (1901 full-block RMW
     # with read-back). Verified on a site with NO generator fitted: the settings
     # persist, which is not the same as proving a generator acts on them.
-    @app.put("/api/generator/enable")
-    def api_generator_enable(req: GenEnableReq, gateway: str = Depends(_gateway_q)):
-        """Turn the generator feature on/off (``genEn``).
-
-        The official mobile app lets you enable this on a gateway with no module
-        physically wired up, and the local protocol behaves the same way — so this
-        succeeds regardless of hardware. Enabling a feature with nothing attached
-        does nothing; the caller is expected to have warned the user.
-        """
-        _guard_writes()
-        host = _gw_host(gateway)
-        try:
-            return client.set_generator_enabled(get_settings(), req.enabled, host=host)
-        except ValueError as e:
-            raise HTTPException(status_code=422, detail=str(e))
-        except (OSError, TransportError, TimeoutError) as e:
-            raise HTTPException(status_code=502, detail=str(e))
-
+    # No route installs or uninstalls the generator (genEn): that is the installer's job in
+    # the FranklinWH app (owner 2026-11-27, #848).
     @app.put("/api/generator/window/{window}")
     def api_generator_window(window: int, req: GenWindowReq,
                              gateway: str = Depends(_gateway_q)):
@@ -6385,8 +6370,9 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=502, detail=f"Couldn't read Home Assistant: {e}")
         found = dynamic_price.related(entity, states)
         labels = {a["setting"]: a["label"] for a in dynamic_price.ATTRIBUTES}
-        return {"found": [{"setting": k, "label": labels.get(k, k), "entity": v}
-                          for k, v in found.items()]}
+        names = dynamic_price.friendly_names(states, parts[1])     # #850: names, not ids
+        return {"found": [{"setting": k, "label": labels.get(k, k), "entity": v,
+                           "name": names.get(v)} for k, v in found.items()]}
 
     @app.get("/api/tariff/spot")
     def api_tariff_spot(region: str | None = Query(None)):
@@ -7023,7 +7009,9 @@ def create_app() -> FastAPI:
         bad = [o for o in objs if o not in ca.insights.OBJECTIVES]
         if bad:
             raise HTTPException(status_code=400, detail=f"unknown objective(s): {', '.join(bad)}")
-        today = site_time.now_known(gw.active_host or gw.configured_host).date()
+        now_site = site_time.now_known(gw.active_host or gw.configured_host)
+        today = now_site.date()
+        compare = ""                            # #852: what an in-progress period is set against
         if source == "local":
             if start is None or end is None or end <= start:
                 raise HTTPException(status_code=400, detail="start and end (epoch s), end after start")
@@ -7037,8 +7025,14 @@ def create_app() -> FastAPI:
                 return ai.local_totals(api_metrics_energy(edges=f"{a},{b}", gateway=gateway),
                                        (min(b, now) - a) / 86400)
             current = local(start, end)
-            previous = local(start - span, start)
-            last_year = local(start - back, end - back)
+            # #852: a window still under way is set against the same elapsed span of the
+            # previous one and last year's, never their whole.
+            run = min(end, now) - start
+            previous = local(start - span, start - span + run)
+            last_year = local(start - back, start - back + run)
+            if end > now:
+                compare = (f"So far (to {now_site.strftime('%H:%M')}), against the same span "
+                           "of the previous period and of last year.")
             month = _dt.datetime.fromtimestamp(start).month
         elif source == "cloud":
             if not (s.fwh_cloud_email and s.fwh_cloud_password):
@@ -7057,24 +7051,40 @@ def create_app() -> FastAPI:
             from . import cloud_status
             tomorrow = today + _dt.timedelta(days=1)
 
-            def cloud(day):
+            def cloud(day, first=None):
                 r = ca.resolve(p, day, today)
                 days = (None if p == "lifetime"
+                        else ai.bucket_days(p, r.start, first) if first is not None
                         else (min(r.next or tomorrow, tomorrow) - r.start).days)
                 return ai.cloud_totals(cloud_status.read_energy(
-                    s.fwh_cloud_email, s.fwh_cloud_password, gw.serial, p, day, today), days)
+                    s.fwh_cloud_email, s.fwh_cloud_password, gw.serial, p, day, today),
+                    days, first)
+            # #852: a period under way is compared on its whole buckets so far (hours, days
+            # or months), with the same buckets of the previous period and last year.
+            res = ca.resolve(p, on, today) if p != "lifetime" else None
+            first = None
+            if res and res.current:
+                n, unit = ai.complete_buckets(p, res.start, now_site)
+                if n:
+                    first = n
+                    compare = ("Today so far (to " + f"{n:02d}:00), against the same hours "
+                               "of the previous day and of last year." if p == "dayhour" else
+                               f"So far ({n} whole {unit[:-1] if n == 1 else unit}), against "
+                               f"the same {unit} of the previous period and of last year.")
+                else:
+                    compare = (f"Too early in the period to compare: no whole "
+                               f"{unit[:-1]} has passed yet.")
             try:
-                current = cloud(on)
+                current = cloud(on, first)
             except Exception as e:  # noqa: BLE001 — shown in the dialog, never a 500
                 log.warning("cloud call failed: explain — %s: %s", type(e).__name__, e)
                 return {"error": f"The FranklinWH cloud didn't answer: {type(e).__name__}"}
             previous = last_year = None
-            if p != "lifetime":
-                res = ca.resolve(p, on, today)
+            if res and not (res.current and first is None):
                 try:
-                    previous = cloud(res.prev) if res.prev else None
+                    previous = cloud(res.prev, first) if res.prev else None
                     ly = on.replace(year=on.year - 1) if (on.month, on.day) != (2, 29) else on.replace(year=on.year - 1, day=28)
-                    last_year = cloud(ly)
+                    last_year = cloud(ly, first)
                 except Exception as e:  # noqa: BLE001 — trends need them, the rest doesn't
                     log.info("explain: an earlier cloud period wasn't read: %s", e)
             month = on.month
@@ -7097,7 +7107,7 @@ def create_app() -> FastAPI:
                             "time-of-use advice and $ estimates.", "tab": "energy_costs",
                             "open": {"tab": "energy_costs", "billing": "plans"},
                             "link": "Open Billing & Utilities (Plans & meters)"})
-        out.update(source=source, site=site, current=current, missing=missing,
+        out.update(source=source, site=site, current=current, missing=missing, compare=compare,
                    objective_choices=ca.insights.OBJECTIVES)
         return out
 
@@ -7144,10 +7154,6 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=409, detail=refused)
         try:
             out = providers.set_reserve(get_settings(), mode, soc, serial=(gw.serial or "").upper())
-            _audit("set_reserve", gateway=gateway, detail=detail,
-                   result=(out.get("note") if isinstance(out, dict) else None) or "applied via cloud",
-                   ok=bool(out.get("ok", True)) if isinstance(out, dict) else True)
-            return out
         except providers.ReserveUnavailable as e:
             _audit("set_reserve", gateway=gateway, detail=detail, result=f"no cloud provider: {e}", ok=False)
             raise HTTPException(status_code=503, detail=str(e))
@@ -7160,6 +7166,30 @@ def create_app() -> FastAPI:
         except Exception as e:  # noqa: BLE001 — cloud transport/auth failure
             _audit("set_reserve", gateway=gateway, detail=detail, result=f"cloud error: {e}", ok=False)
             raise HTTPException(status_code=502, detail=f"cloud reserve write failed: {e}")
+        if not out.get("ok"):                     # #846: the cloud refused it
+            _audit("set_reserve", gateway=gateway, detail=detail, result=out["detail"], ok=False)
+            raise HTTPException(status_code=502, detail=f"Reserve not set: {out['detail']}.")
+        # Accepted: read the reserve back from the aGate (1726, read-only) until it shows
+        # the new value or the time runs out. The write is never re-sent.
+        reads = None
+        wait_s, limit_s = RESERVE_READBACK
+        t0 = time.monotonic()
+        while True:
+            try:
+                reads = client.reserve_for_workmode(get_settings(), out["workMode"],
+                                                    host=_gw_host(gateway))
+            except (OSError, TransportError, TimeoutError, ValueError):
+                reads = None
+            if reads == out["requested_soc"] or time.monotonic() - t0 >= limit_s:
+                break
+            time.sleep(wait_s)
+        out["reads"] = reads
+        out["confirmed"] = reads == out["requested_soc"]
+        out["note"] = ("confirmed: the aGate shows the new reserve" if out["confirmed"] else
+                       f"accepted by the cloud, not yet confirmed: the aGate shows "
+                       f"{'nothing' if reads is None else f'{reads}%'} after {limit_s:.0f} s")
+        _audit("set_reserve", gateway=gateway, detail=detail, result=out["note"], ok=True)
+        return out
 
     @app.post("/api/cloud/validate")
     def api_cloud_validate():
