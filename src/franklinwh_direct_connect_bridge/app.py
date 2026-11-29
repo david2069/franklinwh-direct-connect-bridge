@@ -849,10 +849,6 @@ class RawCmdReq(BaseModel):
     confirm: bool = False               # required for any non-read (opt != 0)
 
 
-class GenEnableReq(BaseModel):
-    enabled: bool
-
-
 class GenSocReq(BaseModel):
     start_below: int
     stop_above: int
@@ -5493,24 +5489,8 @@ def create_app() -> FastAPI:
     # Generator config writes — hardware-verified 2026-09-14 (1901 full-block RMW
     # with read-back). Verified on a site with NO generator fitted: the settings
     # persist, which is not the same as proving a generator acts on them.
-    @app.put("/api/generator/enable")
-    def api_generator_enable(req: GenEnableReq, gateway: str = Depends(_gateway_q)):
-        """Turn the generator feature on/off (``genEn``).
-
-        The official mobile app lets you enable this on a gateway with no module
-        physically wired up, and the local protocol behaves the same way — so this
-        succeeds regardless of hardware. Enabling a feature with nothing attached
-        does nothing; the caller is expected to have warned the user.
-        """
-        _guard_writes()
-        host = _gw_host(gateway)
-        try:
-            return client.set_generator_enabled(get_settings(), req.enabled, host=host)
-        except ValueError as e:
-            raise HTTPException(status_code=422, detail=str(e))
-        except (OSError, TransportError, TimeoutError) as e:
-            raise HTTPException(status_code=502, detail=str(e))
-
+    # No route installs or uninstalls the generator (genEn): that is the installer's job in
+    # the FranklinWH app (owner 2026-11-27, #848).
     @app.put("/api/generator/window/{window}")
     def api_generator_window(window: int, req: GenWindowReq,
                              gateway: str = Depends(_gateway_q)):

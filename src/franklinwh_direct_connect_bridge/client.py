@@ -552,14 +552,6 @@ def set_circuit_schedule(s: Settings, circuit: int, windows: list[dict],
     return out
 
 
-def set_generator_enabled(s: Settings, on: bool,
-                          host: str | None = None) -> dict[str, Any]:
-    """Turn the generator feature on/off (1901 ``genEn``), read-back verified."""
-    with _client(s, host) as c:
-        c.login()
-        return c.set_generator(genEn=1 if on else 0)
-
-
 def set_generator_window(s: Settings, window: int, enabled: bool,
                          start: str | None = None, end: str | None = None,
                          host: str | None = None) -> dict[str, Any]:

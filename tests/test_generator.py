@@ -187,27 +187,6 @@ def test_hardware_present_but_disabled_is_still_not_editable():
     assert v["configured"] is True and v["enabled"] is False and v["editable"] is False
 
 
-def test_enable_endpoint_delegates(monkeypatch):
-    from franklinwh_direct_connect_bridge import client as c
-    monkeypatch.setattr(c, "writes_enabled", lambda s: True)
-    seen = {}
-
-    def fake(s, on, host=None):
-        seen["on"] = on
-        return {"ok": True, "confirmed": True, "after": {"genEn": 1}}
-    monkeypatch.setattr(c, "set_generator_enabled", fake)
-    r = TestClient(create_app()).put("/api/generator/enable" + G, json={"enabled": True})
-    assert r.status_code == 200 and seen["on"] is True
-
-
-def test_enable_succeeds_without_hardware_by_design():
-    """Unlike set_generator_mode, enabling must NOT refuse when nothing is fitted —
-    that is what the official app does, and refusing would block a real install."""
-    import inspect
-    from franklinwh_direct_connect_bridge import client as c
-    assert "NotInstalledError" not in inspect.getsource(c.set_generator_enabled)
-
-
 # ── #94: no gateway yet is an answer, not a 502 ─────────────────────────────
 def test_no_gateway_yet_answers_200_without_device_io(monkeypatch):
     """The UI asks for the generator on page load, before the setup wizard has added a

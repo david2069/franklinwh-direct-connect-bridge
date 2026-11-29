@@ -108,50 +108,11 @@ document.addEventListener('alpine:init', () => {
       return !!this.$store.app.summary.writes_enabled
         && !!(this.data && this.data.editable);
     },
-    get canToggleFeature() { return !!this.$store.app.summary.writes_enabled; },
 
     editBlockedReason() {
       if (!this.$store.app.summary.writes_enabled) return 'Loading…';
-      if (this.data && !this.data.enabled) return 'Generator is not enabled';
+      if (this.data && !this.data.enabled) return 'Generator is not installed';
       return '';
-    },
-
-    /** Mirrors the official app: you may enable it with no module wired up, so warn. */
-    async setEnabled(on) {
-      if (this.busy) return;
-      if (on) {
-        const lines = [];
-        if (this.data && !this.data.configured) {
-          lines.push('The aGate reports no generator model, rated power or run state. '
-            + 'The setting saves either way, as in the FranklinWH app; whether a '
-            + 'generator acts on it depends on what is connected.');
-        }
-        // The generator only supplies power off-grid; FranklinWH documents its SoC
-        // start/stop as an off-grid behaviour. Whether enabling while ON grid takes
-        // effect is untested here — say so rather than imply it works.
-        lines.push('The generator is only available off-grid. You can configure it '
-          + 'while on grid, but it will not run until the gateway islands.');
-        lines.push('Enable it anyway?');
-        const ok = await this.$store.app.confirmDialog(lines.join('\n\n'),
-          { title: 'Enable generator?', danger: false });
-        if (!ok) return;
-      }
-      this.busy = true;
-      try {
-        const r = await fetch('api/generator/enable' + this.$store.app.gwQuery(), {
-          method: 'PUT', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enabled: on }),
-        });
-        const out = await r.json();
-        if (!r.ok) throw new Error(out.detail || r.statusText);
-        this.$store.app.toast(
-          out.ok ? (on ? 'Generator enabled' : 'Generator disabled')
-                 : 'Write accepted but the read-back disagreed',
-          out.ok ? 'success' : 'warning');
-        await this.load();
-      } catch (e) {
-        this.$store.app.toast(`Failed: ${e.message}`, 'error');
-      } finally { this.busy = false; }
     },
 
     fmt(v, unit, dp = 0) {
