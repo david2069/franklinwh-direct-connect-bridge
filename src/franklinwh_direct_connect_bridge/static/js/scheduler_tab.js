@@ -1217,6 +1217,7 @@ document.addEventListener('alpine:init', () => {
         t += `, ${act}.`;
         if (exits) t += ` End early when ${exits}.`;
         if (s.gateway_scope === 'all') t += ' On every gateway, each with its own values.';
+        if (s.origin_reason) t += ` Why: ${s.origin_reason}.`;
         return t;
       }
       // full — labelled, multi-line
@@ -1229,6 +1230,7 @@ document.addEventListener('alpine:init', () => {
       if (exits) lines.push(`UNTIL  it ends early when ${exits} (${(s.exit_match || 'all') === 'any' ? 'any' : 'all'}).`);
       if (s.gateway_id || s.gateway_scope === 'all') lines.push(`ON     ${this.gatewayLabel(s)}.`);
       if (s.entry_hold_s) lines.push(`HOLD   conditions must stay true for ${s.entry_hold_s}s before firing.`);
+      if (s.origin_reason) lines.push(`WHY    Smart Dispatch: ${s.origin_reason}.`);
       return lines.join('\n');
     },
     toggleExplain(s) { this.explainId = (this.explainId === s.id) ? null : s.id; },

@@ -39,7 +39,9 @@ def test_create_adds_the_drafts_as_tagged_tasks(planned):
         assert e["name"].startswith("Smart Dispatch: ")
         assert scheduler.validate_spec(e) == []
         # Shaped as the Scheduler saves one: its card reads these lists.
-        assert e["conditions"] == [] and e["exit_conditions"] == [] and e["ha_actions"] == []
+        # exit_conditions: the plan's basis (#876).
+        assert e["conditions"] == [] and isinstance(e["exit_conditions"], list)
+        assert e["ha_actions"] == [] and e["origin_reason"]
     assert any(l["status"] == "created" for l in planned.schedule_log(limit=50))
 
 
