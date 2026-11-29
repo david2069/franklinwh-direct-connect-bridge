@@ -16,22 +16,28 @@ bridge **cannot tell** whether a generator is installed. It shows what the aGate
 
 | Shown as | From | Meaning |
 |---|---|---|
-| Feature on / off | `genEn` | The generator feature switch, the same one the FranklinWH app has. A user setting, not a hardware fact. |
+| Installed / not installed / not reported | `genEn` | Set by your installer in the FranklinWH app. *Not reported* when the firmware does not send it. |
+| V2L installed | `v2LModeEnable` | In the same block on newer firmware. With V2L installed, the generator is unavailable, and the tab says so. |
+| Mode | `mode` | Named as the FranklinWH app shows it: 1 = **Auto Schedule**, 2 = **Manual** (one site, three observations), with the raw value beside it. Read-only. |
 | Model, rated power | `genModel`, `genRatedPower` | Reported by the aGate. Empty or 0 when it reports nothing. |
-| Run state | `genStat` | Standby / OFF, Running / ON, Cooldown, Fault. With no generator model or rated power, a 1 shows as **genStat 1 (unconfirmed)**, not *Running*: on the reference aGate it reads 1 as soon as the feature is enabled, with nothing wired (#245). |
+| Run state (raw) | `genStat` | Standby / OFF, Running / ON, Cooldown, Fault. With no generator model or rated power, a 1 shows as **genStat 1 (unconfirmed)**, not *Running*: on the reference aGate it reads 1 as soon as the feature is enabled, with nothing wired (#245). |
 | Generator power | `genpowerGen` | Generator output. The block's other `power` / `curr` / `volt` / `freq` fields are gateway-level values shared with the smart-circuit meter, so they are not shown as generator output. |
 
 FranklinWH's field names don't reliably describe what a field does. Where a field's meaning
 is not confirmed, the tab shows it under its raw key rather than guessing a label.
 
-## Switching the feature on and off
+## Installing a generator
 
-**Enable generator** / **Disable** writes `genEn` and reads it back (`PUT /api/generator/enable`).
-While the feature is off, the settings are shown read-only, and the dashboard's Power Flow
-leaves out the Generator row (it would only ever read 0 W). Turn it on, and the row
-appears, even while the generator is idle.
+The bridge never installs or removes an accessory: it has no Enable or Disable generator
+button and no endpoint for it (#848). Your installer sets this up in the FranklinWH app, and
+what these modules can do varies between versions. To configure a generator, contact
+**FranklinWH Support or your authorised installer**.
 
-The generator only supplies power **off-grid**: you can configure it on grid, but it will not
+While the generator is not installed, the settings are shown read-only, and the
+dashboard's Power Flow leaves out the Generator row (it would only ever read 0 W). State,
+Output and Rated are labelled **raw**: what those fields mean is not established (#245).
+
+The generator only supplies power **off-grid**: its settings apply on grid, but it will not
 run until the aGate islands.
 
 ## Settings

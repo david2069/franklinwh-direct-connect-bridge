@@ -20,53 +20,26 @@
   <div x-show="error" x-cloak class="rounded-lg px-3 py-2 text-sm"
        style="background:rgba(239,68,68,.1);color:#fca5a5" x-text="error"></div>
 
-  <template x-if="data && !data.enabled">
-    <div class="card p-5">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="min-w-0">
-          <div class="text-sm font-semibold" style="color:var(--text-primary)"
-               x-text="'The generator feature is off'"></div>
-          <p class="text-sm mt-1" style="color:var(--text-secondary)">
-            <template x-if="!data.configured">
-              <span>As in the FranklinWH app, you can switch the generator feature on
-                here. The aGate returns these settings whether or not a generator is
-                connected, and it currently reports no model, rated power or run state.
-                The settings below are <strong>read-only</strong> while the feature is
-                off.</span>
-            </template>
-            <template x-if="data.configured">
-              <span>The aGate reports a generator model, rated power or run state, but
-                the feature is switched off. Settings are read-only until it is
-                switched on.</span>
-            </template>
-          </p>
-        </div>
-        <button class="btn btn-primary btn-sm flex-shrink-0"
-                :disabled="busy || !canToggleFeature"
-                :title="canToggleFeature ? '' : 'Loading…'"
-                @click="setEnabled(true)">Enable generator</button>
-      </div>
-    </div>
-  </template>
-
-  <template x-if="data && data.enabled && !data.configured">
-    <div class="card px-4 py-3 flex flex-wrap items-center justify-between gap-3"
-         style="background:rgba(245,158,11,.08)">
-      <div class="text-sm" style="color:#fbbf24">
-        The generator feature is <strong>on</strong>. The aGate reports no model, rated
-        power or run state, so the bridge cannot tell whether a generator will act on
-        these settings. The generator is only available off-grid: configuration applies
-        on grid, running does not.
-      </div>
-      <button class="btn btn-secondary btn-sm" :disabled="busy || !canToggleFeature"
-              @click="setEnabled(false)">Disable</button>
-    </div>
-  </template>
-
-  <template x-if="data && data.enabled && data.configured">
-    <div class="flex justify-end">
-      <button class="btn btn-secondary btn-sm" :disabled="busy || !canToggleFeature"
-              @click="setEnabled(false)">Disable generator</button>
+  <!-- Installed / not installed / not reported (#848). The installer sets this in the
+       FranklinWH app; the bridge never installs or uninstalls an accessory. -->
+  <template x-if="data">
+    <div class="card p-5" data-testid="gen-install">
+      <div class="text-sm font-semibold" style="color:var(--text-primary)"
+           x-text="data.install_state === 'installed' ? 'Generator: installed'
+                 : data.install_state === 'not_installed' ? 'Generator: not installed'
+                 : 'Generator: not reported by the firmware'"></div>
+      <p x-show="data.v2l_installed && data.install_state !== 'installed'" class="text-sm mt-1"
+         style="color:#fbbf24">V2L is installed, so the generator is unavailable.</p>
+      <p x-show="data.install_state === 'installed' && !data.configured" class="text-sm mt-1"
+         style="color:var(--text-secondary)">The aGate reports no generator model, rated power
+        or run state. The generator only runs off-grid: its settings apply on grid, running
+        does not.</p>
+      <p x-show="data.install_state !== 'installed'" class="text-sm mt-1"
+         style="color:var(--text-secondary)">The settings below are read-only.</p>
+      <p class="text-xs mt-2" style="color:var(--text-muted)">Installing or removing a
+        generator is done by your installer in the FranklinWH app, and what these modules
+        can do varies between versions. To configure it, contact
+        FranklinWH Support or your authorised installer.</p>
     </div>
   </template>
 
@@ -79,14 +52,14 @@
              style="border-color:var(--border);color:var(--text-secondary)">Status</div>
         <div class="p-4 space-y-3">
           <div class="flex items-center justify-between">
-            <span class="text-sm" style="color:var(--text-secondary)">State</span>
+            <span class="text-sm" style="color:var(--text-secondary)">State (raw)</span>
             <span class="text-sm font-semibold"
                   :style="data.fault ? 'color:#fca5a5' : data.running ? 'color:#34d399'
                                      : 'color:var(--text-primary)'"
                   x-text="data.state_name"></span>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-sm" style="color:var(--text-secondary)">Output</span>
+            <span class="text-sm" style="color:var(--text-secondary)">Output (raw)</span>
             <span class="text-sm font-mono" style="color:var(--text-primary)"
                   x-text="fmt(data.power_w, 'W')"></span>
           </div>
@@ -96,22 +69,24 @@
                   x-text="data.model || '—'"></span>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-sm" style="color:var(--text-secondary)">Rated</span>
+            <span class="text-sm" style="color:var(--text-secondary)">Rated (raw)</span>
             <span class="text-sm font-mono" style="color:var(--text-primary)"
                   x-text="fmt(data.rated_power_w, 'W')"></span>
           </div>
 
           <div class="pt-3 border-t" style="border-color:var(--border)">
-            <!-- #237: mode is not mapped. The old Auto/Manual buttons wrote manuSw, which
-                 franklinwh-cloud's captures show acts as start/stop. Raw values only. -->
+            <!-- #237/#848: mode named as in the app (one site, 3 observations), with the
+                 raw values. The bridge never writes mode or manuSw. -->
             <div class="text-sm mb-1" style="color:var(--text-secondary)">Mode</div>
-            <div class="text-xs font-mono" style="color:var(--text-primary)">
+            <div class="text-sm" style="color:var(--text-primary)"
+                 x-text="data.mode_label || 'Not named (raw value below)'"></div>
+            <div class="text-xs font-mono mt-0.5" style="color:var(--text-muted)">
               mode <span x-text="data.mode_raw ?? '—'"></span>
               · manuSw <span x-text="data.manuSw_raw ?? '—'"></span>
             </div>
             <p class="text-xs mt-2" style="color:var(--text-secondary)">
-              Not changeable here yet: which field sets the mode, and what its values
-              mean, is unconfirmed on generator hardware (#237). Use the FranklinWH app.
+              Named as the FranklinWH app shows it on one site; not changeable here.
+              Use the FranklinWH app.
             </p>
           </div>
         </div>
