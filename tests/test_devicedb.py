@@ -32,7 +32,8 @@ def test_missing_manifest_field_is_safe():
 def test_compatible_accessories_are_model_scoped():
     sc = [a["sku"] for a in devicedb.compatible(102, "smart_circuits")]
     assert sc == ["ACCY-SCV2-US", "ACCY-SCV1-AU"]
-    assert [a["sku"] for a in devicedb.compatible(102, "generator")] == ["ACCY-GENV1-AU"]
+    # + the owner-stated V2 (V2L-capable) module, which has no SKU (#849)
+    assert [a["sku"] for a in devicedb.compatible(102, "generator")] == ["ACCY-GENV1-AU", None]
     # US-only SC must not be offered for an AU gateway
     assert "ACCY-SCV1-US" not in sc
 

@@ -26,6 +26,13 @@ bridge **cannot tell** whether a generator is installed. It shows what the aGate
 FranklinWH's field names don't reliably describe what a field does. Where a field's meaning
 is not confirmed, the tab shows it under its raw key rather than guessing a label.
 
+**Which module gives V2L (Australia).** On the AU reference site the generator module is,
+by the owner's account, the **V2** (V2L-capable) version, and the rule that V2L makes the
+generator unavailable belongs to that version (#849). That is one site and no SKU is known,
+so the bridge's device list marks it *owner-stated*. FranklinWH's own table says the AU
+Smart Circuits module has no V2L; the app offered V2L on that site, so the device list
+records the two as a conflict rather than picking one.
+
 ## Installing a generator
 
 The bridge never installs or removes an accessory: it has no Enable or Disable generator
