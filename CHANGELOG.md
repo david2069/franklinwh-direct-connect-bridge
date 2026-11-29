@@ -14,6 +14,28 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ### Fixed
 
 - Operating mode: switching from the top bar, Control or the Dashboard now keeps the dialog open until the aGate reports the new mode, refuses it or 60 s pass, instead of closing with only a toast. The mode and off-grid dialogs show the time against the maximum and offer **Try again** after a failure ([#847](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/847), [#258](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/258))
+### Added
+- **Solar tab: the Solar Forecast card** (owner 2026-11-25), under the live figures: the same
+  card as the Dashboard's, refreshing while the Solar tab is open
+  ([guide](docs/guide/energy-and-costs.md#solar-forecast)).
+- Smart Dispatch: a **Plan inputs** card says what the plan is using (home load history and
+  always-on load, solar, battery, tariff), with **Re-run HEMS setup**, which opens the setup
+  wizard at its Usage step. The Usage step shows the days of local history.
+- HEMS setup: each heavy load's run times can be limited to days of the week (**Days**, with
+  Every day, Weekdays and Weekends), in the setup wizard and on the HEMS setup card.
+- The load forecast (the Load Forecast sensor and Smart Dispatch) uses the heavy loads from
+  HEMS setup: each is taken out of the learnt home load and added back on its own days and
+  hours (hems 0.3.2).
+
+### Fixed
+- Smart Dispatch planned the home at 0 kWh with little history: an hour with no history now
+  uses the hour-of-day average (one day is enough), then the always-on load from HEMS setup,
+  and the plan's notes say how many steps came from each (hems 0.3.1).
+- On a real aGate, the load forecast (the Load Forecast sensor and Smart Dispatch), the HEMS
+  setup pre-fills ("Not enough history yet") and Smart Dispatch Actuals found no history:
+  they looked it up by the gateway's id, but history is stored under its serial.
+- Smart Dispatch on a phone: the questions' dropdowns (what to optimise for, grid charging,
+  export) ran past the card's edge; they now fit the card.
 
 ## Releases
 
