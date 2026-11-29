@@ -1854,25 +1854,23 @@ document.addEventListener('alpine:init', () => {
 
     async setMode(alias) {
       const labels = { self: 'Self-Consumption', tou: 'Time-of-Use', backup: 'Emergency Backup' };
-      if (!await this.confirmDialog(`Switch operating mode to ${labels[alias] || alias}?`,
+      const label = labels[alias] || alias;
+      if (!await this.confirmDialog(`Switch operating mode to ${label}?`,
                                     { title: 'Switch mode' })) return;
-      try {
-        const r = await fetch('api/mode' + this.gwQuery('?'), {
+      // The dialog stays until the aGate reports the new mode, refuses it or times out (#847).
+      await this.trackCommand({
+        title: `Switching to ${label} — ${this.selectedGatewayLabel}`,
+        waitLabel: `aGate reports ${label}`,
+        send: () => fetch('api/mode' + this.gwQuery('?'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ mode: alias, confirm: true }),  // dialog above IS the confirm
-        });
-        if (r.status === 428) { this.toast('Confirmation required for this action', 'error'); return; }
-        const d = await r.json();
-        if (r.ok && d.ok) {
-          this.toast(`Mode set to ${labels[alias] || alias}`, 'info');
-        } else {
-          this.toast(`Mode change failed: ${d.detail || d.result || 'error'}`, 'error');
-        }
-      } catch (e) {
-        this.toast(`Mode change error: ${e.message}`, 'error');
-      }
-      this.poll();
+        }),
+        confirmed: () => this.activeMode === label,
+        doneText: `Mode is ${label}`,
+        limitS: 60,
+      });
+      this.loadControlLog();
     },
 
     //: Off-grid (reconnect) SoC: a user-requested off-grid returns to the grid when the
@@ -2357,8 +2355,11 @@ document.addEventListener('alpine:init', () => {
     CMD_POLL_MS: 3000,
     async trackCommand({ title, waitLabel, send, confirmed, doneText, limitS = 120,
                          notifyWhenDone = false }) {
+      const args = { title, waitLabel, send, confirmed, doneText, limitS, notifyWhenDone };
       this.cmdProgress = { open: true, title, result: '', level: '', elapsed: 0, done: false,
-                           note: '',
+                           note: '', limit: limitS,
+                           // Try again (#847): only the user's press re-sends it.
+                           retry: args,
                            steps: [{ label: 'Sent to the aGate', state: 'wait' },
                                    { label: waitLabel, state: 'pending' }] };
       const p = this.cmdProgress;
@@ -2415,6 +2416,10 @@ document.addEventListener('alpine:init', () => {
         + `switch: watch the top bar.`);
     },
     closeCmdProgress() { this.cmdProgress.open = false; },
+    retryCommand() {
+      const args = this.cmdProgress.retry;
+      if (args) this.trackCommand(args);
+    },
 
     // ── OFF-GRID pill → modal: every off-grid gateway, why, for how long, the battery
     //    and time left (same line as the push); Reconnect for a user-requested one.

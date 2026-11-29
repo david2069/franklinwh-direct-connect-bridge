@@ -28,6 +28,13 @@ One page per gateway, scoped to whichever gateway the top-bar selector names.
   battery holds, and an outage does not use it. While the aGate switches (it can take over a
   minute) the dialog says it is waiting, shows the aGate going offline and coming back, and,
   when the off-grid notification is on, says a notification follows so you can close it.
+- **Operating mode** — switching the mode from the top bar, Control or the Dashboard asks
+  you to confirm, then the dialog stays open until the aGate reports the new mode (up to
+  60 s), refuses it (with the reason) or the time runs out. The header shows the time so
+  far against the maximum, for example "12 s of max 60 s".
+- **Try again** — after a refusal or a timeout, the mode and off-grid dialogs offer **Try
+  again**, which sends the command once more. The bridge never re-sends a command on its
+  own: while it waits it only reads the aGate back.
 - **The OFF-GRID pill** in the top bar opens the Off-grid dialog: each off-grid gateway, why
   (user requested / grid outage), how long it has been off-grid, SoC, stored kWh and time
   left at the current usage, and **Go on-grid (reconnect)** for an off-grid you requested.
