@@ -131,7 +131,26 @@ of the same action is one task, split at midnight.
 | Hold, battery still charging from solar | No task: self-consumption stores the solar as it comes, earlier than planned (forcing a charge could take it from the grid) |
 | Self-consumption | No task |
 
-A forced task ends at its window's end, as any force schedule does.
+A forced task ends at its window's end, as any force schedule does. A Hold that lets solar
+export now is its own task, apart from a Hold that keeps the battery for later.
+
+#### Each task checks its basis
+
+Each task keeps the plan's reason (in **Explain** as *Why* and in the Scheduler's log), and
+ends early, releasing the force, when what the plan relied on no longer holds. Any one of
+its checks ends it:
+
+| Task | Ends early when |
+|---|---|
+| Hold (keep the battery for later) | Solar is more than the home uses, so the battery can store it; or the import price rises above the plan's |
+| Hold (let solar export now) | The feed-in price falls below the plan's |
+| Charge from grid | The import price rises above the plan's |
+| Export from battery | The feed-in price falls below the plan's |
+
+A price check allows 0.005/kWh either way, and is left out when the plan had no price. A
+notification goes when a task starts, with the plan's reason, and when it ends early, with
+which check no longer held: **Notifications → Triggers → Smart Dispatch task started /
+ended early** (on by default).
 
 - **Clashes with:** names your enabled schedules on this gateway that drive the battery
   (force, mode or reserve) in the same window.

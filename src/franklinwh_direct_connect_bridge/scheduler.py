@@ -3119,11 +3119,21 @@ def tick(*, settings, client, store, state: dict, host: str | None = None,
                     exit_res.append("no release: this schedule did not hold the force")
             why = ("exit condition met" if (time_inside and exit_now)
                    else "window closed")
+            if time_inside and exit_now and entry.get("origin") == "smart_dispatch":
+                why = "basis no longer holds: " + ("; ".join(
+                    c.get("why") or c.get("sensor") for c in exit_conds
+                    if not _is_tree(c) and evaluate([c], snapshot)) or "exit condition met")
             if exit_res or exit_now:
                 store.log_schedule_event(entry["id"], entry["name"], "exit",
                                          (f"{why}: " + "; ".join(exit_res)) if exit_res else why,
                                          gateway_id=gateway_id or "")
-            if time_inside and exit_now:                 # ended early (#581)
+            if time_inside and exit_now and entry.get("origin") == "smart_dispatch":
+                # Its basis no longer holds (#876): say which part.
+                gone = [c.get("why") or c.get("sensor") for c in exit_conds
+                        if not _is_tree(c) and evaluate([c], snapshot)]
+                notify_run(store, "smart_dispatch_ended", entry["name"], gateway_id,
+                           "; ".join(gone) or "exit condition met")
+            elif time_inside and exit_now:               # ended early (#581)
                 notify_run(store, "schedule_aborted", entry["name"], gateway_id,
                            "ended early: exit condition met")
         _window_inside[dkey] = effective_inside
@@ -3653,6 +3663,11 @@ def _fire_entry(entry: dict, *, settings, client, store, snapshot: dict,
             entry["id"], entry.get("_wkey") or now.date().isoformat(), summary)
         if occ_id is not None:
             store.finish_occurrence(occ_id, status="ok", outcome=summary)
+        if entry.get("origin") == "smart_dispatch" and entry.get("origin_reason"):
+            # Why the plan made it (#876): in the log, and pushed as it starts.
+            summary = f"{summary} — why: {entry['origin_reason']}"
+            notify_run(store, "smart_dispatch_started", entry["name"], gateway_id,
+                       entry["origin_reason"])
         store.log_schedule_event(entry["id"], entry["name"], "fired", summary,
                                  gateway_id=gateway_id or "")
     else:
