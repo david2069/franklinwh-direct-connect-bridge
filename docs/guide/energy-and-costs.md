@@ -308,6 +308,15 @@ which one.
   editor that does it. Then this period: net cost so far, the projection to the period's
   end, day *n* of *N*, the source (**Calculated**: worked out by the bridge), last period's
   total for comparison, and a tile per part of the bill.
+
+  **Prices** (#870), shown once a source is chosen on **Dynamic tariff**: the buy and sell
+  price now under your retailer's names (e.g. *General* and *Feed-in*), each with its
+  descriptor when the source has one, renewables on the grid, and the forecast's **Low** and
+  **High** with their times (next 24 hours, as far as the forecast goes). AusNEM has the spot
+  price only, and the card says **No forecast from this source**; with Home Assistant, the
+  forecast comes from the forecast entities under **More from the price source**. The same
+  card is on [Smart Dispatch](hems/smart-dispatch.md). It refreshes every 5 minutes while
+  the tab is open; `GET /api/prices/summary` gives the same.
 - **Bill detail.** The open period's bill, worked out by hems from the meter's 5-minute
   ledger (its gateways' grid readings, added together): lines grouped by tariff (General,
   Export) and then the plan's own charges, each with its formula, for example

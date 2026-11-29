@@ -1,0 +1,38 @@
+{#- The Prices card (#870, owner 2026-11-30): the Dynamic tariff source's prices now and its
+    forecast, on Billing & Utilities → Summary and on Smart Dispatch. ``tab`` is the tab it
+    refreshes on. Hidden while no source is chosen. -#}
+{% macro prices_card(tab) %}
+  <div class="card space-y-3" x-data="pricesCard('{{ tab }}')" x-show="d && d.source" x-cloak data-testid="prices-card">
+    <div class="flex items-center justify-between gap-2 flex-wrap">
+      <div class="card-label" style="margin-bottom:0">Prices
+        <span class="normal-case tracking-normal font-normal text-[11px]" style="color:var(--text-faint)"
+              x-text="d && d.source === 'nem' ? '· AusNEM (AEMO spot) — demo' : '· Home Assistant'"></span></div>
+      <button type="button" class="text-xs underline" style="color:var(--text-secondary)" data-testid="prices-card-change"
+              @click="$store.app.setActiveTab('energy_costs'); setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-billing', { detail: { sub: 'dynamic' } })), 50)">Dynamic tariff</button>
+    </div>
+    <template x-if="d">
+      <div class="grid grid-cols-2 gap-3">
+        <template x-for="side in ['buy', 'sell']" :key="side">
+          <div class="min-w-0" :data-testid="'prices-now-' + side">
+            <div class="text-[10px] uppercase tracking-widest text-slate-500"
+                 x-text="(side === 'buy' ? d.names.buy : d.names.sell) + (side === 'buy' ? ' · buy' : ' · sell')"></div>
+            <div class="text-lg font-semibold tabular-nums" style="color:var(--text-primary)"
+                 x-text="d.now[side + '_c_kwh'] == null ? '—' : d.now[side + '_c_kwh'].toFixed(2) + ' c/kWh'"></div>
+            <div class="text-[11px]" style="color:var(--text-faint)" x-show="d.now[side + '_descriptor']" x-text="d.now[side + '_descriptor']"></div>
+            <template x-if="d.stats[side]">
+              <div class="text-[11px] mt-1" style="color:var(--text-secondary)">
+                <div>Low <span class="tabular-nums" x-text="d.stats[side].low.c_kwh.toFixed(2)"></span> at <span x-text="hhmm(d.stats[side].low.start)"></span></div>
+                <div>High <span class="tabular-nums" x-text="d.stats[side].high.c_kwh.toFixed(2)"></span> at <span x-text="hhmm(d.stats[side].high.start)"></span></div>
+              </div>
+            </template>
+          </div>
+        </template>
+      </div>
+    </template>
+    <div class="text-[11px]" style="color:var(--text-faint)" x-show="d && d.now.renewables_pct != null"
+         x-text="d ? 'Renewables on the grid ' + Math.round(d.now.renewables_pct) + '%' : ''"></div>
+    <div class="text-[11px]" style="color:var(--text-faint)" x-show="d && !d.has_forecast" data-testid="prices-no-forecast">
+      No forecast from this source<span x-show="d && d.source === 'ha'">: set the forecast entities on Dynamic tariff → More from the price source</span>.</div>
+    <div class="text-[11px]" style="color:var(--text-faint)" x-show="d && d.has_forecast" x-text="d ? 'Forecast to ' + hhmm(lastEnd()) + ', c/kWh' : ''"></div>
+  </div>
+{% endmacro %}
