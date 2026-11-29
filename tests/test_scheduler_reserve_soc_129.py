@@ -42,7 +42,7 @@ def test_a_scheduled_reserve_is_set_through_the_cloud(s, gw, monkeypatch):
     out = _run(s, {"kind": "reserve_soc", "mode": "tou", "soc": "25"})
     assert calls == [("tou", 25, "10060006A02F00000001")]
     assert out.verdict is resilience.Verdict.OK
-    assert out.detail == "reserve tou -> 25%: applied via cloud"
+    assert out.detail == "reserve tou -> 25%: accepted by the cloud, not yet confirmed by the aGate"
 
 
 def test_without_a_cloud_provider_it_is_skipped_with_the_reason(s, gw, monkeypatch):

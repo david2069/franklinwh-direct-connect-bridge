@@ -392,6 +392,16 @@ def cloud_stats(s: Settings, host: str | None = None) -> dict[str, Any]:
     return cloud_compat.stats_from_power_flow(pf, sw_payload=sw)
 
 
+def reserve_for_workmode(s: Settings, workmode: int, host: str | None = None) -> int | None:
+    """The reserve the aGate reports for one mode (1726 ``mode_list``, read-only): the
+    read-back after a cloud reserve write (#846). None when the mode is not listed."""
+    with _client(s, host) as c:
+        c.login()
+        ml = c.mode_list()
+    m = next((x for x in ml.get("list", []) if x.get("scheduling_type") == workmode), None)
+    return m.get("reserved_soc") if m else None
+
+
 def cloud_reserves(s: Settings, host: str | None = None) -> list[dict[str, Any]]:
     """Read mode_list + mode_soc in ONE aGate session and translate to the
     franklinwh-cloud ``get_all_mode_soc`` shape (list of per-mode reserve dicts; see

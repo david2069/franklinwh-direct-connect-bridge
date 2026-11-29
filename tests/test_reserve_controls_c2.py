@@ -75,7 +75,7 @@ def test_a_reserve_command_goes_to_the_cloud_for_this_gateway(s, monkeypatch):
     out = handle_command("reserve_soc_tou", "20.0", settings=s, client=_NoLocal(),
                          gateway=_gw(serial="10060006a02f00000001"))
     assert calls == [("tou", 20, "10060006A02F00000001")]
-    assert out == "reserve tou -> 20%: applied via cloud"
+    assert out == "reserve tou -> 20%: accepted by the cloud, not yet confirmed by the aGate"
 
 
 def test_a_reserve_command_is_refused_before_any_cloud_call(s, monkeypatch):

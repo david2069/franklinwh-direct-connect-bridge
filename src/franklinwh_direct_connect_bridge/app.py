@@ -1097,6 +1097,11 @@ def _site_today(store) -> _dt.date:
     return _dt.date.today()
 
 
+#: Reserve read-back after a cloud write (#846): every 2 s, for up to 10 s (the aGate
+#: shows a cloud reserve within ~8 s).
+RESERVE_READBACK = (2.0, 10.0)
+
+
 def create_app() -> FastAPI:
     # Capture the bridge logger's INFO+ records into an in-memory ring buffer so the
     # Logs tab / GET /api/logs can serve them (idempotent — safe across create_app calls).
@@ -7144,10 +7149,6 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=409, detail=refused)
         try:
             out = providers.set_reserve(get_settings(), mode, soc, serial=(gw.serial or "").upper())
-            _audit("set_reserve", gateway=gateway, detail=detail,
-                   result=(out.get("note") if isinstance(out, dict) else None) or "applied via cloud",
-                   ok=bool(out.get("ok", True)) if isinstance(out, dict) else True)
-            return out
         except providers.ReserveUnavailable as e:
             _audit("set_reserve", gateway=gateway, detail=detail, result=f"no cloud provider: {e}", ok=False)
             raise HTTPException(status_code=503, detail=str(e))
@@ -7160,6 +7161,30 @@ def create_app() -> FastAPI:
         except Exception as e:  # noqa: BLE001 — cloud transport/auth failure
             _audit("set_reserve", gateway=gateway, detail=detail, result=f"cloud error: {e}", ok=False)
             raise HTTPException(status_code=502, detail=f"cloud reserve write failed: {e}")
+        if not out.get("ok"):                     # #846: the cloud refused it
+            _audit("set_reserve", gateway=gateway, detail=detail, result=out["detail"], ok=False)
+            raise HTTPException(status_code=502, detail=f"Reserve not set: {out['detail']}.")
+        # Accepted: read the reserve back from the aGate (1726, read-only) until it shows
+        # the new value or the time runs out. The write is never re-sent.
+        reads = None
+        wait_s, limit_s = RESERVE_READBACK
+        t0 = time.monotonic()
+        while True:
+            try:
+                reads = client.reserve_for_workmode(get_settings(), out["workMode"],
+                                                    host=_gw_host(gateway))
+            except (OSError, TransportError, TimeoutError, ValueError):
+                reads = None
+            if reads == out["requested_soc"] or time.monotonic() - t0 >= limit_s:
+                break
+            time.sleep(wait_s)
+        out["reads"] = reads
+        out["confirmed"] = reads == out["requested_soc"]
+        out["note"] = ("confirmed: the aGate shows the new reserve" if out["confirmed"] else
+                       f"accepted by the cloud, not yet confirmed: the aGate shows "
+                       f"{'nothing' if reads is None else f'{reads}%'} after {limit_s:.0f} s")
+        _audit("set_reserve", gateway=gateway, detail=detail, result=out["note"], ok=True)
+        return out
 
     @app.post("/api/cloud/validate")
     def api_cloud_validate():

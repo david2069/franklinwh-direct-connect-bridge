@@ -636,6 +636,19 @@ def cloud_can_write(s: Settings, *, serial: str | None, serial_locked: bool,
                                 is_mock=is_mock) is None
 
 
+def cloud_reply_ok(reply) -> bool:
+    """A FranklinWH cloud reply accepted the request: ``code`` 200 (the library's own test)."""
+    return isinstance(reply, dict) and reply.get("code") == 200
+
+
+def cloud_reply_why(reply) -> str:
+    """The cloud's reason for a refused reply, e.g. "code 181: Operation without permission"."""
+    if not isinstance(reply, dict):
+        return f"unexpected reply {reply!r}"
+    msg = reply.get("message") or reply.get("msg") or ""
+    return f"code {reply.get('code')}" + (f": {msg}" if msg else "")
+
+
 def set_reserve(s: Settings, mode: str, soc, *, serial: str) -> dict:
     """Set a mode's reserve SoC via the CLOUD provider — the local API silently discards this
     write (it's cloud-owned; see the reserve memory), so this is the only path that sticks.
@@ -677,6 +690,12 @@ def set_reserve(s: Settings, mode: str, soc, *, serial: str) -> dict:
             raise
         note_login_result(s.fwh_cloud_email, "reserve write", None)
         _note_auth_success()   # a successful write proves the creds are good
+        reply = out.get("cloud")
+        if not cloud_reply_ok(reply):            # #846: the reply's code, not "no exception"
+            return {"ok": False, "mode": act, "workMode": wm, "requested_soc": soc_i,
+                    "prior": out.get("prior"),
+                    "provider": {"kind": "cloud-lib", "via": "library"},
+                    "result": reply, "detail": f"the cloud refused it: {cloud_reply_why(reply)}"}
         return {"ok": True, "mode": act, "workMode": wm, "requested_soc": soc_i,
                 "prior": out.get("prior"),
                 "provider": {"kind": "cloud-lib", "via": "library"},

@@ -107,12 +107,13 @@ def _app_js() -> str:
 def test_reserve_modal_updates_the_row_before_the_delayed_poll():
     """A success message beside the OLD number reads like a failure.
 
-    The aGate takes ~8s to reflect a cloud reserve write, so the modal defers its refresh
-    by 8500ms. Without an optimistic update the user sees "Reserve set to 8%" next to a
-    row still showing 5% for those 8 seconds.
+    The aGate takes ~8s to reflect a cloud reserve write. Since #846 the bridge reads it
+    back before answering; once confirmed, the row is updated at once, not after the next
+    poll, so "Reserve is 8%" never sits beside a row still showing 5%.
     """
     html = (TABS / "tabs/dashboard.html").read_text()
-    save = html[html.index("async resvSave()"):html.index("setTimeout(()=>this.$store.app.poll(), 8500)")]
+    i = html.index("if (res.ok && res.confirmed){")
+    save = html[i:html.index("this.$store.app.poll();", i)]
     assert "noteReserveApplied" in save, (
         "the reserve modal no longer updates the row optimistically; the old value will "
         "sit beside the success message until the deferred poll"

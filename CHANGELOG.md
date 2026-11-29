@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Fixed
+
+- Reserve SoC: a reserve the FranklinWH cloud refused was reported as set. It now counts as set only when the cloud replies with success (code 200), and the cloud's reason is shown otherwise. The bridge then reads the reserve back from the aGate (up to 10 s) and the dialog says **the aGate confirms it** or **Not yet confirmed**, with **Try again**. Home Assistant and the scheduler say *"accepted by the cloud, not yet confirmed by the aGate"* instead of *"applied via cloud"* ([#846](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/846))
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
