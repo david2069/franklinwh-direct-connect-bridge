@@ -11,17 +11,18 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
-### Added
-
-- **Prices** card on Billing & Utilities → Summary and on Smart Dispatch: the buy and sell price now under your retailer's names, descriptor and renewables when the source has them, and the forecast's low and high with their times; "No forecast from this source" for AusNEM. `GET /api/prices/summary` ([#870](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/870))
-
-### Changed
-
-- Dynamic tariff: one place to choose the live price, **Billing & Utilities → Dynamic tariff**: **AusNEM (AEMO spot) — demo** or **Home Assistant price entities**. A plan with the **Dynamic (live)** rate type is now billed from it; the plan editor shows the source with **Change in Dynamic tariff** instead of its own provider picker (a plan set up earlier keeps its own until a source is chosen). Your retailer's names for the buy and sell price (Amber: **General** / **Feed-in**) label the prices, proposed by **Fill from the same integration** ([#870](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/870))
-
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
+
+## 2026-12-01
+
+### [0.5.64](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.64.md)
+
+Added 1 · Changed 1
+
+- Prices
+- Dynamic tariff
 
 ## 2026-11-30
 
