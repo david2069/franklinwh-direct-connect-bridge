@@ -47,6 +47,7 @@ class GatewayState:
     net_read_ts: float | None = None
     republish_requested: bool = False   # UI → poller: re-publish HA discovery
     unpublish_requested: bool = False   # UI → poller: clear entities from HA
+    mqtt_restart_requested: bool = False   # UI → poller: reconnect + re-publish (QoS, #880)
     rediscover_requested: bool = False  # Re-discover button → poller: sweep on the next failure
     # FORCE truth from the Modbus M704 WSet state (the aGate 1301 run_status does NOT surface
     # a dispatch — it stays Charging/Discharging). Set by the VPP monitor loop; None until

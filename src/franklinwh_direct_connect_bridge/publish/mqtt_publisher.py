@@ -37,7 +37,7 @@ class MqttPublisher:
         if settings.mqtt_username:
             self.client.username_pw_set(settings.mqtt_username, settings.mqtt_password)
         # Last-will: mark offline if the bridge drops.
-        self.client.will_set(self.avail_topic, "offline", retain=True)
+        self.client.will_set(self.avail_topic, "offline", qos=entities.qos(), retain=True)
         self.cmd_filter = entities.command_topic_filter(node, identity.prefix(settings))
         self.client.on_connect = self._on_connect
         self.client.on_message = self._on_message
@@ -47,7 +47,7 @@ class MqttPublisher:
         silently stops accepting commands while still publishing state, which
         looks like working."""
         if self.command_handler and self.controls_on:
-            client.subscribe(self.cmd_filter)
+            client.subscribe(self.cmd_filter, qos=entities.qos())
 
     def _on_message(self, client, userdata, msg):
         if not self.command_handler:
@@ -72,13 +72,13 @@ class MqttPublisher:
     def start(self) -> None:
         self.client.connect(self.s.mqtt_host, self.s.mqtt_port)
         self.client.loop_start()
-        self.client.publish(self.avail_topic, "online", retain=True)
+        self.client.publish(self.avail_topic, "online", qos=entities.qos(), retain=True)
         self.publish_discovery()
 
     def publish_discovery(self) -> None:
         """(Re-)publish the HA discovery config for every entity (retained)."""
         for topic, cfg in self.configs:
-            self.client.publish(topic, json.dumps(cfg), retain=True)
+            self.client.publish(topic, json.dumps(cfg), qos=entities.qos(), retain=True)
 
     def rebuild_discovery(self, groups) -> None:
         """Re-derive the discovery set for `groups`: clear the OLD entities from HA, then
@@ -92,7 +92,7 @@ class MqttPublisher:
         was, self.controls_on = self.controls_on, "controls" in entities._enabled(groups)
         if self.command_handler and self.controls_on != was:
             if self.controls_on:
-                self.client.subscribe(self.cmd_filter)
+                self.client.subscribe(self.cmd_filter, qos=entities.qos())
             else:
                 self.client.unsubscribe(self.cmd_filter)
 
@@ -110,15 +110,15 @@ class MqttPublisher:
             self.groups, skip=self.skip)
         new = dict(self.configs)
         for topic in old.keys() - new.keys():
-            self.client.publish(topic, "", retain=True)
+            self.client.publish(topic, "", qos=entities.qos(), retain=True)
         for topic in new.keys() - old.keys():
-            self.client.publish(topic, json.dumps(new[topic]), retain=True)
+            self.client.publish(topic, json.dumps(new[topic]), qos=entities.qos(), retain=True)
 
     def clear_discovery(self) -> None:
         """Remove the entities from Home Assistant by publishing an empty retained
         payload to each discovery config topic."""
         for topic, _cfg in self.configs:
-            self.client.publish(topic, "", retain=True)
+            self.client.publish(topic, "", qos=entities.qos(), retain=True)
 
     def is_connected(self) -> bool:
         try:
@@ -129,25 +129,25 @@ class MqttPublisher:
     def publish_state(self, state: dict) -> None:
         # Retained so HA / new subscribers get the latest values immediately (availability
         # + LWT guard against acting on stale data if the bridge drops).
-        self.client.publish(self.state_topic, json.dumps(state), retain=True)
+        self.client.publish(self.state_topic, json.dumps(state), qos=entities.qos(), retain=True)
 
     def publish_alerts(self, payload: dict) -> None:
         """Bridge problem (#271). Retained, so HA has it at once after a restart."""
         self.client.publish(entities.alerts_topic(self.node, identity.prefix(self.s)),
-                            json.dumps(payload), retain=True)
+                            json.dumps(payload), qos=entities.qos(), retain=True)
 
     def publish_load_forecast(self, payload: dict) -> None:
         """Load Forecast (#713): this hour's kW and HAEO's series. Retained."""
         self.client.publish(entities.load_forecast_topic(self.node, identity.prefix(self.s)),
-                            json.dumps(payload), retain=True)
+                            json.dumps(payload), qos=entities.qos(), retain=True)
 
     def publish_tou(self, payload: dict) -> None:
         """The TOU entities (#421): worked out from the copy of the schedule. Retained."""
         self.client.publish(entities.tou_topic(self.node, identity.prefix(self.s)),
-                            json.dumps(payload), retain=True)
+                            json.dumps(payload), qos=entities.qos(), retain=True)
 
     def publish_availability(self, online: bool) -> None:
-        self.client.publish(self.avail_topic, "online" if online else "offline", retain=True)
+        self.client.publish(self.avail_topic, "online" if online else "offline", qos=entities.qos(), retain=True)
 
     def stop(self) -> None:
         try:
@@ -187,9 +187,9 @@ class BridgeHeartbeat:
         self.client.on_connect = self._on_connect
 
     def _on_connect(self, client, userdata, flags, rc, properties=None):
-        client.publish(self.config_topic, json.dumps(self.config), retain=True)
-        client.publish(self.problem_topic, json.dumps(self.problem_config), retain=True)
-        client.publish(self.version_topic, json.dumps(self.version_config), retain=True)
+        client.publish(self.config_topic, json.dumps(self.config), qos=entities.qos(), retain=True)
+        client.publish(self.problem_topic, json.dumps(self.problem_config), qos=entities.qos(), retain=True)
+        client.publish(self.version_topic, json.dumps(self.version_config), qos=entities.qos(), retain=True)
 
     def start(self) -> None:
         self.client.connect(self.s.mqtt_host, self.s.mqtt_port)
@@ -204,17 +204,17 @@ class BridgeHeartbeat:
     def beat(self, now: float) -> None:
         # Retained: if the bridge stops, the last heartbeat stays readable, and visibly old.
         self.client.publish(entities.heartbeat_topic(identity.prefix(self.s)),
-                            entities.heartbeat_payload(now), retain=True)
+                            entities.heartbeat_payload(now), qos=entities.qos(), retain=True)
 
     def publish_problem(self, payload: dict) -> None:
         """The bridge-level "Bridge problem" (#286). Retained, like the per-gateway one."""
         self.client.publish(entities.alerts_topic(entities.BRIDGE_NODE, identity.prefix(self.s)),
-                            json.dumps(payload), retain=True)
+                            json.dumps(payload), qos=entities.qos(), retain=True)
 
     def publish_version(self, payload: dict) -> None:
         """The bridge-level "Bridge Version" (#706). Retained, so HA has it after a restart."""
         self.client.publish(entities.version_topic(identity.prefix(self.s)),
-                            json.dumps(payload), retain=True)
+                            json.dumps(payload), qos=entities.qos(), retain=True)
 
     def stop(self) -> None:
         try:

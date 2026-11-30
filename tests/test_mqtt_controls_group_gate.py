@@ -18,7 +18,7 @@ class _Client:
     def __init__(self):
         self.subs, self.unsubs = [], []
 
-    def subscribe(self, t):
+    def subscribe(self, t, qos=0):
         self.subs.append(t)
 
     def unsubscribe(self, t):
