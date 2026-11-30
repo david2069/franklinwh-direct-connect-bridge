@@ -108,7 +108,7 @@ def test_the_publisher_sends_it_retained():
     sent = []
     pub = MqttPublisher.__new__(MqttPublisher)
     pub.node, pub.s = "n1", SimpleNamespace(mqtt_prefix="fwh")
-    pub.client = SimpleNamespace(publish=lambda t, p, retain=False: sent.append((t, json.loads(p), retain)))
+    pub.client = SimpleNamespace(publish=lambda t, p, qos=0, retain=False: sent.append((t, json.loads(p), retain)))
     pub.publish_load_forecast({"kw": 0.6, "forecast": []})
     assert sent == [("fwh/n1/load_forecast", {"kw": 0.6, "forecast": []}, True)]
 

@@ -149,7 +149,7 @@ def test_discovery_is_sent_on_connect():
 
     class C:
         def __init__(self): self.sent = []
-        def publish(self, topic, payload, retain=False): self.sent.append(topic)
+        def publish(self, topic, payload, qos=0, retain=False): self.sent.append(topic)
 
     hb = mqtt_publisher.BridgeHeartbeat(_S())             # builds a client; connects nothing
     c = C()
