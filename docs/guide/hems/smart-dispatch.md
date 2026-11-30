@@ -24,6 +24,15 @@ tasks, and the Scheduler runs them (see [Draft schedules](#draft-schedules)). Wi
 While something is missing, the tab lists it under **Needed for a plan**, with **Open** to go
 there.
 
+### Prices
+
+The **Prices** card (#870) shows the live price source's buy and sell price now and the
+forecast's low and high, the same card as on
+[Billing & Utilities → Summary](../energy-and-costs.md#billing-utilities). The plan itself is
+still priced from your utility plan's rates; pricing a **Dynamic (live)** plan from the
+forecast waits for the hems library
+([hems#7](https://github.com/david2069/hems/issues/7)).
+
 ### Plan inputs
 
 The **Plan inputs** card at the top says what the plan is using, each with a dot (green:
