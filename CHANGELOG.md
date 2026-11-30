@@ -13,6 +13,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Added
 
+- `fwh-dcb`: a short name for the `franklinwh-direct-connect-bridge` command (pip installs), e.g. `fwh-dcb setup`, `fwh-dcb run`; the long name still works
 - Notification devices: smart speakers (Alexa Media, Sonos, Google / Nest, HomePod) are their own kind, **Audio (spoken)**, with an **audio** badge. They are never sent a notification with buttons (critical alerts, Release / Keep, the test alert) and that **Send to** doesn't list them; the triggers chosen for them still reach them ([#881](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/881))
 - MQTT tab: **MQTT actions** menu with Detect broker, Scan conflicts, Republish, Unpublish and **QoS**; each opens a dialog that says what it does, when you need it, its impact and its downsides, and shows the result there. **QoS** (0, 1 or 2; 0 as before) for everything the bridge publishes and the Home Assistant commands it receives, on every gateway; switching reconnects each gateway's publisher and sends everything again at the new level. Every MQTT change and action (groups, QoS, Republish, Unpublish, Detect broker, Scan conflicts) is a line in the app log with who did it ([#880](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/880))
 

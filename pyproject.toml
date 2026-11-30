@@ -74,6 +74,7 @@ Changelog = "https://github.com/david2069/franklinwh-direct-connect-bridge/blob/
 
 [project.scripts]
 franklinwh-direct-connect-bridge = "franklinwh_direct_connect_bridge.cli:main"
+fwh-dcb = "franklinwh_direct_connect_bridge.cli:main"  # short alias, same command
 
 [tool.setuptools.packages.find]
 where = ["src"]
