@@ -15,6 +15,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 - MQTT tab: **MQTT actions** menu with Detect broker, Scan conflicts, Republish, Unpublish and **QoS**; each opens a dialog that says what it does, when you need it, its impact and its downsides, and shows the result there. **QoS** (0, 1 or 2; 0 as before) for everything the bridge publishes and the Home Assistant commands it receives, on every gateway; switching reconnects each gateway's publisher and sends everything again at the new level. Every MQTT change and action (groups, QoS, Republish, Unpublish, Detect broker, Scan conflicts) is a line in the app log with who did it ([#880](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/880))
 
+### Fixed
+
+- Generator: saving a window, the exercise run or the SoC thresholds through the REST API while the generator is not installed answers 409 with the reason instead of 500 (with `franklinwh-direct-connect-api` 0.7.0) ([#875](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/875))
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
