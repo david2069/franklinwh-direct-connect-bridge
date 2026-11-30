@@ -1818,7 +1818,8 @@ def create_app() -> FastAPI:
     @app.get("/signin", response_class=HTMLResponse)
     def signin_page(request: Request):
         resp = _TEMPLATES.TemplateResponse(request, "signin.html", {"version": __version__,
-                                                                     "cache_bust": _asset_version()})
+                                                                     "cache_bust": _asset_version(),
+                                                                     "pwa": _pwa(request)})
         resp.headers["Cache-Control"] = "no-store"
         return resp
 
@@ -9091,12 +9092,35 @@ def create_app() -> FastAPI:
         modbus = battery_control.effective_target(host)[1] if host else battery_control.default_port()
         return {"dc": get_settings().fwh_port, "modbus": modbus}
 
+    def _pwa(request: Request) -> bool:
+        """The installed app (#888): pip, container and standalone only. Never on the Home
+        Assistant add-on, on any port, nor through ingress: HA and its Companion app are the
+        phone app there, and a worker would sit on HA's origin (owner 2026-12-01)."""
+        return not environment.IS_HA_ADDON and not request.headers.get("X-Ingress-Path")
+
+    @app.get("/manifest.webmanifest", include_in_schema=False)
+    def pwa_manifest(request: Request):
+        if not _pwa(request):
+            raise HTTPException(status_code=404)
+        return Response((Path(__file__).parent / "static" / "manifest.json").read_text(),
+                        media_type="application/manifest+json")
+
+    @app.get("/sw.js", include_in_schema=False)
+    def pwa_worker(request: Request):
+        # Served from the root so its scope is the whole app; 404 on the add-on, which also
+        # makes a browser drop a worker registered there earlier.
+        if not _pwa(request):
+            raise HTTPException(status_code=404)
+        js = (Path(__file__).parent / "static" / "js" / "sw.js").read_text()
+        return Response(js.replace("__VERSION__", _asset_version()),
+                        media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request):
         resp = _TEMPLATES.TemplateResponse(
             request, "index.html",
             {"version": __version__, "base_path": _base_path(request),
-             "cache_bust": _asset_version(),
+             "cache_bust": _asset_version(), "pwa": _pwa(request),
              "host": get_settings().fwh_host,
              # The page opens on the default gateway (#383), and names it from its first
              # request: no call goes out before the gateway list has loaded (#379).
