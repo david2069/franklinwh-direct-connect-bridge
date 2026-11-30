@@ -70,7 +70,7 @@ def test_addon_goes_to_its_own_instance_unchanged(monkeypatch, posts):
     assert (n.base, n.token) == ("http://supervisor/core/api", "sup-tok")
     n.notify("FranklinWH aGate", "aGate is UNREACHABLE.")
     assert posts == [("http://supervisor/core/api/services/persistent_notification/create",
-                      "Bearer sup-tok", {"title": "FranklinWH aGate",
+                      "Bearer sup-tok", {"title": "FWH Direct Bridge · aGate",
                                          "message": "aGate is UNREACHABLE."})]
 
 
