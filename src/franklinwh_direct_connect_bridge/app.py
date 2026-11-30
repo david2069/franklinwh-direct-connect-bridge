@@ -3894,7 +3894,7 @@ def create_app() -> FastAPI:
                   "detail": err.removeprefix("skipped: ") if err else f"in {where}"}]
         n = actionable.notifier()
         ids = notify_engine.send_to_ids(st, "alert")
-        targets = actionable.targets(st, ids)
+        targets = actionable.targets(st, ids, audio=False)
         phones = [t for t in targets if t.buttons]
         req = None
         if n is None:

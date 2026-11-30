@@ -1581,6 +1581,9 @@
            all enabled devices (the default) or the devices chosen. -->
       <div class="space-y-1.5 pt-1" data-testid="ask-targets">
         <p class="text-[11px] text-slate-500">Notifications with buttons: who they go to.</p>
+        <!-- Audio devices (#881) can't answer a question: left out of this Send to. -->
+        <p x-show="notif.devices.some(x => x.kind === 'speaker')" class="text-[11px] text-slate-500"
+           data-testid="ask-targets-audio-note">Audio (spoken) devices are left out: they can't show buttons.</p>
         <template x-for="[key, a] in Object.entries((triggers.config && triggers.config.asks) || {})" :key="key">
           <div class="flex items-center justify-between gap-2 py-0.5 flex-wrap">
             <span class="text-xs" style="color:var(--text-secondary)" x-text="a.label"></span>
@@ -1600,8 +1603,8 @@
             </select>
             <div x-show="triggerTargetValue('ask:' + key, a) === 'device'"
                  class="w-full flex items-center justify-end gap-x-3 gap-y-1 flex-wrap">
-              {% call device_multiselect("notif.devices.filter(x => triggerTargetIds(a).includes(x.id)).map(x => x.alias).join(', ')", 'w-full sm:w-64') %}
-              <template x-for="d in notif.devices" :key="d.id">
+              {% call device_multiselect("notif.devices.filter(x => x.kind !== 'speaker').filter(x => triggerTargetIds(a).includes(x.id)).map(x => x.alias).join(', ')", 'w-full sm:w-64') %}
+              <template x-for="d in notif.devices.filter(x => x.kind !== 'speaker')" :key="d.id">
                 <label class="flex items-center gap-2 text-xs py-0.5" style="color:var(--text-secondary)">
                   <input type="checkbox" :checked="triggerTargetIds(a).includes(d.id)"
                          :disabled="triggerTargetIds(a).includes(d.id) && triggerTargetIds(a).length === 1"
@@ -1753,6 +1756,9 @@
               <div class="text-[11px] font-mono truncate text-slate-500">
                 <span x-text="dev.service"></span> · <span x-text="dev.instance"></span>
                 <span x-show="accountLabel(dev)" x-text="' · ' + accountLabel(dev)"></span>
+                <!-- An audio device (#881) speaks the text; never a notification with buttons. -->
+                <span x-show="dev.kind === 'speaker'" class="chip muted ml-1" data-testid="device-audio-badge"
+                      title="Speaks the notification. Never sent notifications with buttons.">audio</span>
                 <span x-show="dev.instance_missing" class="chip warn ml-1">instance missing</span>
                 <span x-show="dev.instance_disabled" class="chip warn ml-1">instance disabled</span>
               </div>
@@ -1811,7 +1817,7 @@
             <option value="phone">Phone</option>
             <option value="tablet">Tablet</option>
             <option value="tv">TV</option>
-            <option value="speaker">Speaker</option>
+            <option value="speaker">Audio (spoken)</option>
             <option value="other">Other</option>
           </select></label>
         <div>

@@ -189,11 +189,11 @@ def target_ids(store, target: dict) -> list[str] | None:
 
 def kind_of(service: str, name: str = "") -> str:
     """A device's kind from its notify service and HA name, for its icon. The user can
-    change it."""
+    change it. "speaker" is an audio device (#881): never sent a notification with buttons."""
     words = set(re.split(r"[^a-z0-9]+", f"{service} {name}".lower()))
     for kind, hints in (("tablet", {"tablet", "ipad", "tab"}),
                         ("tv", {"tv", "shield", "chromecast", "firestick"}),
-                        ("speaker", {"speaker", "echo", "alexa", "homepod", "sonos", "nest"})):
+                        ("speaker", {"speaker", "echo", "alexa", "homepod", "sonos", "nest", "google"})):
         if words & hints:
             return kind
     return "phone" if service.removeprefix("notify.").startswith("mobile_app_") else "other"

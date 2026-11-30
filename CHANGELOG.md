@@ -13,6 +13,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Added
 
+- Notification devices: smart speakers (Alexa Media, Sonos, Google / Nest, HomePod) are their own kind, **Audio (spoken)**, with an **audio** badge. They are never sent a notification with buttons (critical alerts, Release / Keep, the test alert) and that **Send to** doesn't list them; the triggers chosen for them still reach them ([#881](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/881))
 - **Prices** card on Billing & Utilities → Summary and on Smart Dispatch: the buy and sell price now under your retailer's names, descriptor and renewables when the source has them, and the forecast's low and high with their times; "No forecast from this source" for AusNEM. `GET /api/prices/summary` ([#870](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/870))
 
 ### Changed
