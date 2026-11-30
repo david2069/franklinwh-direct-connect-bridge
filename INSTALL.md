@@ -98,6 +98,8 @@ franklinwh-direct-connect-bridge          # start it
 Or skip `setup` and set the variables yourself:
 `FWH_HOST=<your aGate IP> franklinwh-direct-connect-bridge run` (see [First sign-in](#first-sign-in-docker-and-pip)).
 
+**Short name:** `fwh-dcb` is the same command, e.g. `fwh-dcb setup` or `fwh-dcb run`.
+
 ### From PyPI
 
 Releases are on [PyPI](https://pypi.org/project/franklinwh-direct-connect-bridge/) from 0.5.55.
