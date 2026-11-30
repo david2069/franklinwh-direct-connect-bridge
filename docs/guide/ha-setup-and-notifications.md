@@ -177,12 +177,21 @@ notifications and access from away](phone-and-remote-access.md).
 
 ![The Add companion device form after Discover: the notify services, when each was last seen, and a duplicate marked](../images/ha-setup-and-notifications/06-add-device-discover.png)
 
-Each saved device has an on/off switch, an icon for its kind (phone, tablet, TV, speaker
-or other, guessed from the service name), **Edit**, **Test**, and remove. In **Edit**,
+Each saved device has an on/off switch, an icon for its kind (phone, tablet, TV,
+**Audio (spoken)** or other, guessed from the service name), **Edit**, **Test**, and remove. In **Edit**,
 **Account** says whose device it is: one of the bridge's sign-in accounts (Settings →
 Security), shown on the row as "name (role)". It is what **Send to → A role** uses; an
 admin sets it. A device on an
 instance that is switched off is marked **instance disabled**, and receives nothing.
+
+**Audio (spoken)** devices are smart speakers: Alexa Media (`notify.alexa_media_*`),
+Sonos, Google / Nest and HomePod. The row shows an **audio** badge; change **Type** in
+**Edit** if the guess is wrong. A speaker can't show buttons, so it is never sent a
+notification with buttons: critical alerts, Release / Keep and the test alert leave it
+out, and their **Send to** doesn't list it. The auto-notify triggers you choose it for
+still reach it. The text is sent as it is for a phone; shorter spoken text waits on the
+shared notifications package
+([franklinwh-ha-notify#12](https://github.com/david2069/franklinwh-ha-notify/issues/12)).
 
 - **Test** sends one plain message straight to that service. It goes out even while the
   **Push notifications** switch is off.
