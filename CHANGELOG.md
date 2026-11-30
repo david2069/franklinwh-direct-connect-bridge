@@ -11,6 +11,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- **Prices** card on Billing & Utilities → Summary and on Smart Dispatch: the buy and sell price now under your retailer's names, descriptor and renewables when the source has them, and the forecast's low and high with their times; "No forecast from this source" for AusNEM. `GET /api/prices/summary` ([#870](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/870))
+
+- Smart Dispatch tasks check their basis: each keeps the plan's reason (**Explain** shows *Why*, the Scheduler's log has it) and ends early, releasing the force, when what the plan relied on no longer holds. A Hold ends when solar is more than the home uses or the import price rises above the plan's; a grid charge when the import price rises; an export when the feed-in price falls. New notification **Smart Dispatch task started / ended early** (on): when a task starts and why, and when it ends early and which check no longer held ([#876](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/876))
+
+### Changed
+
+- Dynamic tariff: one place to choose the live price, **Billing & Utilities → Dynamic tariff**: **AusNEM (AEMO spot) — demo** or **Home Assistant price entities**. A plan with the **Dynamic (live)** rate type is now billed from it; the plan editor shows the source with **Change in Dynamic tariff** instead of its own provider picker (a plan set up earlier keeps its own until a source is chosen). Your retailer's names for the buy and sell price (Amber: **General** / **Feed-in**) label the prices, proposed by **Fill from the same integration** ([#870](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/870))
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

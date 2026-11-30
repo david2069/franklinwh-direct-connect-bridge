@@ -308,6 +308,15 @@ which one.
   editor that does it. Then this period: net cost so far, the projection to the period's
   end, day *n* of *N*, the source (**Calculated**: worked out by the bridge), last period's
   total for comparison, and a tile per part of the bill.
+
+  **Prices** (#870), shown once a source is chosen on **Dynamic tariff**: the buy and sell
+  price now under your retailer's names (e.g. *General* and *Feed-in*), each with its
+  descriptor when the source has one, renewables on the grid, and the forecast's **Low** and
+  **High** with their times (next 24 hours, as far as the forecast goes). AusNEM has the spot
+  price only, and the card says **No forecast from this source**; with Home Assistant, the
+  forecast comes from the forecast entities under **More from the price source**. The same
+  card is on [Smart Dispatch](hems/smart-dispatch.md). It refreshes every 5 minutes while
+  the tab is open; `GET /api/prices/summary` gives the same.
 - **Bill detail.** The open period's bill, worked out by hems from the meter's 5-minute
   ledger (its gateways' grid readings, added together): lines grouped by tariff (General,
   Export) and then the plan's own charges, each with its formula, for example
@@ -456,20 +465,15 @@ The editor's **Rate type** toggle offers two, and only two, options:
   same, as before, and **Export** and **Import** carry it unchanged. The editor shows a
   period's weekend rate under it when it has one. There is no holiday list: a public
   holiday on a weekday uses the weekday rate.
-- **Dynamic (live)** — priced at the live wholesale rate while this tariff is active. Two
-  providers:
-  - **AusNEM (AEMO spot)** — the region is your site's: **Sites & Meters → Region**
-    (AU-NSW and AU-ACT → NSW1, AU-QLD → QLD1, AU-SA → SA1, AU-TAS → TAS1, AU-VIC → VIC1).
-    There is no second region to pick (#582).
-  - **Home Assistant price entity** — point at an HA entity for the buy price and
-    optionally another for the feed-in price. Values in dollars are auto-detected and
-    scaled to c/kWh.
+- **Dynamic (live)** — priced at the live rate while this tariff is active, from the one
+  source chosen on **Billing & Utilities → Dynamic tariff** (#870; see [Prices](#prices)).
+  The editor shows that source and **Change in Dynamic tariff** opens it; there is no
+  second picker in the plan. A plan set up before 0.5.63 with its own provider keeps it
+  until a source is chosen there.
 
-  When both are configured, **the HA price entity wins over NEM.**
-
-  The provider, the region and the HA entities are saved with the tariff
-  (`pricing.kind: "dynamic"` and `pricing.dynamic` in the tariff profile, as the Modbus
-  Bridge's), so **Export** and **Import** carry them unchanged.
+  The source is saved with the tariff (`pricing.kind: "dynamic"` and `pricing.dynamic` in
+  the tariff profile, as the Modbus Bridge's), so **Export** and **Import** carry it
+  unchanged.
 
 A dynamic tariff drives two things at once: the billing figures on Billing & Utilities,
 and the `tariff.spot_price` / `tariff.feed_in_price` sensors available to the
@@ -490,12 +494,22 @@ Each Home Assistant entity picker shows the entity's **friendly name**, whether 
 exposed to the bridge, with its entity id in small grey text under it. **Fill from the same
 integration** lists what it found by name too.
 
-- **Price signal for automation** — for a fixed or TOU bill that still wants a wholesale
-  signal. **Source**: Off, **AEMO NEM** (your site's region, as above) or **Home Assistant
-  price entities** (a buy entity, and optionally a feed-in one). It feeds
-  `tariff.spot_price` and `tariff.feed_in_price` to the scheduler only, never billing. A
-  plan with the **Dynamic (live)** rate type drives both billing and the scheduler with
-  its own source, and wins while it is the active tariff.
+- **Dynamic price source** — the one place to choose the live price (#870). **Source**:
+  Off, **AusNEM (AEMO spot) — demo** or **Home Assistant price entities**.
+  - **AusNEM** is the wholesale spot price for your site's region (**Sites & Meters →
+    Region**: AU-NSW and AU-ACT → NSW1, AU-QLD → QLD1, AU-SA → SA1, AU-TAS → TAS1,
+    AU-VIC → VIC1), not a retailer's price: use it to try things out.
+  - **Home Assistant price entities**: a buy entity, and optionally a sell (feed-in) one.
+    Values in dollars are auto-detected and scaled to c/kWh.
+
+  It feeds `tariff.spot_price` (buy) and `tariff.feed_in_price` (sell) to the scheduler,
+  and a plan with the **Dynamic (live)** rate type is billed from it. With a fixed or TOU
+  plan it is a price signal only.
+
+  **Your retailer's names** for the buy (import) and sell (export) price, e.g. Amber's
+  **General** and **Feed-in**, label the prices wherever they show; empty shows Buy and
+  Sell. **Fill from the same integration** proposes them for Amber Electric and **Use
+  these** saves them, unless you have set your own.
 - **More from the price source** — the other dynamic-pricing attributes, each a scheduler
   sensor, from a Home Assistant entity:
 

@@ -924,6 +924,8 @@ class SettingsUpdate(BaseModel):
     tariff_price_descriptor_entity: str | None = None
     tariff_feedin_descriptor_entity: str | None = None
     tariff_renewables_entity: str | None = None
+    price_buy_name: str | None = None                   # the retailer's names (#870)
+    price_sell_name: str | None = None
     # Interrupted scheduled-dispatch policy: none | notify | release | resume.
     dispatch_interrupt_policy: str | None = None
 
@@ -2911,9 +2913,14 @@ def create_app() -> FastAPI:
         if pricing.get("kind") == "dynamic":
             # A dynamic/wholesale tariff carries no static rates — the live provider supplies
             # them. Validate the provider instead of demanding seasons/default_rate.
+            if scheduler.shared_dynamic_provider(get_settings()):    # #870: the one source
+                return {"ok": True, "problems": []}
             dyn = pricing.get("dynamic") or {}
             probs = []
-            if dyn.get("source") == "nem" and not (dyn.get("region") or "").strip() and not any(
+            if not dyn.get("source"):
+                probs.append("Choose a price source under Billing & Utilities → Dynamic tariff "
+                             "(AusNEM or Home Assistant entities) (#870).")
+            elif dyn.get("source") == "nem" and not (dyn.get("region") or "").strip() and not any(
                     aemo_nem.region_for(s.get("region")) for s in (_ha_store().sites() or [])):
                 probs.append("Set your site's Region (e.g. AU-NSW) under Sites & Meters: "
                              "the AusNEM price is the site's region (#582).")
@@ -6372,7 +6379,20 @@ def create_app() -> FastAPI:
         labels = {a["setting"]: a["label"] for a in dynamic_price.ATTRIBUTES}
         names = dynamic_price.friendly_names(states, parts[1])     # #850: names, not ids
         return {"found": [{"setting": k, "label": labels.get(k, k), "entity": v,
-                           "name": names.get(v)} for k, v in found.items()]}
+                           "name": names.get(v)} for k, v in found.items()],
+                "names": dynamic_price.family_names(entity) if found else {}}   # #870
+
+    @app.get("/api/prices/summary")
+    def api_prices_summary():
+        """The Prices card (#870): the Dynamic tariff source's buy and sell price now, under
+        the retailer's names, its descriptors and renewables, and the next 24 h forecast with
+        its low and high. Never fails on an unreachable source: its values are null."""
+        from . import dynamic_price
+        try:
+            store = _ha_store()
+        except Exception:  # noqa: BLE001
+            store = None
+        return dynamic_price.summary(get_settings(), store, time.time())
 
     @app.get("/api/tariff/spot")
     def api_tariff_spot(region: str | None = Query(None)):
@@ -8088,7 +8108,7 @@ def create_app() -> FastAPI:
                 **{k: getattr(s, k) for k in (
                     "tariff_price_forecast_entity", "tariff_feedin_forecast_entity",
                     "tariff_price_descriptor_entity", "tariff_feedin_descriptor_entity",
-                    "tariff_renewables_entity")},
+                    "tariff_renewables_entity", "price_buy_name", "price_sell_name")},
             },
         }
 
@@ -8184,8 +8204,8 @@ def create_app() -> FastAPI:
                          "price_spike_entity", "demand_window_entity",
                          "tariff_price_forecast_entity", "tariff_feedin_forecast_entity",
                          "tariff_price_descriptor_entity", "tariff_feedin_descriptor_entity",
-                         "tariff_renewables_entity"):
-                # HA scheduler-id strings (ha:<inst>:<eid>) — not bools; empty clears.
+                         "tariff_renewables_entity", "price_buy_name", "price_sell_name"):
+                # HA scheduler-id strings, and the price names (#870) (ha:<inst>:<eid>) — not bools; empty clears.
                 val = str(value or "").strip()
                 setattr(s, key, val)
                 save_override(key, val)
