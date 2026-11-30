@@ -18,6 +18,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Fixed
 
+- Phone: a tab switched off in **Customise → Navbar** is still under **More**, as the guide says. It used to disappear from both, so a hidden **Billing** left **Dynamic tariff** out of reach
 - Generator: saving a window, the exercise run or the SoC thresholds through the REST API while the generator is not installed answers 409 with the reason instead of 500 (with `franklinwh-direct-connect-api` 0.7.0) ([#875](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/875))
 
 ## Releases

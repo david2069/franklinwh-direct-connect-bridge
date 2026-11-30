@@ -404,6 +404,8 @@ document.addEventListener('alpine:init', () => {
 
     //: Bottom bar — visible tabs only, in that order.
     get navTabs() { return this.navOrdered.filter(t => t.on || this.navPinned(t.key)); },
+    //: Tabs switched off in Customise → Navbar: off the bar, still under More (tour.md).
+    get hiddenTabs() { return this.navOrdered.filter(t => !(t.on || this.navPinned(t.key))); },
 
     //: Sidebar — same list, but Settings is hoisted to second.
     get sidebarTabs() {
@@ -417,10 +419,13 @@ document.addEventListener('alpine:init', () => {
     // Live viewport width (horizontal only — stable on iOS URL-bar scroll, so no thrash).
     winW: (typeof window !== 'undefined' ? window.innerWidth : 1024),
     // How many bar slots fit: ~64px per button, min 4, max the whole registry.
-    get barMax() { return Math.max(4, Math.min(this.navTabs.length, Math.floor((this.winW || 375) / 64))); },
+    get barMax() { return Math.max(4, Math.min(this.navTabs.length + (this.hiddenTabs.length ? 1 : 0), Math.floor((this.winW || 375) / 64))); },
     // Tabs shown on the bar; if not everything fits, the last slot is "More".
-    get barTabs() { const m = this.barMax; return m >= this.navTabs.length ? this.navTabs : this.navTabs.slice(0, m - 1); },
-    get overflowTabs() { const m = this.barMax; return m >= this.navTabs.length ? [] : this.navTabs.slice(m - 1); },
+    // A hidden tab needs the More slot even when every shown tab would fit.
+    get barTabs() { const m = this.barMax, n = this.navTabs.length + (this.hiddenTabs.length ? 1 : 0);
+                    return m >= n ? this.navTabs : this.navTabs.slice(0, m - 1); },
+    get overflowTabs() { const m = this.barMax, n = this.navTabs.length + (this.hiddenTabs.length ? 1 : 0);
+                         return (m >= n ? [] : this.navTabs.slice(m - 1)).concat(this.hiddenTabs); },
     get showMore() { return this.overflowTabs.length > 0; },
     moreOpen: false,
     tabTitles: {
