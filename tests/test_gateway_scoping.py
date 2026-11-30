@@ -36,6 +36,7 @@ NOT_DEVICE_BOUND = {
     "api/health/report",         # the bridge-health report (owner 2026-11-15): bridge-wide, not per-gateway
     "api/constants",               # automation constants — global config, not per-gateway
     "api/mqtt/groups",             # MQTT publish-group preference — global, not per-gateway
+    "api/mqtt/qos",                # MQTT QoS (#880) — one level for every gateway
     "api/admin",                   # DB storage/backup/restore/vacuum/export — bridge-wide DB (rows gateway-tagged inside), not a device read
     "api/summary",                 # already resolves the gateway server-side
     "api/logs",                    # bridge process log, not a device read

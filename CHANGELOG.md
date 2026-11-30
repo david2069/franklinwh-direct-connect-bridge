@@ -13,6 +13,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Added
 
+- MQTT tab: **MQTT actions** menu with Detect broker, Scan conflicts, Republish, Unpublish and **QoS**; each opens a dialog that says what it does, when you need it, its impact and its downsides, and shows the result there. **QoS** (0, 1 or 2; 0 as before) for everything the bridge publishes and the Home Assistant commands it receives, on every gateway; switching reconnects each gateway's publisher and sends everything again at the new level. Every MQTT change and action (groups, QoS, Republish, Unpublish, Detect broker, Scan conflicts) is a line in the app log with who did it ([#880](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/880))
 - **Prices** card on Billing & Utilities → Summary and on Smart Dispatch: the buy and sell price now under your retailer's names, descriptor and renewables when the source has them, and the forecast's low and high with their times; "No forecast from this source" for AusNEM. `GET /api/prices/summary` ([#870](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/870))
 
 ### Changed
