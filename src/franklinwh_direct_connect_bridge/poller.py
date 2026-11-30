@@ -373,6 +373,19 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         log.debug("[%s] MQTT still unreachable: %s", gw.id, e)
                         pub = None
             # Honor UI-requested (re-)publish / clear of HA discovery. Never crash the loop.
+            if pub and gw.mqtt_restart_requested:
+                # QoS changed (#880): reconnect so the last-will and the command
+                # subscription use it too, and re-publish everything at it.
+                gw.mqtt_restart_requested = False
+                try:
+                    await asyncio.to_thread(pub.stop)
+                    pub = await asyncio.to_thread(_start_mqtt)
+                    gw.published_entities = len(pub.configs)
+                    log.info("[%s] MQTT reconnected at QoS %d", gw.id, entities.qos())
+                except Exception as e:  # noqa: BLE001 — the self-heal above retries
+                    log.warning("[%s] MQTT reconnect at QoS %d failed: %s", gw.id,
+                                entities.qos(), e)
+                    pub = None
             if pub:
                 try:
                     if gw.republish_requested:

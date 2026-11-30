@@ -20,21 +20,31 @@
         </svg>
         Refresh
       </button>
-      <button @click="detect()" class="btn btn-secondary btn-sm" :disabled="detecting">
-        <svg class="w-3.5 h-3.5" :class="detecting && 'animate-spin'" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.3-4.3"/>
-        </svg>
-        Detect broker
-      </button>
-      <button @click="scanConflicts()" class="btn btn-secondary btn-sm" :disabled="scanning">
-        <svg class="w-3.5 h-3.5" :class="scanning && 'animate-spin'" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>
-        </svg>
-        Scan conflicts
-      </button>
-      <button @click="republish()" class="btn btn-primary btn-sm">Republish</button> <a :href="$store.app.guideUrl('home-assistant/#republish-and-unpublish')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a>
-      <button @click="unpublish()" class="btn btn-secondary btn-sm"
-              style="color: var(--danger); border-color: var(--border)">Unpublish</button>
+      <!-- #880: the MQTT actions in one menu; each opens a dialog that says what it does,
+           when you need it and its downsides, and runs it there. -->
+      <div class="relative" x-data="{ open: false }" @click.outside="open = false"
+           @keydown.escape.window="open = false">
+        <button class="btn btn-secondary btn-sm" data-testid="mqtt-actions" @click="open = !open"
+                :aria-expanded="open" aria-haspopup="menu">
+          MQTT actions
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div x-show="open" x-cloak role="menu"
+             class="absolute left-0 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-lg border shadow-lg py-1"
+             style="z-index:60;background:var(--surface-1);border-color:var(--border)">
+          <template x-for="k in actionOrder" :key="k">
+            <button type="button" role="menuitem" class="w-full text-left px-3 py-2 hover:bg-white/5"
+                    :data-testid="'mqtt-action-' + k" @click="open = false; openAction(k)">
+              <div class="text-sm" :style="actions[k].danger ? 'color:var(--danger)' : 'color:var(--text-primary)'"
+                   x-text="actions[k].title + (k === 'qos' ? ' (now ' + qos + ')' : '')"></div>
+              <div class="text-xs" style="color:var(--text-faint)" x-text="actions[k].hint"></div>
+            </button>
+          </template>
+        </div>
+      </div>
+      <button type="button" class="chip muted" data-testid="mqtt-qos" @click="openAction('qos')"
+              title="MQTT QoS for everything this bridge publishes — click to change"
+              x-text="'QoS ' + qos"></button>
     </div>
   </div>
 
@@ -148,6 +158,9 @@
         </div>
       </template>
     </div>
+    <div x-show="groupMsg" x-cloak class="text-xs mt-2" data-testid="mqtt-groups-msg"
+         :style="{ color: groupMsg && groupMsg.ok ? 'var(--text-secondary)' : 'var(--danger)' }"
+         x-text="groupMsg && groupMsg.text"></div>
   </div>
 
   <!-- Loading -->
@@ -198,5 +211,76 @@
     Entities are published to Home Assistant via MQTT discovery. Values update as the
     background poller reads the aGate.
   </p>
+
+  <!-- #880: one dialog for the MQTT actions. The result stays here (no toasts). -->
+  <div x-show="dlg" x-cloak role="dialog" aria-modal="true" :aria-label="dlg && actions[dlg].title"
+       data-testid="mqtt-action-dialog"
+       @click.self="closeAction()" @keydown.escape.window="dlg && closeAction()"
+       class="fixed inset-0 flex items-end sm:items-center justify-center sm:p-4"
+       style="z-index:80;background:rgba(0,0,0,.6)">
+    <template x-if="dlg">
+      <div class="card w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto space-y-3" style="padding:16px">
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="text-lg font-semibold" style="color:var(--text-primary)" x-text="actions[dlg].title"></h4>
+          <button type="button" class="btn btn-secondary btn-sm" aria-label="Close" @click="closeAction()">&times;</button>
+        </div>
+        <div class="text-sm space-y-3" style="color:var(--text-secondary)">
+          <div><div class="text-xs font-semibold uppercase tracking-wide mb-0.5" style="color:var(--text-faint)">What it does</div>
+            <div x-text="actions[dlg].what"></div></div>
+          <div><div class="text-xs font-semibold uppercase tracking-wide mb-0.5" style="color:var(--text-faint)">When you need it</div>
+            <div x-text="actions[dlg].why"></div></div>
+          <div><div class="text-xs font-semibold uppercase tracking-wide mb-0.5" style="color:var(--text-faint)">Impact</div>
+            <div x-text="actions[dlg].impact"></div></div>
+        </div>
+
+        <!-- QoS: the levels, with their pros and cons -->
+        <template x-if="dlg === 'qos'">
+          <div class="space-y-2" data-testid="mqtt-qos-levels">
+            <template x-for="l in [0, 1, 2]" :key="l">
+              <label class="flex items-start gap-2 rounded-lg border p-2 cursor-pointer text-sm"
+                     :style="qosPick === l ? 'border-color:#34d399' : 'border-color:var(--border)'">
+                <input type="radio" name="mqtt-qos" class="mt-1" :value="l" :checked="qosPick === l" @change="qosPick = l">
+                <div class="min-w-0">
+                  <div style="color:var(--text-primary)">
+                    <span x-text="actions.qos.levels[l].name"></span>
+                    <span x-show="l === qos" class="chip ok ml-1" style="font-size:.6rem">current</span>
+                  </div>
+                  <div class="text-xs" style="color:var(--text-secondary)"><span class="text-emerald-400">Pros:</span> <span x-text="actions.qos.levels[l].pros"></span></div>
+                  <div class="text-xs" style="color:var(--text-secondary)"><span class="text-amber-300">Cons:</span> <span x-text="actions.qos.levels[l].cons"></span></div>
+                </div>
+              </label>
+            </template>
+          </div>
+        </template>
+
+        <!-- Unpublish: what it would remove -->
+        <div x-show="dlg === 'unpublish' && unpubCount !== null" class="text-sm" style="color:var(--text-secondary)"
+             x-text="unpubCount + ' retained topic(s) on the broker would be removed.'"></div>
+
+        <div class="rounded-lg border p-2 text-xs space-y-1" data-testid="mqtt-action-warnings"
+             :style="actions[dlg].danger ? 'border-color:var(--danger);color:var(--danger)' : 'border-color:#f59e0b;color:#fbbf24'">
+          <div class="font-semibold">Downsides and warnings</div>
+          <template x-for="w in actions[dlg].warnings"><div x-text="'⚠ ' + w"></div></template>
+        </div>
+
+        <div x-show="dlgResult" class="rounded-lg border p-2 text-sm" data-testid="mqtt-action-result"
+             :style="dlgResult && dlgResult.ok ? { borderColor: '#34d399', color: '#34d399' } : { borderColor: 'var(--danger)', color: 'var(--danger)' }"
+             x-text="dlgResult && dlgResult.text"></div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <a :href="$store.app.guideUrl(actions[dlg].guide)" target="_blank" rel="noopener" class="text-xs underline"
+             style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a>
+          <div class="flex gap-2">
+            <button type="button" class="btn btn-secondary btn-sm" @click="closeAction()"
+                    x-text="dlgResult ? 'Close' : 'Cancel'"></button>
+            <button type="button" class="btn btn-sm" data-testid="mqtt-action-run"
+                    :class="actions[dlg].danger ? 'btn-danger' : 'btn-primary'"
+                    :disabled="dlgBusy || (dlg === 'qos' && qosPick === qos)"
+                    @click="runAction()" x-text="dlgBusy ? 'Working…' : runLabel()"></button>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
 
 </div>

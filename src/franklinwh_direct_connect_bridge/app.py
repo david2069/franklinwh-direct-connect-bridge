@@ -648,6 +648,10 @@ class MqttGroupsBody(BaseModel):
     groups: list[str] = []
 
 
+class MqttQosBody(BaseModel):
+    qos: Literal[0, 1, 2]
+
+
 class SystemSetupBody(BaseModel):
     """Per-gateway System Setup overrides. Each optional; null reverts to the derived value."""
     solar_type: str | None = None
@@ -1187,6 +1191,8 @@ def create_app() -> FastAPI:
                     log.info("schedules: %d moved to Actionable notify rows (#576)", moved)
                 from . import aemo_nem
                 aemo_nem.migrate_region(store, s)      # the region is the site's (#582)
+                if entities.load_qos(store):           # #880
+                    log.info("MQTT: QoS %d (saved setting)", entities.qos())
                 db_rows = store.gateways()
             except Exception:  # noqa: BLE001 — roster must never block startup
                 db_rows = []
@@ -5509,6 +5515,8 @@ def create_app() -> FastAPI:
                                                req.start, req.end, host=host)
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
+        except client.AccessoryNotInstalled as e:  # nothing was sent (#875)
+            raise HTTPException(status_code=409, detail=str(e))
         except (OSError, TransportError, TimeoutError) as e:
             raise HTTPException(status_code=502, detail=str(e))
 
@@ -5522,6 +5530,8 @@ def create_app() -> FastAPI:
             return client.set_generator_exercise(get_settings(), host=host, **changes)
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
+        except client.AccessoryNotInstalled as e:  # nothing was sent (#875)
+            raise HTTPException(status_code=409, detail=str(e))
         except (OSError, TransportError, TimeoutError) as e:
             raise HTTPException(status_code=502, detail=str(e))
 
@@ -5535,6 +5545,8 @@ def create_app() -> FastAPI:
                                             req.stop_above, host=host)
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
+        except client.AccessoryNotInstalled as e:  # nothing was sent (#875)
+            raise HTTPException(status_code=409, detail=str(e))
         except (OSError, TransportError, TimeoutError) as e:
             raise HTTPException(status_code=502, detail=str(e))
 
@@ -6520,6 +6532,13 @@ def create_app() -> FastAPI:
                     alerts.raise_event(store, gateway, "COMMAND_REFUSED", f"control: {msg}")
         except Exception:  # pragma: no cover — auditing must never break a control
             pass
+
+    def _by(request: Request) -> str:
+        """Who made a request, for the app log: the signed-in account, else where it came from."""
+        p = getattr(request.state, "principal", None) or {}
+        if p.get("username"):
+            return f"by {p['username']}"
+        return f"from {request.client.host}" if request.client else "by an unknown user"
 
     # Every cloud login attempt and hold change lands in the Audit Trail (2026-10-21).
     providers.AUDIT = _audit
@@ -7635,7 +7654,7 @@ def create_app() -> FastAPI:
         }
 
     @app.get("/api/mqtt/conflicts")
-    def api_mqtt_conflicts(gateway: str = Depends(_gateway_q)):
+    def api_mqtt_conflicts(request: Request, gateway: str = Depends(_gateway_q)):
         """Scan the shared broker for OTHER FranklinWH producers (a Modbus bridge, FWHAI, or a
         second Local bridge). On a shared broker each producer names the aGate under its own
         node, so the SAME device shows up as duplicate HA cards — this surfaces them (and any
@@ -7646,7 +7665,13 @@ def create_app() -> FastAPI:
             return {"ok": False, "error": "MQTT publishing is disabled — enable it to scan the broker"}
         gw = _gw_or_404(gateway)
         own_node = getattr(gw, "node", None) or (getattr(gw, "serial", "") or "agate").lower()
-        return mqtt_scan.scan_conflicts(s, own_node)
+        res = mqtt_scan.scan_conflicts(s, own_node)
+        _audit("mqtt_scan_conflicts", gateway=gw.id,
+               detail=(f"{len(res.get('producers') or [])} producer(s), "
+                       f"{res.get('foreign_count') or 0} other FranklinWH"
+                       + (", identifier collision" if res.get("collision") else "")
+                       if res.get("ok") else f"failed: {res.get('error')}"), result=_by(request))
+        return res
 
     def _live_nodes() -> list[str]:
         """Every node id this bridge currently publishes — the keep-list for a purge.
@@ -7895,16 +7920,43 @@ def create_app() -> FastAPI:
                 "default": entities.default_groups()}
 
     @app.put("/api/mqtt/groups")
-    def api_mqtt_groups_put(req: MqttGroupsBody):
+    def api_mqtt_groups_put(req: MqttGroupsBody, request: Request):
         """Set enabled groups; triggers a re-publish on every gateway so HA reflects it."""
         st = _gw_store()
         if st is None:
             raise HTTPException(503, "metrics store is disabled")
         enabled = [g for g in (req.groups or []) if g in entities.GROUPS]
+        was = _mqtt_groups(st)
         st.set_config("mqtt_groups", _json.dumps(enabled))
         for g in get_gateways():
             g.republish_requested = True
+        on = [g for g in enabled if g not in was]
+        off = [g for g in was if g not in enabled]
+        _audit("mqtt_groups", detail="; ".join(
+            x for x in (f"on: {', '.join(on)}" if on else "", f"off: {', '.join(off)}" if off else "")
+            if x) or "no change", result=f"{_by(request)}; re-publishing every gateway")
         return {"enabled": enabled, "groups": entities.GROUPS}
+
+    @app.get("/api/mqtt/qos")
+    def api_mqtt_qos():
+        """The QoS for everything this bridge publishes and the HA commands it receives (#880)."""
+        return {"qos": entities.qos(), "levels": list(entities.QOS_LEVELS)}
+
+    @app.put("/api/mqtt/qos")
+    def api_mqtt_qos_put(req: MqttQosBody, request: Request):
+        """Switch the QoS (#880): saved, then every gateway's publisher reconnects and
+        re-publishes at the new level (the heartbeat follows on its next message)."""
+        st = _gw_store()
+        if st is None:
+            raise HTTPException(503, "metrics store is disabled")
+        was = entities.qos()
+        entities.set_qos(req.qos)
+        st.set_config("mqtt_qos", str(req.qos))
+        for g in get_gateways():
+            g.mqtt_restart_requested = True
+        _audit("mqtt_qos", detail=f"QoS {was} → {req.qos}",
+               result=f"{_by(request)}; every gateway reconnects and re-publishes")
+        return {"qos": req.qos, "was": was, "levels": list(entities.QOS_LEVELS)}
 
     @app.get("/api/mqtt/entities")
     def api_mqtt_entities(gateway: str = Depends(_gateway_q)):
@@ -7941,9 +7993,15 @@ def create_app() -> FastAPI:
                 "enabled_groups": sorted(enabled), "groups": entities.GROUPS}
 
     @app.post("/api/mqtt/republish")
-    async def api_mqtt_republish(gateway: str = Depends(_gateway_q)):
+    async def api_mqtt_republish(request: Request, gateway: str = Depends(_gateway_q)):
         """Publish this gateway to Home Assistant (again). If it was unpublished, turn
         publishing back ON for it (saved), so it stays published across restarts."""
+        res = await _republish(gateway)
+        _audit("mqtt_republish", gateway=gateway, detail=res["detail"],
+               result=f"{_by(request)}; {'ok' if res['ok'] else 'not done'}")
+        return res
+
+    async def _republish(gateway: str) -> dict:
         s = get_settings()
         gw = _gw_or_404(gateway)
         if not s.mqtt_enabled:
@@ -7960,7 +8018,7 @@ def create_app() -> FastAPI:
         return {"ok": True, "detail": "Re-publishing HA discovery…"}
 
     @app.post("/api/mqtt/unpublish")
-    async def api_mqtt_unpublish(gateway: str = Depends(_gateway_q),
+    async def api_mqtt_unpublish(request: Request, gateway: str = Depends(_gateway_q),
                                  dry_run: bool = Query(False)):
         """Remove THIS gateway from Home Assistant and keep it removed (#119).
 
@@ -7994,18 +8052,23 @@ def create_app() -> FastAPI:
             await _reconcile_gateway(row)     # keeps polling (and recording), not publishing
         _audit("mqtt_unpublish", gateway=gw.id,
                detail=f"node={node} removed={res.get('removed')} left={len(res.get('left') or [])}",
-               result="ok" if res.get("ok") else "incomplete", ok=bool(res.get("ok")))
+               result=f"{_by(request)}; " + ("ok" if res.get("ok") else "incomplete"),
+               ok=bool(res.get("ok")))
         res["detail"] = (f"Removed {res['removed']} retained topic(s); publishing is off for this "
                          "gateway until you Republish." if res.get("ok") else
                          f"{len(res['left'])} topic(s) could not be removed — see 'left'.")
         return res
 
     @app.get("/api/mqtt/discover")
-    def api_mqtt_discover():
+    def api_mqtt_discover(request: Request):
         """Ask the HA Supervisor for the Mosquitto broker's host/port/creds. In add-on
         mode creds are auto-applied at startup; this powers a Settings "Detect broker"
         button. Never 500s — returns {found:false, error} off-Supervisor."""
-        return discover_mqtt()
+        d = discover_mqtt()
+        _audit("mqtt_detect_broker",
+               detail=(f"found {d.get('host')}:{d.get('port')}" if d.get("found")
+                       else f"not found: {d.get('error') or 'no broker'}"), result=_by(request))
+        return d
 
     # -- Notifications verify -------------------------------------------------
     @app.post("/api/notify/test")
