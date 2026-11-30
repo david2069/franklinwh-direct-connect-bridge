@@ -16,6 +16,12 @@ from franklinwh_direct_connect_api import catalog, discover
 from franklinwh_direct_connect_api.client import LocalClient
 from franklinwh_direct_connect_api.transport import TransportError
 
+try:  # franklinwh-direct-connect-api >= 0.7: accessory writes refused while not installed
+    from franklinwh_direct_connect_api import AccessoryNotInstalled
+except ImportError:  # older library never raises it
+    class AccessoryNotInstalled(RuntimeError):
+        pass
+
 from .config import Settings
 
 log = logging.getLogger("franklinwh_direct_connect_bridge.client")

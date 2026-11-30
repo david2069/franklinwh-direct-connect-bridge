@@ -5509,6 +5509,8 @@ def create_app() -> FastAPI:
                                                req.start, req.end, host=host)
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
+        except client.AccessoryNotInstalled as e:  # nothing was sent (#875)
+            raise HTTPException(status_code=409, detail=str(e))
         except (OSError, TransportError, TimeoutError) as e:
             raise HTTPException(status_code=502, detail=str(e))
 
@@ -5522,6 +5524,8 @@ def create_app() -> FastAPI:
             return client.set_generator_exercise(get_settings(), host=host, **changes)
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
+        except client.AccessoryNotInstalled as e:  # nothing was sent (#875)
+            raise HTTPException(status_code=409, detail=str(e))
         except (OSError, TransportError, TimeoutError) as e:
             raise HTTPException(status_code=502, detail=str(e))
 
@@ -5535,6 +5539,8 @@ def create_app() -> FastAPI:
                                             req.stop_above, host=host)
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
+        except client.AccessoryNotInstalled as e:  # nothing was sent (#875)
+            raise HTTPException(status_code=409, detail=str(e))
         except (OSError, TransportError, TimeoutError) as e:
             raise HTTPException(status_code=502, detail=str(e))
 
