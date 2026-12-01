@@ -32,6 +32,39 @@ not a mapping. Say which site, which firmware, and how many times.
 **A field's name is not its meaning.** Neither is its position in a payload, nor what a
 comment claims. Check before writing it down, and especially before telling anyone else.
 
+## Labels and values: one spelling
+
+Owner, 2026-12-01: "It needs to be consistent in labelling is the key." Mixed casing in
+values and labels (#770) took five PRs and a breaking Home Assistant change to undo. The
+same thing is written the same way everywhere: UI, Home Assistant, notifications, docs,
+the CHANGELOG.
+
+- **Use the glossary spelling.** The terms and their one spelling are in
+  `tests/test_consistent_labels.py` (`GLOSSARY`): Wi-Fi, SoC, Reserve SoC, VPP Mode,
+  Force Charge / Force Discharge / Force Standby, Standby (never Idle), Self-Consumption,
+  Time-of-Use, Emergency Backup, Off-grid / On-grid (lower case mid-sentence), Operating
+  mode, Audit trail, Battery Control, Energy Flow, System Setup, Smart Dispatch, Home
+  Assistant, Modbus TCP Server (aGate :502), Modbus client (this bridge). FranklinWH's own
+  names are spelled as the FranklinWH app spells them. **Before adding a label or a value,
+  grep for how the same thing is already written and use that.** A new term goes into the
+  glossary in the same PR.
+- **Labels** (buttons, headings, cards, dialogs, menu items, column heads) are **Sentence
+  case**: "Push notifications", "Turn on", "Log level". Glossary terms and proper names
+  keep their spelling inside them. **Home Assistant entity names** are **Title Case**, as
+  every one is ("Battery State").
+- **Values shown to people** (status words, chips, HA text states) are **Sentence case**:
+  "Charging", "Single path", "Not connected". In the UI only through
+  `$store.app.sentence(v)`; never a one-off `charAt(0).toUpperCase()` or CSS `capitalize`.
+- **Machine values stay as they are**: API JSON, database, MQTT attributes, JS keys, HA
+  select and enum options, command words, scheduler sensor values. Code, saved schedules
+  and users' automations match them, so changing one is **breaking**: owner approval first,
+  then a CHANGELOG **Breaking** entry that says what to change (as #770 step 5).
+- **One word per meaning.** Two words for one state ("Idle" and "Standby") is a defect.
+
+The tests fail on a new variant spelling, a lower-case HA entity name word or published
+text state, and a new one-off re-casing in the UI. Variants that existed on 2026-12-01 are
+counted (`BASELINE`) and may only go down.
+
 ## Say which Modbus you mean
 
 "Modbus" alone has caused near-misses: a request to switch off this bridge's own Modbus
