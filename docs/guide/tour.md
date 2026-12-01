@@ -52,9 +52,12 @@ Three cards head the list (#741):
   5. **Existing Home Assistant entities**: see
      [below](#existing-home-assistant-entities). Always shown; it changes nothing by itself.
   6. **FranklinWH cloud** sign-in.
-  7. **Modbus client** (this bridge): where it reaches the aGate's Modbus TCP Server. When
-     the Modbus Bridge already publishes this aGate, it warns that two Modbus writers can
-     work against each other; skip it unless the other one's writes are off.
+  7. **Modbus client** (this bridge): where it reaches the aGate's Modbus TCP Server. It
+     shows *Modbus client (this bridge): On / Off* with a separate **Turn on / Turn off**,
+     and *Modbus TCP Server (aGate :502): On / Off* from the aGate's own SunSpec Modbus
+     setting (read over Direct Connect, never by opening :502), or *Unknown until Test*
+     (#843). When the Modbus Bridge already publishes this aGate, it warns that two Modbus
+     writers can work against each other; skip it unless the other one's writes are off.
   8. **Publish to Home Assistant** (MQTT). When another integration already publishes this
      aGate, **No** is suggested, so the same battery is not shown twice.
   9. **Summary**: each part marked **Done** or **Skipped**, and **Custom setup** for the

@@ -52,14 +52,14 @@ takes effect at once, for sending and for taps; no restart is needed.
 | Install | Steps |
 |---|---|
 | Home Assistant add-on | Install the Companion app on your phone. In the bridge: **Settings → Integrations → Companion Devices → + Add device**, pick your phone, **Save**, then **Test with buttons**. |
-| Docker or pip | Create a long-lived access token in Home Assistant. In the bridge: **Settings → Integrations → HA Instances → + Add instance** (name, URL, token), tick **Default instance**, **Save**. Then add your phone as for the add-on. |
+| Docker or pip | Create a long-lived access token in Home Assistant. In the bridge: **Home Assistant** tab → **Instances** → **Add instance** (name, URL, token), tick **Default**, **Save**. Then add your phone as for the add-on. |
 
 ```mermaid
 flowchart TD
     A{"How is the bridge installed?"}
     A -->|"Home Assistant add-on"| B["'Home Assistant (this add-on)' is added for you"]
     A -->|"Docker or pip"| C["Create a long-lived token in Home Assistant"]
-    C --> D["Settings → Integrations → HA Instances → + Add instance, Default"]
+    C --> D["Home Assistant tab → Instances → Add instance, Default"]
     B --> E["Install the Companion app on the phone, allow notifications"]
     D --> E
     E --> F["Companion Devices → + Add device → Discover → notify.mobile_app_my_phone"]
@@ -100,8 +100,10 @@ another Home Assistant.
 
 1. In Home Assistant, open your profile, then **Security → Long-lived access tokens →
    Create token**. Copy it.
-2. In the bridge, open **Settings → Integrations → HA Instances → + Add instance** (the
-   **Home Assistant** tab → **Instances** has the same list).
+2. In the bridge, open the **Home Assistant** tab → **Instances** → **Add instance**.
+   (**Settings → Integrations → HA Instances** lists them too; its **Manage in Home
+   Assistant** button opens this tab, where they are added, edited, disabled and removed,
+   #845. The setup list's **Connect to Home Assistant** opens it as well.)
 3. Fill in **Name**, **Base URL** (for example `http://192.0.2.20:8123`) and
    **Long-lived token**. Tick **Default instance** if this is your main Home Assistant,
    and leave it enabled.
@@ -110,14 +112,14 @@ another Home Assistant.
 
 ![The add-instance form: Name, URL (http://192.0.2.20:8123), Long-lived token and Default instance](../images/ha-setup-and-notifications/02-add-instance.png)
 
-**Disable** on an instance keeps it, and its devices, but sends nothing through it and
-stops listening on it.
+**Disable** on an instance (Home Assistant tab) keeps it, and its devices, but sends
+nothing through it and stops listening on it.
 
 The token is **write-only**. The bridge never sends it back to the browser: the list
 shows **Token set** or **No token — reads will fail**, and an edit form shows the token
 field as unchanged. It is stored in the bridge's database in plain text.
 
-![Settings → Integrations → HA Instances: one instance, default, token set](../images/ha-setup-and-notifications/01-ha-instances.png)
+![Settings → Integrations → HA Instances: the list, with Manage in Home Assistant](../images/ha-setup-and-notifications/01-ha-instances.png)
 
 ---
 
@@ -307,8 +309,9 @@ dispatch**, when the restart policy is **notify** (the default is **release**), 
 titled "FWH Direct Bridge · Scheduled dispatch …". See
 [Control → After a bridge restart mid-dispatch](control.md#after-a-bridge-restart-mid-dispatch).
 
-**Recent notifications**, on the same page, lists each delivery; deliveries are kept for
-30 days.
+**Recent notifications**, on the same page, shows the latest deliveries in a short list
+that scrolls; **All in Logs** opens **Logs → Notifications** with every delivery, newest
+first (#845). Deliveries are kept for 30 days.
 
 ![Recent notifications: time, message, and the device each one went to](../images/ha-setup-and-notifications/08-recent-notifications.png)
 

@@ -57,12 +57,13 @@ TAB_READS: dict[str, tuple[str, ...]] = {
                "/api/apower-specs"),
     "control": ("/api/modbus", "/api/control-log", "/api/offgrid", "/api/cloud/mode",
                 "/api/cloud/reserves", "/api/cmd", "/api/der-comms"),
-    "logs": ("/api/logs",),
+    "logs": ("/api/logs", "/api/notify/log"),        # Logs → Notifications (#845)
     "settings": ("/api/settings", "/api/security", "/api/sites", "/api/solar", "/api/hems",
                  "/api/integrations", "/api/notify", "/api/wear", "/api/tariffs",
                  "/api/tariff", "/api/utilities", "/api/meters", "/api/prices",
                  "/api/support-info", "/api/apower-specs", "/api/metrics/info",
-                 "/api/ha", "/api/cloud", "/api/install-profile", "/api/modbus", "/api/mqtt"),
+                 "/api/ha", "/api/cloud", "/api/install-profile", "/api/modbus", "/api/mqtt",
+                 "/api/der-comms"),     # the setup wizard's Modbus step (#843)
 }
 
 #: Reads no custom role gets, whatever its tabs: backups, exports, raw stores and the
