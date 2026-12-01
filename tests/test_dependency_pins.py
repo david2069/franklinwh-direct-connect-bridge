@@ -28,3 +28,23 @@ def test_franklinwh_cloud_is_pinned_exactly():
     """#254: the cloud extra was an open range (>=0.4.9)."""
     m = re.search(r'"franklinwh-cloud([^"]*)"', PYPROJECT.read_text())
     assert m and re.fullmatch(r"==\d+\.\d+\.\d+", m.group(1)), m and m.group(1)
+
+
+#: The FranklinWH and shared libraries the bridge is built on (TEST_POLICY §7). A new release
+#: of any of them reaches users only through a pin change made under that policy.
+OWN_LIBRARIES = ("franklinwh-direct-connect-api", "franklinwh-modbus", "franklinwh-system-view",
+                 "franklinwh-ha-notify", "hems", "franklinwh-cloud",
+                 "franklinwh-ha-cloud-analytics")
+
+
+def test_every_own_library_is_pinned_exactly():
+    """TEST_POLICY §7: no library update arrives on its own. An open range (>=) let each new
+    release into users' builds untested."""
+    loose = {n: _spec(n) for n in OWN_LIBRARIES if not re.fullmatch(r"==\d+\.\d+\.\d+", _spec(n))}
+    assert not loose, loose
+
+
+def test_the_policy_requires_a_plan_for_breaking_changes():
+    text = (PYPROJECT.parent / "docs" / "TEST_POLICY.md").read_text()
+    assert "## 7. Library updates" in text
+    assert "upgrade plan" in text
