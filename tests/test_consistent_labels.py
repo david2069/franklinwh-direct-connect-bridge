@@ -3,7 +3,7 @@ the key"; the casing mess of #770). The rule is in CLAUDE.md → "Labels and val
 spelling". These tests hold it:
 
 - each glossary term has one spelling; the variants found on 2026-12-01 are counted in
-  BASELINE and may only go down (a sweep fixes them), never up;
+  BASELINE and may only go down (fixed when a change touches them), never up;
 - Home Assistant entity names are Title Case; the text states the bridge publishes are
   Sentence case;
 - the UI re-cases words only through ``$store.app.sentence()``: no new one-off
@@ -42,7 +42,8 @@ GLOSSARY = {
     "System Setup": ["System setup"],
 }
 
-#: Variants in the code on 2026-12-01, before the sweep. Lower these as they are fixed.
+#: Variants in the code on 2026-12-01. No sweep: a change that touches one fixes it and lowers
+#: its count here.
 BASELINE = {"WiFi": 12, "Wifi": 1, "VPP mode": 7, "SOC": 11, "Reserve SOC": 5,
             "Force charge": 12, "Force discharge": 1, "Idle": 8, "Off-Grid": 9,
             "Operating Mode": 9, "Audit Trail": 6, "Battery control": 1, "Energy flow": 3,

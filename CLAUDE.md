@@ -63,7 +63,9 @@ the CHANGELOG.
 
 The tests fail on a new variant spelling, a lower-case HA entity name word or published
 text state, and a new one-off re-casing in the UI. Variants that existed on 2026-12-01 are
-counted (`BASELINE`) and may only go down.
+counted (`BASELINE`) and may only go down. **No sweep (owner, 2026-12-01): fix a variant
+when your change touches that line, and lower its count in `BASELINE` in the same PR.**
+Home Assistant entity names are not renamed for spelling alone.
 
 ## Say which Modbus you mean
 
