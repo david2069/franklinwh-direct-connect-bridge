@@ -11,6 +11,15 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- Scheduler → FranklinWH TOU: **edit the TOU schedule** (admins, with writes on), through franklinwh-cloud:
+  - one season's weekdays, weekends or every day at a time, each block with its dispatch and tariff period;
+  - **Create one…** when the aGate has no TOU schedule;
+  - a backup of the schedule as it was before every save, a read-back that is compared with what was saved, **Restore** for any backup, and every save and restore in the Audit Trail.
+
+  Saving doesn't change the operating mode. A new guide page lists the six dispatch codes, the tariff periods and the block settings, with where each fact comes from ([#421](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/421))
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

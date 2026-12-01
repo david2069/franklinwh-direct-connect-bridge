@@ -288,6 +288,32 @@ see it, add conditions to it or notify on it, and a bridge schedule can work aga
   runs), **TOU block** and **Bridge** (its Force). **Edit** opens the schedule. While TOU
   mode is on, each row works against the aGate; with it off, the table says they would if
   it were set.
+- **Editing** (#421, admins, with writes on). The section's ☁ icon means its data comes
+  from the FranklinWH cloud. The bridge saves through franklinwh-cloud.
+    - **Edit…** opens today's season and day type. Each table in **All seasons** has its
+      own **Edit** link.
+    - In the editor, blocks run end to end from 00:00 to 24:00. Each has a **Dispatch**
+      ([the six dispatch codes](tou-dispatch-reference.md)) and a **Tariff period**.
+      **Split** divides a block in two, and **✕** removes one, giving its time to the block
+      before. Block settings such as grid limits are kept as they are.
+    - Editing a season's weekdays leaves its weekends unchanged, and the other way round.
+      Other seasons are not changed.
+    - **With no TOU schedule** (a site can have none), the section says so and offers
+      **Create one…**: it starts as Self-consumption all day, every day, all year.
+    - **Save** asks once more, because the FranklinWH cloud replaces the **whole** schedule
+      on every save. Before saving, the bridge keeps the schedule as it was as a
+      **backup**. After saving, it reads the schedule back and compares it. The dialog says
+      *Saved, and read back the same*, or what differs.
+    - Saving doesn't change the operating mode: the aGate runs the schedule only in
+      Time-of-Use.
+    - **Backups** lists the schedule as it was before each save or restore. **Restore**
+      (asked twice) puts one back, after backing up the schedule as it is.
+    - Every save and restore is in the **Audit Trail** (Control tab) and the Logs, with the
+      blocks, the backup number and whether the read-back matched. Each also adds a copy
+      under **Copies** (*saved here*, *restored here*).
+    - REST: `POST /api/cloud/tou/schedule/day` (`month`, `day_type`, `blocks`,
+      `confirm`) and `POST /api/cloud/tou/backups/{id}/restore` (`confirm`), both admin
+      only. `GET /api/cloud/tou/schedule` lists the `backups`.
 - **Import as schedules…** asks first, with the trade-off above, then makes bridge
   schedules for Self-Consumption as the base mode:
     - *aPower charges from solar/grid* → **Force charge**; *aPower to home/grid* →

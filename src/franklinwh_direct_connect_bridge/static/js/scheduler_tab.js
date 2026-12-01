@@ -50,6 +50,9 @@ document.addEventListener('alpine:init', () => {
     // FranklinWH TOU (owner 2026-11-16): the cloud schedule's copy, and its import dialog.
     tou: null, touBusy: false, touMsg: null, touTip: '',
     touImp: { open: false, power: 100, plan: null, msg: null, done: false },
+    // The TOU editor (#421): one season's day type, or the first schedule.
+    touEd: { open: false, title: '', month: 1, day_type: 3, blocks: [], creating: false, confirming: false, msg: null },
+    touRestoreAsk: null,
     timeline: null,
     timelineGw: '',          // a gateway's id, or '*' for every gateway (#579)
     logEvents: null,
@@ -144,7 +147,75 @@ document.addEventListener('alpine:init', () => {
       } catch (e) { this.touMsg = { kind: 'danger', text: e.message }; }
       finally { this.touBusy = false; }
     },
-    touReason(r) { return { start: 'at start-up', 'tou-mode': 'TOU mode set', manual: 'Sync now', daily: 'daily re-read' }[r] || r; },
+    touReason(r) { return { start: 'at start-up', 'tou-mode': 'TOU mode set', manual: 'Sync now', daily: 'daily re-read', edit: 'saved here', restore: 'restored here' }[r] || r; },
+    // Admins, with writes on: the server refuses anyone else.
+    get canEditTou() { const me = this.$store.app.me; return !!(this.tou && this.tou.can_edit && (!me || me.role === 'admin')); },
+    openTouEdit(si, di) {
+      const s = this.tou.latest.schedule.seasons[si], d = s.days[di];
+      this.touEd = { open: true, title: s.name + ' · ' + d.name, month: s.months[0], day_type: d.day_type || 3,
+        blocks: d.blocks.map(b => ({ start: b.start, end: b.end === '23:59' ? '24:00' : b.end, dispatch_id: b.dispatch_id, wave: b.wave })),
+        creating: false, confirming: false, msg: null };
+    },
+    // Today's season and day type, as the aGate runs it.
+    openTouEditToday() {
+      const now = new Date(), m = now.getMonth() + 1, wd = (now.getDay() + 6) % 7;
+      const seasons = this.tou.latest.schedule.seasons;
+      const si = seasons.findIndex(s => s.months.includes(m));
+      if (si < 0) return;
+      const di = seasons[si].days.findIndex(d => (d.weekdays || []).includes(wd));
+      this.openTouEdit(si, Math.max(0, di));
+    },
+    openTouCreate() {
+      this.touEd = { open: true, title: 'New schedule · every day, all year', month: new Date().getMonth() + 1, day_type: 3,
+        blocks: [{ start: '00:00', end: '24:00', dispatch_id: 6, wave: 'Off-peak' }], creating: true, confirming: false, msg: null };
+    },
+    // Blocks stay end to end: a block's end is the next one's start.
+    touEdEnd(i) { const b = this.touEd.blocks; if (b[i + 1]) b[i + 1].start = b[i].end; this.touEd.confirming = false; },
+    touEdSplit(i) {
+      const b = this.touEd.blocks[i], [s, e] = [b.start, b.end].map(t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; });
+      const mid = Math.round((s + e) / 2 / 30) * 30;
+      if (mid <= s || mid >= e) return;
+      const hm = v => String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0');
+      this.touEd.blocks.splice(i + 1, 0, { ...b, start: hm(mid) });
+      b.end = hm(mid); this.touEd.confirming = false;
+    },
+    touEdRemove(i) {
+      const b = this.touEd.blocks;
+      if (b.length < 2) return;
+      if (i > 0) b[i - 1].end = b[i].end; else b[1].start = '00:00';
+      b.splice(i, 1); this.touEd.confirming = false;
+    },
+    async saveTouEdit() {
+      if (!this.touEd.confirming) { this.touEd.confirming = true; return; }
+      this.touBusy = true; this.touEd.msg = null;
+      try {
+        const r = await fetch('api/cloud/tou/schedule/day' + this.$store.app.gwQuery(), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ month: this.touEd.month, day_type: this.touEd.day_type, blocks: this.touEd.blocks, confirm: true }) });
+        const d = await r.json();
+        if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : r.statusText);
+        this.tou = d;
+        this.touEd.msg = d.saved.verified
+          ? { kind: 'ok', text: `Saved, and read back the same. The schedule as it was is backup #${d.saved.backup_id}.` }
+          : { kind: 'warn', text: `Saved, but the schedule read back differs: ${d.saved.mismatch.join('; ')}. Backup #${d.saved.backup_id} has it as it was.` };
+      } catch (e) { this.touEd.msg = { kind: 'danger', text: "Couldn't save: " + e.message }; }
+      finally { this.touBusy = false; this.touEd.confirming = false; }
+    },
+    async restoreTou(id) {
+      if (this.touRestoreAsk !== id) { this.touRestoreAsk = id; return; }
+      this.touBusy = true; this.touMsg = null;
+      try {
+        const r = await fetch('api/cloud/tou/backups/' + id + '/restore' + this.$store.app.gwQuery(), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: true }) });
+        const d = await r.json();
+        if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : r.statusText);
+        this.tou = d;
+        this.touMsg = d.saved.verified
+          ? { kind: 'ok', text: `Backup #${id} put back, and read back the same. The schedule before it is backup #${d.saved.backup_id}.` }
+          : { kind: 'warn', text: `Backup #${id} sent, but the schedule read back differs. The schedule before it is backup #${d.saved.backup_id}.` };
+      } catch (e) { this.touMsg = { kind: 'danger', text: "Couldn't restore: " + e.message }; }
+      finally { this.touBusy = false; this.touRestoreAsk = null; }
+    },
     touRate(v) { return v == null ? '—' : String(v); },
     /** A season's day type as table rows: each block with its band's rates, then any band
      *  with a rate but no block that day, so every rate still shows. */
