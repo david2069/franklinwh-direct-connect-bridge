@@ -19,11 +19,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Changed
 
+- `franklinwh-modbus` 0.13.0 → 0.15.0, under the library update policy ([upgrade plan #895](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/895)). The bridge still opens one Modbus session per command (`persistent=False`), so the aGate's Modbus TCP Server stays free for other clients
 - Library updates never reach users by themselves: every FranklinWH and shared library is pinned to an exact version, and a release with breaking changes needs a written upgrade plan before the pin moves ([TEST_POLICY §7](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/TEST_POLICY.md)). `franklinwh-direct-connect-api` is now pinned to 0.6.2 (it was `>=0.6`)
 - Notifications: every title starts with **FWH Direct Bridge** ("FWH Direct Bridge · aGate" instead of "FranklinWH aGate"), on phones and in Home Assistant's notification panel, so you can tell them from the Modbus Bridge's. A title you write yourself (a schedule's Notify, Broadcast, an edited template) gets the prefix too
 
 ### Fixed
 
+- Force Discharge checked no reserve and no operating mode, so it could empty a battery held for outages. Before each one the bridge now runs `franklinwh-modbus`'s own reserve and mode check (0.15.0, its safety fix #90): **refused in Emergency Backup** (reserve 100 %), when the mode can't be read, or with a target below the reserve plus 5 %; without a target it stops at that floor. Charge, Standby and Release are unchanged. Use Self-Consumption to discharge ([#895](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/895))
 - Push notifications switched on after the FranklinWH cloud sign-in was saved stayed off (Test critical alert said "Push notifications are off", sends showed "(notifications off)") until the bridge restarted. Saving the sign-in no longer leaves running parts on old settings ([#840](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/840))
 - Phone: a tab switched off in **Customise → Navbar** is still under **More**, as the guide says. It used to disappear from both, so a hidden **Billing** left **Dynamic tariff** out of reach
 - Generator: saving a window, the exercise run or the SoC thresholds through the REST API while the generator is not installed answers 409 with the reason instead of 500 (with `franklinwh-direct-connect-api` 0.7.0) ([#875](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/875))

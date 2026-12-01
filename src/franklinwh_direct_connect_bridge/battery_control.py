@@ -9,6 +9,7 @@ duration, so this module's own watchdog is the only safety; always release when 
 from __future__ import annotations
 
 import logging
+import math
 import threading
 import time
 
@@ -277,9 +278,10 @@ def reconcile_interrupted(store, host: str, policy: str, *, soc_getter=None,
             elif policy == "resume" and not ended:
                 pmode = (d.get("power_mode") or "w")
                 r = (execute(cmd, host=host, power_pct=abs(watts), power_mode="pct",
-                             duration_s=remaining, target_soc=tgt) if pmode == "pct"
+                             duration_s=remaining, target_soc=tgt, soc_getter=soc_getter)
+                     if pmode == "pct"
                      else execute(cmd, host=host, power_w=abs(watts), power_mode="w",
-                                  duration_s=remaining, target_soc=tgt))
+                                  duration_s=remaining, target_soc=tgt, soc_getter=soc_getter))
                 if r.get("ok"):
                     store.end_dispatch(d["id"], status="resumed")
                     store.record_dispatch(
@@ -564,7 +566,9 @@ def last_result(host: str | None) -> dict | None:
 def _connect(host: str):
     FranklinWHController, BatteryCommand = _lib()
     eff_host, eff_port = effective_target(host)
-    c = FranklinWHController(eff_host, port=eff_port, unit_id=UNIT_ID)
+    # persistent=False (#895): franklinwh-modbus 0.14 holds one session open by default;
+    # the bridge connects per call so the aGate's Modbus TCP Server stays free for others.
+    c = FranklinWHController(eff_host, port=eff_port, unit_id=UNIT_ID, persistent=False)
     _no_connect_writes(c)
     try:
         ok = c.connect()
@@ -721,6 +725,32 @@ def cached_ratings(host: str) -> tuple:
     return result
 
 
+def _discharge_check(c, target_soc: int, soc_getter) -> tuple[str | None, int]:
+    """franklinwh-modbus's own reserve and mode check before a Force Discharge (#895, the
+    library's S1 fix #90): Emergency Backup holds 100 %, and an unread or unrecognised
+    mode refuses. Returns ``(refusal or None, target_soc to stop at)``: without a target
+    the discharge stops at the library's floor (reserve + its safety margin)."""
+    soc = None
+    try:
+        soc = soc_getter() if soc_getter else None
+    except Exception:                                            # noqa: BLE001
+        soc = None
+    if soc is None:
+        try:
+            soc = c.read_battery_status().get("soc")
+        except Exception:                                        # noqa: BLE001
+            soc = None
+    if soc is None:
+        return "Discharge refused: the battery's state of charge can't be read.", target_soc
+    if target_soc:
+        ok, msg, _ = c.validate_soc_safety(target_soc, soc, "discharge")
+        return (None if ok else msg), target_soc
+    ok, msg, d = c.validate_target_soc(min(soc, c.ABSOLUTE_MAX_SOC), "discharge")
+    if not ok:
+        return msg, target_soc
+    return None, math.ceil(d["min_allowed"])
+
+
 def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
             power_mode: str = "pct", duration_s: int = 0, target_soc: int = 0,
             soc_getter=None, on_event=None, dry_run: bool = False) -> dict:
@@ -809,6 +839,16 @@ def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
         else:
             return {"ok": False, "result": f"unknown command '{cmd}'"}
 
+        floor_note = ""
+        if cmd == "Force Discharge":
+            refused, stop_at = _discharge_check(c, target_soc, soc_getter)
+            if refused:
+                log.warning("battery Force Discharge refused: %s", refused)
+                return {"ok": False, "confirmed": False, "result": refused, "active": "Not Active"}
+            if stop_at != target_soc:
+                floor_note = f"; stops at {stop_at}% (the reserve floor)"
+                target_soc = stop_at
+
         # We own the timer via _arm_watchdog, so don't hand the library a duration
         # whose thread would die with this request.
         okc, msg = c.send_command(BatteryCommand(power_watts=watts), dry_run=dry_run)
@@ -823,7 +863,7 @@ def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
                   f"target_soc={str(target_soc) + '%' if target_soc else 'off'}",
                   sink=on_event)
         active = None if dry_run else (cmd if okc else "Not Active")
-        return {"ok": bool(okc), "result": (("[dry-run] " + msg) if dry_run else msg) + clamp_note,
+        return {"ok": bool(okc), "result": (("[dry-run] " + msg) if dry_run else msg) + clamp_note + floor_note,
                 "active": active, "watts": watts}
     except Exception as e:                                       # noqa: BLE001
         return {"ok": False, "result": f"{type(e).__name__}: {e}"}
