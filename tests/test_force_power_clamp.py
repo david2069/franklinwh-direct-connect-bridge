@@ -27,9 +27,6 @@ def _fake_controller(rating_ch=5000, rating_dis=4000):
         c.sent.append((cmd.power_watts, applied))
         return True, f"sent {applied}W"
     c.send_command = send_command
-    # The discharge reserve check (#895) runs the library's real validation on these.
-    c.get_effective_reserve_level = lambda: (10, "test")
-    c.read_battery_status = lambda: {"soc": 80}
     return c
 
 

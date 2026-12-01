@@ -35,13 +35,6 @@ def _two_gateways():
 class _Ctl:
     """A controller whose send_command can run a second force mid-flight."""
     during_send = None
-    # The discharge reserve check (#895): the library's real validation, reserve 10 %.
-    from franklinwh_modbus.controller import FranklinWHController as _L
-    validate_soc_safety, validate_target_soc = _L.validate_soc_safety, _L.validate_target_soc
-    ABSOLUTE_MIN_SOC, ABSOLUTE_MAX_SOC, SAFETY_MARGIN_PCT = _L.ABSOLUTE_MIN_SOC, _L.ABSOLUTE_MAX_SOC, _L.SAFETY_MARGIN_PCT
-
-    def get_effective_reserve_level(self):
-        return 10, "test"
 
     def send_command(self, cmd, dry_run=False):
         if _Ctl.during_send:

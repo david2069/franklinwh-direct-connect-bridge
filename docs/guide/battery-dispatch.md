@@ -28,12 +28,7 @@ discharging. Use the bridge's [Scheduler](scheduler/index.md) instead: a **force
 window, with conditions that decide whether it starts and exit conditions and a target
 SoC that end it.
 
-This is the owner's recommendation for this bridge. **To discharge, use Self-Consumption.**
-From 0.5.66 a Force Discharge is refused while the aGate is in Emergency Backup, whose
-reserve is 100 % (see [Discharge and the reserve](#discharge-and-the-reserve)). Force
-Charge and Force Standby work in either mode.
-
-The reasons, from the code:
+This is the owner's recommendation for this bridge. The reasons, from the code:
 
 - The Scheduler can gate a force on live data, such as SoC, a price or a Home Assistant
   entity, and can end it early. See [Scheduler](scheduler/index.md).
@@ -77,28 +72,6 @@ Before each force the bridge checks that it can actually read the aGate over Sun
 
 The Modbus TCP Server (aGate :502) itself is an aGate setting. This bridge does not
 change it, and you should not need to.
-
-### Discharge and the reserve
-
-From 0.5.66, before every **Force Discharge** the bridge runs the reserve and mode check
-from the `franklinwh-modbus` library (its safety fix #90; [#895](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/895)).
-It reads the aGate's mode and that mode's reserve over Modbus on the same connection:
-
-| Situation | Result |
-|---|---|
-| Emergency Backup (reserve 100 %) | Refused, nothing sent: `E002 … conflicts with reserve (100% …)` |
-| The mode can't be read or isn't recognised | Refused, nothing sent: `E007: Reserve level unknown …` |
-| A target SoC below the reserve plus 5 % | Refused, nothing sent: `E002 …`, with the minimum allowed |
-| No target SoC | Sent, and it stops at the reserve plus 5 %; the result says where, e.g. "stops at 25% (the reserve floor)" |
-| The battery's SoC can't be read | Refused: "the battery's state of charge can't be read" |
-
-The refusal is the command's result, in Battery Control, the schedule's history and Home
-Assistant. Force Charge, Force Standby and Release are never checked, so stopping a force
-always works.
-
-The bridge also opens a fresh Modbus session for each command and closes it afterwards
-(`persistent=False`), so the Modbus TCP Server (aGate :502) stays free for the Modbus
-Bridge and other clients.
 
 ---
 
@@ -185,7 +158,7 @@ Things to know:
 | Event | What happens | Source |
 |---|---|---|
 | Its duration runs out | The bridge's watchdog releases it. It checks every 5 seconds. A duration of 0 means no time limit. | `_watch()` in `battery_control.py` |
-| It reaches the target SoC | Charging stops at SoC ≥ target, discharging at SoC ≤ target, from the gateway's last poll. A discharge without a target stops at the reserve floor (above). | `_watch()` |
+| It reaches the target SoC | Charging stops at SoC ≥ target, discharging at SoC ≤ target, from the gateway's last poll. | `_watch()` |
 | A schedule's window closes, or its exit conditions become true | On the first tick after, the schedule releases the force if it still holds it. It sends nothing if it never fired, or if another schedule or Battery Control replaced its force. | `tick()` and `holds_dispatch()` in `scheduler.py` |
 | A newer force | The new command replaces the old one. | `battery_control` |
 | Its schedule is deleted | The schedule's force is released, then the schedule is removed. | `api_schedule_delete()` in `app.py` |
