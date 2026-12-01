@@ -180,6 +180,7 @@ document.addEventListener('alpine:init', () => {
         this.closeForm();
         this.$store.app.toast(said, 'success');
         await this.load();
+        window.dispatchEvent(new CustomEvent('fwh-ha-instances-changed'));
       } catch (e) {
         this.formMsg = { kind: 'danger', text: `Save failed: ${e.message}` };
       } finally { this.busy = false; }
@@ -195,7 +196,26 @@ document.addEventListener('alpine:init', () => {
         if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
         this.$store.app.toast('Instance removed', 'success');
         await this.load();
+        window.dispatchEvent(new CustomEvent('fwh-ha-instances-changed'));
       } catch (e) { this.$store.app.toast(`Remove failed: ${e.message}`, 'error'); }
+    },
+
+    //: Turn an instance off WITHOUT deleting it (moved from Settings → Notifications, #845).
+    //: Its devices stop being offered and stop receiving — suppression, not removal, so the
+    //: aliases and the history survive a holiday, a moved server, or a token that needs
+    //: replacing.
+    async toggleEnabled(i) {
+      try {
+        const r = await fetch(`api/ha/instances/${i.id}`, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: !i.enabled }),
+        });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+        this.$store.app.toast(
+          `${i.name} ${i.enabled ? 'disabled — its devices are suppressed' : 'enabled'}`, 'success');
+        await this.load();
+        window.dispatchEvent(new CustomEvent('fwh-ha-instances-changed'));
+      } catch (e) { this.$store.app.toast(`Could not change it: ${e.message}`, 'error'); }
     },
   }));
 });

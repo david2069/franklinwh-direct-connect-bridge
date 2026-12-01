@@ -289,6 +289,7 @@
       <input class="form-control form-control-sm" x-model="systemSetup.battery_label" placeholder="FranklinWH"></label>
     <div class="space-y-1.5 text-xs pt-1">
         <div class="flex items-center justify-between gap-2"><span style="color:var(--text-secondary)">Generator input <span x-show="sysDerived('generator_input')" class="text-[9px] uppercase tracking-wide" style="color:var(--text-faint)">derived</span></span><button type="button" @click="systemSetup.generator_input = !systemSetup.generator_input" role="switch" :aria-checked="systemSetup.generator_input" class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0" :class="systemSetup.generator_input ? 'bg-emerald-500' : 'bg-slate-600'"><span class="inline-block h-5 w-5 rounded-full bg-white transition" :class="systemSetup.generator_input ? 'translate-x-5' : 'translate-x-0.5'"></span></button></div>
+        <div class="flex items-center justify-between gap-2"><span style="color:var(--text-secondary)">Vehicle-to-Load (V2L) <span x-show="sysDerived('v2l')" class="text-[9px] uppercase tracking-wide" style="color:var(--text-faint)">derived</span></span><button type="button" @click="systemSetup.v2l = !systemSetup.v2l" role="switch" :aria-checked="systemSetup.v2l" class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0" :class="systemSetup.v2l ? 'bg-emerald-500' : 'bg-slate-600'"><span class="inline-block h-5 w-5 rounded-full bg-white transition" :class="systemSetup.v2l ? 'translate-x-5' : 'translate-x-0.5'"></span></button></div>
         <div class="flex items-center justify-between gap-2"><span style="color:var(--text-secondary)">Grid-forming <span x-show="sysDerived('grid_forming')" class="text-[9px] uppercase tracking-wide" style="color:var(--text-faint)">derived</span></span><button type="button" @click="systemSetup.grid_forming = !systemSetup.grid_forming" role="switch" :aria-checked="systemSetup.grid_forming" class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0" :class="systemSetup.grid_forming ? 'bg-emerald-500' : 'bg-slate-600'"><span class="inline-block h-5 w-5 rounded-full bg-white transition" :class="systemSetup.grid_forming ? 'translate-x-5' : 'translate-x-0.5'"></span></button></div>
         <div class="flex items-center justify-between gap-2"><span style="color:var(--text-secondary)">Whole-home backup <span x-show="sysDerived('whole_home_backup')" class="text-[9px] uppercase tracking-wide" style="color:var(--text-faint)">derived</span></span><button type="button" @click="systemSetup.whole_home_backup = !systemSetup.whole_home_backup" role="switch" :aria-checked="systemSetup.whole_home_backup" class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0" :class="systemSetup.whole_home_backup ? 'bg-emerald-500' : 'bg-slate-600'"><span class="inline-block h-5 w-5 rounded-full bg-white transition" :class="systemSetup.whole_home_backup ? 'translate-x-5' : 'translate-x-0.5'"></span></button></div>
         <div class="flex items-center justify-between gap-2"><span style="color:var(--text-secondary)">Load shedding <span x-show="sysDerived('load_shedding')" class="text-[9px] uppercase tracking-wide" style="color:var(--text-faint)">derived</span></span><button type="button" @click="systemSetup.load_shedding = !systemSetup.load_shedding" role="switch" :aria-checked="systemSetup.load_shedding" class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0" :class="systemSetup.load_shedding ? 'bg-emerald-500' : 'bg-slate-600'"><span class="inline-block h-5 w-5 rounded-full bg-white transition" :class="systemSetup.load_shedding ? 'translate-x-5' : 'translate-x-0.5'"></span></button></div>
@@ -1448,7 +1449,9 @@
     <div class="flex-1 border-t border-white/[0.08]"></div>
   </div>
 
-  <div class="card space-y-4" id="settings-notifications">
+  <!-- Reloads when an instance is added, changed or removed elsewhere (the wizard, the Home
+       Assistant tab), not only on first open (#845). -->
+  <div class="card space-y-4" id="settings-notifications" @fwh-ha-instances-changed.window="loadNotify()">
     <!-- Master push toggle -->
     <div class="flex items-center justify-between gap-3">
       <div class="min-w-0">
@@ -1625,38 +1628,48 @@
          data-testid="triggers-save-error" x-text="triggers.err"></p>
     </div>
 
-    <!-- ── Recent notifications (delivery log) ── -->
+    <!-- ── Recent notifications (delivery log) ── a fixed height that scrolls (#845); the
+         full list is Logs → Notifications. -->
     <div class="space-y-1 pt-1 border-t border-white/[0.06]" x-show="(triggers.log || []).length">
-      <span class="metric-label">Recent notifications</span>
-      <template x-for="(e, i) in (triggers.log || []).slice(0, 8)" :key="i">
-        <!-- Time first, then the message, then where it went (owner, 2026-10-21). -->
-        <div class="flex items-center gap-2 text-[11px] py-0.5">
-          <span class="shrink-0 text-slate-500 tabular-nums" x-text="fmtNotifyTime(e.ts)"></span>
-          <span class="truncate flex-1" style="color:var(--text-secondary)" :title="e.message"
-                x-text="e.message"></span>
-          <span x-show="e.gateway" class="chip muted shrink-0" style="font-size:.55rem"
-                data-testid="notify-log-gateway" x-text="e.gateway"></span>
-          <span class="chip shrink-0" :class="e.ok === 1 ? 'ok' : (e.ok === 0 ? 'error' : 'muted')"
-                style="font-size:.55rem" x-text="e.device"></span>
-        </div>
-      </template>
+      <div class="flex items-center justify-between gap-2">
+        <span class="metric-label">Recent notifications</span>
+        <button type="button" class="text-xs underline" style="color:var(--text-secondary)"
+                @click="$store.app.logsView = 'notify'; $store.app.setActiveTab('logs')">All in Logs</button>
+      </div>
+      <div data-testid="notify-recent" class="overflow-y-auto pr-1" style="max-height:7.5rem">
+        <template x-for="(e, i) in (triggers.log || [])" :key="i">
+          <!-- Time first, then the message, then where it went (owner, 2026-10-21). -->
+          <div class="flex items-center gap-2 text-[11px] py-0.5">
+            <span class="shrink-0 text-slate-500 tabular-nums" x-text="fmtNotifyTime(e.ts)"></span>
+            <span class="truncate flex-1" style="color:var(--text-secondary)" :title="e.message"
+                  x-text="e.message"></span>
+            <span x-show="e.gateway" class="chip muted shrink-0" style="font-size:.55rem"
+                  data-testid="notify-log-gateway" x-text="e.gateway"></span>
+            <span class="chip shrink-0" :class="e.ok === 1 ? 'ok' : (e.ok === 0 ? 'error' : 'muted')"
+                  style="font-size:.55rem" x-text="e.device"></span>
+          </div>
+        </template>
+      </div>
     </div>
 
     <!-- Add-on note -->
     <div x-show="cfg.notifications && cfg.notifications.supervisor"
          class="text-xs text-slate-500 rounded px-2 py-1.5" style="background:var(--surface-1)">
       Running as an HA add-on — the Supervisor token is used automatically; add extra HA
-      instances below only to reach devices on other instances.
+      instances on the Home Assistant tab only to reach devices on other instances.
     </div>
 
-    <!-- ── HA Instances ── -->
+    <!-- ── HA Instances ── a list only (owner 2026-11-26, #845): adding, editing, enabling,
+         disabling and removing are on the Home Assistant tab, one click away. -->
     <div class="space-y-2 pt-1" id="settings-ha-instances">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-2">
         <span class="metric-label">HA Instances</span>
-        <button @click="openAddInstance()" class="btn btn-secondary btn-sm">+ Add instance</button>
+        <button type="button" data-testid="manage-ha-instances" class="btn btn-secondary btn-sm"
+                @click="$store.app.setActiveTab('ha')">Manage in Home Assistant</button>
       </div>
       <div x-show="notif.loaded && !notif.instances.length" class="text-xs text-slate-500">
-        No HA instances yet — add one (URL + long-lived token) to send notifications.
+        No HA instances yet. Add one (URL + long-lived token) on the Home Assistant tab to send
+        notifications.
       </div>
       <template x-for="inst in notif.instances" :key="inst.id">
         <div class="flex items-center justify-between rounded px-3 py-2 gap-3" style="background:var(--surface-1)">
@@ -1674,38 +1687,10 @@
                  x-text="(inst.base_url || '').startsWith('http://supervisor')
                          ? 'This Home Assistant (Supervisor)' : inst.base_url"></div>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <span class="chip" :class="inst.has_token ? 'ok' : 'muted'"
-                  x-text="inst.has_token ? 'token set' : 'no token'"></span>
-            <!-- Disable, not delete: suppresses its devices and keeps the aliases and the
-                 delivery history for when it comes back. -->
-            <button @click="toggleInstance(inst)" class="btn btn-secondary btn-sm"
-                    x-text="inst.enabled ? 'Disable' : 'Enable'"></button>
-            <button @click="deleteInstance(inst)" class="text-slate-500 hover:text-red-400" title="Remove"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
-          </div>
+          <span class="chip shrink-0" :class="inst.has_token ? 'ok' : 'muted'"
+                x-text="inst.has_token ? 'token set' : 'no token'"></span>
         </div>
       </template>
-      <!-- inline add-instance -->
-      <div x-show="notif.addInst" x-cloak class="rounded p-3 space-y-2 border border-white/10" style="background:var(--surface-1)">
-        <template x-if="notif.addInst">
-        <div class="space-y-2">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <label class="text-xs text-slate-500">Name
-              <input class="form-control form-control-sm block mt-1 w-full" x-model="notif.addInst.name" placeholder="Primary HA"></label>
-            <label class="text-xs text-slate-500">URL
-              <input class="form-control form-control-sm block mt-1 w-full" x-model="notif.addInst.base_url" placeholder="http://homeassistant.local:8123"></label>
-          </div>
-          <label class="text-xs text-slate-500 block">Long-lived token
-            <input type="password" class="form-control form-control-sm block mt-1 w-full" x-model="notif.addInst.token" placeholder="paste token"></label>
-          <div class="flex items-center justify-between gap-2 text-xs text-slate-500"><span>Default instance</span><button type="button" @click="notif.addInst.is_default = !notif.addInst.is_default" role="switch" :aria-checked="notif.addInst.is_default" class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0" :class="notif.addInst.is_default ? 'bg-emerald-500' : 'bg-slate-600'"><span class="inline-block h-5 w-5 rounded-full bg-white transition" :class="notif.addInst.is_default ? 'translate-x-5' : 'translate-x-0.5'"></span></button></div>
-          {{ dialog_msg('notif.instMsg') }}
-          <div class="flex justify-end gap-2">
-            <button @click="notif.addInst=null" class="btn btn-secondary btn-sm">Cancel</button>
-            <button @click="saveInstance()" class="btn btn-primary btn-sm">Save</button>
-          </div>
-        </div>
-        </template>
-      </div>
     </div>
 
     <!-- ── Companion Devices ── -->
@@ -2121,7 +2106,9 @@
        Where each value comes from, with a live Probe. Lives under Integrations
        because that is what it configures; it is not a separate concern. -->
   <!-- ── Integration → Mapping ──────────────────────────────────────────────── -->
-  <div x-data="integrationsTab()" class="space-y-4">
+  <!-- Loads when Settings shows Integrations (#841): there is no top-level tab for it. -->
+  <div x-data="integrationsTab()" class="space-y-4"
+       x-effect="if (sub === 'integrations' && !protocols.length && !loading && !error) load()">
 
     <div class="flex items-center justify-between gap-3 flex-wrap">
       <div>
