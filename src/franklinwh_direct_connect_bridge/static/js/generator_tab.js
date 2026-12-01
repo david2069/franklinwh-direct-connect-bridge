@@ -63,43 +63,41 @@ document.addEventListener('alpine:init', () => {
     },
     closeEdit() { this.editWin = this.editEx = this.editSoc = null; },
 
-    /** All three writes share one verdict shape: ok only when the re-read agrees. */
-    async save(url, body) {
+    /** The three writes go through the command dialog (#847): it waits for the aGate's
+     *  read-back, shows it and stays open, with Try again. The editor closes first. */
+    async save(url, body, what) {
       if (this.busy) return;
       this.busy = true; this.editMsg = null;
+      const app = this.$store.app, gwq = app.gwQuery();
+      this.closeEdit();
       try {
-        const r = await fetch(url + this.$store.app.gwQuery(), {
-          method: 'PUT', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
+        await app.trackCommand({
+          title: `${what} — ${app.selectedGatewayLabel}`,
+          waitLabel: 'aGate reads back the new value',
+          send: (signal) => fetch(url + gwq, {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body), signal,
+          }),
+          doneText: 'Saved',
+          limitS: 60,
         });
-        const out = await r.json();
-        if (!r.ok) throw new Error(out.detail || r.statusText);
-        // Agreed: close, then say so. Disagreed: stay open and say so (#293).
-        if (out.ok) {
-          this.closeEdit();
-          this.$store.app.toast('Saved', 'success');
-        } else {
-          this.editMsg = { kind: 'warn', text: 'Device accepted the write but the read-back disagreed' };
-        }
         await this.load();
-      } catch (e) {
-        this.editMsg = { kind: 'danger', text: `Save failed: ${e.message}` };
       } finally { this.busy = false; }
     },
 
     saveWindow() {
       const w = this.editWin;
       return this.save(`api/generator/window/${w.index}`,
-        { enabled: w.enabled, start: w.start, end: w.end });
+        { enabled: w.enabled, start: w.start, end: w.end }, `Generator window ${w.index}`);
     },
-    saveExercise() { return this.save('api/generator/exercise', this.editEx); },
+    saveExercise() { return this.save('api/generator/exercise', this.editEx, 'Generator exercise run'); },
     saveSoc() {
       const s = this.editSoc;
       if (s.stop_above <= s.start_below) {
         this.editMsg = { kind: 'danger', text: 'Stop SoC must be above start SoC' };
         return;
       }
-      return this.save('api/generator/soc', s);
+      return this.save('api/generator/soc', s, 'Generator start and stop SoC');
     },
 
     /** Writes allowed AND the feature switched on — editing a disabled generator

@@ -7,7 +7,7 @@ from franklinwh_direct_connect_bridge import client, config, state
 
 @pytest.fixture(autouse=True)
 def _addr(monkeypatch):
-    monkeypatch.setattr(client, "LocalClient", lambda h, port, **kw: (h, port))
+    monkeypatch.setattr(client, "DirectConnectClient", lambda h, port, **kw: (h, port))
 
 
 @pytest.fixture

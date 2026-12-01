@@ -2357,7 +2357,8 @@ document.addEventListener('alpine:init', () => {
     // ── Command progress (#288) ─────────────────────────────────────────────
     // A long command's dialog stays open: sent → the aGate confirms (read back from the
     // poll), or it refuses, or the time limit passes. Closing early only hides it; the
-    // result then comes as a toast.
+    // result then comes as a toast. Without a `confirmed` check the reply's own read-back
+    // ({ok, confirmed, detail}, #847) is the result: the generator and smart circuits.
     cmdProgress: { open: false, title: '', steps: [], result: '', level: '', elapsed: 0, done: false, limit: 0 },
     CMD_POLL_MS: 3000,
     async trackCommand({ title, waitLabel, send, confirmed, doneText, limitS = 120,
@@ -2378,9 +2379,13 @@ document.addEventListener('alpine:init', () => {
         Object.assign(p, { level, result, done: true });
         if (!p.open) this.toast(`${title}: ${result}`, level === 'ok' ? 'info' : 'error');
       };
+      // The send has the same time limit: a write that reads back waits on the aGate.
+      const abort = new AbortController();
+      const cut = setTimeout(() => abort.abort(), limitS * 1000);
+      let d = {};
       try {
-        const r = await send();
-        const d = await r.json().catch(() => ({}));
+        const r = await send(abort.signal);
+        d = await r.json().catch(() => ({}));
         if (!r.ok || d.ok === false) {
           p.steps[0].state = 'fail';
           const why = r.status === 403 ? 'control writes are disabled (read-only)'
@@ -2389,9 +2394,15 @@ document.addEventListener('alpine:init', () => {
         }
       } catch (e) {
         p.steps[0].state = 'fail';
-        return finish('fail', `Not sent: ${e.message}.`);
-      }
+        return finish(abort.signal.aborted ? 'warn' : 'fail', abort.signal.aborted
+          ? `No answer after ${limitS} s. The aGate may still apply it: check before trying again.`
+          : `Not sent: ${e.message}.`);
+      } finally { clearTimeout(cut); }
       p.steps[0].state = 'done';
+      if (!confirmed) {
+        p.steps[1].state = d.confirmed === false ? 'fail' : 'done';
+        return finish(d.confirmed === false ? 'warn' : 'ok', d.detail || doneText);
+      }
       p.steps[1].state = 'wait';
       // The aGate can take over a minute and may drop off the network while it switches:
       // say it is waiting, show it going offline and coming back, and (when the push for

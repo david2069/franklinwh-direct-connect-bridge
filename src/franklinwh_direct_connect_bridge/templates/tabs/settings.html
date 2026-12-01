@@ -2122,7 +2122,9 @@
        Where each value comes from, with a live Probe. Lives under Integrations
        because that is what it configures; it is not a separate concern. -->
   <!-- ── Integration → Mapping ──────────────────────────────────────────────── -->
-  <div x-data="integrationsTab()" class="space-y-4">
+  <!-- Loads when Settings shows Integrations (#841): there is no top-level tab for it. -->
+  <div x-data="integrationsTab()" class="space-y-4"
+       x-effect="if (sub === 'integrations' && !protocols.length && !loading && !error) load()">
 
     <div class="flex items-center justify-between gap-3 flex-wrap">
       <div>
