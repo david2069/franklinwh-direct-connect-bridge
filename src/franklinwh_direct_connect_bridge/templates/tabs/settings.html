@@ -1631,7 +1631,7 @@
       <div class="flex items-center justify-between gap-2">
         <span class="metric-label">Recent notifications</span>
         <button type="button" class="text-xs underline" style="color:var(--text-secondary)"
-                @click="$store.app.setActiveTab('logs'); $store.app.logsView = 'notify'; $store.app.loadNotifyLog()">All in Logs</button>
+                @click="$store.app.logsView = 'notify'; $store.app.setActiveTab('logs')">All in Logs</button>
       </div>
       <div data-testid="notify-recent" class="overflow-y-auto pr-1" style="max-height:7.5rem">
         <template x-for="(e, i) in (triggers.log || [])" :key="i">

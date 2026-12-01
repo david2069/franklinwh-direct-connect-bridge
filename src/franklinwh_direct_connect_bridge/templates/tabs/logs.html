@@ -38,7 +38,7 @@
     <button class="px-3 py-2 text-sm border-b-2 -mb-px"
             :class="$store.app.logsView === 'notify' ? 'border-emerald-400 text-emerald-300' : 'border-transparent'"
             :style="$store.app.logsView === 'notify' ? '' : 'color:var(--text-secondary)'"
-            @click="$store.app.logsView = 'notify'; $store.app.loadNotifyLog()">Notifications</button>
+            @click="$store.app.logsView = 'notify'">Notifications</button>
   </div>
 
   <!-- Notifications (#845): every delivery, newest first; Settings → Notifications shows
@@ -46,15 +46,15 @@
   <div x-show="$store.app.logsView === 'notify'" x-cloak class="card" style="padding:0;overflow:hidden">
     <div class="px-5 py-3 border-b border-white/[0.06] flex items-center justify-between gap-2">
       <div class="card-label" style="margin-bottom:0">Notifications</div>
-      <button @click="$store.app.loadNotifyLog()"
+      <button @click="loadNotifyLog()"
               class="text-xs text-slate-400 hover:text-slate-200">Refresh</button>
     </div>
     <div class="p-5">
-      <div x-show="!$store.app.notifyLog.length" class="text-sm py-4 text-center" style="color:var(--text-secondary)">
+      <div x-show="!notifyLog.length" class="text-sm py-4 text-center" style="color:var(--text-secondary)">
         No notifications sent yet.
       </div>
-      <div class="divide-y divide-white/[0.06]" x-show="$store.app.notifyLog.length">
-        <template x-for="(e, i) in $store.app.notifyLog" :key="i">
+      <div class="divide-y divide-white/[0.06]" x-show="notifyLog.length">
+        <template x-for="(e, i) in notifyLog" :key="i">
           <div class="flex items-start justify-between gap-3 py-2.5" data-testid="notify-log-row">
             <div class="min-w-0">
               <div class="text-sm break-words" style="color:var(--text-primary)" x-text="e.message"></div>

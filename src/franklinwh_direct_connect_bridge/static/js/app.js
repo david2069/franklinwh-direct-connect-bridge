@@ -1973,14 +1973,6 @@ document.addEventListener('alpine:init', () => {
 
     // ── Control audit trail ─────────────────────────────────────────────────
     controlLog: [],
-    // Logs → Notifications (#845): every delivery, newest first; Settings shows the latest.
-    notifyLog: [],
-    async loadNotifyLog() {
-      try {
-        const d = await (await fetch('api/notify/log?limit=500')).json();
-        this.notifyLog = (d && d.events) || [];
-      } catch (e) { this.notifyLog = []; }
-    },
     async loadControlLog() {
       try {
         const d = await (await fetch('api/control-log?limit=50')).json();
