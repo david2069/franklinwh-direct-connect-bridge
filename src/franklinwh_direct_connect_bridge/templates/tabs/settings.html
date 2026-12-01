@@ -1432,12 +1432,13 @@
     <!-- Live-editable: log level applies immediately to the bridge logger. -->
     <div class="flex items-center justify-between text-sm">
       <span class="text-slate-500">Log level</span>
-      <select x-model="form.log_level" @change="saveOne({log_level: form.log_level})" class="form-control" style="width:auto">
+      <select x-model="form.log_level" @change="saveLogLevel()" class="form-control" style="width:auto">
         <template x-for="lvl in logLevels" :key="lvl">
           <option :value="lvl" x-text="lvl"></option>
         </template>
       </select>
     </div>
+    {{ dialog_msg('logLevelMsg') }}
   </div>
 
   </div>
@@ -1464,6 +1465,7 @@
               :class="notif.master ? 'translate-x-5' : 'translate-x-0.5'"></span>
       </button>
     </div>
+    {{ dialog_msg('notif.masterMsg') }}
     <!-- This switch is ha_notify. While it is off, critical alerts create no Home Assistant
          notification (owner decision on modbus-bridge #324); the bridge's alert window
          still shows. A standing warning, not a toast, so it cannot be missed (#271). -->
