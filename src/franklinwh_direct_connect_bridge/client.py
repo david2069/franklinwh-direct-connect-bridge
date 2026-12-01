@@ -1,6 +1,6 @@
-"""Thin adapter over the franklinwh-local-api library for the bridge's reads.
+"""Thin adapter over the franklinwh-direct-connect-api library for the bridge's reads.
 
-Composes the library primitives (LocalClient, discover) into the shapes the REST API
+Composes the library primitives (DirectConnectClient, discover) into the shapes the REST API
 and (later) MQTT publisher need. Read-only here; keeps the library the single source of
 truth for the protocol.
 """
@@ -13,7 +13,7 @@ from typing import Any
 import logging
 
 from franklinwh_direct_connect_api import catalog, discover
-from franklinwh_direct_connect_api.client import LocalClient
+from franklinwh_direct_connect_api.client import DirectConnectClient
 from franklinwh_direct_connect_api.transport import TransportError
 
 try:  # franklinwh-direct-connect-api >= 0.7: accessory writes refused while not installed
@@ -68,15 +68,15 @@ def _gateway_port(host: str, default_port: int) -> int:
     return default_port
 
 
-def _client(s: Settings, host: str | None = None) -> LocalClient:
+def _client(s: Settings, host: str | None = None) -> DirectConnectClient:
     host = _need_host(host)
     h, port = _split_hostport(host, s.fwh_port)
     if h == host:                        # no port in the host string
         port = _gateway_port(h, port)
-    return LocalClient(h, port, timeout=s.fwh_timeout, retries=s.fwh_retries)
+    return DirectConnectClient(h, port, timeout=s.fwh_timeout, retries=s.fwh_retries)
 
 
-# Every one-call LocalClient read method the bridge exposes 1:1 at /api/cmd/<name>.
+# Every one-call DirectConnectClient read method the bridge exposes 1:1 at /api/cmd/<name>.
 # NOTE: grid_profile fans out ~25 cmdTypes (SLOW) and wifi_scan is slow — these are
 # on-demand only; never auto-poll them.
 
@@ -95,7 +95,7 @@ _EXCLUDED_READS = frozenset({
 def _read_methods() -> set[str]:
     """Read endpoints, DERIVED from the library catalog.
 
-    Every catalog entry that ``LocalClient`` implements as a callable is exposed
+    Every catalog entry that ``DirectConnectClient`` implements as a callable is exposed
     as ``/api/cmd/<name>``. Deriving rather than listing keeps this in step with
     the library automatically — the hand-maintained version had fallen 7 methods
     behind (battery_cells, power_electronics, device_firmware, device_states,
@@ -107,7 +107,7 @@ def _read_methods() -> set[str]:
     :func:`read` invokes them.
     """
     names = {i.name for i in catalog.CATALOG.values()
-             if callable(getattr(LocalClient, i.name, None))}
+             if callable(getattr(DirectConnectClient, i.name, None))}
     return (names - _EXCLUDED_READS) | _EXTRA_READS
 
 
@@ -115,7 +115,7 @@ READ_METHODS = _read_methods()
 
 
 def read(s: Settings, name: str, host: str | None = None) -> Any:
-    """Run one LocalClient read method by name within a single login session.
+    """Run one DirectConnectClient read method by name within a single login session.
 
     ``name`` must be in :data:`READ_METHODS` (raises ValueError otherwise). This is the
     generic backing for the /api/cmd/<name> surface — a fair 1:1 with the library.
@@ -489,7 +489,7 @@ def set_mode(s: Settings, mode: str, host: str | None = None) -> dict[str, Any]:
     with _client(s, host) as c:
         c.login()
         before = c.mode_list().get("current_id")
-        reply = c.set_mode(mode)                        # LocalClient.set_mode
+        reply = c.set_mode(mode)                        # DirectConnectClient.set_mode
         after = c.mode_list().get("current_id")
         return {"ok": reply.get("result") == 0, "result": reply.get("result"),
                 "current_id_before": before, "current_id_after": after}
