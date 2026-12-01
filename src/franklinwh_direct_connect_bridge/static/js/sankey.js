@@ -40,6 +40,12 @@
 
   const fmt = (kwh) => `${Number(kwh).toFixed(kwh >= 10 ? 1 : 2)} kWh`;
 
+  // Gradient ids are document-wide. Two drawings of the same figures (the Dashboard's card,
+  // hidden on another tab, and Analytics) would share ids, and url(#id) then resolves to
+  // the hidden copy, which paints nothing: nodes but no links (#827). Each drawing numbers
+  // its own.
+  let drawings = 0;
+
   /**
    * Draw the diagram into `host`.
    * @param {Element} host      container (cleared first)
@@ -147,8 +153,9 @@
     arcs.sort((a, b) => b.v - a.v);
 
     const arcEls = [];
+    const seq = ++drawings;
     arcs.forEach((a, i) => {
-      const gid = `sk-${i}-${Math.round(a.v * 1000)}`;
+      const gid = `sk-${seq}-${i}`;
       const grad = el('linearGradient', {
         id: gid, x1: '0', x2: '1', y1: '0', y2: '0',
       });

@@ -7473,7 +7473,7 @@ def create_app() -> FastAPI:
             log.warning("catalog build failed: %s", e)
             return {}
 
-    # -- full raw read surface: one GET per LocalClient read method ------------
+    # -- full raw read surface: one GET per DirectConnectClient read method ------------
     # Registered in a loop (closure factory avoids late-binding) so OpenAPI lists
     # every /api/cmd/<name> individually. Live, on-demand reads — never auto-polled.
     for _name in sorted(client.READ_METHODS):
@@ -8244,7 +8244,9 @@ def create_app() -> FastAPI:
         except Exception as e:  # noqa: BLE001 — surface validation as 422, never 500
             raise HTTPException(status_code=422, detail=str(e))
         s = get_settings()
-        for key, value in req.model_dump(exclude_unset=True).items():
+        patch = req.model_dump(exclude_unset=True)
+        before = {k: getattr(s, k, None) for k in patch}
+        for key, value in patch.items():
             if key == "dispatch_interrupt_policy":
                 pol = str(value or "").strip().lower()
                 if pol not in ("none", "notify", "release", "resume"):
@@ -8323,7 +8325,31 @@ def create_app() -> FastAPI:
             else:  # allow_writes / ha_notify — booleans
                 setattr(s, key, bool(value))
                 save_override(key, bool(value))
+        _audit_settings(before, s)
         return api_settings()
+
+    # One Audit trail entry per changed key (#842). Secrets name the key, never the value;
+    # the cloud sign-in keys are audited above by providers.audit_cloud.
+    _SETTING_LABELS = {"allow_writes": "Allow writes", "ha_notify": "Push notifications",
+                       "log_level": "Log level", "ha_url": "Home Assistant URL",
+                       "ha_token": "Home Assistant token"}
+    _SECRET_SETTINGS = frozenset({"ha_token"})
+
+    def _audit_settings(before: dict, s) -> None:
+        def shown(v):
+            if isinstance(v, bool):
+                return "on" if v else "off"
+            return "—" if v in (None, "") else str(v)
+        for key, old in before.items():
+            if key.startswith("fwh_cloud_"):
+                continue
+            new = getattr(s, key, None)
+            if new == old:
+                continue
+            label = _SETTING_LABELS.get(key, key)
+            detail = (f"{label}: changed" if key in _SECRET_SETTINGS
+                      else f"{label}: {shown(old)} → {shown(new)}")
+            _audit("settings_change", detail=detail, result="saved", ok=True)
 
     # -- Logs tab (in-memory ring buffer, P6) ---------------------------------
     @app.get("/api/apower-specs")
