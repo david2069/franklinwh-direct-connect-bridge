@@ -558,6 +558,37 @@ On the first start of 0.5.42 a saved
 wholesale region is given to any site with no region (NSW1 → AU-NSW); a site whose region
 disagrees keeps its own, and the bridge log says so.
 
+### Prices tab
+
+The **Prices** tab (#893) shows only when a **Dynamic price source** is set, just as
+**Solar** shows only with solar. You don't need a Dynamic (live) plan. You can still hide it
+in **Customise → Navbar**. **Change source** opens Billing & Utilities → Dynamic tariff.
+
+- **Now**: the buy and feed-in price under your retailer's names, with their descriptors.
+  Renewables %, **Price spike** and **Demand window** also show when the source has them.
+- **Price forecast** is laid out like the [Solar forecast](#solar-forecast) card:
+    - **Today** and **Tomorrow** cards. Each shows the average buy price, the cheapest and
+      dearest times, how long the price is below zero, and the average feed-in price.
+      Today's card also shows **Recorded so far**: the average of the prices the bridge
+      recorded today.
+    - When a day's forecast stops before midnight, the card says **Forecast to** with the
+      time. Before the forecast reaches a day at all, the card says **Not published yet**.
+      With a source that has no forecast (AusNEM), it says **No forecast from this source**.
+      The bridge never guesses prices.
+    - A 48-hour chart of the buy and feed-in prices, drawn as steps, with a **Now** line:
+        - Before now, the lines show the prices the bridge recorded for a Dynamic (live) plan
+          (see Bill detail).
+        - After now, they show the source's forecast.
+        - The buy price's **Predicted range** is shaded when the source gives one (Amber's
+          `range_min` / `range_max`).
+        - **Renewables** is on the right-hand % axis, and the **Solar** forecast's hourly
+          bars sit underneath. Cheap or negative prices often line up with the midday solar
+          peak. Both have toggles, which this browser remembers.
+- **Home Assistant entities**: each entity the prices come from, with its friendly name,
+  value and when it last changed.
+
+Times are in the site's zone. The tab refreshes every 5 minutes while it is open.
+
 ---
 
 ## HEMS setup

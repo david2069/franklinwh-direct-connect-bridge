@@ -6435,6 +6435,30 @@ def create_app() -> FastAPI:
             store = None
         return dynamic_price.summary(get_settings(), store, time.time())
 
+    @app.get("/api/prices/source")
+    def api_prices_source():
+        """Which price source is set on Billing & Utilities → Dynamic tariff (``ha``, ``nem``
+        or null): the Prices tab shows only with one (#893). Reads nothing else."""
+        from .scheduler import shared_dynamic_provider
+        return {"source": (shared_dynamic_provider(get_settings()) or {}).get("source")}
+
+    @app.get("/api/prices/days")
+    def api_prices_days(gateway: str | None = Depends(_gateway_opt)):
+        """The Prices tab (#893): today and tomorrow in the site's zone, the prices now, the
+        48 h forecast and today's recorded prices for the gateway's meter. Never fails on an
+        unreachable source: its values are null."""
+        from zoneinfo import ZoneInfo
+        from . import billing_page, dynamic_price
+        from .scheduler import _meter_for_gateway
+        try:
+            store = _ha_store()
+        except Exception:  # noqa: BLE001
+            store = None
+        meter = _meter_for_gateway(store, gateway) if store is not None else None
+        tz = (billing_page._zone(store, {}, meter) if meter else None) or ZoneInfo("UTC")
+        return dynamic_price.days(get_settings(), store, time.time(), tz,
+                                  meter_id=(meter or {}).get("id"))
+
     @app.get("/api/tariff/spot")
     def api_tariff_spot(region: str | None = Query(None)):
         """Live dynamic-tariff price — the two providers in one view (see FEAT-BILLING-WHOLESALE):

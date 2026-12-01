@@ -1,0 +1,158 @@
+{#- The Prices tab (#893): shown when a price source is set on Billing & Utilities → Dynamic
+    tariff. Laid out as the Solar Forecast card (owner 2026-12-02). -#}
+<div x-data="pricesTab()" class="space-y-4">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h2 class="page-title">Prices</h2>
+      <p class="text-sm" style="color:var(--text-secondary)">
+        Your dynamic tariff's prices: now, today and tomorrow
+        <span x-show="d && d.source === 'nem'">(AEMO NEM spot price)</span>
+      </p>
+    </div>
+    <button class="btn btn-secondary btn-sm" @click="openDynamic()">Change source</button>
+  </div>
+
+  <div x-show="error" x-cloak class="text-xs" style="color:#f87171" x-text="'Couldn\'t load the prices: ' + error"></div>
+
+  <!-- Now -->
+  <div class="card" data-testid="prices-now">
+    <div class="card-label">Now</div>
+    <div class="grid grid-cols-2 gap-3">
+      <template x-for="side in ['buy', 'sell']" :key="side">
+        <div>
+          <div class="text-[10px] uppercase tracking-wide" style="color:var(--text-faint)" x-text="names[side]"></div>
+          <div><span class="text-xl font-semibold" :style="{ color: side === 'buy' ? '#ef4444' : '#10b981' }" x-text="c(now[side + '_c_kwh'])"></span>
+            <span class="text-xs" style="color:var(--text-secondary)">c/kWh</span></div>
+          <div class="text-xs" style="color:var(--text-secondary)" x-show="now[side + '_descriptor']" x-text="descriptor(now[side + '_descriptor'])"></div>
+        </div>
+      </template>
+    </div>
+    <div class="flex flex-wrap gap-2 mt-2">
+      <span class="chip muted" style="font-size:.65rem" x-show="now.renewables_pct != null" x-text="'Renewables ' + Math.round(now.renewables_pct) + '%'"></span>
+      <span class="chip" style="font-size:.65rem;color:#f87171;border-color:#f8717199" x-show="now.price_spike === true">Price spike</span>
+      <span class="chip" style="font-size:.65rem;color:#f59e0b;border-color:#f59e0b99" x-show="now.demand_window === true">Demand window</span>
+    </div>
+  </div>
+
+  <!-- Today and tomorrow, as the Solar Forecast card -->
+  <div class="card">
+    <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
+      <span class="card-label" style="margin-bottom:0">Price forecast <a :href="$store.app.guideUrl('energy-and-costs/#prices-tab')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a></span>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" data-testid="prices-toggle-renewables" @click="toggleRenewables()" class="chip" style="font-size:.65rem"
+                :style="{ color: showRenewables ? '#38bdf8' : 'var(--text-faint)', borderColor: showRenewables ? '#38bdf899' : 'var(--border)' }"
+                :aria-pressed="showRenewables" :title="showRenewables ? 'Hide renewables' : 'Show renewables'">
+          <span class="inline-block align-middle mr-1" style="width:10px;height:2px;background:repeating-linear-gradient(90deg,currentColor 0,currentColor 2px,transparent 2px,transparent 4px)"></span>Renewables</button>
+        <button type="button" data-testid="prices-toggle-solar" x-show="solarBars.length" @click="toggleSolar()" class="chip" style="font-size:.65rem"
+                :style="{ color: showSolar ? '#fbbf24' : 'var(--text-faint)', borderColor: showSolar ? '#fbbf2499' : 'var(--border)' }"
+                :aria-pressed="showSolar" :title="showSolar ? 'Hide the solar forecast' : 'Show the solar forecast'">
+          <span class="inline-block align-middle mr-1 rounded-sm" style="width:8px;height:8px;background:currentColor;opacity:.5"></span>Solar</button>
+        <button @click="load()" class="chip muted" style="font-size:.65rem" :disabled="loading" x-text="loading ? '…' : 'Refresh'"></button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3">
+      <template x-for="(day, di) in [today, tomorrow]" :key="'day' + di">
+        <div class="rounded-lg p-3" :data-testid="di === 0 ? 'prices-today' : 'prices-tomorrow'"
+             :style="{ background: 'var(--surface-1)', border: '1px solid ' + (di === 0 ? '#fbbf2440' : '#38bdf840') }">
+          <div class="text-[10px] uppercase tracking-wide" :style="{ color: di === 0 ? '#fbbf24' : '#38bdf8' }" x-text="dayLabel(day) || (di === 0 ? 'Today' : 'Tomorrow')"></div>
+          <template x-if="day && day.buy">
+            <div>
+              <div class="mt-1"><span class="text-xl font-semibold" style="color:var(--text-primary)" x-text="c(day.buy.avg)"></span>
+                <span class="text-xs" style="color:var(--text-secondary)">c/kWh avg</span></div>
+              <div class="text-xs" style="color:var(--text-faint)" x-text="names.buy"></div>
+              <div class="text-[11px] mt-1" style="color:var(--text-secondary)">Cheapest <span class="font-semibold" style="color:var(--text-primary)" x-text="c(day.buy.low.c_kwh)"></span> @ <span x-text="hhmm(day.buy.low.start)"></span></div>
+              <div class="text-[11px]" style="color:var(--text-secondary)">Dearest <span class="font-semibold" style="color:var(--text-primary)" x-text="c(day.buy.high.c_kwh)"></span> @ <span x-text="hhmm(day.buy.high.start)"></span></div>
+              <div class="text-[11px]" style="color:#10b981" x-show="day.buy.negative_s > 0" x-text="'Below zero for ' + dur(day.buy.negative_s)"></div>
+              <div class="text-[11px] mt-1" style="color:var(--text-secondary)" x-show="day.sell"><span x-text="names.sell"></span> avg <span class="font-semibold" style="color:var(--text-primary)" x-text="day.sell ? c(day.sell.avg) : ''"></span> c/kWh</div>
+              <div class="mt-1.5 pt-1.5 text-[11px]" style="border-top:1px solid var(--border);color:var(--text-secondary)" x-show="day.actual">
+                Recorded so far: <span class="font-semibold" style="color:var(--text-primary)" x-text="day.actual ? c(day.actual.buy_avg) : ''"></span> c/kWh avg
+                <span style="color:var(--text-faint)" x-text="day.actual ? 'from ' + hhmm(day.actual.from) : ''"></span>
+              </div>
+              <div class="text-[10px] mt-1" style="color:var(--text-faint)" x-show="day.forecast_to && !day.complete" x-text="'Forecast to ' + hhmm(day.forecast_to)"></div>
+            </div>
+          </template>
+          <!-- a forecast that hasn't reached the day yet, or none: no guessed prices -->
+          <div x-show="!(day && day.buy)" class="text-xs mt-2" style="color:var(--text-secondary)"
+               x-text="d && d.has_forecast_source ? 'Not published yet' : 'No forecast from this source'"></div>
+        </div>
+      </template>
+    </div>
+
+    <!-- 48 h: buy and feed-in steps, Now, renewables on the right, solar underneath -->
+    <div class="flex items-stretch gap-1 mt-3" x-show="today">
+      <div class="flex flex-col justify-between shrink-0 text-right" :style="{ width: '28px', height: '140px', fontSize: '8px', lineHeight: 1, color: 'var(--text-faint)' }">
+        <span x-text="range.hi + 'c'"></span><span x-text="Math.round((range.hi + range.lo) / 2) + 'c'"></span><span x-text="range.lo + 'c'"></span>
+      </div>
+      <div data-testid="prices-chart" class="relative flex-1" style="height:140px" @mousemove="hover($event)" @mouseleave="tip = null">
+        <svg viewBox="0 0 1000 300" preserveAspectRatio="none" class="absolute inset-0 w-full h-full" style="overflow:visible">
+          <!-- one path each: Alpine's x-for can't run inside an SVG -->
+          <path x-show="showSolar" :d="rectsPath(solarBars.map(b => ({ x: b.x, y: 300 - b.h, w: Math.max(0, b.w - 2), h: b.h })))" fill="#fbbf24" fill-opacity=".18"></path>
+          <path :d="rectsPath(band)" fill="#ef4444" fill-opacity=".12"></path>
+          <line x1="0" x2="1000" :y1="zeroY" :y2="zeroY" x-show="zeroY != null" stroke="var(--text-faint)" stroke-width="1" vector-effect="non-scaling-stroke" stroke-dasharray="2 3"></line>
+          <path :d="stepPath('sell')" fill="none" stroke="#10b981" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+          <path :d="stepPath('buy')" fill="none" stroke="#ef4444" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+          <polyline x-show="showRenewables && hasRenewables" :points="renewablesPoints" fill="none" stroke="#38bdf8" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-dasharray="4 3"></polyline>
+        </svg>
+        <div x-show="splitPct != null" class="absolute top-0 bottom-0 pointer-events-none" :style="{ left: (splitPct || 0) + '%', borderLeft: '1px dashed var(--border)' }"></div>
+        <div data-testid="prices-now-line" x-show="nowPct != null" class="absolute top-0 bottom-0 pointer-events-none"
+             :style="{ left: (nowPct || 0) + '%', borderLeft: '2px solid #fb7185' }">
+          <span class="absolute font-bold" :style="{ top: '-2px', fontSize: '8px', color: '#fb7185', left: (nowPct || 0) > 80 ? 'auto' : '3px', right: (nowPct || 0) > 80 ? '3px' : 'auto' }">NOW</span>
+        </div>
+        <div data-testid="prices-tip" x-show="tip" x-cloak class="absolute z-30 pointer-events-none px-2 py-1 rounded text-[10px] shadow-lg whitespace-nowrap"
+             :style="{ top: '4px', left: tip ? (tip.x > 70 ? 'auto' : tip.x + 1 + '%') : '0', right: tip && tip.x > 70 ? (100 - tip.x + 1) + '%' : 'auto', background: 'var(--surface-1)', border: '1px solid var(--border)', color: 'var(--text-primary)' }">
+          <div class="font-semibold" x-text="tip ? tip.time + (tip.recorded ? ' · recorded' : '') : ''"></div>
+          <div x-show="tip && tip.buy != null" style="color:#ef4444" x-text="tip ? names.buy + ' ' + c(tip.buy) + ' c/kWh' : ''"></div>
+          <div x-show="tip && tip.sell != null" style="color:#10b981" x-text="tip ? names.sell + ' ' + c(tip.sell) + ' c/kWh' : ''"></div>
+          <div x-show="showRenewables && tip && tip.renewables != null" style="color:#38bdf8" x-text="tip ? 'Renewables ' + Math.round(tip.renewables) + '%' : ''"></div>
+          <div x-show="showSolar && tip && tip.solar != null" style="color:#fbbf24" x-text="tip && tip.solar != null ? 'Solar forecast ' + Number(tip.solar).toFixed(2) + ' kW' : ''"></div>
+          <div x-show="tip && tip.buy == null && tip.sell == null" style="color:var(--text-faint)">No price</div>
+        </div>
+      </div>
+      <div data-testid="prices-axis-renewables" class="flex flex-col justify-between shrink-0" x-show="showRenewables && hasRenewables"
+           :style="{ width: '28px', height: '140px', fontSize: '8px', lineHeight: 1, color: '#38bdf8b3' }">
+        <span>100%</span><span>50%</span><span>0%</span>
+      </div>
+      <div x-show="!(showRenewables && hasRenewables)" class="shrink-0" :style="{ width: '28px' }"></div>
+    </div>
+    <div class="flex" style="line-height:1;margin-left:32px;margin-right:32px" x-show="today">
+      <template x-for="(tk, i) in ticks" :key="'tk' + i">
+        <div class="flex-1" style="font-size:8px;color:var(--text-faint);white-space:nowrap" x-text="tk.label"></div>
+      </template>
+    </div>
+    <div class="flex justify-between text-[10px] mt-1" style="color:var(--text-faint)" x-show="today">
+      <span>← Today</span><span style="color:#fb7185">now</span><span>Tomorrow →</span>
+    </div>
+    <div data-testid="prices-legend" class="flex items-center justify-center flex-wrap gap-x-3 gap-y-1 text-[10px] mt-1" style="color:var(--text-faint)">
+      <span class="inline-flex items-center gap-1"><span class="inline-block" style="width:14px;height:2px;background:#ef4444"></span><span x-text="names.buy"></span></span>
+      <span class="inline-flex items-center gap-1"><span class="inline-block" style="width:14px;height:2px;background:#10b981"></span><span x-text="names.sell"></span></span>
+      <span x-show="band.length" class="inline-flex items-center gap-1"><span class="inline-block rounded-sm" style="width:10px;height:8px;background:#ef444433"></span>Predicted range</span>
+      <span class="inline-flex items-center gap-1"><span class="inline-block" style="width:2px;height:10px;background:#fb7185"></span>Now</span>
+      <span x-show="showRenewables && hasRenewables" class="inline-flex items-center gap-1"><span class="inline-block" style="width:14px;height:2px;background:repeating-linear-gradient(90deg,#38bdf8 0,#38bdf8 3px,transparent 3px,transparent 5px)"></span>Renewables</span>
+      <span x-show="showSolar && solarBars.length" class="inline-flex items-center gap-1"><span class="inline-block rounded-sm" style="width:10px;height:8px;background:#fbbf2455"></span>Solar forecast</span>
+    </div>
+    <div class="text-[10px] mt-1 text-center" style="color:var(--text-faint)">Before now: the prices the bridge recorded. After now: the source's forecast. Times in the site's zone.</div>
+  </div>
+
+  <!-- The entities the prices come from -->
+  <div class="card" data-testid="prices-entities" x-show="d && d.entities && d.entities.length">
+    <div class="flex items-center justify-between gap-2 mb-2">
+      <span class="card-label" style="margin-bottom:0">Home Assistant entities</span>
+      <button class="btn btn-secondary btn-sm" @click="openDynamic()">Change</button>
+    </div>
+    <div class="divide-y" style="border-color:var(--border)">
+      <template x-for="e in (d && d.entities) || []" :key="e.entity">
+        <div class="py-1.5 flex items-baseline justify-between gap-3 text-xs">
+          <div class="min-w-0">
+            <div style="color:var(--text-primary)" x-text="e.label"></div>
+            <div class="truncate" style="color:var(--text-faint)" x-text="(e.name || e.entity)"></div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-mono" style="color:var(--text-primary)" x-text="e.state + (e.unit ? ' ' + e.unit : '')"></div>
+            <div style="color:var(--text-faint)" x-text="lastChanged(e.last_changed)"></div>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+</div>
