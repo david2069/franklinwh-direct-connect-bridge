@@ -7473,7 +7473,7 @@ def create_app() -> FastAPI:
             log.warning("catalog build failed: %s", e)
             return {}
 
-    # -- full raw read surface: one GET per LocalClient read method ------------
+    # -- full raw read surface: one GET per DirectConnectClient read method ------------
     # Registered in a loop (closure factory avoids late-binding) so OpenAPI lists
     # every /api/cmd/<name> individually. Live, on-demand reads — never auto-polled.
     for _name in sorted(client.READ_METHODS):
