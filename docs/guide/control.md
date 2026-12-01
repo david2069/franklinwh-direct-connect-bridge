@@ -32,7 +32,12 @@ One page per gateway, scoped to whichever gateway the top-bar selector names.
   you to confirm, then the dialog stays open until the aGate reports the new mode (up to
   60 s), refuses it (with the reason) or the time runs out. The header shows the time so
   far against the maximum, for example "12 s of max 60 s".
-- **Try again** — after a refusal or a timeout, the mode and off-grid dialogs offer **Try
+- **Smart circuits and the generator** — switching a circuit, saving its schedule, and
+  saving a generator window, exercise run or start/stop SoC use the same dialog (#847). It
+  waits for the aGate to read the value back (up to 60 s) and shows the result: *Done: the
+  aGate reads back the new value*, *Sent, but the aGate still reads back the old value*, or
+  the refusal. It stays open until you close it.
+- **Try again** — after a refusal or a timeout, these dialogs offer **Try
   again**, which sends the command once more. The bridge never re-sends a command on its
   own: while it waits it only reads the aGate back.
 - **Reserve SoC** — the reserve is written through the FranklinWH cloud. It counts as set
