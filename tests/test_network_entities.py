@@ -20,11 +20,11 @@ def test_matches_what_the_network_tab_shows():
     n = network.network_state(CONN, IFC, SW, CLOUD)
     assert n["net_in_use"] == "WiFi"
     assert n["net_available"] == "WiFi, 4G"
-    assert n["net_write_safety"] == "redundant" and n["net_fallback"] == "4G"
-    assert n["net_if_wifi"] == "active" and n["net_if_4g"] == "available"
-    assert n["net_if_eth0"] == "down"                  # switched on, no link, no address
+    assert n["net_write_safety"] == "Redundant" and n["net_fallback"] == "4G"
+    assert n["net_if_wifi"] == "Active" and n["net_if_4g"] == "Available"
+    assert n["net_if_eth0"] == "Down"                  # switched on, no link, no address
     assert n["net_wifi_signal"] == 80 and n["net_4g_signal"] == 19
-    assert n["net_cloud"] == "connected"               # 1118 awsStatus, the authoritative one
+    assert n["net_cloud"] == "Connected"               # 1118 awsStatus, the authoritative one
     assert n["net_cloud_endpoint"] == "example-ats.iot.us-east-2.amazonaws.com"
 
 
@@ -37,7 +37,7 @@ def test_never_publishes_addresses_or_credentials():
 def test_missing_reads_give_none_not_guesses():
     n = network.network_state(None, None, None, None)
     assert n["net_cloud"] is None and n["net_wifi_signal"] is None
-    assert n["net_in_use"] == "none"
+    assert n["net_in_use"] == "None"
 
 
 def test_every_network_entity_is_published_and_diagnostic():

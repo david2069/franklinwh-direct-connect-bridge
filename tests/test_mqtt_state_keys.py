@@ -80,7 +80,7 @@ def test_daily_energy_maps_from_the_raw_counters():
                                  "battery": {"t_amb": 27.3}, "latency_ms": 12})
     assert st["solar_today_kwh"] == 22.4 and st["grid_export_today_kwh"] == 4.7
     assert st["battery_charge_today_kwh"] == 11.8 and st["load_today_kwh"] == 5.8
-    assert st["ambient_temp_c"] == 27.3 and st["battery_status"] == "charging"
+    assert st["ambient_temp_c"] == 27.3 and st["battery_status"] == "Charging"
     assert st["kwh_sun"] == 22.4          # raw keys kept for the bridge's own UI
 
 

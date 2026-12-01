@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Breaking
+
+- **Home Assistant: Battery State and the network entities now report Sentence case** ([#770](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/770)). `battery_status` is `Charging` / `Discharging` / `Standby` (was `charging` / `discharging` / `standby`); `net_if_*` is `Active` / `Available` / `Off` / `Down`; `net_write_safety` is `Redundant` / `Single path`; `net_cloud` is `Connected` / `Not connected`; `net_in_use`, `net_available` and `net_fallback` say `None` when empty. HA state matching is case-sensitive, so **an automation, script, template or dashboard condition that compares these states to the old lower-case words stops matching after the upgrade**: change the word to the new spelling (for example `state: "charging"` → `state: "Charging"`). Entity ids, names and the other entities are unchanged, and so is the scheduler's `battery.status` sensor, so saved schedules keep working
+
 ### Added
 
 - `fwh-dcb`: a short name for the `franklinwh-direct-connect-bridge` command (pip installs), e.g. `fwh-dcb setup`, `fwh-dcb run`; the long name still works
