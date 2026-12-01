@@ -871,7 +871,8 @@ window.setupWizard = function setupWizard() {
         const d = await r.json().catch(() => ({}));
         if (!r.ok) { h.msg = `Not saved: ${d.detail || r.status}`; return; }
         h.saved = true; h.token = '';
-        h.msg = 'Saved. Settings → Integrations has it too.';
+        h.msg = 'Saved. The Home Assistant tab has it too.';
+        window.dispatchEvent(new CustomEvent('fwh-ha-instances-changed'));
         await this.loadTasks();
       } catch (e) { h.msg = `Not saved: ${e.message || e}`; } finally { h.busy = false; }
     },

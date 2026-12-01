@@ -72,9 +72,7 @@ function settingsTab(opts = {}) {
       accounts: [],                    // sign-in accounts a device can belong to (#763)
       masterMsg: null,                 // the Push notifications switch's result (#842)
       addDev: null, addDevMsg: null,   // {kind: danger|warn|ok, text}: shown in the dialog
-      instMsg: null,                   // the add-instance panel's result (#293)
       targets: null, discovered: [], pickerOpen: false, pickerSearch: '',
-      addInst: null,
       testDlg: null,                   // the Send test target picker (#281)
       bc: null,
       rt: {},                          // device id -> {kind, text}: the test-with-buttons round trip
@@ -2201,22 +2199,6 @@ function settingsTab(opts = {}) {
       this.notif.pickerOpen = false;
     },
 
-    //: Turn an instance off WITHOUT deleting it. Its devices stop being offered and stop
-    //: receiving — suppression, not removal, so the aliases and the history survive a
-    //: holiday, a moved server, or a token that needs replacing.
-    async toggleInstance(inst) {
-      try {
-        const r = await fetch('api/ha/instances/' + inst.id, {
-          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enabled: !inst.enabled }),
-        });
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        await this.loadNotify();
-        Alpine.store('app').toast(
-          `${inst.name} ${inst.enabled ? 'disabled — its devices are suppressed' : 'enabled'}`,
-          'success');
-      } catch (e) { Alpine.store('app').toast('Could not change it: ' + e.message, 'error'); }
-    },
     addDevSay(kind, text) { this.notif.addDevMsg = { kind, text }; },
     async testNewDevice() {
       const f = this.notif.addDev;
@@ -2242,24 +2224,6 @@ function settingsTab(opts = {}) {
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (r.ok) { this.notif.addDev = null; await this.loadNotify(); Alpine.store('app').toast(editing ? 'Device updated' : 'Device added', 'success'); }
       else { const j = await r.json().catch(() => ({})); this.addDevSay('danger', 'Not saved: ' + (j.detail || 'HTTP ' + r.status)); }
-    },
-    openAddInstance() { this.notif.instMsg = null; this.notif.addInst = { name: '', base_url: '', token: '', is_default: this.notif.instances.length === 0 }; },
-    async saveInstance() {
-      const f = this.notif.addInst;
-      // Results show in the panel, not a toast behind it (#293).
-      this.notif.instMsg = null;
-      if (!f.name || !f.base_url) { this.notif.instMsg = { kind: 'warn', text: 'Name and URL are required' }; return; }
-      const r = await fetch('api/ha/instances', { method: 'POST',
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f) });
-      if (r.ok) { this.notif.addInst = null; await this.loadNotify(); Alpine.store('app').toast('Instance added', 'success'); }
-      else { const j = await r.json().catch(() => ({})); this.notif.instMsg = { kind: 'danger', text: 'Failed: ' + (j.detail || r.status) }; }
-    },
-    async deleteInstance(inst) {
-      if (!await this.$store.app.confirmDialog(
-            'Remove instance "' + inst.name + '"? Devices using it will stop working.',
-            { title: 'Remove this Home Assistant?', danger: true })) return;
-      await fetch('api/ha/instances/' + inst.id, { method: 'DELETE' });
-      await this.loadNotify();
     },
     openBroadcast() { this.notif.bc = { title: 'FranklinWH', message: '', sending: false, msg: null }; },
     async sendBroadcast() {
