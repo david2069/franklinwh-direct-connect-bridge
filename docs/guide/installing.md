@@ -178,7 +178,8 @@ text:
 
     ![python3 -m venv and pip install](../images/installing/50-standalone-venv-install.png)
 
-2. Run `franklinwh-direct-connect-bridge run`.
+2. Run `franklinwh-direct-connect-bridge run`. From 0.5.65 the short name `fwh-dcb` is the
+   same command (`fwh-dcb run`, `fwh-dcb setup`).
 
     !!! warning "Release 0.5.0: the documented commands do not start the web UI"
         On 0.5.0 this step stops with `PermissionError: [Errno 13] Permission denied: '/data'`,

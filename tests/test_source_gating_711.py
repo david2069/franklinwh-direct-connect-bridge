@@ -46,7 +46,7 @@ class _Client:
     def __init__(self):
         self.sent = []
 
-    def publish(self, topic, payload, retain=False):
+    def publish(self, topic, payload, qos=0, retain=False):
         self.sent.append((topic, payload))
 
 

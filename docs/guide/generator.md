@@ -44,6 +44,10 @@ While the generator is not installed, the settings are shown read-only, and the
 dashboard's Power Flow leaves out the Generator row (it would only ever read 0 W). State,
 Output and Rated are labelled **raw**: what those fields mean is not established (#245).
 
+Through the REST API, saving a window, the exercise run or the SoC thresholds while the
+generator is not installed answers **409** with the reason, and nothing is sent to the aGate
+(#875).
+
 The generator only supplies power **off-grid**: its settings apply on grid, but it will not
 run until the aGate islands.
 

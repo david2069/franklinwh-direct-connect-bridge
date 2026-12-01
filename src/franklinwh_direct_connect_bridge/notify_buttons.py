@@ -68,9 +68,11 @@ def _label_for_host(host: str) -> str | None:
 
 
 def _ask_from_thread(store, event: str, buttons: list[Button], ttl_s: float, *,
-                     gateway: str | None, meta: dict, ids=..., **values) -> bool:
+                     gateway: str | None, meta: dict, ids=..., audio: bool = False,
+                     **values) -> bool:
     """Send an ask from a worker thread; True when it reached at least one target.
-    ``ids``: who to ask, when not the event's own Send to."""
+    ``ids``: who to ask, when not the event's own Send to. Audio devices only with
+    ``audio`` (#881): a question nobody can answer by voice is not read out."""
     from . import notify_engine
     n = actionable.notifier()
     if n is None:
@@ -78,7 +80,7 @@ def _ask_from_thread(store, event: str, buttons: list[Button], ttl_s: float, *,
     # Its Send to setting (#281): all enabled devices, or the ones chosen.
     if ids is ...:
         ids = notify_engine.send_to_ids(store, event)
-    fut = actionable.submit(n.ask(event, actionable.targets(store, ids), buttons, ttl_s=ttl_s,
+    fut = actionable.submit(n.ask(event, actionable.targets(store, ids, audio=audio), buttons, ttl_s=ttl_s,
                                   gateway=gateway, meta=meta, **values))
     if fut is None:
         return False
@@ -209,7 +211,7 @@ def ask_trigger(store, event: str, trigger: str, device_ids, *, gateway: str | N
     devices). True when it reached at least one."""
     verb = STOP if event == "off_grid_reminder" else TURN_OFF
     return _ask_from_thread(store, event, [Button(verb, TRIGGER_BUTTONS[event])], TRIGGER_TTL_S,
-                            ids=device_ids, gateway=gateway,
+                            ids=device_ids, gateway=gateway, audio=True,
                             meta={"trigger": trigger, "gateway_id": gateway_id or ""}, **values)
 
 

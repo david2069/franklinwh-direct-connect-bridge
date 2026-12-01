@@ -271,6 +271,7 @@ new installs.**
 - [ ] One functional area; the PR has only the version bump and CHANGELOG
 - [ ] Every version location bumped together (Modbus bridge: add-on `version` == `BRIDGE_REF` tag == the tag being pushed)
 - [ ] G0: suite count on the pinned dependency set, plus the regression tests named
+- [ ] Library pins moved only under §7 (impact list in the PR; upgrade plan issue linked for breaking changes)
 - [ ] G1: `summary.md` of every matrix run pasted, with baseline differences listed
 - [ ] G1s (Direct Connect): `summary.md` of the `container` and `pip` runs pasted
 - [ ] PyPI (Direct Connect, once set up, #782): `vX.Y.Z` tag on the release branch head, `release.yml` run approved and green, and the G1s `pip` run made with `--from-pypi`
@@ -281,3 +282,34 @@ new installs.**
 - [ ] No site data in the PR, the CHANGELOG or the commits
 - [ ] Deploy to the owner's live bridges per §4, if any
 - [ ] Merge advised to the owner (PRs, order, gate results); the agent merges and checks `main` afterwards (G3)
+
+## 7. Library updates
+
+Added 2026-12-01 (owner): **a library release never reaches users by itself.** The libraries
+the bridges are built on (FranklinWH APIs, `franklinwh-modbus`, `franklinwh-cloud`, and the
+shared packages such as system-view, ha-notify, hems and cloud-analytics) are pinned to an
+exact version (`==X.Y.Z`); a test fails the suite on an open range. A new release, or a peer
+session announcing one, changes nothing until a pin PR moves it.
+
+**Every pin move:**
+
+1. Read the release notes of **every** version between the old and the new pin, not a summary.
+2. Search the bridge for each changed or removed name and behaviour, and list what it touches.
+3. Write that impact list in the PR, with a test for each behaviour the bridge relies on,
+   seen failing first where the change would break it.
+4. G0 on the new pin, then G1; G2 as well when the library drives the aGate (force,
+   dispatch, writes, or how connections to the aGate are opened and held).
+5. The pin move is its own PR and its own release area (§1), not bundled with features.
+
+**A release with breaking changes** (anything removed, renamed, a changed return value or a
+changed default) needs a written **upgrade plan**, agreed with the owner before any code. It is
+an issue on this repo that gives:
+
+- each breaking change, quoted from the release notes, with where the bridge uses it (file:line)
+  or "not used";
+- what the bridge changes for each (code, settings, docs), and anything the user sees or must do;
+- the tests that prove it, and which gates run (G0/G1/G2);
+- the release it goes in, and how to go back (the previous pin) if it fails.
+
+If the plan shows nothing in the bridge uses the breaking part, it says so with the search
+that shows it, and the pin moves as a normal update.

@@ -365,6 +365,37 @@ GROUPS: dict[str, dict] = {
 }
 
 
+# ── QoS (#880) ───────────────────────────────────────────────────────────────────────────
+#: The MQTT QoS levels offered. One level for everything this bridge publishes (state,
+#: discovery, availability, alerts, heartbeat) and the HA commands it subscribes to, on
+#: every gateway. 0 until the user picks another (Settings: app_config ``mqtt_qos``).
+QOS_LEVELS = (0, 1, 2)
+_qos = 0
+
+
+def qos() -> int:
+    return _qos
+
+
+def set_qos(level: int) -> None:
+    global _qos
+    if level not in QOS_LEVELS:
+        raise ValueError(f"QoS must be 0, 1 or 2, not {level!r}")
+    _qos = int(level)
+
+
+def load_qos(store) -> int:
+    """The saved QoS (0 when unset or unreadable), now in force."""
+    try:
+        raw = store.get_config("mqtt_qos") if store is not None else None
+        set_qos(int(raw) if raw not in (None, "") else 0)
+    except (ValueError, TypeError):
+        set_qos(0)
+    except Exception:  # noqa: BLE001 — a store problem never stops publishing
+        set_qos(0)
+    return _qos
+
+
 def default_groups() -> list[str]:
     return [g for g, v in GROUPS.items() if v["default"]]
 
@@ -407,8 +438,9 @@ def build_state(power: dict, health: dict) -> dict[str, Any]:
         "ambient_temp_c": power.get("t_amb"),
         "run_status": power.get("run_status"),
         "run_status_desc": "VPP Mode" if power.get("vpp") else power.get("run_status_desc"),
-        "battery_status": ("charging" if (power.get("p_fhp") or 0) < 0
-                           else "discharging" if (power.get("p_fhp") or 0) > 0 else "standby"),
+        # Sentence case, like the states beside it (#770 step 5; breaking for automations).
+        "battery_status": ("Charging" if (power.get("p_fhp") or 0) < 0
+                           else "Discharging" if (power.get("p_fhp") or 0) > 0 else "Standby"),
     }
 
 
@@ -477,8 +509,8 @@ def state_payload(summary: dict) -> dict[str, Any]:
     bw = st.get("battery_w")
     if bw is not None:
         # Same convention as build_state: negative battery power is charging.
-        st["battery_status"] = ("charging" if bw < 0 else "discharging" if bw > 0
-                                else "standby")
+        st["battery_status"] = ("Charging" if bw < 0 else "Discharging" if bw > 0
+                                else "Standby")
     return st
 
 
@@ -682,6 +714,9 @@ def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: st
         configs.append(
             (f"{discovery_prefix}/{b['ha_type']}/{tnode}/{b['key']}/config", cfg))
 
+    if _qos:                         # HA subscribes at this level too (#880); 0 is HA's default
+        for _t, cfg in configs:
+            cfg["qos"] = _qos
     return configs, state_topic, avail_topic
 
 

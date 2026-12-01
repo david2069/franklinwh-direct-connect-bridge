@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import urllib.request
 
 from .config import Settings
@@ -27,6 +28,25 @@ log = logging.getLogger("franklinwh_direct_connect_bridge.notify")
 #: The outbox record for a delivery not made because ha_notify is off (#271; the wording
 #: is fixed by the owner's decision on franklinwh-modbus-bridge#324).
 SKIPPED_CHANNEL_OFF = "skipped: HA channel off"
+
+#: Every notification title names this bridge (owner 2026-12-01): the Modbus Bridge's titles
+#: also began "FranklinWH", so you couldn't tell which bridge sent one.
+BRAND = "FWH Direct Bridge"
+_OLD_PREFIX = re.compile(r"^FranklinWH(?: Direct Connect Bridge| bridge)?\b\s*(?:[—–:-]\s*)?")
+
+
+def brand(title: str) -> str:
+    """``title`` under the bridge's name: "FranklinWH aGate" → "FWH Direct Bridge · aGate";
+    a title of your own keeps its words: "Dinner" → "FWH Direct Bridge · Dinner"."""
+    t = (title or "").strip()
+    if t.startswith(BRAND):
+        return t
+    rest = _OLD_PREFIX.sub("", t)
+    if not rest:
+        return BRAND
+    if rest != t and not rest.startswith("aGate"):     # our own lower-case words
+        rest = rest[0].upper() + rest[1:]
+    return f"{BRAND} · {rest}"
 
 
 class Notifier:
@@ -102,7 +122,7 @@ class Notifier:
             log.info("notify (no HA API): %s — %s", title, message)
             return
         try:
-            data = json.dumps({"title": title, "message": message}).encode()
+            data = json.dumps({"title": brand(title), "message": message}).encode()
             req = urllib.request.Request(
                 f"{base}/services/persistent_notification/create",
                 data=data, method="POST",
@@ -122,6 +142,8 @@ class Notifier:
             return SKIPPED_CHANNEL_OFF
         if not (token and base):
             return "skipped: no Home Assistant API configured"
+        if domain == "persistent_notification" and "title" in data:
+            data = {**data, "title": brand(data["title"])}
         try:
             req = urllib.request.Request(
                 f"{base}/services/{domain}/{service}",

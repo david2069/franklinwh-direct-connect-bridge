@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "franklinwh-direct-connect-bridge"
-version = "0.5.20.82"
+version = "0.5.20.83"
 description = "Home Assistant add-on / REST + MQTT bridge for the FranklinWH aGate local (sendMqtt) API"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -32,7 +32,8 @@ dependencies = [
     # PyPI, so an unpinned dependency served 0.4.0 and adding a mock gateway failed
     # with TypeError (2026-10-15). mockgw degrades rather than failing now, but the
     # pin is what actually makes the feature available.
-    "franklinwh-direct-connect-api>=0.6",
+    # Pinned exactly (TEST_POLICY §7, 2026-12-01): >=0.6 let each new release in untested.
+    "franklinwh-direct-connect-api==0.6.2",
     # Pinned (#219): an unpinned >=0.9 put every new library release into users' builds
     # untested (0.9.6 and 0.10.0 in two days). 0.9.6 is the version G2 ran on (0.5.9,
     # reference aGate, 2026-10-18). Move the pin only after G0 + G1 (+ G2 for force paths).
@@ -41,7 +42,7 @@ dependencies = [
     # shared packages; move it only after G0 + G1.
     "franklinwh-system-view==0.5.1",
     "franklinwh-ha-notify==0.1.4",    # actionable HA notifications (#374)
-    "hems==0.3.2",                    # the OUTUS engine: setup steps, OUTUS plans, bills (#613); forecasts (#713)
+    "hems==0.3.4",                    # the OUTUS engine: setup steps, OUTUS plans, bills (#613); forecasts (#713)
     "fastapi>=0.111",
     "uvicorn>=0.29",
     "jinja2>=3.1",
@@ -74,6 +75,7 @@ Changelog = "https://github.com/david2069/franklinwh-direct-connect-bridge/blob/
 
 [project.scripts]
 franklinwh-direct-connect-bridge = "franklinwh_direct_connect_bridge.cli:main"
+fwh-dcb = "franklinwh_direct_connect_bridge.cli:main"  # short alias, same command
 
 [tool.setuptools.packages.find]
 where = ["src"]

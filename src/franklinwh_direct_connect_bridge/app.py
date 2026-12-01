@@ -648,6 +648,10 @@ class MqttGroupsBody(BaseModel):
     groups: list[str] = []
 
 
+class MqttQosBody(BaseModel):
+    qos: Literal[0, 1, 2]
+
+
 class SystemSetupBody(BaseModel):
     """Per-gateway System Setup overrides. Each optional; null reverts to the derived value."""
     solar_type: str | None = None
@@ -1100,6 +1104,33 @@ def _site_today(store) -> _dt.date:
 RESERVE_READBACK = (2.0, 10.0)
 
 
+def _outcome(res: object, *, confirmed: bool | None = None, pending: str = "") -> dict:
+    """#847: a write's real outcome, ``{ok, confirmed, detail}``, on top of every field it
+    already returned. ``ok``: accepted, with the reply code checked. ``confirmed``: read
+    back as changed; the call's own read-back wins, ``None`` when it can't be read back
+    here. ``detail``: one plain sentence, ``pending`` for the not-read-back case."""
+    out = dict(res) if isinstance(res, dict) else {"reply": res}
+    code = out.get("result")
+    if "ok" not in out:
+        out["ok"] = code in (None, 0)
+    out["ok"] = bool(out["ok"])
+    if out.get("confirmed") is None:
+        out["confirmed"] = confirmed if out["ok"] else False
+    if not out.get("detail"):
+        if out.get("discarded"):
+            out["detail"] = ("The aGate accepted it but kept the old value: this firmware "
+                             "discards these writes.")
+        elif not out["ok"]:
+            out["detail"] = "Refused by the aGate" + (f" (result {code})." if code is not None else ".")
+        elif out["confirmed"] is True:
+            out["detail"] = "Done: the aGate reads back the new value."
+        elif out["confirmed"] is False:
+            out["detail"] = "Sent, but the aGate still reads back the old value."
+        else:
+            out["detail"] = pending or "Sent; not read back."
+    return out
+
+
 def create_app() -> FastAPI:
     # Capture the bridge logger's INFO+ records into an in-memory ring buffer so the
     # Logs tab / GET /api/logs can serve them (idempotent — safe across create_app calls).
@@ -1187,6 +1218,8 @@ def create_app() -> FastAPI:
                     log.info("schedules: %d moved to Actionable notify rows (#576)", moved)
                 from . import aemo_nem
                 aemo_nem.migrate_region(store, s)      # the region is the site's (#582)
+                if entities.load_qos(store):           # #880
+                    log.info("MQTT: QoS %d (saved setting)", entities.qos())
                 db_rows = store.gateways()
             except Exception:  # noqa: BLE001 — roster must never block startup
                 db_rows = []
@@ -3511,9 +3544,9 @@ def create_app() -> FastAPI:
         host = _gw_host(gateway)
         today = _site_now(gateway).strftime("%Y-%m-%d")      # the aGate's day, not ours
         try:
-            return client.set_circuit_schedule(
+            return _outcome(client.set_circuit_schedule(
                 get_settings(), circuit,
-                [w.model_dump() for w in req.windows], today, host=host)
+                [w.model_dump() for w in req.windows], today, host=host))
         except ValueError as e:          # includes circuits.ScheduleError
             raise HTTPException(status_code=422, detail=str(e))
         except (OSError, TransportError, TimeoutError) as e:
@@ -3894,7 +3927,7 @@ def create_app() -> FastAPI:
                   "detail": err.removeprefix("skipped: ") if err else f"in {where}"}]
         n = actionable.notifier()
         ids = notify_engine.send_to_ids(st, "alert")
-        targets = actionable.targets(st, ids)
+        targets = actionable.targets(st, ids, audio=False)
         phones = [t for t in targets if t.buttons]
         req = None
         if n is None:
@@ -4218,8 +4251,10 @@ def create_app() -> FastAPI:
             # Never a guess among several (#248) — that case is not ok, so nothing is saved.
             if res.get("gateway"):
                 save_override("fwh_cloud_gateway", res["gateway"])
+            # Onto the same Settings object, so it takes effect now: dropping it (#840) left
+            # everything given it at startup, the Notifier's on/off among them, on the old one.
             from . import config as _config
-            _config._settings = None      # re-read on the next call, so it takes effect now
+            _config.apply_overrides(get_settings())
             from . import providers as _providers
             _providers.reset_cloud_breaker()   # new credentials: the old verdict is void
         # Never echo the credentials back, and never log them.
@@ -5505,10 +5540,12 @@ def create_app() -> FastAPI:
         _guard_writes()
         host = _gw_host(gateway)
         try:
-            return client.set_generator_window(get_settings(), window, req.enabled,
-                                               req.start, req.end, host=host)
+            return _outcome(client.set_generator_window(get_settings(), window, req.enabled,
+                                                        req.start, req.end, host=host))
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
+        except client.AccessoryNotInstalled as e:  # nothing was sent (#875)
+            raise HTTPException(status_code=409, detail=str(e))
         except (OSError, TransportError, TimeoutError) as e:
             raise HTTPException(status_code=502, detail=str(e))
 
@@ -5519,9 +5556,11 @@ def create_app() -> FastAPI:
         host = _gw_host(gateway)
         changes = {k: v for k, v in req.model_dump().items() if v is not None}
         try:
-            return client.set_generator_exercise(get_settings(), host=host, **changes)
+            return _outcome(client.set_generator_exercise(get_settings(), host=host, **changes))
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
+        except client.AccessoryNotInstalled as e:  # nothing was sent (#875)
+            raise HTTPException(status_code=409, detail=str(e))
         except (OSError, TransportError, TimeoutError) as e:
             raise HTTPException(status_code=502, detail=str(e))
 
@@ -5531,10 +5570,12 @@ def create_app() -> FastAPI:
         _guard_writes()
         host = _gw_host(gateway)
         try:
-            return client.set_generator_soc(get_settings(), req.start_below,
-                                            req.stop_above, host=host)
+            return _outcome(client.set_generator_soc(get_settings(), req.start_below,
+                                                     req.stop_above, host=host))
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
+        except client.AccessoryNotInstalled as e:  # nothing was sent (#875)
+            raise HTTPException(status_code=409, detail=str(e))
         except (OSError, TransportError, TimeoutError) as e:
             raise HTTPException(status_code=502, detail=str(e))
 
@@ -5617,7 +5658,7 @@ def create_app() -> FastAPI:
         _guard_writes()
         host = _gw_host(gateway)
         try:
-            return client.set_smart_circuit(get_settings(), circuit, req.on, host=host)
+            return _outcome(client.set_smart_circuit(get_settings(), circuit, req.on, host=host))
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
         except (OSError, TransportError, TimeoutError) as e:
@@ -6521,6 +6562,13 @@ def create_app() -> FastAPI:
         except Exception:  # pragma: no cover — auditing must never break a control
             pass
 
+    def _by(request: Request) -> str:
+        """Who made a request, for the app log: the signed-in account, else where it came from."""
+        p = getattr(request.state, "principal", None) or {}
+        if p.get("username"):
+            return f"by {p['username']}"
+        return f"from {request.client.host}" if request.client else "by an unknown user"
+
     # Every cloud login attempt and hold change lands in the Audit Trail (2026-10-21).
     providers.AUDIT = _audit
 
@@ -6532,12 +6580,21 @@ def create_app() -> FastAPI:
         providers.clear_cloud_hold("user (Settings)")
         return {"ok": True, "was": was, "hold": providers.cloud_hold()}
 
+    def _mode_outcome(res):
+        """The mode write's outcome: a changed ``current_id`` confirms it; an unchanged one
+        can't be told apart from asking for the mode it was already in."""
+        b, a = res.get("current_id_before"), res.get("current_id_after")
+        changed = (a != b) if None not in (a, b) else None
+        return _outcome(res, confirmed=True if changed else None,
+                        pending=("Sent; the mode reads back unchanged (it may already have "
+                                 "been in that mode)." if changed is False else ""))
+
     @app.post("/api/mode")
     def api_set_mode(req: ModeReq, gateway: str = Depends(_gateway_q)):
         _guard_consequential(req.confirm, "set operating mode")
         host = _gw_host(gateway)   # SAFETY: the write must hit the SELECTED gateway
         try:
-            res = client.set_mode(get_settings(), req.mode, host=host)
+            res = _mode_outcome(client.set_mode(get_settings(), req.mode, host=host))
             _audit("set_mode", gateway=gateway, detail=f"mode={req.mode}",
                    result=res, ok=bool(res.get("ok", True)) if isinstance(res, dict) else True)
             return res
@@ -6812,7 +6869,7 @@ def create_app() -> FastAPI:
             ("reqnextWorkMode", req.reqnextWorkMode),
             ("reqdurationMinutes", req.reqdurationMinutes),
         ) if val is not None]
-        out = dict(result)
+        out = _mode_outcome(result)
         out["not_applied_locally"] = not_applied
         if not_applied:
             out["note"] = ("reserve SOC is cloud-owned (the local API silently discards it); "
@@ -6838,7 +6895,8 @@ def create_app() -> FastAPI:
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
         try:
-            return client.set_offgrid(get_settings(), value != 0, req.soc, host=host)
+            return _outcome(client.set_offgrid(get_settings(), value != 0, req.soc, host=host),
+                            pending="Sent; the aGate switches over in a minute or two.")
         except (OSError, TransportError, TimeoutError) as e:
             raise HTTPException(status_code=502, detail=str(e))
 
@@ -7415,7 +7473,7 @@ def create_app() -> FastAPI:
             log.warning("catalog build failed: %s", e)
             return {}
 
-    # -- full raw read surface: one GET per LocalClient read method ------------
+    # -- full raw read surface: one GET per DirectConnectClient read method ------------
     # Registered in a loop (closure factory avoids late-binding) so OpenAPI lists
     # every /api/cmd/<name> individually. Live, on-demand reads — never auto-polled.
     for _name in sorted(client.READ_METHODS):
@@ -7559,7 +7617,7 @@ def create_app() -> FastAPI:
         ok = bool(out.get("ok", True)) if isinstance(out, dict) else True
         _audit("der_comms", gateway=gateway, detail=detail,
                result="sent (applies after a delay)" if ok else str(out), ok=ok)
-        return out
+        return _outcome(out, pending="Sent; the aGate applies it after a delay.")
 
     @app.post("/api/reboot")
     def api_reboot(req: RebootReq, gateway: str = Depends(_gateway_q)):
@@ -7573,7 +7631,7 @@ def create_app() -> FastAPI:
             res = client.reboot(get_settings(), host=host)
             _audit("reboot_gateway", gateway=gateway, detail="restart aGate", result=res,
                    ok=bool(res.get("ok", True)) if isinstance(res, dict) else True)
-            return res
+            return _outcome(res, pending="Restarting; the aGate is back in a few minutes.")
         except (OSError, TransportError, TimeoutError) as e:
             # The link drops as it restarts — a transport error here is expected; record
             # the request as sent (the reboot very likely took effect).
@@ -7635,7 +7693,7 @@ def create_app() -> FastAPI:
         }
 
     @app.get("/api/mqtt/conflicts")
-    def api_mqtt_conflicts(gateway: str = Depends(_gateway_q)):
+    def api_mqtt_conflicts(request: Request, gateway: str = Depends(_gateway_q)):
         """Scan the shared broker for OTHER FranklinWH producers (a Modbus bridge, FWHAI, or a
         second Local bridge). On a shared broker each producer names the aGate under its own
         node, so the SAME device shows up as duplicate HA cards — this surfaces them (and any
@@ -7646,7 +7704,13 @@ def create_app() -> FastAPI:
             return {"ok": False, "error": "MQTT publishing is disabled — enable it to scan the broker"}
         gw = _gw_or_404(gateway)
         own_node = getattr(gw, "node", None) or (getattr(gw, "serial", "") or "agate").lower()
-        return mqtt_scan.scan_conflicts(s, own_node)
+        res = mqtt_scan.scan_conflicts(s, own_node)
+        _audit("mqtt_scan_conflicts", gateway=gw.id,
+               detail=(f"{len(res.get('producers') or [])} producer(s), "
+                       f"{res.get('foreign_count') or 0} other FranklinWH"
+                       + (", identifier collision" if res.get("collision") else "")
+                       if res.get("ok") else f"failed: {res.get('error')}"), result=_by(request))
+        return res
 
     def _live_nodes() -> list[str]:
         """Every node id this bridge currently publishes — the keep-list for a purge.
@@ -7895,16 +7959,43 @@ def create_app() -> FastAPI:
                 "default": entities.default_groups()}
 
     @app.put("/api/mqtt/groups")
-    def api_mqtt_groups_put(req: MqttGroupsBody):
+    def api_mqtt_groups_put(req: MqttGroupsBody, request: Request):
         """Set enabled groups; triggers a re-publish on every gateway so HA reflects it."""
         st = _gw_store()
         if st is None:
             raise HTTPException(503, "metrics store is disabled")
         enabled = [g for g in (req.groups or []) if g in entities.GROUPS]
+        was = _mqtt_groups(st)
         st.set_config("mqtt_groups", _json.dumps(enabled))
         for g in get_gateways():
             g.republish_requested = True
+        on = [g for g in enabled if g not in was]
+        off = [g for g in was if g not in enabled]
+        _audit("mqtt_groups", detail="; ".join(
+            x for x in (f"on: {', '.join(on)}" if on else "", f"off: {', '.join(off)}" if off else "")
+            if x) or "no change", result=f"{_by(request)}; re-publishing every gateway")
         return {"enabled": enabled, "groups": entities.GROUPS}
+
+    @app.get("/api/mqtt/qos")
+    def api_mqtt_qos():
+        """The QoS for everything this bridge publishes and the HA commands it receives (#880)."""
+        return {"qos": entities.qos(), "levels": list(entities.QOS_LEVELS)}
+
+    @app.put("/api/mqtt/qos")
+    def api_mqtt_qos_put(req: MqttQosBody, request: Request):
+        """Switch the QoS (#880): saved, then every gateway's publisher reconnects and
+        re-publishes at the new level (the heartbeat follows on its next message)."""
+        st = _gw_store()
+        if st is None:
+            raise HTTPException(503, "metrics store is disabled")
+        was = entities.qos()
+        entities.set_qos(req.qos)
+        st.set_config("mqtt_qos", str(req.qos))
+        for g in get_gateways():
+            g.mqtt_restart_requested = True
+        _audit("mqtt_qos", detail=f"QoS {was} → {req.qos}",
+               result=f"{_by(request)}; every gateway reconnects and re-publishes")
+        return {"qos": req.qos, "was": was, "levels": list(entities.QOS_LEVELS)}
 
     @app.get("/api/mqtt/entities")
     def api_mqtt_entities(gateway: str = Depends(_gateway_q)):
@@ -7941,9 +8032,15 @@ def create_app() -> FastAPI:
                 "enabled_groups": sorted(enabled), "groups": entities.GROUPS}
 
     @app.post("/api/mqtt/republish")
-    async def api_mqtt_republish(gateway: str = Depends(_gateway_q)):
+    async def api_mqtt_republish(request: Request, gateway: str = Depends(_gateway_q)):
         """Publish this gateway to Home Assistant (again). If it was unpublished, turn
         publishing back ON for it (saved), so it stays published across restarts."""
+        res = await _republish(gateway)
+        _audit("mqtt_republish", gateway=gateway, detail=res["detail"],
+               result=f"{_by(request)}; {'ok' if res['ok'] else 'not done'}")
+        return res
+
+    async def _republish(gateway: str) -> dict:
         s = get_settings()
         gw = _gw_or_404(gateway)
         if not s.mqtt_enabled:
@@ -7960,7 +8057,7 @@ def create_app() -> FastAPI:
         return {"ok": True, "detail": "Re-publishing HA discovery…"}
 
     @app.post("/api/mqtt/unpublish")
-    async def api_mqtt_unpublish(gateway: str = Depends(_gateway_q),
+    async def api_mqtt_unpublish(request: Request, gateway: str = Depends(_gateway_q),
                                  dry_run: bool = Query(False)):
         """Remove THIS gateway from Home Assistant and keep it removed (#119).
 
@@ -7994,18 +8091,23 @@ def create_app() -> FastAPI:
             await _reconcile_gateway(row)     # keeps polling (and recording), not publishing
         _audit("mqtt_unpublish", gateway=gw.id,
                detail=f"node={node} removed={res.get('removed')} left={len(res.get('left') or [])}",
-               result="ok" if res.get("ok") else "incomplete", ok=bool(res.get("ok")))
+               result=f"{_by(request)}; " + ("ok" if res.get("ok") else "incomplete"),
+               ok=bool(res.get("ok")))
         res["detail"] = (f"Removed {res['removed']} retained topic(s); publishing is off for this "
                          "gateway until you Republish." if res.get("ok") else
                          f"{len(res['left'])} topic(s) could not be removed — see 'left'.")
         return res
 
     @app.get("/api/mqtt/discover")
-    def api_mqtt_discover():
+    def api_mqtt_discover(request: Request):
         """Ask the HA Supervisor for the Mosquitto broker's host/port/creds. In add-on
         mode creds are auto-applied at startup; this powers a Settings "Detect broker"
         button. Never 500s — returns {found:false, error} off-Supervisor."""
-        return discover_mqtt()
+        d = discover_mqtt()
+        _audit("mqtt_detect_broker",
+               detail=(f"found {d.get('host')}:{d.get('port')}" if d.get("found")
+                       else f"not found: {d.get('error') or 'no broker'}"), result=_by(request))
+        return d
 
     # -- Notifications verify -------------------------------------------------
     @app.post("/api/notify/test")
@@ -8142,7 +8244,9 @@ def create_app() -> FastAPI:
         except Exception as e:  # noqa: BLE001 — surface validation as 422, never 500
             raise HTTPException(status_code=422, detail=str(e))
         s = get_settings()
-        for key, value in req.model_dump(exclude_unset=True).items():
+        patch = req.model_dump(exclude_unset=True)
+        before = {k: getattr(s, k, None) for k in patch}
+        for key, value in patch.items():
             if key == "dispatch_interrupt_policy":
                 pol = str(value or "").strip().lower()
                 if pol not in ("none", "notify", "release", "resume"):
@@ -8221,7 +8325,31 @@ def create_app() -> FastAPI:
             else:  # allow_writes / ha_notify — booleans
                 setattr(s, key, bool(value))
                 save_override(key, bool(value))
+        _audit_settings(before, s)
         return api_settings()
+
+    # One Audit trail entry per changed key (#842). Secrets name the key, never the value;
+    # the cloud sign-in keys are audited above by providers.audit_cloud.
+    _SETTING_LABELS = {"allow_writes": "Allow writes", "ha_notify": "Push notifications",
+                       "log_level": "Log level", "ha_url": "Home Assistant URL",
+                       "ha_token": "Home Assistant token"}
+    _SECRET_SETTINGS = frozenset({"ha_token"})
+
+    def _audit_settings(before: dict, s) -> None:
+        def shown(v):
+            if isinstance(v, bool):
+                return "on" if v else "off"
+            return "—" if v in (None, "") else str(v)
+        for key, old in before.items():
+            if key.startswith("fwh_cloud_"):
+                continue
+            new = getattr(s, key, None)
+            if new == old:
+                continue
+            label = _SETTING_LABELS.get(key, key)
+            detail = (f"{label}: changed" if key in _SECRET_SETTINGS
+                      else f"{label}: {shown(old)} → {shown(new)}")
+            _audit("settings_change", detail=detail, result="saved", ok=True)
 
     # -- Logs tab (in-memory ring buffer, P6) ---------------------------------
     @app.get("/api/apower-specs")

@@ -29,7 +29,17 @@ _notifier: Notifier | None = None
 #: The running Notifier's own database connection, closed by :func:`stop`.
 _conn: sqlite3.Connection | None = None
 _loop: asyncio.AbstractEventLoop | None = None
-_templates = Templates()
+class _Branded(Templates):
+    """Every push title under the bridge's name (``notify.brand``), whatever the event,
+    a user's own override or a title they wrote (schedule Notify, Broadcast)."""
+
+    def render(self, key: str, **values) -> tuple[str, str]:
+        from .notify import brand
+        title, message = super().render(key, **values)
+        return brand(title), message
+
+
+_templates = _Branded()
 _handlers: dict = {}
 
 #: How long a worker thread waits for a send on the Notifier's loop.
@@ -56,15 +66,16 @@ def submit(coro):
     return asyncio.run_coroutine_threadsafe(coro, _loop)
 
 
-def targets(store, device_ids: list[str] | None = None) -> list[Target]:
+def targets(store, device_ids: list[str] | None = None, *, audio: bool = True) -> list[Target]:
     """The enabled notify devices in the store, on enabled HA instances, as targets; or,
-    with ``device_ids``, exactly those devices (on or off) on enabled instances."""
+    with ``device_ids``, exactly those devices (on or off) on enabled instances.
+    ``audio=False`` leaves out audio devices (kind "speaker", #881)."""
     live = {r["id"] for r in store.ha_instances() if r.get("enabled", 1)}
     return [Target(d["instance_id"], d["service"].removeprefix("notify."),
                    d.get("alias") or d["service"])
             for d in store.notify_devices()
             if ((d["id"] in device_ids) if device_ids is not None else d.get("enabled"))
-            and d["instance_id"] in live]
+            and d["instance_id"] in live and (audio or d.get("kind") != "speaker")]
 
 
 def gateway_name(gateway_id: str | None) -> str:

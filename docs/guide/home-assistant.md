@@ -150,7 +150,7 @@ Measured live on 2026-10-15: **21 entities — 17 sensors and 4 controls.**
 | `tou_dispatch_now`, `tou_dispatch_next` | TOU Dispatch Now / Next: what the TOU block has the battery do, and the next change. Attributes: start, end | — | core | cloud |
 | `tou_tariff_now`, `tou_tariff_next` | TOU Tariff Now / Next: the price band (Off-peak, Mid-peak, On-peak, Super off-peak), and the next change. Attributes: buy, sell, start (and end for now), rate unit | — | core | cloud |
 | `generator_w` | Generator Power | W | power | local |
-| `battery_status` | Battery State (charging / discharging / standby) | — | power | local |
+| `battery_status` | Battery State (Charging / Discharging / Standby; lower case before #770) | — | power | local |
 | `grid_voltage_v` | Grid Voltage | V | power | local |
 | `grid_frequency_hz` | Grid Frequency | Hz | power | local |
 | `solar_today_kwh` | Solar Today | kWh | energy | local |
@@ -163,10 +163,10 @@ Measured live on 2026-10-15: **21 entities — 17 sensors and 4 controls.**
 | `run_status` | Run Status | — | diagnostic | local |
 | `run_status_desc` | Run Status Description | — | diagnostic | local |
 | `latency_ms` | Round-trip Latency | ms | diagnostic | local |
-| `net_in_use`, `net_available`, `net_write_safety`, `net_fallback` | Network In Use, Networks Available, Network Write Safety, Network Fallback (the aGate's network, read every few minutes) | — | diagnostic | local |
+| `net_in_use`, `net_available`, `net_write_safety`, `net_fallback` | Network In Use, Networks Available, Network Write Safety (Redundant / Single path), Network Fallback (the aGate's network, read every few minutes; None when empty) | — | diagnostic | local |
 | `net_wifi_signal`, `net_4g_signal` | WiFi Signal, 4G Signal | %, — | diagnostic | local |
-| `net_if_eth0`, `net_if_eth1`, `net_if_wifi`, `net_if_4g` | Ethernet 0, Ethernet 1, WiFi Link, 4G Link | — | diagnostic | local |
-| `net_cloud`, `net_cloud_endpoint`, `net_cloud_via` | Cloud Connection, Cloud Endpoint, Cloud Connection Via (the aGate's own link to the FranklinWH cloud) | — | diagnostic | local |
+| `net_if_eth0`, `net_if_eth1`, `net_if_wifi`, `net_if_4g` | Ethernet 0, Ethernet 1, WiFi Link, 4G Link (Active / Available / Off / Down) | — | diagnostic | local |
+| `net_cloud`, `net_cloud_endpoint`, `net_cloud_via` | Cloud Connection (Connected / Not connected), Cloud Endpoint, Cloud Connection Via (the aGate's own link to the FranklinWH cloud) | — | diagnostic | local |
 | `status_grid_status` | Grid Status (Connected / SimulatedOffGrid / Outage / OffGrid) | — | core | local |
 | `active_reserve_pct` | Active Reserve SOC | % | core | local |
 | `device_firmware` | Firmware Version | — | diagnostic | local |
@@ -295,7 +295,8 @@ read live, and all five are on by default:
 | `diagnostic` | Diagnostic |
 | `controls` | Controls (writable) |
 
-Turning a group off reduces both MQTT traffic and the number of HA entities.
+Turning a group off reduces both MQTT traffic and the number of HA entities. Each change is
+a line in the app log (**Logs**) with the groups switched on and off and who changed them.
 
 ### The bridge's own device
 
@@ -323,14 +324,23 @@ It is sent when the bridge connects, with every heartbeat, and as soon as an int
 changes (a gateway added, the cloud signed in, the Modbus client switched on). It holds
 counts and versions only: no serial, address, account or install id.
 
+### MQTT actions
+
+![The MQTT actions menu on the MQTT tab](../images/home-assistant/08-republish-clear-ha.png)
+
+**Detect broker**, **Scan conflicts**, **Republish**, **Unpublish** and **QoS** are in the
+**MQTT actions** menu on the MQTT tab; **Refresh** stays beside it. Each one opens a dialog
+that says what it does, when you need it, its impact, and its downsides and warnings, with a
+button to run it. The result stays in the dialog.
+
+Each run is a line in the app log (**Logs**) with who ran it and the result; Republish,
+Unpublish and the QoS also go in **Logs → Audit trail**.
+
 ### Republish and Unpublish
 
-![The Republish and Clear HA buttons on the MQTT tab](../images/home-assistant/08-republish-clear-ha.png)
+Both act on the **gateway selected at the top**, not on every gateway.
 
-Both buttons are on the **MQTT** tab and act on the **gateway selected at the top**, not on
-every gateway.
-
-| Button | What it does |
+| Action | What it does |
 |---|---|
 | **Republish** | Sends this gateway's discovery configs again, using the groups that are switched on. If the gateway was unpublished, it turns publishing **back on** (saved) and its entities return within a poll. |
 | **Unpublish** | Removes this gateway from Home Assistant **and keeps it removed**. It turns the gateway's publishing off (saved, so it survives restarts) and waits for its poller to stop. It then removes every retained topic this bridge can publish for it: discovery configs of all groups, state and availability. Finally it reads the broker back and reports how many topics were removed, and any it could not remove. Before you confirm, it shows how many topics it will remove. History already in Home Assistant stays. The gateway keeps polling, and recording if history is on. |
@@ -341,6 +351,28 @@ for that gateway, never from a wildcard, so other gateways and other FranklinWH 
 
 Disabling or removing a gateway in Settings → Gateways removes its entities the same way
 ([Multiple gateways](multi-gateway.md)).
+
+### QoS
+
+**MQTT actions → QoS** (or the **QoS** chip beside the menu) sets the MQTT delivery level
+for everything this bridge publishes (values, discovery, availability, alerts, the bridge's
+own device) and for the Home Assistant commands it receives, on every gateway. It starts at
+**0**. Home Assistant is told the level in each entity's discovery, so it subscribes at it
+too.
+
+| QoS | Pros | Cons |
+|---|---|---|
+| **0**, at most once | The lightest: one packet per message. Values are retained and sent again every poll, so a lost one is replaced at the next poll | A message can be lost, including a command from Home Assistant (the switch flips back) |
+| **1**, at least once | Every message is acknowledged and sent again until it arrives: commands are not lost | A message can arrive twice (a command then sets the same value twice); about twice the packets |
+| **2**, exactly once | Never lost, never duplicated | Four packets per message: the slowest and the most broker load |
+
+Try **1** when commands from Home Assistant get lost, for example on Wi-Fi or with the
+broker on another network.
+
+Switching saves the level; each gateway's publisher then reconnects and sends everything
+again at it, so its entities are unavailable for a few seconds. A broker set to a lower
+maximum QoS delivers at its own maximum. The change is a line in the app log, with the old
+and new level and who changed it.
 
 ### Why Operating Mode appears twice
 
@@ -361,7 +393,7 @@ broker, each publishes the gateway under **its own node id** — so the same phy
 shows up in Home Assistant as *duplicate devices*. That is the real failure mode, and it
 is not a topic collision.
 
-The MQTT tab's **Broker producers** panel scans the broker (a read-only sniff of a couple
+**MQTT actions → Scan conflicts** fills the MQTT tab's **Broker producers** panel: it scans the broker (a read-only sniff of a couple
 of seconds) and lists any other FranklinWH publishers it finds, saying plainly "No other
 FranklinWH producers on this broker — clean" when there are none. There is also an
 **orphans** purge for discovery configs left behind by a node this bridge no longer

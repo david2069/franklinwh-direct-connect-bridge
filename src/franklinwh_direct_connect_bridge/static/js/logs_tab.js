@@ -33,7 +33,18 @@ function logsTab() {
     // python/HA level names our buffer emits.
     buckets: ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'],
 
+    // Logs → Notifications (#845): every delivery, newest first; Settings shows the latest.
+    notifyLog: [],
+    async loadNotifyLog() {
+      try {
+        const d = await (await fetch('api/notify/log?limit=500')).json();
+        this.notifyLog = (d && d.events) || [];
+      } catch (e) { this.notifyLog = []; }
+    },
     init() {
+      // Settings' "All in Logs" opens this view; load it whenever it is shown.
+      this.$watch('$store.app.logsView', (v) => { if (v === 'notify') this.loadNotifyLog(); });
+      if (this.$store.app.logsView === 'notify') this.loadNotifyLog();
       this.load();
       this._capMark();
       this._interval = setInterval(() => this._tick(), 10000);

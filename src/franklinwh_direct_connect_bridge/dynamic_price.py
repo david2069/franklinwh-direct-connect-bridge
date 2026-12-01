@@ -268,3 +268,34 @@ def summary(settings, store, now: float) -> dict[str, Any]:
     return {"source": src["source"] if src else None, "names": names, "now": cur,
             "forecast": fc, "has_forecast": bool(fc["buy"] or fc["sell"]),
             "stats": {"buy": forecast_stats(fc["buy"]), "sell": forecast_stats(fc["sell"])}}
+
+
+def price_book(settings, store, now: float):
+    """The Dynamic tariff source's prices as a hems ``PriceBook`` for Smart Dispatch (#870
+    part 2), in $/kWh: the price now (``actual``) from the start of this half hour (Smart
+    Dispatch's step) until the next forecast interval, then the
+    forecast's intervals (``forecast``); past them hems carries the last price forward as
+    ``estimate``. A sell price the source lacks is the buy price, as billing does. None
+    without a source or a price now."""
+    from hems.prices import PriceBook
+    s = summary(settings, store, now)
+    buy = s["now"]["buy_c_kwh"]
+    if s["source"] is None or buy is None:
+        return None
+    sell = s["now"]["sell_c_kwh"]
+    sell = buy if sell is None else sell
+    start = int(now) // 1800 * 1800
+    fb = {i["start"]: i for i in s["forecast"]["buy"] if i["start"] > start}
+    fs = {i["start"]: i for i in s["forecast"]["sell"] if i["start"] > start}
+    starts = sorted(set(fb) | set(fs))
+    ivs = [{"start": start, "duration_s": (starts[0] if starts else start + 1800) - start,
+            "import": round(buy / 100, 6), "export": round(sell / 100, 6), "kind": "actual"}]
+    for t in starts:
+        b, se = fb.get(t), fs.get(t)
+        buy = b["c_kwh"] if b else buy
+        sell = se["c_kwh"] if se else sell
+        ivs.append({"start": t, "duration_s": (b or se)["end"] - t, "import": round(buy / 100, 6),
+                    "export": round(sell / 100, 6), "kind": "forecast"})
+    book = PriceBook(s["source"])
+    book.add(ivs)
+    return book

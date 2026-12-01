@@ -91,7 +91,7 @@ def test_scheduler_notify_names_the_gateway_by_label(st, fake_notifier):
                                settings=None, client=None, store=st, snapshot={},
                                gateway_id="gw-shed")
     assert out == "notify 'Phone': sent"
-    assert sends[0]["title"] == "T" and sends[0]["message"] == "M [Shed]"
+    assert sends[0]["title"] == "FWH Direct Bridge · T" and sends[0]["message"] == "M [Shed]"
     assert _ledger(st)[0][:3] == ("SENT", "schedule_notify", "Shed")
 
 
