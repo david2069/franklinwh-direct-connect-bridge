@@ -25,7 +25,9 @@
   </div>
 
   <!-- Prices now and the forecast, from the Dynamic tariff source (#870) -->
-  {{ prices_card('smart_dispatch') }}
+  <template x-if="v && v.facts && v.facts.dynamic">   <!-- a Dynamic (live) plan only (#912) -->
+    <div>{{ prices_card('smart_dispatch') }}</div>
+  </template>
 
   <!-- What the plan is using (owner 2026-11-25): each input, how complete it is, and where to
        change it. Re-run HEMS setup opens the wizard at its Usage step. -->

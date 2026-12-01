@@ -27,7 +27,7 @@ there.
 
 ### Prices
 
-The **Prices** card (#870) shows the live price source's buy and sell price now and the
+For a **Dynamic (live)** plan (#912), the **Prices** card (#870) shows the live price source's buy and sell price now and the
 forecast's low and high, the same card as on
 [Billing & Utilities → Summary](../energy-and-costs.md#billing-utilities).
 

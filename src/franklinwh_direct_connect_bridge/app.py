@@ -3140,7 +3140,7 @@ def create_app() -> FastAPI:
         from . import billing_page
         st = _ha_store()
         if st is None:
-            return {"meters": [], "meter": None, "steps": [], "complete": False}
+            return {"meters": [], "meter": None, "steps": [], "complete": False, "plan": None}
         return billing_page.page(st, meter, _site_today(st))
 
     @app.get("/api/billing/overview")

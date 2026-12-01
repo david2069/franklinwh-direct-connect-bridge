@@ -11,6 +11,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Changed
+
+- Billing & Utilities → Summary: a **Your plan** card shows the plan in force for the meter shown and its rate type (Dynamic (live) and its source, Time-of-Use with the band and rate now, Tiered, Flat rate); **More** opens that type's details only: today's Time-of-Use bands with the current one marked, the flat rate, or, for a Dynamic (live) plan, the **Prices** (now and forecast). The **Prices** card no longer shows on Summary or Smart Dispatch when the plan isn't Dynamic (live); the **Dynamic tariff** source still feeds the scheduler's price signal ([#912](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/912))
+
+### Fixed
+
+- Prices card: with no retailer names set, the labels read "BUY · BUY" and "SELL · SELL"; they now read "Buy" and "Sell". Price descriptors and tariff band names show in Sentence case ("Very low", "Shoulder"), not as raw values (`very_low`) ([#912](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/912))
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
