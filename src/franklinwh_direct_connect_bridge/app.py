@@ -4224,8 +4224,10 @@ def create_app() -> FastAPI:
             # Never a guess among several (#248) — that case is not ok, so nothing is saved.
             if res.get("gateway"):
                 save_override("fwh_cloud_gateway", res["gateway"])
+            # Onto the same Settings object, so it takes effect now: dropping it (#840) left
+            # everything given it at startup, the Notifier's on/off among them, on the old one.
             from . import config as _config
-            _config._settings = None      # re-read on the next call, so it takes effect now
+            _config.apply_overrides(get_settings())
             from . import providers as _providers
             _providers.reset_cloud_breaker()   # new credentials: the old verdict is void
         # Never echo the credentials back, and never log them.
