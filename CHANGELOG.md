@@ -11,51 +11,32 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
-### Breaking
-
-- **Home Assistant: Battery State and the network entities now report Sentence case** ([#770](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/770)). `battery_status` is `Charging` / `Discharging` / `Standby` (was `charging` / `discharging` / `standby`); `net_if_*` is `Active` / `Available` / `Off` / `Down`; `net_write_safety` is `Redundant` / `Single path`; `net_cloud` is `Connected` / `Not connected`; `net_in_use`, `net_available` and `net_fallback` say `None` when empty. HA state matching is case-sensitive, so **an automation, script, template or dashboard condition that compares these states to the old lower-case words stops matching after the upgrade**: change the word to the new spelling (for example `state: "charging"` → `state: "Charging"`). Entity ids, names and the other entities are unchanged, and so is the scheduler's `battery.status` sensor, so saved schedules keep working
-
-### Added
-
-- `fwh-dcb`: a short name for the `franklinwh-direct-connect-bridge` command (pip installs), e.g. `fwh-dcb setup`, `fwh-dcb run`; the long name still works
-- Notification devices: smart speakers (Alexa Media, Sonos, Google / Nest, HomePod) are their own kind, **Audio (spoken)**, with an **audio** badge. They are never sent a notification with buttons (critical alerts, Release / Keep, the test alert) and that **Send to** doesn't list them; the triggers chosen for them still reach them ([#881](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/881))
-- MQTT tab: **MQTT actions** menu with Detect broker, Scan conflicts, Republish, Unpublish and **QoS**; each opens a dialog that says what it does, when you need it, its impact and its downsides, and shows the result there. **QoS** (0, 1 or 2; 0 as before) for everything the bridge publishes and the Home Assistant commands it receives, on every gateway; switching reconnects each gateway's publisher and sends everything again at the new level. Every MQTT change and action (groups, QoS, Republish, Unpublish, Detect broker, Scan conflicts) is a line in the app log with who did it ([#880](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/880))
-
-### Changed
-
-- Smart Dispatch: a **Dynamic (live)** plan is planned on your price source's forecast: the buy and sell price now, then the forecast's intervals (Amber's **General** and **Feed-in** forecasts), and past the forecast the last price carried forward. AusNEM has the price now only, so it is carried forward; with no sell price the buy price is used, as billing does. The steps table's **Tariff** column says where each step's price came from (**Now**, **Forecast** or **Estimate**), the assumptions say how many steps the forecast covers, and with no price source the tab asks for one under **Needed for a plan**. Before, such a plan had no prices to plan on ([#870](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/870))
-- `hems` pinned to 0.3.4 (was 0.3.2; [notes](https://github.com/david2069/hems/blob/main/CHANGELOG.md)). A **Dynamic (live)** plan is now priced from the live price series instead of having no energy rates, which Smart Dispatch needs to plan on the price forecast ([#870](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/870)). **Billing & Utilities → Bill detail** for such a plan now lists **Energy** and **Feed-in credit**, each saying how many kWh had no price (for example `6.000 kWh with no price`), because the bridge keeps no record of past live prices; the fixed charges and the bridge's live billing are unchanged. A fixed or TOU plan is unchanged
-- Settings → Notifications only lists the HA instances; adding, editing, enabling, disabling and removing them moved to the **Home Assistant** tab (with a one-click **Disable**), and **Manage in Home Assistant** opens it. The setup list's **Connect to Home Assistant** opens that tab too. **Recent notifications** is a short list that scrolls, and **Logs → Notifications** has every delivery ([#845](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/845))
-- The bridge uses `DirectConnectClient` from `franklinwh-direct-connect-api` instead of its `LocalClient` alias, which the library removes in 0.7.0; nothing changes for users ([#839](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/839))
-- Smart circuits and the generator: switching a circuit, saving its schedule, and saving a generator window, exercise run or start/stop SoC now use the command dialog the mode and off-grid switches use: it waits for the aGate's read-back (up to 60 s), shows the result and stays open, with **Try again**. Before, the result was a toast ([#847](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/847))
-- REST API: the writes that reach the aGate (mode, off-grid, DER comms, reboot, generator, smart circuits and their schedules) answer `{ok, confirmed, detail}` on top of what they returned before: accepted or refused, read back as changed (or not checkable), and one plain sentence ([#847](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/847))
-- Library updates never reach users by themselves: every FranklinWH and shared library is pinned to an exact version, and a release with breaking changes needs a written upgrade plan before the pin moves ([TEST_POLICY §7](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/TEST_POLICY.md)). `franklinwh-direct-connect-api` is now pinned to 0.6.2 (it was `>=0.6`)
-- Notifications: every title starts with **FWH Direct Bridge** ("FWH Direct Bridge · aGate" instead of "FranklinWH aGate"), on phones and in Home Assistant's notification panel, so you can tell them from the Modbus Bridge's. A title you write yourself (a schedule's Notify, Broadcast, an edited template) gets the prefix too
-
-### Fixed
-
-- Setup wizard, Modbus step: the client's On/Off was a button, so reading the state changed it. The state is now shown in words with a separate **Turn on / Turn off**, and the aGate's Modbus TCP Server state is shown from its SunSpec Modbus setting (or *Unknown until Test*) ([#843](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/843))
-- Settings → Notifications still said "No HA instances yet" after an instance was added in the setup wizard, until the page was reloaded; the list now reloads when an instance is added, changed or removed ([#845](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/845))
-- Analytics → Flow drew the nodes but no links for the current period (today, this week), on Local and Cloud. The Dashboard's Energy Flow card, hidden on its tab with the same figures, held the same gradient ids, so the links painted nothing; each drawing now has its own ([#827](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/827))
-- Settings → Integrations → Mapping: **Protocols** was an empty box, and the field mappings didn't load. The tool loaded only for a top-level tab that no longer exists; it now loads when Settings shows Integrations ([#841](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/841))
-- System Setup showed a generator and V2L as installed on a site with neither: a leftover generator model and rating counted, and V2L followed the Smart Circuits car switch. Now the generator follows `genEn` (or generator power) and V2L the aGate's `v2LModeEnable` (or 1 kWh or more through the car switch); each row says which field it used, and System Setup has a **Vehicle-to-Load (V2L)** switch to correct it ([#838](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/838))
-- Settings: switching Push notifications or the Log level (or `allow_writes` through the REST API) left no Audit trail entry. Each change is now recorded (old → new; the Home Assistant token as *changed* only), and the Push notifications switch and Log level show their result in the card instead of a toast ([#842](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/842))
-- Push notifications switched on after the FranklinWH cloud sign-in was saved stayed off (Test critical alert said "Push notifications are off", sends showed "(notifications off)") until the bridge restarted. Saving the sign-in no longer leaves running parts on old settings ([#840](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/840))
-- Phone: a tab switched off in **Customise → Navbar** is still under **More**, as the guide says. It used to disappear from both, so a hidden **Billing** left **Dynamic tariff** out of reach
-- Generator: saving a window, the exercise run or the SoC thresholds through the REST API while the generator is not installed answers 409 with the reason instead of 500 (with `franklinwh-direct-connect-api` 0.7.0) ([#875](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/875))
-
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
+
+## 2026-12-02
+
+### [0.5.65](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.65.md)
+
+Added 3 · Changed 8 · Fixed 9 · Breaking 1
+
+- `fwh-dcb`
+- Notification devices
+- MQTT tab
+- Setup wizard, Modbus step
+- Settings → Notifications still said "No HA instances yet" after an instance was…
+- Analytics → Flow drew the nodes but no links for the current period (today…
 
 ## 2026-12-01
 
 ### [0.5.64](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.64.md)
 
-Added 1 · Changed 1
+Added 1 · Changed 1 · Known issues 1
 
 - Prices
 - Dynamic tariff
+- When `franklinwh-direct-connect-api` 0.7.0 is released, saving a generator time…
 
 ## 2026-11-30
 
