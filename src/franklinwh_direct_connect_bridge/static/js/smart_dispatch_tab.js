@@ -241,6 +241,8 @@ function smartDispatchTab() {
       return 'rgba(148,163,184,.4)';
     },
     bandLabel(b) { return String(b || '—').replace(/_/g, '-').replace(/\b\w/g, c => c.toUpperCase()); },
+    /** A dynamic plan's step (#870): where its price came from. */
+    priceKindLabel(k) { return { actual: 'Now', forecast: 'Forecast', estimate: 'Estimate', missing: 'No price' }[k] || '—'; },
     /** The shade for one plan step (chart background), from the filters that are on. */
     _shadeOf(s) {
       if (!s || s.past) return null;
