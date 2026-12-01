@@ -25,7 +25,7 @@ def _dynamic(tmp_path):
 def _seen(st, prices, start=T0, every=60):
     """The scheduler's ticks: one (buy, sell) $/kWh per minute from ``start``."""
     for i, (b, s) in enumerate(prices):
-        price_series.record(st, "gwA", {"buy": b, "sell": s, "source": "ha"}, start + i * every)
+        price_series.record(st, "gwA", {"buy": b, "sell": s}, start + i * every, source="ha")
 
 
 def test_a_row_only_when_the_price_changes(tmp_path):

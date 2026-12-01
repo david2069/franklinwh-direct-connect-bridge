@@ -22,9 +22,9 @@ def _meter_id(store, gateway_id) -> str | None:
     return (_meter_for_gateway(store, gateway_id) or {}).get("id")
 
 
-def record(store, gateway_id, price: dict | None, now: float) -> bool:
-    """Record this tick's live ``{buy, sell, source}`` ($/kWh) for the gateway's meter;
-    True when a row was added. Never raises."""
+def record(store, gateway_id, price: dict | None, now: float, source: str | None = None) -> bool:
+    """Record this tick's live ``{buy, sell}`` ($/kWh) for the gateway's meter, from
+    ``source`` (``ha`` or ``nem``); True when a row was added. Never raises."""
     try:
         if store is None or not price or price.get("buy") is None:
             return False
@@ -44,7 +44,7 @@ def record(store, gateway_id, price: dict | None, now: float) -> bool:
             start = last["start"] + STEP_S
         if last and ts - last["until"] <= GAP_S:
             store.touch_price_row(mid, last["start"], max(last["until"], start - 1))
-        store.add_price_row(mid, start, ts, imp, exp, "actual", price.get("source"))
+        store.add_price_row(mid, start, ts, imp, exp, "actual", source)
         return True
     except Exception:                                           # noqa: BLE001
         return False
