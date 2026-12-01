@@ -438,8 +438,9 @@ def build_state(power: dict, health: dict) -> dict[str, Any]:
         "ambient_temp_c": power.get("t_amb"),
         "run_status": power.get("run_status"),
         "run_status_desc": "VPP Mode" if power.get("vpp") else power.get("run_status_desc"),
-        "battery_status": ("charging" if (power.get("p_fhp") or 0) < 0
-                           else "discharging" if (power.get("p_fhp") or 0) > 0 else "standby"),
+        # Sentence case, like the states beside it (#770 step 5; breaking for automations).
+        "battery_status": ("Charging" if (power.get("p_fhp") or 0) < 0
+                           else "Discharging" if (power.get("p_fhp") or 0) > 0 else "Standby"),
     }
 
 
@@ -508,8 +509,8 @@ def state_payload(summary: dict) -> dict[str, Any]:
     bw = st.get("battery_w")
     if bw is not None:
         # Same convention as build_state: negative battery power is charging.
-        st["battery_status"] = ("charging" if bw < 0 else "discharging" if bw > 0
-                                else "standby")
+        st["battery_status"] = ("Charging" if bw < 0 else "Discharging" if bw > 0
+                                else "Standby")
     return st
 
 

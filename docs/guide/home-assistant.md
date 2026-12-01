@@ -150,7 +150,7 @@ Measured live on 2026-10-15: **21 entities — 17 sensors and 4 controls.**
 | `tou_dispatch_now`, `tou_dispatch_next` | TOU Dispatch Now / Next: what the TOU block has the battery do, and the next change. Attributes: start, end | — | core | cloud |
 | `tou_tariff_now`, `tou_tariff_next` | TOU Tariff Now / Next: the price band (Off-peak, Mid-peak, On-peak, Super off-peak), and the next change. Attributes: buy, sell, start (and end for now), rate unit | — | core | cloud |
 | `generator_w` | Generator Power | W | power | local |
-| `battery_status` | Battery State (charging / discharging / standby) | — | power | local |
+| `battery_status` | Battery State (Charging / Discharging / Standby; lower case before #770) | — | power | local |
 | `grid_voltage_v` | Grid Voltage | V | power | local |
 | `grid_frequency_hz` | Grid Frequency | Hz | power | local |
 | `solar_today_kwh` | Solar Today | kWh | energy | local |
@@ -163,10 +163,10 @@ Measured live on 2026-10-15: **21 entities — 17 sensors and 4 controls.**
 | `run_status` | Run Status | — | diagnostic | local |
 | `run_status_desc` | Run Status Description | — | diagnostic | local |
 | `latency_ms` | Round-trip Latency | ms | diagnostic | local |
-| `net_in_use`, `net_available`, `net_write_safety`, `net_fallback` | Network In Use, Networks Available, Network Write Safety, Network Fallback (the aGate's network, read every few minutes) | — | diagnostic | local |
+| `net_in_use`, `net_available`, `net_write_safety`, `net_fallback` | Network In Use, Networks Available, Network Write Safety (Redundant / Single path), Network Fallback (the aGate's network, read every few minutes; None when empty) | — | diagnostic | local |
 | `net_wifi_signal`, `net_4g_signal` | WiFi Signal, 4G Signal | %, — | diagnostic | local |
-| `net_if_eth0`, `net_if_eth1`, `net_if_wifi`, `net_if_4g` | Ethernet 0, Ethernet 1, WiFi Link, 4G Link | — | diagnostic | local |
-| `net_cloud`, `net_cloud_endpoint`, `net_cloud_via` | Cloud Connection, Cloud Endpoint, Cloud Connection Via (the aGate's own link to the FranklinWH cloud) | — | diagnostic | local |
+| `net_if_eth0`, `net_if_eth1`, `net_if_wifi`, `net_if_4g` | Ethernet 0, Ethernet 1, WiFi Link, 4G Link (Active / Available / Off / Down) | — | diagnostic | local |
+| `net_cloud`, `net_cloud_endpoint`, `net_cloud_via` | Cloud Connection (Connected / Not connected), Cloud Endpoint, Cloud Connection Via (the aGate's own link to the FranklinWH cloud) | — | diagnostic | local |
 | `status_grid_status` | Grid Status (Connected / SimulatedOffGrid / Outage / OffGrid) | — | core | local |
 | `active_reserve_pct` | Active Reserve SOC | % | core | local |
 | `device_firmware` | Firmware Version | — | diagnostic | local |

@@ -31,7 +31,7 @@ def _dig(o: Any, key: str) -> Any:
 
 def network_state(connectivity: dict | None, interfaces: dict | None,
                   switches: dict | None, cloud: dict | None) -> dict[str, Any]:
-    """The ``net_*`` keys published in the gateway's MQTT state."""
+    """The ``net_*`` keys published in the gateway's MQTT state, in Sentence case (#770)."""
     c, ifc = connectivity or {}, interfaces or {}
     s = switches or {}
     sw = s.get("result") if isinstance(s.get("result"), dict) else s
@@ -52,24 +52,24 @@ def network_state(connectivity: dict | None, interfaces: dict | None,
         has_addr = bool(ip and ip != "0.0.0.0")
         # 4G holds no IP while idle and SIM status isn't exposed locally: enabled ≈ available.
         avail = enabled if name == "4g" else (enabled and (link or has_addr))
-        out[f"net_if_{name}"] = ("active" if link else "available" if avail
-                                 else "off" if not enabled else "down")
+        out[f"net_if_{name}"] = ("Active" if link else "Available" if avail
+                                 else "Off" if not enabled else "Down")
         if link:
             carrying.append(name)
         if avail:
             available.append(name)
     label = {"eth0": "Ethernet 0", "eth1": "Ethernet 1", "wifi": "WiFi", "4g": "4G"}
-    out["net_in_use"] = ", ".join(label[n] for n in carrying) or "none"
-    out["net_available"] = ", ".join(label[n] for n in available) or "none"
+    out["net_in_use"] = ", ".join(label[n] for n in carrying) or "None"
+    out["net_available"] = ", ".join(label[n] for n in available) or "None"
     fallback = [label[n] for n in available if n not in carrying]
-    out["net_write_safety"] = "redundant" if len(available) > 1 else "single path"
-    out["net_fallback"] = ", ".join(fallback) or "none"
+    out["net_write_safety"] = "Redundant" if len(available) > 1 else "Single path"
+    out["net_fallback"] = ", ".join(fallback) or "None"
     w, g = _dig(c, "WifiSignalStrength"), _dig(c, "4GSignalStrength")
     out["net_wifi_signal"] = w if isinstance(w, (int, float)) else None
     out["net_4g_signal"] = g if isinstance(g, (int, float)) else None
     # 1118 awsStatus is the authoritative one (the 1113 self-report has contradicted reality).
     aws = ifc.get("awsStatus")
-    out["net_cloud"] = None if aws is None else ("connected" if _ok(aws) else "not connected")
+    out["net_cloud"] = None if aws is None else ("Connected" if _ok(aws) else "Not connected")
     addr = _dig(cloud, "serverAddr") if cloud else None
     out["net_cloud_endpoint"] = addr if isinstance(addr, str) and addr else None
     # 1118 currentNetType: the link the aGate is using now (1 Eth0, 2 Eth1, 3 WiFi, 4 4G). It
