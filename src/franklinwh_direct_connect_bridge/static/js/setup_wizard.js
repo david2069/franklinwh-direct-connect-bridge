@@ -65,7 +65,8 @@ window.setupWizard = function setupWizard() {
     // keeps. The token is never read back.
     hal: { name: 'Home Assistant', base_url: '', token: '', msg: '', ok: false, saved: false, busy: false },
     // Where the Modbus client connects (the active gateway's, or an override).
-    mb: { enabled: true, host: '', port: '', resolved: '', msg: '', ok: false, test: null, busy: false },
+    mb: { enabled: true, host: '', port: '', resolved: '', msg: '', ok: false, test: null, busy: false,
+          server: null },   // the aGate's Modbus TCP Server: 1 on, 0 off, null unknown (#843)
     // Energy planning (HEMS), #736: its own steps inside the wizard. Saved at the end through
     // the APIs the Settings cards use; nothing is written to the aGate or the cloud.
     hems: { step: 'optin', view: null, wear: null, solar: null, form: null, wearForm: {},
@@ -252,6 +253,14 @@ window.setupWizard = function setupWizard() {
         m.port = d.port_override || '';
         m.resolved = d.resolved_host ? `${d.resolved_host}:${d.resolved_port}` : '';
       } catch (e) { m.msg = `Could not read it: ${e.message || e}`; }
+      // The aGate's own SunSpec Modbus setting (1205 sunsMdEn) over Direct Connect: it
+      // says whether the Modbus TCP Server is on without opening :502 (#843).
+      m.server = null;
+      try {
+        const r = await fetch('api/der-comms' + this._gwq());
+        const d = r.ok ? await r.json() : {};
+        if (d.sunsMdEn === 0 || d.sunsMdEn === 1) m.server = d.sunsMdEn;
+      } catch (e) { m.server = null; }
     },
 
     async saveModbus(body) {
@@ -871,7 +880,8 @@ window.setupWizard = function setupWizard() {
         const d = await r.json().catch(() => ({}));
         if (!r.ok) { h.msg = `Not saved: ${d.detail || r.status}`; return; }
         h.saved = true; h.token = '';
-        h.msg = 'Saved. Settings → Integrations has it too.';
+        h.msg = 'Saved. The Home Assistant tab has it too.';
+        window.dispatchEvent(new CustomEvent('fwh-ha-instances-changed'));
         await this.loadTasks();
       } catch (e) { h.msg = `Not saved: ${e.message || e}`; } finally { h.busy = false; }
     },
