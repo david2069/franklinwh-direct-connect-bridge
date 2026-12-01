@@ -70,6 +70,7 @@ function settingsTab(opts = {}) {
       loaded: false, master: false, busy: false,
       instances: [], devices: [],
       accounts: [],                    // sign-in accounts a device can belong to (#763)
+      masterMsg: null,                 // the Push notifications switch's result (#842)
       addDev: null, addDevMsg: null,   // {kind: danger|warn|ok, text}: shown in the dialog
       instMsg: null,                   // the add-instance panel's result (#293)
       targets: null, discovered: [], pickerOpen: false, pickerSearch: '',
@@ -685,7 +686,7 @@ function settingsTab(opts = {}) {
     sysFields() {
       const s = this.systemSetup || {};
       return { solar_type: s.solar_type, solar_kwp: Number(s.solar_kwp) || 0,
-        generator_input: !!s.generator_input, grid_forming: !!s.grid_forming,
+        generator_input: !!s.generator_input, v2l: !!s.v2l, grid_forming: !!s.grid_forming,
         whole_home_backup: !!s.whole_home_backup, load_shedding: !!s.load_shedding,
         non_backup_loads: !!s.non_backup_loads, battery_label: s.battery_label || '' };
     },
@@ -1871,6 +1872,15 @@ function settingsTab(opts = {}) {
           this.priceSrc = this.form.tariff_price_entity ? 'ha' : (this.form.nem_region ? 'nem' : 'off');
       } catch (e) { /* optional */ }
     },
+    logLevelMsg: null,
+    async saveLogLevel() {
+      try {
+        const r = await fetch('api/settings', { method: 'PUT',
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ log_level: this.form.log_level }) });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+        this.logLevelMsg = { kind: 'ok', text: 'Log level set to ' + this.form.log_level + '.' };
+      } catch (e) { this.logLevelMsg = { kind: 'danger', text: 'Not changed: ' + e.message }; }
+    },
     async saveOne(patch) {
       try {
         const r = await fetch('api/settings', { method: 'PUT',
@@ -2070,6 +2080,7 @@ function settingsTab(opts = {}) {
         this.notif.loaded = true;
       } catch (e) { Alpine.store('app').toast('Load notifications failed: ' + e.message, 'error'); }
     },
+    // The result shows in the card and stays (#842); the change is in the Audit trail.
     async toggleMaster() {
       const next = !this.notif.master;
       this.notif.master = next; this.form.ha_notify = next;
@@ -2077,8 +2088,11 @@ function settingsTab(opts = {}) {
         const r = await fetch('api/settings', { method: 'PUT',
           headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ha_notify: next }) });
         if (!r.ok) throw new Error('HTTP ' + r.status);
-        Alpine.store('app').toast('Push notifications ' + (next ? 'enabled' : 'disabled'), 'success');
-      } catch (e) { this.notif.master = !next; this.form.ha_notify = !next; Alpine.store('app').toast('Failed: ' + e.message, 'error'); }
+        this.notif.masterMsg = { kind: 'ok', text: 'Push notifications turned ' + (next ? 'on.' : 'off.') };
+      } catch (e) {
+        this.notif.master = !next; this.form.ha_notify = !next;
+        this.notif.masterMsg = { kind: 'danger', text: 'Not changed: ' + e.message };
+      }
     },
     async toggleDevice(dev) {
       try {
