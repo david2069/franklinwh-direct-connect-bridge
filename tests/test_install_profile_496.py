@@ -260,7 +260,8 @@ def test_generator_and_v2l_read_as_installed():
 
 
 def test_a_generator_with_a_model_counts_as_installed(monkeypatch):
-    _fake(monkeypatch, gen={"genEn": 0, "genModel": "G-7"})
+    # Only on firmware that sends no genEn: with genEn 0 a stored model doesn't count (#838).
+    _fake(monkeypatch, gen={"genModel": "G-7"})
     assert ss._derive(object(), "h")["generator_input"] is True
 
 

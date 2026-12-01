@@ -686,7 +686,7 @@ function settingsTab(opts = {}) {
     sysFields() {
       const s = this.systemSetup || {};
       return { solar_type: s.solar_type, solar_kwp: Number(s.solar_kwp) || 0,
-        generator_input: !!s.generator_input, grid_forming: !!s.grid_forming,
+        generator_input: !!s.generator_input, v2l: !!s.v2l, grid_forming: !!s.grid_forming,
         whole_home_backup: !!s.whole_home_backup, load_shedding: !!s.load_shedding,
         non_backup_loads: !!s.non_backup_loads, battery_label: s.battery_label || '' };
     },
