@@ -360,13 +360,23 @@
                 work against each other: skip this unless the other one's writes are off.</p>
               <p>This bridge's Modbus client reads battery ratings and sends force dispatch
                 through the Modbus TCP Server of the active gateway: an aGate or an emulator.</p>
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="text-xs">Modbus client</span>
-                <button class="btn btn-sm" :class="mb.enabled ? 'btn-primary' : 'btn-secondary'"
-                        :disabled="mb.busy" @click="saveModbus({ enabled: !mb.enabled })"
-                        x-text="mb.enabled ? 'On' : 'Off'"></button>
-                <span class="text-xs" style="color:var(--text-faint)" x-show="mb.resolved">
-                  Connects to <span class="font-mono" x-text="mb.resolved"></span></span>
+              <!-- The state as words, the switch as its own button (#843): reading the state
+                   must not change it. -->
+              <div class="space-y-1 text-xs">
+                <div data-testid="wizard-modbus-client-state">Modbus client (this bridge):
+                  <span class="font-semibold" x-text="mb.enabled ? 'On' : 'Off'"></span>
+                  <span style="color:var(--text-faint)" x-show="mb.resolved">· connects to
+                    <span class="font-mono" x-text="mb.resolved"></span></span></div>
+                <div data-testid="wizard-modbus-server-state">Modbus TCP Server (aGate :502):
+                  <span class="font-semibold"
+                        x-text="mb.server === 1 ? 'On' : mb.server === 0 ? 'Off' : 'Unknown until Test'"></span>
+                  <span style="color:var(--text-faint)" x-show="mb.server !== null">· the aGate's
+                    SunSpec Modbus setting</span></div>
+              </div>
+              <div>
+                <button class="btn btn-secondary btn-sm" :disabled="mb.busy"
+                        @click="saveModbus({ enabled: !mb.enabled })"
+                        x-text="mb.enabled ? 'Turn off' : 'Turn on'"></button>
               </div>
               <div class="flex flex-wrap items-end gap-2">
                 <label class="text-xs">Address

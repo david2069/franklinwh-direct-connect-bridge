@@ -25,6 +25,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Fixed
 
+- Setup wizard, Modbus step: the client's On/Off was a button, so reading the state changed it. The state is now shown in words with a separate **Turn on / Turn off**, and the aGate's Modbus TCP Server state is shown from its SunSpec Modbus setting (or *Unknown until Test*) ([#843](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/843))
 - Settings: switching Push notifications or the Log level (or `allow_writes` through the REST API) left no Audit trail entry. Each change is now recorded (old → new; the Home Assistant token as *changed* only), and the Push notifications switch and Log level show their result in the card instead of a toast ([#842](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/842))
 - Push notifications switched on after the FranklinWH cloud sign-in was saved stayed off (Test critical alert said "Push notifications are off", sends showed "(notifications off)") until the bridge restarted. Saving the sign-in no longer leaves running parts on old settings ([#840](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/840))
 - Phone: a tab switched off in **Customise → Navbar** is still under **More**, as the guide says. It used to disappear from both, so a hidden **Billing** left **Dynamic tariff** out of reach
