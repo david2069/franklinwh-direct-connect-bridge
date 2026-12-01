@@ -3,7 +3,8 @@
 The user's target and the utility's limits are asked once a plan is entered (hems's
 questions, pre-filled answers "please confirm"). The 24-hour plan is worked out from:
 
-- prices: the meter's OUTUS plan in force (``billing_page``), per 30 minutes;
+- prices: the meter's OUTUS plan in force (``billing_page``), per 30 minutes; a Dynamic
+  (live) plan from the Dynamic tariff source's price now and forecast (#870 part 2);
 - solar: the site's solar forecast (``solar_forecast``), when the location and size are set;
 - home load: the load forecast (``load_forecast.predict``); an hour it has no history for
   is the hour-of-day average, else the always-on load from HEMS setup (owner 2026-11-25);
@@ -368,9 +369,17 @@ def view(store, settings, gateway_id: str, now: float | None = None, *,
     power = ((gw.last_summary or {}).get("power") or {}) if gw is not None else {}
 
     missing = []
+    book = None
     if plan is None:
         missing.append({"key": "plan", "todo": "Add your utility plan in Billing & Utilities",
                         "tab": "energy_costs"})
+    elif hdispatch.plan_facts(plan)["dynamic"]:
+        from . import dynamic_price
+        book = dynamic_price.price_book(settings, store, now)
+        if book is None:
+            missing.append({"key": "prices", "todo": "Choose a price source under Billing & "
+                            "Utilities → Dynamic tariff", "tab": "energy_costs",
+                            "sub": "dynamic"})
     if not battery["capacity_kwh"]:
         missing.append({"key": "capacity", "todo": "Set your aPower model in System setup",
                         "tab": "settings"})
@@ -388,14 +397,15 @@ def view(store, settings, gateway_id: str, now: float | None = None, *,
         return out
 
     start = int(now) // STEP_S * STEP_S
-    key = json.dumps([start, values, plan.get("id"), battery], sort_keys=True, default=str)
+    prices = [book.at(start + i * STEP_S) for i in range(STEPS)] if book else None
+    key = json.dumps([start, values, plan.get("id"), battery, prices], sort_keys=True, default=str)
     hit = _cache.get(gateway_id)
     if hit and not force and answers is None and hit[1] == key and time.monotonic() - hit[0] < CACHE_S:
         return {**out, **hit[2], "decision": hdispatch.decide(hit[2]["result"], now),
                 "drafts": _drafts(store, gateway_id, hit[2]["result"], power)}
 
     load = _load(store, settings, gateway_id, fc, now)
-    steps = hdispatch.step_prices(plan, start, STEPS, STEP_S)
+    steps = hdispatch.step_prices(plan, start, STEPS, STEP_S, prices=book)
     no_load, methods = 0, {}
     for s in steps:
         hour = s["start"] // 3600 * 3600
@@ -416,6 +426,13 @@ def view(store, settings, gateway_id: str, now: float | None = None, *,
     if methods:
         notes.append("Home load: " + ", ".join(
             f"{n} of {STEPS} steps from {LOAD_METHODS.get(m, m)}" for m, n in methods.items()))
+    if book is not None:
+        n = {k: sum(1 for s in steps if s["price_kind"] == k) for k in ("forecast", "estimate")}
+        buy = (getattr(settings, "price_buy_name", "") or "").strip() or "Buy"
+        sell = (getattr(settings, "price_sell_name", "") or "").strip() or "Sell"
+        notes.append(f"Prices: {buy} and {sell} from the forecast for {n['forecast']} of {STEPS} steps"
+                     + (f", the last price carried forward for {n['estimate']} (estimate)"
+                        if n["estimate"] else ""))
     if power.get("mode") == "Emergency Backup" and values.get("objective") != "backup":
         notes.append("The gateway is in Emergency Backup: on its own it keeps the battery "
                      "charged; the comparison is with Self-Consumption")
@@ -423,6 +440,7 @@ def view(store, settings, gateway_id: str, now: float | None = None, *,
     # The tariff under each step, for the tab's shading and bands (owner 2026-11-25).
     for s, p in zip(result["steps"], steps):
         s["band"], s["demand_rate"] = p.get("band"), float(p.get("demand_rate") or 0.0)
+        s["price_kind"] = p.get("price_kind") or "static"
         s["solar_kw"], s["load_kw"] = float(p.get("solar_kw") or 0.0), float(p.get("load_kw") or 0.0)
     result["energy"] = _energy(result["steps"])
     planned = {"result": result, "planned_at": int(now), "currency": plan.get("currency")}

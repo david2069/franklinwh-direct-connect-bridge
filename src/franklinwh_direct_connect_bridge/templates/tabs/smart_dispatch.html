@@ -19,7 +19,7 @@
     <template x-for="m in (v ? v.missing : [])" :key="m.key">
       <div class="flex items-center gap-3 text-sm">
         <span style="color:var(--text-secondary)" x-text="m.todo"></span>
-        <button x-show="m.tab" class="btn btn-secondary btn-sm" @click="$store.app.activeTab = m.tab">Open</button>
+        <button x-show="m.tab" class="btn btn-secondary btn-sm" @click="$store.app.activeTab = m.tab; if (m.sub) setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-billing', { detail: { sub: m.sub } })), 50)">Open</button>
       </div>
     </template>
   </div>
@@ -171,7 +171,7 @@
             <td class="pr-2" x-text="s.past ? '—' : Math.round(s.soc_pct) + '%'"></td>
             <td class="pr-2" x-show="showActuals" x-text="s.actual && s.actual.battery_kw != null ? s.actual.battery_kw.toFixed(1) : '—'"></td>
             <td class="pr-2" x-show="showActuals" x-text="s.actual && s.actual.soc_pct != null ? Math.round(s.actual.soc_pct) + '%' : '—'"></td>
-            <td class="pr-2 whitespace-nowrap" x-text="s.past ? '' : bandLabel(s.band) + (s.demand_rate > 0 ? ' · demand' : '')"></td>
+            <td class="pr-2 whitespace-nowrap" x-text="s.past ? '' : (s.band ? bandLabel(s.band) : priceKindLabel(s.price_kind)) + (s.demand_rate > 0 ? ' · demand' : '')"></td>
             <td class="pr-2" x-text="s.past ? '' : s.import_price.toFixed(2)"></td>
             <td class="pr-2" x-text="s.past ? '' : s.export_price.toFixed(2)"></td>
             <td style="color:var(--text-secondary)" x-text="s.past ? '' : s.reason"></td>
