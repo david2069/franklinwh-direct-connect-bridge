@@ -200,3 +200,30 @@ create, edit or delete of gateways, sites, tariffs, schedules and HA instances.
 checks only `client.writes_enabled()`, which is always true, then calls
 `publish.handle_command()`. A mode change from Home Assistant is therefore not
 confirm-gated, although the same change over REST is. See [MQTT](mqtt.md#command-topics).
+
+## Write outcomes
+
+From 0.5.65 the writes that reach the aGate answer with three fields on top of what they
+returned before ([#847](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/847)):
+
+| Field | Meaning |
+|---|---|
+| `ok` | The aGate accepted it, with its reply code checked. `false` is a refusal. |
+| `confirmed` | `true`: read back as changed. `false`: refused, or the read-back still shows the old value. `null`: this call can't read it back (see below). |
+| `detail` | One plain sentence saying which of those happened. |
+
+These routes give them: `/api/mode`, `/api/cloud/set-mode`, `/api/cloud/grid-status`,
+`/api/der-comms`, `/api/reboot`, `/api/generator/window/{n}`, `/api/generator/exercise`,
+`/api/generator/soc`, `/api/circuits/{n}/power` and `/api/circuits/{n}/schedule`.
+`/api/offgrid`, `/api/cloud/reserve`, `/api/cloud/smart-circuit/state` and `/api/dispatch`
+already returned `confirmed`.
+
+`confirmed` is `null` when:
+
+- **Mode:** the mode reads back unchanged, which can't be told apart from asking for the
+  mode it was already in.
+- **Off-grid (cloud route):** the aGate switches over a minute or two.
+- **DER comms:** the aGate applies it after a delay.
+- **Reboot:** the aGate is restarting.
+
+The bridge never re-sends a write by itself. To confirm a `null` one, read the value again.
