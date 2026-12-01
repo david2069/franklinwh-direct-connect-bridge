@@ -63,6 +63,11 @@ when the action came from the scheduler rather than from you. That includes swit
 aGate Modbus TCP Server (:502) on or off (`der_comms`) and an operating-mode change from the
 Home Assistant select (`set_mode`, source `ha`) (#130).
 
+A change in Settings is recorded too (`settings_change`), one row per setting: **Push
+notifications** and **Log level** show old → new (e.g. *Log level: info → warning*), as does
+`allow_writes` when it is set through the REST API; the Home Assistant token shows only
+*changed*, never its value (#842).
+
 When the bridge stops, the Audit trail records whether the scheduler stopped
 (`scheduler_stop`: *stopped*, or *still running after 5 s; its action in flight was not
 waited for*) and each force it released (`release`, source `shutdown`): *released
