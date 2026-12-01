@@ -1104,6 +1104,33 @@ def _site_today(store) -> _dt.date:
 RESERVE_READBACK = (2.0, 10.0)
 
 
+def _outcome(res: object, *, confirmed: bool | None = None, pending: str = "") -> dict:
+    """#847: a write's real outcome, ``{ok, confirmed, detail}``, on top of every field it
+    already returned. ``ok``: accepted, with the reply code checked. ``confirmed``: read
+    back as changed; the call's own read-back wins, ``None`` when it can't be read back
+    here. ``detail``: one plain sentence, ``pending`` for the not-read-back case."""
+    out = dict(res) if isinstance(res, dict) else {"reply": res}
+    code = out.get("result")
+    if "ok" not in out:
+        out["ok"] = code in (None, 0)
+    out["ok"] = bool(out["ok"])
+    if out.get("confirmed") is None:
+        out["confirmed"] = confirmed if out["ok"] else False
+    if not out.get("detail"):
+        if out.get("discarded"):
+            out["detail"] = ("The aGate accepted it but kept the old value: this firmware "
+                             "discards these writes.")
+        elif not out["ok"]:
+            out["detail"] = "Refused by the aGate" + (f" (result {code})." if code is not None else ".")
+        elif out["confirmed"] is True:
+            out["detail"] = "Done: the aGate reads back the new value."
+        elif out["confirmed"] is False:
+            out["detail"] = "Sent, but the aGate still reads back the old value."
+        else:
+            out["detail"] = pending or "Sent; not read back."
+    return out
+
+
 def create_app() -> FastAPI:
     # Capture the bridge logger's INFO+ records into an in-memory ring buffer so the
     # Logs tab / GET /api/logs can serve them (idempotent — safe across create_app calls).
@@ -3517,9 +3544,9 @@ def create_app() -> FastAPI:
         host = _gw_host(gateway)
         today = _site_now(gateway).strftime("%Y-%m-%d")      # the aGate's day, not ours
         try:
-            return client.set_circuit_schedule(
+            return _outcome(client.set_circuit_schedule(
                 get_settings(), circuit,
-                [w.model_dump() for w in req.windows], today, host=host)
+                [w.model_dump() for w in req.windows], today, host=host))
         except ValueError as e:          # includes circuits.ScheduleError
             raise HTTPException(status_code=422, detail=str(e))
         except (OSError, TransportError, TimeoutError) as e:
@@ -5511,8 +5538,8 @@ def create_app() -> FastAPI:
         _guard_writes()
         host = _gw_host(gateway)
         try:
-            return client.set_generator_window(get_settings(), window, req.enabled,
-                                               req.start, req.end, host=host)
+            return _outcome(client.set_generator_window(get_settings(), window, req.enabled,
+                                                        req.start, req.end, host=host))
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
         except client.AccessoryNotInstalled as e:  # nothing was sent (#875)
@@ -5527,7 +5554,7 @@ def create_app() -> FastAPI:
         host = _gw_host(gateway)
         changes = {k: v for k, v in req.model_dump().items() if v is not None}
         try:
-            return client.set_generator_exercise(get_settings(), host=host, **changes)
+            return _outcome(client.set_generator_exercise(get_settings(), host=host, **changes))
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
         except client.AccessoryNotInstalled as e:  # nothing was sent (#875)
@@ -5541,8 +5568,8 @@ def create_app() -> FastAPI:
         _guard_writes()
         host = _gw_host(gateway)
         try:
-            return client.set_generator_soc(get_settings(), req.start_below,
-                                            req.stop_above, host=host)
+            return _outcome(client.set_generator_soc(get_settings(), req.start_below,
+                                                     req.stop_above, host=host))
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
         except client.AccessoryNotInstalled as e:  # nothing was sent (#875)
@@ -5629,7 +5656,7 @@ def create_app() -> FastAPI:
         _guard_writes()
         host = _gw_host(gateway)
         try:
-            return client.set_smart_circuit(get_settings(), circuit, req.on, host=host)
+            return _outcome(client.set_smart_circuit(get_settings(), circuit, req.on, host=host))
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
         except (OSError, TransportError, TimeoutError) as e:
@@ -6551,12 +6578,21 @@ def create_app() -> FastAPI:
         providers.clear_cloud_hold("user (Settings)")
         return {"ok": True, "was": was, "hold": providers.cloud_hold()}
 
+    def _mode_outcome(res):
+        """The mode write's outcome: a changed ``current_id`` confirms it; an unchanged one
+        can't be told apart from asking for the mode it was already in."""
+        b, a = res.get("current_id_before"), res.get("current_id_after")
+        changed = (a != b) if None not in (a, b) else None
+        return _outcome(res, confirmed=True if changed else None,
+                        pending=("Sent; the mode reads back unchanged (it may already have "
+                                 "been in that mode)." if changed is False else ""))
+
     @app.post("/api/mode")
     def api_set_mode(req: ModeReq, gateway: str = Depends(_gateway_q)):
         _guard_consequential(req.confirm, "set operating mode")
         host = _gw_host(gateway)   # SAFETY: the write must hit the SELECTED gateway
         try:
-            res = client.set_mode(get_settings(), req.mode, host=host)
+            res = _mode_outcome(client.set_mode(get_settings(), req.mode, host=host))
             _audit("set_mode", gateway=gateway, detail=f"mode={req.mode}",
                    result=res, ok=bool(res.get("ok", True)) if isinstance(res, dict) else True)
             return res
@@ -6831,7 +6867,7 @@ def create_app() -> FastAPI:
             ("reqnextWorkMode", req.reqnextWorkMode),
             ("reqdurationMinutes", req.reqdurationMinutes),
         ) if val is not None]
-        out = dict(result)
+        out = _mode_outcome(result)
         out["not_applied_locally"] = not_applied
         if not_applied:
             out["note"] = ("reserve SOC is cloud-owned (the local API silently discards it); "
@@ -6857,7 +6893,8 @@ def create_app() -> FastAPI:
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
         try:
-            return client.set_offgrid(get_settings(), value != 0, req.soc, host=host)
+            return _outcome(client.set_offgrid(get_settings(), value != 0, req.soc, host=host),
+                            pending="Sent; the aGate switches over in a minute or two.")
         except (OSError, TransportError, TimeoutError) as e:
             raise HTTPException(status_code=502, detail=str(e))
 
@@ -7578,7 +7615,7 @@ def create_app() -> FastAPI:
         ok = bool(out.get("ok", True)) if isinstance(out, dict) else True
         _audit("der_comms", gateway=gateway, detail=detail,
                result="sent (applies after a delay)" if ok else str(out), ok=ok)
-        return out
+        return _outcome(out, pending="Sent; the aGate applies it after a delay.")
 
     @app.post("/api/reboot")
     def api_reboot(req: RebootReq, gateway: str = Depends(_gateway_q)):
@@ -7592,7 +7629,7 @@ def create_app() -> FastAPI:
             res = client.reboot(get_settings(), host=host)
             _audit("reboot_gateway", gateway=gateway, detail="restart aGate", result=res,
                    ok=bool(res.get("ok", True)) if isinstance(res, dict) else True)
-            return res
+            return _outcome(res, pending="Restarting; the aGate is back in a few minutes.")
         except (OSError, TransportError, TimeoutError) as e:
             # The link drops as it restarts — a transport error here is expected; record
             # the request as sent (the reboot very likely took effect).

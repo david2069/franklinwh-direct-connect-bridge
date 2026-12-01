@@ -19,6 +19,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Changed
 
+- REST API: the writes that reach the aGate (mode, off-grid, DER comms, reboot, generator, smart circuits and their schedules) answer `{ok, confirmed, detail}` on top of what they returned before: accepted or refused, read back as changed (or not checkable), and one plain sentence ([#847](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/847))
 - Library updates never reach users by themselves: every FranklinWH and shared library is pinned to an exact version, and a release with breaking changes needs a written upgrade plan before the pin moves ([TEST_POLICY §7](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/TEST_POLICY.md)). `franklinwh-direct-connect-api` is now pinned to 0.6.2 (it was `>=0.6`)
 - Notifications: every title starts with **FWH Direct Bridge** ("FWH Direct Bridge · aGate" instead of "FranklinWH aGate"), on phones and in Home Assistant's notification panel, so you can tell them from the Modbus Bridge's. A title you write yourself (a schedule's Notify, Broadcast, an edited template) gets the prefix too
 
