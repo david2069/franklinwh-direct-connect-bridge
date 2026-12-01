@@ -19,12 +19,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Changed
 
+- Settings → Notifications only lists the HA instances; adding, editing, enabling, disabling and removing them moved to the **Home Assistant** tab (with a one-click **Disable**), and **Manage in Home Assistant** opens it. The setup list's **Connect to Home Assistant** opens that tab too. **Recent notifications** is a short list that scrolls, and **Logs → Notifications** has every delivery ([#845](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/845))
 - REST API: the writes that reach the aGate (mode, off-grid, DER comms, reboot, generator, smart circuits and their schedules) answer `{ok, confirmed, detail}` on top of what they returned before: accepted or refused, read back as changed (or not checkable), and one plain sentence ([#847](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/847))
 - Library updates never reach users by themselves: every FranklinWH and shared library is pinned to an exact version, and a release with breaking changes needs a written upgrade plan before the pin moves ([TEST_POLICY §7](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/TEST_POLICY.md)). `franklinwh-direct-connect-api` is now pinned to 0.6.2 (it was `>=0.6`)
 - Notifications: every title starts with **FWH Direct Bridge** ("FWH Direct Bridge · aGate" instead of "FranklinWH aGate"), on phones and in Home Assistant's notification panel, so you can tell them from the Modbus Bridge's. A title you write yourself (a schedule's Notify, Broadcast, an edited template) gets the prefix too
 
 ### Fixed
 
+- Settings → Notifications still said "No HA instances yet" after an instance was added in the setup wizard, until the page was reloaded; the list now reloads when an instance is added, changed or removed ([#845](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/845))
 - Push notifications switched on after the FranklinWH cloud sign-in was saved stayed off (Test critical alert said "Push notifications are off", sends showed "(notifications off)") until the bridge restarted. Saving the sign-in no longer leaves running parts on old settings ([#840](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/840))
 - Phone: a tab switched off in **Customise → Navbar** is still under **More**, as the guide says. It used to disappear from both, so a hidden **Billing** left **Dynamic tariff** out of reach
 - Generator: saving a window, the exercise run or the SoC thresholds through the REST API while the generator is not installed answers 409 with the reason instead of 500 (with `franklinwh-direct-connect-api` 0.7.0) ([#875](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/875))
