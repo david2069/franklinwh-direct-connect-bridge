@@ -337,7 +337,11 @@ installs have it on; an upgraded install keeps it off until you turn it on. See
   **Derive from aPower** starts on the aPower model and count read from the gateway on
   screen, and names it (*read from House*); **Fill** multiplies them. The constants themselves are *not* read
   from the aGate; you set them here and they become `const.*` sensors in the Scheduler.
-  Also **System Setup**, the install profile.
+  Also **System Setup**, the install profile. **Generator input** and **Vehicle-to-Load
+  (V2L)** start from the aGate's own switches (`genEn`; `v2LModeEnable` on newer firmware,
+  else the Smart Circuits car switch) or real use (generator power, 1 kWh or more through
+  the car switch); a stored generator model or rating alone doesn't count. Switch either
+  one here when that's wrong for your site (#838).
 - **Billing & Utilities** — sites, meters, retailers and tariffs: the same editors as the
   **Billing & Utilities** page's **Plans & meters**.
 - **Location & Prices** — the site's **Location & Solar** (forecast location and array), and
