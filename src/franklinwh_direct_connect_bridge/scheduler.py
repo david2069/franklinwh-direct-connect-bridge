@@ -1995,7 +1995,7 @@ def apply_dynamic_pricing(snapshot: dict, settings, store, gateway_id) -> dict |
     sell = (sell_c / 100.0) if sell_c is not None else buy
     snapshot["tariff.buy_rate"] = round(buy, 5)
     snapshot["tariff.sell_rate"] = round(sell, 5)
-    return {"buy": buy, "sell": sell}
+    return {"buy": buy, "sell": sell, "source": dyn.get("source")}
 
 
 def price_events(snapshot: dict, settings) -> None:
@@ -2989,6 +2989,8 @@ def build_snapshot(settings, store, state: dict, *, host: str | None, gateway_id
     if tick:
         snapshot.update(billing.billing_tick(store, gateway_id, snapshot.get("grid.power_w"),
                                              now, dynamic_rate=_dyn))   # demand/energy/bonus/charge
+        from . import price_series
+        price_series.record(store, gateway_id, _dyn, now.timestamp())   # the bill's prices (#910)
     else:
         snapshot.update(billing.billing_read(store, gateway_id, now))   # read only: never accrues
     snapshot.update(billing.fixed_snapshot(store, gateway_id, now))   # fixed.* (pure accrual)

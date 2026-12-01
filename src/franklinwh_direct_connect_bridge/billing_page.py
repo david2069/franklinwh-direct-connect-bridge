@@ -3,7 +3,8 @@ meter's plans as OUTUS plans, and the open period's bill.
 
 The setup steps (site → meter → plan → tariffs) come from hems, the OUTUS engine, so the
 page, Explain and the scheduler's messages all say the same thing. A bridge tariff becomes
-an OUTUS plan through its tariff-profile export, which hems imports.
+an OUTUS plan through its tariff-profile export, which hems imports. A Dynamic (live) plan is
+priced from the prices the bridge recorded for the meter (``price_series``, #910).
 """
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from hems import billing as hbilling, ledger, periods, profile_v1, setup
 
-from . import setup_wizard, tariff_io
+from . import price_series, setup_wizard, tariff_io
 
 
 def _meters(store) -> list[dict[str, Any]]:
@@ -131,14 +132,22 @@ def bill(store, meter_id: str | None, now: dt.datetime) -> dict[str, Any] | None
     cyc = plan.get("billing") or {}
     start, end = periods.bounds(local, cyc.get("cycle", "monthly"), cyc.get("cycle_day", 1))
     ivs = _ledger(store, meter["id"], meter["gateway_ids"], start, local)
-    out = hbilling.bill(plan, {"general": ivs}, start, end, now=local)
+    prices = _prices(store, plan, meter["id"], start, end)
+    out = hbilling.bill(plan, {"general": ivs}, start, end, now=local, prices=prices)
     out["meter"] = {"ref": meter["id"], "commodity": "electricity", "unit": "kWh"}
-    out["x-now-rates"] = hbilling.now_rates(plan, local)     # band and rate now (Bill detail)
+    out["x-now-rates"] = hbilling.now_rates(plan, local, prices)   # band and rate now (Bill detail)
     out["x-tariffs"] = {t["id"]: t.get("name") or t["id"] for t in plan.get("tariffs") or []}
     out["x-timezone"] = str(tz)
     if no_zone:                       # TOU windows and the period's days are then in UTC
         out["x-timezone-missing"] = True
     return out
+
+
+def _prices(store, plan: dict, meter_id: str, start: dt.datetime, end: dt.datetime):
+    """The recorded prices for a Dynamic (live) plan's period, else None."""
+    if not any((t.get("price_source") or {}).get("kind") == "series" for t in plan.get("tariffs") or []):
+        return None
+    return price_series.book(store, meter_id, int(start.timestamp()), int(end.timestamp()))
 
 
 def _readings_ledger(store, meter_id: str, gateway_ids: list[str], start: dt.datetime,
@@ -155,7 +164,8 @@ def _readings_ledger(store, meter_id: str, gateway_ids: list[str], start: dt.dat
 def _final_bill(store, meter: dict, plan: dict, tz: ZoneInfo, start: dt.datetime,
                 end: dt.datetime, n: int = 1) -> dict:
     ivs = _readings_ledger(store, meter["id"], meter["gateway_ids"], start, end)
-    out = hbilling.bill({**plan, "timezone": str(tz)}, {"general": ivs}, start, end)
+    out = hbilling.bill({**plan, "timezone": str(tz)}, {"general": ivs}, start, end,
+                        prices=_prices(store, plan, meter["id"], start, end))
     out["id"] = f"{meter['id']}:{start.date().isoformat()}" + (f":{n}" if n > 1 else "")
     out["meter"] = {"ref": meter["id"], "commodity": "electricity", "unit": "kWh"}
     out["x-tariffs"] = {t["id"]: t.get("name") or t["id"] for t in plan.get("tariffs") or []}
