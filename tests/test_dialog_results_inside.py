@@ -24,7 +24,7 @@ DIALOGS = [
     ("grid_tab.js", "async restore()", None, "modalMsg", "tabs/grid.html"),
     ("energy_costs_tab.js", "async doModbusFetch(dry)", "m.open = false", "modbusImport.msg", "tabs/energy_costs.html"),
     ("circuits_tab.js", "async saveSchedule()", "this.closeEditor()", "editMsg", "tabs/circuits.html"),
-    ("generator_tab.js", "async save(url, body)", "this.closeEdit()", "editMsg", "tabs/generator.html"),
+    ("generator_tab.js", "async save(url, body, what)", "this.closeEdit()", "editMsg", "tabs/generator.html"),
     ("generator_tab.js", "saveSoc()", None, "editMsg", "tabs/generator.html"),
     ("settings_tab.js", "async saveInstance()", "this.notif.addInst = null", "notif.instMsg", "tabs/settings.html"),
     ("settings_tab.js", "async sendBroadcast()", "this.notif.bc = null", "notif.bc?.msg", "tabs/settings.html"),
