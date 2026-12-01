@@ -62,7 +62,8 @@ TAB_READS: dict[str, tuple[str, ...]] = {
                  "/api/integrations", "/api/notify", "/api/wear", "/api/tariffs",
                  "/api/tariff", "/api/utilities", "/api/meters", "/api/prices",
                  "/api/support-info", "/api/apower-specs", "/api/metrics/info",
-                 "/api/ha", "/api/cloud", "/api/install-profile", "/api/modbus", "/api/mqtt"),
+                 "/api/ha", "/api/cloud", "/api/install-profile", "/api/modbus", "/api/mqtt",
+                 "/api/der-comms"),     # the setup wizard's Modbus step (#843)
 }
 
 #: Reads no custom role gets, whatever its tabs: backups, exports, raw stores and the

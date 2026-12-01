@@ -28,6 +28,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Fixed
 
+- Setup wizard, Modbus step: the client's On/Off was a button, so reading the state changed it. The state is now shown in words with a separate **Turn on / Turn off**, and the aGate's Modbus TCP Server state is shown from its SunSpec Modbus setting (or *Unknown until Test*) ([#843](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/843))
 - Settings → Notifications still said "No HA instances yet" after an instance was added in the setup wizard, until the page was reloaded; the list now reloads when an instance is added, changed or removed ([#845](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/845))
 - Analytics → Flow drew the nodes but no links for the current period (today, this week), on Local and Cloud. The Dashboard's Energy Flow card, hidden on its tab with the same figures, held the same gradient ids, so the links painted nothing; each drawing now has its own ([#827](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/827))
 - Settings → Integrations → Mapping: **Protocols** was an empty box, and the field mappings didn't load. The tool loaded only for a top-level tab that no longer exists; it now loads when Settings shows Integrations ([#841](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/841))
