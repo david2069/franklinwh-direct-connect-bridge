@@ -371,7 +371,7 @@ It shows what happened, when (in the site's time), what it means and what to do.
 device is in a different time zone from the site, alert and Troubleshoot times carry the
 site's zone, for example "12:29 pm UTC+11" (the aGate reports an offset, so that is usually
 how it is named); in the same zone they show no label. Tick
-**I understand** for each alert, then **OK**. Escape and clicking outside do not close it.
+**I understand** for each alert, then **OK**. Escape and clicking outside do not close it. Until every box is ticked, the line next to **OK** says how many are left ("1 left to tick: show"); clicking it scrolls to the first one, which may be out of view.
 An alert raised while no browser was open, by a schedule for example, is shown on the next
 visit, and a condition that came and went shows as "09:54–13:27, resolved". While an
 acknowledged condition is still active, a bar stays under the top bar, naming the gateway

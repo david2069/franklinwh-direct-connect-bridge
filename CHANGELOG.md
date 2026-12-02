@@ -26,6 +26,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Fixed
 
+- **Critical alerts: OK says what it's waiting for** ([#919](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/919)). With several alerts, OK stayed grey while an "I understand" box out of view was unticked, and nothing said why. The line next to OK now shows how many are left ("1 left to tick: show"), and clicking it scrolls to the first one. OK still needs every box ticked.
 - **JSON answers say `charset=utf-8`** ([#918](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/918)). Safari, opening one directly (for example the "network not trusted" refusal), read it as Latin-1 and showed "â†’" for "→".
 - **Scheduler: a finished one-off shows Done, not On** ([#920](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/920)). A "Once on" schedule whose date has passed showed a green **On** and "Next: —", so it looked armed. It now shows **Done** and "Next: done" in Cards, Compact and Table, dimmed like an off schedule. Its on/off switch is left as it is.
 - **Scheduler → Explain shows a force's power in its own unit** ([#921](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/921)). A schedule saved in kW, as Smart Dispatch makes them, was explained as "0.004900000000000001 kW" instead of "4.9 kW". Watts are converted to kW, and the result is rounded to two decimals. Display only: the schedule always ran at the right power.
