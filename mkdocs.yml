@@ -108,6 +108,10 @@ markdown_extensions:
   - toc:
       permalink: true
 
+# The Home Assistant showcase's hero diagram; every rule is scoped to that page's classes.
+extra_css:
+  - stylesheets/ha-showcase.css
+
 nav:
   - Home: index.md
   - At a glance: overview/index.md
@@ -133,6 +137,7 @@ nav:
           - guide/scheduler/restarts-and-clock.md
           - guide/scheduler/dependencies.md
           - guide/scheduler/examples.md
+      - guide/ha-showcase.md
       - guide/home-assistant.md
       - guide/ha-setup-and-notifications.md
       - guide/phone-and-remote-access.md

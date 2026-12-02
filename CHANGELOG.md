@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- Docs: **Home Assistant showcase**, one page with a diagram of the bridge, Home Assistant, the MQTT broker, your devices and the outside services, and cards for the Home Assistant app, notifications, MQTT entities, the Mosquitto broker and your Home Assistant instances, each linking to its guide page. Linked from the docs home and Home Assistant and MQTT
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

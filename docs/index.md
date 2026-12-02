@@ -64,6 +64,9 @@ file, included here as it stands, and the page the in-app **Full terms** link op
 
 - **[User guide](guide/index.md):** the web UI, the scheduler, Home Assistant and MQTT,
   controls, energy and costs, several gateways.
+- **[Home Assistant showcase](guide/ha-showcase.md):** what the bridge does with Home
+  Assistant, on one page: the app, notifications, entities, the MQTT broker and your
+  instances.
 - **[Developers Guide](developers/index.md):** the REST API and OpenAPI schema, how the web
   UI uses it, the MQTT topics, reading Home Assistant, and an end-to-end Scheduler example.
 - **Installing:** see
