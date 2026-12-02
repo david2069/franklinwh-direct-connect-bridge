@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Changed
+
+- `franklinwh-modbus` 0.13.0 → 0.15.0, under the library update policy ([upgrade plan #895](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/895)). The bridge still opens one Modbus session per command (`persistent=False`), so the aGate's Modbus TCP Server stays free for other clients
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
