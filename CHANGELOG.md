@@ -26,6 +26,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Fixed
 
+- **Device → Raw command console: the cmdType list shows every name, and says read or write** ([#939](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/939)). In Safari the list cut every name but the shortest ("1103 —"). It is now the bridge's own list, as wide as the console. Each line shows the code, the name and **read**, **read · write**, **read · write (discarded)** or **read · dangerous write**, with the highlighted command's description below. Type a code or a name to filter; arrow keys, Enter and Escape work.
 - **Setup wizard: the FranklinWH password can be shown.** Its box now has **Show**/**Hide**, like Settings, and is no longer a password field, so Safari can't autofill or generate a password into it. Each wrong password counts toward FranklinWH's account lockout.
 - Prices card: with no retailer names set, the labels read "BUY · BUY" and "SELL · SELL"; they now read "Buy" and "Sell". Price descriptors and tariff band names show in Sentence case ("Very low", "Shoulder"), not as raw values (`very_low`) ([#912](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/912))
 
