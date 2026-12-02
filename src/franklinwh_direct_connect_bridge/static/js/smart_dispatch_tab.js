@@ -232,15 +232,8 @@ function smartDispatchTab() {
       return { tou: bands.size > 1, demand: s.some(x => x.demand_rate > 0),
         bonus: exp.some(e => e > Math.max(low, 0) + 1e-6), penalty: exp.some(e => e < 0) };
     },
-    bandColor(b) {
-      const n = String(b || '').toLowerCase();
-      if (!n) return 'rgba(148,163,184,.25)';
-      if (n.includes('off')) return 'rgba(74,222,128,.55)';
-      if (n.includes('shoulder')) return 'rgba(251,191,36,.55)';
-      if (n.includes('peak')) return 'rgba(248,113,113,.6)';
-      return 'rgba(148,163,184,.4)';
-    },
-    bandLabel(b) { return String(b || '—').replace(/_/g, '-').replace(/\b\w/g, c => c.toUpperCase()); },
+    bandColor(b) { return FWHPalette.band(b); },
+    bandLabel(b) { return FWHPalette.bandLabel(b); },
     /** A dynamic plan's step (#870): where its price came from. */
     priceKindLabel(k) { return { actual: 'Now', forecast: 'Forecast', estimate: 'Estimate', missing: 'No price' }[k] || '—'; },
     /** The shade for one plan step (chart background), from the filters that are on. */
@@ -270,7 +263,7 @@ function smartDispatchTab() {
           color: col(o.v), label: lab(o.v) }));
       };
       const k = this.tariffKinds, rows = [];
-      rows.push({ name: 'Plan', segs: runs(x => x.action, a => ({ charge: 'rgba(56,189,248,.55)', discharge: 'rgba(251,191,36,.6)', hold: 'rgba(167,139,250,.55)' }[a] || 'rgba(148,163,184,.3)'), a => ({ self: 'Self', charge: 'Charge', discharge: 'Export', hold: 'Hold' }[a] || a)) });   // short, as the emulator's bands
+      rows.push({ name: 'Plan', segs: runs(x => x.action, a => FWHPalette.action(a), a => FWHPalette.actionLabel(a)) });   // short, as the emulator's bands
       rows.push({ name: 'Tariff', segs: runs(x => x.band || '', b => this.bandColor(b), b => this.bandLabel(b)) });
       if (k.demand) rows.push({ name: 'Demand', segs: runs(x => x.demand_rate > 0, d => d ? 'rgba(167,139,250,.6)' : 'transparent', d => d ? 'Demand charge' : '') });
       if (k.bonus || k.penalty) {

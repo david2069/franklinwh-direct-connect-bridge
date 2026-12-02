@@ -13,6 +13,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Added
 
+- Scheduler → FranklinWH TOU: **edit the TOU schedule** (admins, with writes on), through franklinwh-cloud:
 - Billing & Utilities: a **Dynamic (live)** plan's prices are recorded per meter as the bridge reads them, a row only when the buy or sell price changes, so any interval works (5, 15, 30, 60 minutes, daily). **Bill detail**, closed bills and **Recalculate** now price each five minutes of usage from that record; time with no recorded price (before this release, or while the bridge was stopped or the source unreachable for over 15 minutes) stays *with no price* instead of borrowing one ([#910](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/910))
 
 ### Changed
