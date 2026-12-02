@@ -18,7 +18,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
   - **Create one…** when the aGate has no TOU schedule;
   - a backup of the schedule as it was before every save, a read-back that is compared with what was saved, **Restore** for any backup, and every save and restore in the Audit Trail.
 
-  Saving doesn't change the operating mode. On a wide screen, **FranklinWH TOU** under Scheduler in the sidebar opens it in one click. A new guide page lists the six dispatch codes, the tariff periods and the block settings, with where each fact comes from ([#421](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/421))
+  Saving doesn't change the operating mode. On a wide screen, **FranklinWH TOU** under Scheduler in the sidebar opens it in one click. Its **Today** view now has a Dispatch row and a Tariff row in Smart Dispatch's colours, which both pages now take from one palette. A new guide page lists the six dispatch codes, the tariff periods and the block settings, with where each fact comes from ([#421](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/421))
 
 ## Releases
 

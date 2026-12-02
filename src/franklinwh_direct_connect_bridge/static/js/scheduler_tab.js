@@ -232,11 +232,26 @@ document.addEventListener('alpine:init', () => {
     // A span on the bridge's bar, for its hover title and the line a tap shows (#421)
     touSpanTip(b) { return b.name + ' · ' + b.label + ' · ' + b.start + '–' + b.end + (b.clash ? ' · clashes with TOU' : ''); },
     // Force spans in the TOU colour of the same battery direction, so like matches like
-    touSpanColour(b) {
-      return { charge: '#3b82f6', discharge: '#f59e0b', standby: '#64748b' }[b.direction] || '#94a3b8';
+    // Smart Dispatch's palette (owner 2026-12-02): a TOU dispatch as a plan action.
+    touAction(id) { return { 8: 'charge', 3: 'charge', 7: 'discharge', 2: 'hold', 6: 'self', 1: 'self' }[id] || ''; },
+    touShort(id) { return { 8: 'Charge', 3: 'Solar charge', 7: 'Export', 2: 'Standby', 6: 'Self', 1: 'To home' }[id] || ''; },
+    touSpanColour(b) { return FWHPalette.action({ standby: 'hold' }[b.direction] || b.direction); },
+    touColour(id) { return FWHPalette.action(this.touAction(id)); },
+    touBandColour(w) { return FWHPalette.band(w); },
+    /** Today's blocks merged into runs of the same value, as Smart Dispatch draws its rows. */
+    touRuns(key) {
+      const out = [];
+      for (const b of (this.tou && this.tou.today) || []) {
+        const v = b[key], last = out[out.length - 1];
+        if (last && last.v === v && last.end === b.start) { last.end = b.end; continue; }
+        out.push({ v, start: b.start, end: b.end, dispatch_id: b.dispatch_id, dispatch: b.dispatch, wave: b.wave });
+      }
+      return out;
     },
-    touColour(id) {
-      return { 8: '#3b82f6', 7: '#f59e0b', 2: '#64748b', 3: '#eab308', 1: '#10b981', 6: '#10b981' }[id] || '#94a3b8';
+    /** A label inside a bar segment only where it fits (Smart Dispatch's rule, ~6.5 px a character). */
+    touFits(b, label) {
+      const w = this.$refs.touBar ? this.$refs.touBar.clientWidth : 0;
+      return !!label && (this.touPct(b.end) - this.touPct(b.start)) / 100 * w > label.length * 6.5 + 6;
     },
     touWhen(e) {
       const D = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
