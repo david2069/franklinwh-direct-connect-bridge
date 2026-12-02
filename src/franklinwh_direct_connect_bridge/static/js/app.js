@@ -1917,7 +1917,7 @@ document.addEventListener('alpine:init', () => {
 
     // ── Modbus master switch ─────────────────────────────────────────────────
     modbus: { enabled: true, available: true, reason: '', resolved_host: null, resolved_port: window.FWH_BOOT.ports.modbus,
-             unit_id: null, host_override: '', port_override: null, auto: true },
+             unit_id: null, unit_id_set: false, unit_id_input: '', host_override: '', port_override: null, auto: true },
     modbusTest: null, modbusTesting: false,
     async loadModbus() {
       try {
@@ -1925,7 +1925,8 @@ document.addEventListener('alpine:init', () => {
         const d = await (await fetch('api/modbus' + this.gwQuery())).json();
         this.modbus = { enabled: !!d.enabled, available: !!d.available, reason: d.reason || '',
                         resolved_host: d.resolved_host || null, resolved_port: d.resolved_port || this.ports.modbus,
-                        unit_id: d.unit_id, host_override: d.host_override || '',
+                        unit_id: d.unit_id, unit_id_set: !!d.unit_id_set,
+                        unit_id_input: d.unit_id_set ? d.unit_id : '', host_override: d.host_override || '',
                         port_override: d.port_override || null, auto: !!d.auto };
         this.ports.modbus = this.modbus.resolved_port;
       } catch (e) { /* leave defaults */ }
@@ -1950,12 +1951,15 @@ document.addEventListener('alpine:init', () => {
         const r = await fetch('api/modbus' + this.gwQuery(), {
           method: 'PUT', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ host_override: this.modbus.host_override || '',
-                                 port_override: Number(this.modbus.port_override) || 0 }),
+                                 port_override: Number(this.modbus.port_override) || 0,
+                                 // #937: this gateway's unit id; blank or 0 = the default
+                                 unit_id: Number(this.modbus.unit_id_input) || 0 }),
         });
         const d = await r.json();
         Object.assign(this.modbus, {
           resolved_host: d.resolved_host || null, resolved_port: d.resolved_port || this.ports.modbus,
           host_override: d.host_override || '', port_override: d.port_override || null,
+          unit_id: d.unit_id, unit_id_set: !!d.unit_id_set, unit_id_input: d.unit_id_set ? d.unit_id : '',
           auto: !!d.auto });
         this.ports.modbus = this.modbus.resolved_port;
         this.modbusTest = null;

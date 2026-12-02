@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- **Modbus unit id per gateway** ([#937](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/937)). It used to be fixed at 2. Control → Modbus client now has a **Unit id** field next to Host override and Port, from 1 to 247, with blank meaning 2. It is saved for the gateway you're on. Every Modbus client connection to that gateway uses it, including ratings, forces, releases and **Test**. The connection line says "unit 3 (set)" or "unit 2 (default)" instead of implying it was detected.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

@@ -270,6 +270,7 @@ class ModbusToggleReq(BaseModel):
     enabled: bool | None = None
     host_override: str | None = None   # blank = auto-derive from the gateway
     port_override: int | None = None
+    unit_id: int | None = Field(None, ge=0, le=247)   # this gateway's; 0 = the default (#937)
 
 
 class RestoreReq(BaseModel):
@@ -1189,6 +1190,10 @@ def create_app() -> FastAPI:
                 try:
                     _bc.set_host_override(_mstore.get_config("modbus_host_override", "") or "",
                                           int(_mstore.get_config("modbus_port_override", "0") or 0))
+                except Exception:  # noqa: BLE001
+                    pass
+                try:
+                    _bc.set_unit_ids(_json.loads(_mstore.get_config("modbus_unit_ids", "{}") or "{}"))
                 except Exception:  # noqa: BLE001
                     pass
         except Exception:  # noqa: BLE001 — never block startup on a config read
@@ -6786,7 +6791,8 @@ def create_app() -> FastAPI:
         ov = battery_control.host_override()
         return {"enabled": battery_control.is_enabled(), "available": ok, "reason": why,
                 "resolved_host": eff_host or None, "resolved_port": eff_port,
-                "unit_id": battery_control.UNIT_ID,
+                "unit_id": battery_control.unit_id_for(base),
+                "unit_id_set": gateway in battery_control.unit_ids(),
                 "host_override": ov["host"] or "", "port_override": ov["port"],
                 "auto": not ov["host"]}
 
@@ -6814,14 +6820,28 @@ def create_app() -> FastAPI:
                 store.set_config("modbus_port_override", str(port_ov or ""))
             _audit("modbus_host_override", detail=f"host={host_ov!r} port={port_ov or 502}",
                    result="set" if host_ov else "cleared", ok=True)
+        if req.unit_id is not None and gateway:
+            units = battery_control.unit_ids()
+            if req.unit_id:
+                units[gateway] = req.unit_id
+            else:
+                units.pop(gateway, None)            # 0: back to the default
+            battery_control.set_unit_ids(units)
+            if store is not None:
+                store.set_config("modbus_unit_ids", _json.dumps(units))
+            _audit("modbus_unit_id", gateway=gateway,
+                   detail=f"unit={req.unit_id or battery_control.UNIT_ID}",
+                   result="set" if req.unit_id else "default", ok=True)
         if req.enabled is not None or req.host_override is not None \
-                or req.port_override is not None:
+                or req.port_override is not None or req.unit_id is not None:
             _avail_invalidate()
         ov = battery_control.host_override()
         base = _modbus_host(gateway)
         eff_host, eff_port = battery_control.effective_target(base)
         return {"enabled": battery_control.is_enabled(),
                 "resolved_host": eff_host or None, "resolved_port": eff_port,
+                "unit_id": battery_control.unit_id_for(base),
+                "unit_id_set": gateway in battery_control.unit_ids(),
                 "host_override": ov["host"] or "", "port_override": ov["port"],
                 "auto": not ov["host"]}
 

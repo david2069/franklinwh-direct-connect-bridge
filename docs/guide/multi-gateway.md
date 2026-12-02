@@ -250,6 +250,9 @@ The Modbus client's **host override** (Control → Modbus client) applies only t
 **default gateway**. Every other gateway connects to its own IP (#354). `FWH_MODBUS_HOST`
 is no longer read: each gateway's Modbus client connects to that gateway's own host (#379).
 
+The Modbus **Unit id** (Control → Modbus client) is set per gateway: blank uses 2, the
+FranklinWH default. The connection line says whether it is the default or set.
+
 If you import a schedule that names no gateway, or one this bridge does not have, it is
 bound to the gateway you import into (the active gateway). Validation raises a **warning**
 (not an error) for an unknown gateway, so a bundle from another install still loads and you
