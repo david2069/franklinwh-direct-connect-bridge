@@ -11,6 +11,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Changed
+
+- **"Retailer" in Australia and New Zealand, "utility" elsewhere** ([#930](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/930)). The dynamic price source's labels and Plans & meters now use the word for the site's country, taken from the gateway's model country or the site's time zone. The fee editor's "Levied by" choices still list Retailer and Utility / network separately, because those are two different parties.
+
+### Fixed
+
+- **Price entity pickers say when Home Assistant can't be reached** ([#930](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/930)). They showed bare entity ids, with no reason given. Now a line says Home Assistant isn't reachable, so only entity ids are shown.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

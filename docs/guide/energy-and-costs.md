@@ -513,6 +513,11 @@ integration** lists what it found by name too.
   **General** and **Feed-in**, label the prices wherever they show; empty shows Buy and
   Sell. **Fill from the same integration** proposes them for Amber Electric and **Use
   these** saves them, unless you have set your own.
+
+  The labels say **retailer** when the site is in Australia or New Zealand (the gateway's
+  model country, or the site's time zone) and **utility** elsewhere; Plans & meters does the
+  same. If Home Assistant can't be reached, the entity pickers say so and show entity ids
+  only, because the friendly names come from Home Assistant.
 - **More from the price source** — the other dynamic-pricing attributes, each a scheduler
   sensor, from a Home Assistant entity:
 
