@@ -6601,6 +6601,30 @@ def create_app() -> FastAPI:
         return dynamic_price.days(get_settings(), store, time.time(), tz,
                                   meter_id=(meter or {}).get("id"), basis=basis)
 
+    @app.get("/api/solar/export-value")
+    def api_solar_export_value(gateway: str | None = Depends(_gateway_opt)):
+        """What the solar sent to the grid is worth (#967): per hour today and tomorrow, the
+        export price from the Prices tab's source (#916) and, for the hours so far, the
+        solar exported (Energy Flow's solar-to-grid) and its value. The page shows it only
+        when exporting is allowed (the Solar tab's export limit) and ``priced``."""
+        import datetime as dt
+        from . import dynamic_price, solar_export
+        store, meter, tz, basis = _prices_context(gateway)
+        now = time.time()
+        d = dynamic_price.days(get_settings(), store, now, tz,
+                               meter_id=(meter or {}).get("id"), basis=basis)
+        sell_at = solar_export.sell_lookup((d.get("actual") or []) + (d.get("intervals") or []))
+        day0 = int(dt.datetime.combine(dt.datetime.fromtimestamp(now, tz).date(), dt.time(),
+                                       tz).timestamp())
+        gw = gateway or getattr(state.default_gateway(), "id", None)
+        mstore = db.get_store(get_settings())
+        rows: list[dict] = []
+        if mstore is not None and gw and state.get_gateway(gw) is not None and now > day0:
+            raw = mstore.query(day0, int(now), db.history_bucket(day0, 60), gateway=_metrics_gw_key(gw))
+            rows = [{**r, "home_w": r.get("load_w")} for r in raw]   # Energy Flow speaks home_w
+        out = solar_export.hours(rows, tz, day0, sell_at, now)
+        return {**out, "basis": d.get("basis"), "timezone": d.get("timezone")}
+
     @app.get("/api/tariff/spot")
     def api_tariff_spot(region: str | None = Query(None)):
         """Live dynamic-tariff price — the two providers in one view (see FEAT-BILLING-WHOLESALE):

@@ -1814,6 +1814,10 @@ document.addEventListener('alpine:init', () => {
     schedulerView: 'schedules',
     //: Network's sub-tab (#943), kept here for the same reason; network_tab sets it.
     networkView: 'overview',
+    //: Solar's sub-tab (#967), kept here for the same reason; solar_tab sets it.
+    solarView: 'overview',
+    //: Solar's export value (#967), shared with the forecast chart's hover; solar_tab sets it.
+    solarExport: null,
     //: Settings' sub-tab, kept here for the same reason (#926); settings_tab sets it.
     settingsSub: (function () { try { return localStorage.getItem('fwh-settings-sub') || 'general'; } catch (e) { return 'general'; } })(),
     //: Sidebar → FranklinWH TOU (#421): Scheduler, opened on its FranklinWH TOU view.
@@ -1835,6 +1839,8 @@ document.addEventListener('alpine:init', () => {
                   { id: 'history', label: 'History' }, { id: 'tou', label: 'FranklinWH TOU' }],
       network: [{ id: 'overview', label: 'Overview' }, { id: 'interfaces', label: 'Interfaces' },
                 { id: 'cloud', label: 'Cloud' }],
+      solar: [{ id: 'overview', label: 'Overview' }, { id: 'inputs', label: 'Inputs' },
+              { id: 'relays', label: 'Relays & limits' }],
       control: [{ id: 'control-mode', label: 'Operating mode' }, { id: 'control-reserve', label: 'Reserve SoC' },
                 { id: 'control-battery', label: 'Battery Control' }, { id: 'control-gateway', label: 'Gateway' },
                 { id: 'control-offgrid', label: 'Off-grid' }],
@@ -1858,6 +1864,7 @@ document.addEventListener('alpine:init', () => {
       if (group === 'settings') return this.settingsSub === c.id;
       if (group === 'scheduler') return this.schedulerView === c.id;
       if (group === 'network') return this.networkView === c.id;
+      if (group === 'solar') return this.solarView === c.id;
       return false;
     },
     openNavChild(group, c) {
@@ -1869,6 +1876,8 @@ document.addEventListener('alpine:init', () => {
         window.dispatchEvent(new CustomEvent('fwh-open-scheduler', { detail: { view: c.id } }));
       } else if (group === 'network') {
         window.dispatchEvent(new CustomEvent('fwh-open-network', { detail: { view: c.id } }));
+      } else if (group === 'solar') {
+        window.dispatchEvent(new CustomEvent('fwh-open-solar', { detail: { view: c.id } }));
       } else if (group === 'control') {
         setTimeout(() => { const el = document.getElementById(c.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
       }

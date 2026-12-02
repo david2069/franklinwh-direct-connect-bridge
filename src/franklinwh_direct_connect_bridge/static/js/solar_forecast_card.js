@@ -146,7 +146,23 @@ function solarForecastCard(tab = 'dashboard') {   // the tab it refreshes on
       const hr = parseInt(bar.time.slice(11, 13), 10);
       this.tip = { time: bar.hm, kw: bar.kw, temp: bar.temp,
                    actual: bar.isToday ? this.actualByHour[hr] : null,
+                   export: this._exportHour(bar),
                    x: (i + 0.5) / this.bars.length * 100 };
+    },
+    // #967: on the Solar tab only, and only when the Solar tab shows the export value
+    // (exporting allowed, a feed-in price known): that hour's price and, so far, its value.
+    _exportHour(bar) {
+      const v = tab === 'solar' && this.$store.app.solarExport;
+      if (!v) return null;
+      const h = (v.hours || []).find(x => x.date === bar.time.slice(0, 10) && x.hm === bar.hm);
+      return h && h.sell_c_kwh != null ? h : null;
+    },
+    exportTip(t) {
+      const h = t && t.export;
+      if (!h) return '';
+      const price = 'Feed-in ' + this.fmt(h.sell_c_kwh, 1) + ' c/kWh';
+      if (h.export_kwh == null) return price;
+      return 'Exported ' + this.fmt(h.export_kwh, 2) + ' kWh · ' + this.fmt(h.value_c, 1) + ' c (' + price + ')';
     },
     /** Index where tomorrow begins (for the midnight divider), -1 if none. */
     get splitIndex() {

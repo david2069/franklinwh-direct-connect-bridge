@@ -120,6 +120,8 @@
               <div :style="{ color: '#fbbf24' }" x-text="tip ? 'Forecast ' + fmt(tip.kw,2) + ' kW' : ''"></div>
               <div x-show="showActual && tip && tip.actual != null" :style="{ color: '#f97316' }" x-text="tip && tip.actual != null ? 'Actual ' + fmt(tip.actual,2) + ' kW' : ''"></div>
               <div x-show="showTemp && tip && tip.temp != null" :style="{ color: '#38bdf8' }" x-text="tip && tip.temp != null ? fmt(tip.temp,1) + '°C' : ''"></div>
+              <!-- #967, Solar tab: what this hour's solar export is worth, at its feed-in price -->
+              <div data-testid="solar-tip-export" x-show="tip && tip.export" :style="{ color: '#34d399' }" x-text="exportTip(tip)"></div>
             </div>
           </div>
           <div data-testid="solar-axis-temp" x-show="showTemp && tempRange" class="flex flex-col justify-between shrink-0"
