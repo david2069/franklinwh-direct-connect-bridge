@@ -1037,6 +1037,7 @@ document.addEventListener('alpine:init', () => {
         if (!r.ok) return;
         const list = await r.json();
         const hadNone = !this.gateways.length;
+        const known = new Set(this.gateways.map(g => g.id));
         this.gateways = Array.isArray(list) ? list : [];
         // The active gateway: the default (listed first) when the page opens (#383), and
         // again whenever the active one is removed, disabled, offline or stopped for its
@@ -1045,7 +1046,12 @@ document.addEventListener('alpine:init', () => {
         const pick = this.gateways.find(g => g.is_default && g.enabled !== false)
                   || this.gateways.find(g => g.enabled !== false) || this.gateways[0];
         const prev = this.selectedGateway;
-        const next = usable(this.gateways.find(g => g.id === prev)) ? prev : ((pick && pick.id) || '');
+        let next = usable(this.gateways.find(g => g.id === prev)) ? prev : ((pick && pick.id) || '');
+        // A real gateway wins over a mock (#924): when one appears while the page is on a
+        // mock, move to it.
+        const onMock = (this.gateways.find(g => g.id === next) || {}).is_mock;
+        const newReal = !hadNone && this.gateways.find(g => !known.has(g.id) && !g.is_mock && usable(g));
+        if (onMock && newReal) next = newReal.id;
         this.selectedGateway = next;
         // Selecting a gateway is not just setting a variable — it has to REFETCH. This
         // assignment used to be the whole of it, so when the first gateway appeared (a
@@ -1158,6 +1164,15 @@ document.addEventListener('alpine:init', () => {
       if (!g) return '';
       return (g.model && g.model !== 'aGate') ? g.model : (g.model || '');
     },
+    /** "retailer" where the site is in Australia or New Zealand, else "utility" (#930,
+     *  owner 2026-12-02): from the gateway model's country or the site's zone. */
+    get retailerWord() {
+      const zone = this.siteTzLabel || '';
+      const anz = ['AU', 'NZ'].includes(this.gwModelCountry)
+        || zone.startsWith('Australia/') || zone.includes('Auckland') || zone.includes('Chatham');
+      return anz ? 'retailer' : 'utility';
+    },
+    get RetailerWord() { const w = this.retailerWord; return w[0].toUpperCase() + w.slice(1); },
     get gwModelCountry() {
       const g = this.gateways.find(x => x.id === this.selectedGateway) || this.gateways[0];
       return (g && g.model_country) || '';
@@ -1787,6 +1802,15 @@ document.addEventListener('alpine:init', () => {
     // The topbar icon and the terminal chip are shortcuts for the same preference
     // that Settings -> Display owns; all three go through setTheme.
     toggleTheme() { this.setTheme(this.theme === 'dark' ? 'light' : 'dark') },
+
+    //: Scheduler's sub-view ('schedules' | 'timeline' | 'history' | 'tou'), kept here so the
+    //  sidebar can mark FranklinWH TOU as the open page.
+    schedulerView: 'schedules',
+    //: Sidebar → FranklinWH TOU (#421): Scheduler, opened on its FranklinWH TOU view.
+    openTou() {
+      this.setActiveTab('scheduler');
+      window.dispatchEvent(new CustomEvent('fwh-open-tou'));
+    },
 
     setActiveTab(name) {
       if (!this.tabAllowed(name)) return;

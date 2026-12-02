@@ -1,4 +1,4 @@
-{% from "partials/prices_card.html" import prices_card %}
+{% from "partials/plan_card.html" import plan_card %}
 <div x-data="smartDispatchTab()" class="space-y-4 max-w-5xl">
 
   <!-- Smart Dispatch (#612 §7, hems.dispatch): the plan and the action
@@ -24,8 +24,11 @@
     </template>
   </div>
 
-  <!-- Prices now and the forecast, from the Dynamic tariff source (#870) -->
-  {{ prices_card('smart_dispatch') }}
+  <!-- Your plan (#912, owner 2026-12-02): this gateway's meter's plan and its prices; a Dynamic
+       (live) plan's prices now and forecast (#870) inside it -->
+  <template x-if="v">
+    {{ plan_card('smart_dispatch', 'v.plan_card', empty=True) }}
+  </template>
 
   <!-- What the plan is using (owner 2026-11-25): each input, how complete it is, and where to
        change it. Re-run HEMS setup opens the wizard at its Usage step. -->

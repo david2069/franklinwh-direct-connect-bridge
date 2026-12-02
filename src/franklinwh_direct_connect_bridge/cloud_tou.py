@@ -15,7 +15,13 @@ schedules as a second bar under the TOU bar, with the clashing minutes marked (o
 The bridge recommends its own schedules over FranklinWH TOU. TOU's one advantage is that
 it runs without the bridge, which is also its drawback: the bridge can't see, condition or
 notify on it. ``import_plan`` turns the TOU blocks into bridge schedules, created disabled,
-for Self-Consumption as the base mode. Nothing is ever written to the cloud or the aGate.
+for Self-Consumption as the base mode.
+
+``save_day`` edits one season's day type in the cloud (#421 phase 1, owner 2026-12-02), and
+``save_day`` with no schedule yet creates the first one. A save replaces the whole schedule,
+so the schedule as it was is kept first (``backup``), the result is read back and compared
+(``verified``), and ``restore`` puts a backup back. Each is audited by the caller. Nothing
+else here writes to the cloud or the aGate.
 
 The copy keeps the buy and sell rates (``eletic*``) for each day type, so a band can cost
 one thing on weekdays and another at weekends (#656; owner 2026-11-18: a band per day
@@ -597,3 +603,155 @@ def reimport_needed(tariff: dict, latest_ids: dict[str, Any]) -> dict | None:
     if cur is None or cur == src.get("copy_id"):
         return None
     return {"gateway_id": gid, "copy_id": cur}
+
+
+# ── Editing (#421 phase 1) ──────────────────────────────────────────────────────────────
+
+#: Tariff period name → waveType.
+WAVE_ID = {v: k for k, v in WAVE.items()}
+
+
+def _mins(t: str) -> int | None:
+    try:
+        h, m = str(t).split(":")
+        v = int(h) * 60 + int(m)
+    except (ValueError, AttributeError):
+        return None
+    return v if 0 <= v <= 1440 and int(m) < 60 else None
+
+
+def block_problems(blocks: list[dict]) -> list[str]:
+    """Why ``blocks`` ([{start, end, dispatch_id, wave}]) can't be saved: they must run from
+    00:00 to 24:00 with no gap or overlap, each with a known dispatch and tariff period."""
+    out = []
+    if not blocks:
+        return ["Add at least one block."]
+    at = 0
+    for i, b in enumerate(blocks, 1):
+        s, e = _mins(b.get("start")), _mins(b.get("end"))
+        if s is None or e is None or e <= s:
+            out.append(f"Block {i}: the times aren't valid.")
+            continue
+        if s != at:
+            out.append(f"Block {i} starts at {b['start']}, not where the one before ends "
+                       f"({_hhmm(at)}).")
+        at = e
+        if b.get("dispatch_id") not in DISPATCH:
+            out.append(f"Block {i}: choose a dispatch.")
+        if b.get("wave") not in WAVE_ID:
+            out.append(f"Block {i}: choose a tariff period.")
+    if at != 1440 and not out:
+        out.append(f"The last block ends at {_hhmm(at)}; the day must end at 24:00.")
+    return out
+
+
+def _entries(blocks: list[dict]) -> list[dict]:
+    """The library's ``touSchedule`` entries for ``blocks``."""
+    return [{"startHourTime": b["start"], "endHourTime": b["end"],
+             "waveType": WAVE_ID[b["wave"]], "name": b["wave"],
+             "dispatchId": b["dispatch_id"]} for b in blocks]
+
+
+def _raw_entries(day: dict) -> list[dict]:
+    """A raw day type's blocks as ``touSchedule`` entries, with their settings, unchanged."""
+    return [dict(b) for b in day.get("detailVoList") or []]
+
+
+def _same(a: list[dict], b: list[dict]) -> list[str]:
+    """How the blocks read back (``a``) differ from those saved (``b``); [] when the same."""
+    key = lambda x: (x["start"], "24:00" if x["end"] in ("23:59", "24:00") else x["end"],  # noqa: E731
+                     x["dispatch_id"], x["wave"])
+    ka, kb = [key(x) for x in a], [key(x) for x in b]
+    if ka == kb:
+        return []
+    return [f"saved {kb}, read back {ka}"]
+
+
+def _call(settings, serial: str, fn):
+    """Run ``fn(cloud)`` on the login the status loop shares."""
+    import asyncio
+
+    from . import cloud_status
+
+    async def _run():
+        async with await cloud_status._client_for(
+                settings.fwh_cloud_email, settings.fwh_cloud_password,
+                serial, source="tou") as cloud:
+            return await fn(cloud)
+
+    return asyncio.run(_run())
+
+
+def save_day(store, settings, gateway_id: str, serial: str, *, month: int, day_type: int,
+             blocks: list[dict], now: float | None = None) -> dict:
+    """Save ``blocks`` as the day type ``day_type`` (1 weekdays, 2 weekends, 3 every day) of
+    the season holding ``month``, through franklinwh-cloud, or as the first schedule (all
+    year, every day) when there is none. The schedule as it was is backed up first; the
+    result is read back and compared. Raises ``ValueError`` on invalid blocks."""
+    probs = block_problems(blocks)
+    if probs:
+        raise ValueError(" ".join(probs))
+    ts = now if now is not None else time.time()
+    before = read(settings, serial)
+    backup_id = store.add_cloud_tou_backup(gateway_id, ts, "before edit", json.dumps(before))
+    seasons = before.get("strategyList") or []
+    season = next((x for x in seasons if month in _months(x.get("month"))), None)
+    kwargs: dict[str, Any] = {"month": month}
+    if season is None:
+        kwargs["day_type"] = 3                       # the first schedule: every day, all year
+        if seasons:
+            raise ValueError(f"No season holds month {month}.")
+    else:
+        types = {d.get("dayType"): d for d in season.get("dayTypeVoList") or []}
+        if day_type == 3 or 3 in types:
+            kwargs["day_type"] = 3
+        else:
+            # A split season: send the other day type unchanged, or the library drops it.
+            other = 2 if day_type == 1 else 1
+            sched = {1: "weekday", 2: "weekend"}
+            kwargs["day_schedules"] = {sched[day_type]: _entries(blocks)}
+            if other in types:
+                kwargs["day_schedules"][sched[other]] = _raw_entries(types[other])
+    entries = _entries(blocks)
+    _call(settings, serial, lambda c: c.set_tou_schedule("CUSTOM", entries, **kwargs))
+    after = schedule(read(settings, serial))
+    want_type = kwargs.get("day_type", day_type)
+    got = next((d["blocks"] for x in after["seasons"] if month in x["months"]
+                for d in x["days"] if d["day_type"] == want_type), [])
+    mismatch = _same(got, blocks)
+    before_other = [x for x in schedule(before)["seasons"] if month not in x["months"]]
+    after_other = [x for x in after["seasons"] if month not in x["months"]]
+    if before_other != after_other:
+        mismatch.append("another season changed too")
+    row, _changed = store.save_cloud_tou(gateway_id, ts, after["cloud_updated"],
+                                         _digest(after), "edit", json.dumps(after))
+    return {"verified": not mismatch, "mismatch": mismatch, "backup_id": backup_id,
+            "created": season is None, "latest": _record(row)}
+
+
+def restore(store, settings, gateway_id: str, serial: str, backup_id: int,
+            now: float | None = None) -> dict:
+    """Put the backup ``backup_id`` back (``set_tou_schedule_multi``, the whole schedule),
+    after backing up the schedule as it is now; read back and compared."""
+    b = store.cloud_tou_backup(gateway_id, backup_id)
+    if b is None:
+        raise LookupError("No such backup.")
+    raw = json.loads(b["body"])
+    strategy = raw.get("strategyList") or []
+    if not strategy:
+        raise ValueError("That backup has no schedule to put back: there was none then.")
+    ts = now if now is not None else time.time()
+    cur = read(settings, serial)
+    undo_id = store.add_cloud_tou_backup(gateway_id, ts, "before restore", json.dumps(cur))
+    _call(settings, serial, lambda c: c.set_tou_schedule_multi(strategy))
+    after = schedule(read(settings, serial))
+    want = schedule(raw)
+    shape = lambda sc: [(x["months"], [(d["day_type"], len(d["blocks"])) for d in x["days"]])  # noqa: E731
+                        for x in sc["seasons"]]
+    ok = shape(after) == shape(want) and not any(
+        _same(da["blocks"], dw["blocks"]) for sa, sw in zip(after["seasons"], want["seasons"])
+        for da, dw in zip(sa["days"], sw["days"]))
+    row, _changed = store.save_cloud_tou(gateway_id, ts, after["cloud_updated"],
+                                         _digest(after), "restore", json.dumps(after))
+    return {"verified": bool(ok), "mismatch": [] if ok else ["the schedule read back differs"],
+            "backup_id": undo_id, "latest": _record(row)}

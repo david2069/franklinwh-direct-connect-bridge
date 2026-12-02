@@ -16,7 +16,7 @@
     </div>
     <div class="px-5 py-3 space-y-3 overflow-y-auto min-h-0">
       <template x-for="a in $store.alerts.pending" :key="a.id">
-        <div class="rounded-lg border px-3 py-2 space-y-1.5" style="border-color:var(--border)">
+        <div class="rounded-lg border px-3 py-2 space-y-1.5" style="border-color:var(--border)" :id="'alert-' + a.id">
           <div class="text-[11px] font-mono" style="color:var(--text-secondary)" x-text="$store.alerts.when(a)"></div>
           <div class="text-sm font-semibold" style="color:var(--text-primary)"
                x-text="a.title + (a.gateway_id ? ' · ' + $store.alerts.gwName(a.gateway_id) : '')"></div>
@@ -41,7 +41,12 @@
     </div>
     {{ dialog_msg('$store.alerts.ackMsg') }}
     <div class="px-5 py-3 border-t flex items-center justify-between gap-2 shrink-0" style="border-color:var(--border)">
-      <span class="text-[11px]" style="color:var(--text-faint)">Acknowledging records it in the Logs, for everyone.</span>
+      <span x-show="!$store.alerts.leftToTick" class="text-[11px]" style="color:var(--text-faint)">Acknowledging records it in the Logs, for everyone.</span>
+      <!-- #919: OK waits for every box, some maybe out of view: say how many, and go there -->
+      <button x-show="$store.alerts.leftToTick" type="button" data-testid="alerts-left-to-tick"
+              class="text-xs underline text-left" style="color:var(--warn, #f59e0b)"
+              @click="$store.alerts.showFirstUnticked()"
+              x-text="$store.alerts.leftToTick + ' left to tick: show'"></button>
       <button class="btn btn-primary btn-sm" :disabled="!$store.alerts.allUnderstood || $store.alerts.busy"
               :class="(!$store.alerts.allUnderstood || $store.alerts.busy) ? 'opacity-50 cursor-not-allowed' : ''"
               @click="$store.alerts.ackPending()">OK</button>
