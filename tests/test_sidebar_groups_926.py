@@ -69,3 +69,9 @@ def test_nothing_was_removed():
     assert "FWHSystemView.open()" in top                       # the top-bar button
     assert ">System view</span>" in SIDE                       # the sidebar's own entry
     assert "openTou()" in APP and "fwh-open-tou" in APP
+
+
+def test_the_tooltip_never_shows_empty_beside_a_group_menu():
+    side = (PKG / "templates/partials/sidebar.html").read_text()
+    tip = side[side.index("<!-- Hover tooltip"):]
+    assert "hoverGroup === ''" in tip and 'x-text="tipText"' in tip
