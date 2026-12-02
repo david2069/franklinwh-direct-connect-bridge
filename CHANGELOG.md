@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Fixed
+
+- **Solar forecast: a failing fetch no longer floods the log** ([#927](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/927)). While Open-Meteo was unreachable, every page and the scheduler fetched again at once and logged a warning, 40+ in two minutes. Now a failure is remembered, and the bridge waits before trying again: 1 minute, doubling to 15. Meanwhile it serves the last forecast marked stale. One fetch runs at a time per site. Only the first failure and the recovery are logged. **Refresh** still tries straight away.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
