@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Changed
+
+- **The "aGate is using 4G" alert in plain words.** It now names the aGate and says it answers locally, reaches the internet over 4G for now, and needs some time to reconnect over its usual Wi-Fi or Ethernet. It points to Network in the sidebar. The text is the same whether the aGate or the FranklinWH cloud reported it.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
