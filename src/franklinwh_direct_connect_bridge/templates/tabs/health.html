@@ -181,7 +181,7 @@
         </tr>
         <tr><td class="text-slate-500">Round-trip latency</td><td class="font-mono text-right"><span x-text="fmt.ms($store.app.summary.latency_ms)"></span> ms</td></tr>
         <tr>
-          <td class="text-slate-500">aGate Modbus TCP Server :<span x-text="$store.app.ports.modbus"></span></td>
+          <td class="text-slate-500">Modbus TCP Server</td>
           <td class="text-right">
             <span class="chip ok" x-show="$store.app.summary.modbus_502 === true">Up</span>
             <span class="chip error" x-show="$store.app.summary.modbus_502 === false">Down</span>
@@ -323,10 +323,10 @@
             <div class="font-medium" x-text="g.label + (g.is_mock ? ' (mock — not probed)' : '')"></div>
             <div x-show="!g.is_mock" class="grid grid-cols-2 gap-x-4 text-xs mt-1" style="color:var(--text-secondary)">
               <span>Ping</span><span x-text="g.ping ? (g.ping_ms + ' ms') : 'no reply'"></span>
-              <span>Connect :<span x-text="$store.app.ports.dc"></span></span><span x-text="g.dc_9000 ? (g.dc_9000_connect_ms + ' ms') : 'refused / timed out'"></span>
-              <span>This bridge's connections :<span x-text="$store.app.ports.dc"></span></span>
+              <span>Direct Connect: connect</span><span x-text="g.dc_9000 ? (g.dc_9000_connect_ms + ' ms') : 'refused / timed out'"></span>
+              <span>This bridge's Direct Connect connections</span>
               <span x-text="g.connections ? g.connections.dc_9000 : 'n/a (not in a container)'"></span>
-              <span>… to the aGate Modbus TCP Server :<span x-text="$store.app.ports.modbus"></span></span>
+              <span>… to the Modbus TCP Server</span>
               <span x-text="g.connections ? g.connections.modbus_tcp_server_502 : 'n/a'"></span>
             </div>
           </div>
