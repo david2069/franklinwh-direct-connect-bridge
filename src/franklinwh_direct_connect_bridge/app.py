@@ -4851,6 +4851,9 @@ def create_app() -> FastAPI:
             _lfd = _e.get("last_fired_day")
             _e["next_fire"] = scheduler.next_fire_ts(_e, _now, _lfd)
             _e["active_now"] = scheduler.active_now(_e, _now, _lfd)
+        # Date & time is on the site clock (#958); say so when no site zone is set.
+        _dt_group = ("Date & time" if scheduler.site_zone(_ha_store()) is not None
+                     else "Date & time (UTC: no site time zone set)")
         _sensors = [
             {**row, "inactive": scheduler.sensor_inactive(row["id"], _features)}
             for row in [{"id": i, "label": l, "group": "Gateway"}
@@ -4877,6 +4880,9 @@ def create_app() -> FastAPI:
                for i, l in scheduler.CONST_SENSORS]
             + [{"id": i, "label": l, "group": "Derived Battery"}
                for i, l in scheduler.DERIVED_SENSORS]
+            + [{"id": i, "label": l, "group": _dt_group,
+                **({"use": scheduler.DATETIME_USE[i]} if i in scheduler.DATETIME_USE else {})}
+               for i, l in scheduler.DATETIME_SENSORS]
             + [{"id": i, "label": l, "group": "Ask before continuing"}
                for i, l in scheduler.ASK_SENSORS]
             + scheduler.device_sensor_rows(_circuit_names())

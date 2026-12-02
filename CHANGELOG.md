@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- Scheduler: date and time values for conditions and messages: `time.hhmm`, `time.hour`, `date.weekday`, `date.weekday_name`, `date.day`, `date.month`, `date.month_name`, `date.year`, `date.iso`, `date.season`, `site.tz` and `site.utc_offset`, on the site time zone (the one Billing uses; UTC when none is set). Times compare as `HH:MM`, and `between` can run past midnight; weekday names work with `in`. See [Conditions → Date & time](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/scheduler/conditions/#date-time) (#958).
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
