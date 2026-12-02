@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Fixed
+
+- **Device → Raw command console: the cmdType list shows every name, and says read or write** ([#939](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/939)). In Safari the list cut every name but the shortest ("1103 —"). It is now the bridge's own list, as wide as the console. Each line shows the code, the name and **read**, **read · write**, **read · write (discarded)** or **read · dangerous write**, with the highlighted command's description below. Type a code or a name to filter; arrow keys, Enter and Escape work.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
