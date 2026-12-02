@@ -1,5 +1,5 @@
 /**
- * Prices tab (#893): the Dynamic tariff source's prices now, Today and Tomorrow cards and a
+ * Prices tab (#893): the prices now (billing plan, FranklinWH TOU rates or Dynamic tariff source, #916), Today and Tomorrow cards and a
  * 48-hour chart laid out as the Solar Forecast card (owner 2026-12-02): buy and feed-in
  * steps, a Now line, renewables on a % axis, the solar forecast underneath. Before now the
  * lines are the prices the bridge recorded (#910); after it, the source's forecast.
@@ -36,9 +36,18 @@ function pricesTab() {
     },
     toggleRenewables() { this.showRenewables = !this.showRenewables; try { localStorage.setItem('fwh-prices-renewables', this.showRenewables ? '1' : '0'); } catch (e) { /**/ } },
     toggleSolar() { this.showSolar = !this.showSolar; try { localStorage.setItem('fwh-prices-solar', this.showSolar ? '1' : '0'); } catch (e) { /**/ } },
+    // Where the prices come from (#916): the billing plan, else the FranklinWH TOU rates,
+    // else the Dynamic tariff source. Change source opens where that one is set.
+    get basis() { return (this.d && this.d.basis) || null; },
+    get basisLabel() {
+      return ({ billing: 'Your billing plan (Billing & Utilities)', fwh_tou: 'FranklinWH TOU schedule',
+                dynamic: 'Dynamic tariff source' })[this.basis] || 'No prices set up';
+    },
+    get fromRates() { return this.basis === 'billing' || this.basis === 'fwh_tou'; },
     openDynamic() {
       this.$store.app.setActiveTab('energy_costs');
-      setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-billing', { detail: { sub: 'dynamic' } })), 50);
+      const sub = this.basis === 'dynamic' ? 'dynamic' : 'plans';
+      setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-billing', { detail: { sub } })), 50);
     },
 
     get names() { return (this.d && this.d.names) || { buy: 'Buy', sell: 'Sell' }; },

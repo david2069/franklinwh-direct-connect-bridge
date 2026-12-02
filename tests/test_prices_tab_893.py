@@ -129,7 +129,7 @@ def _client(tmp_path, monkeypatch, st):
 
 def test_the_api(tmp_path, monkeypatch):
     c = _client(tmp_path, monkeypatch, MetricsStore(str(tmp_path / "m.db")))
-    assert c.get("/api/prices/source").json() == {"source": None}    # no source: no tab
+    assert c.get("/api/prices/source").json() == {"source": None, "basis": None}  # none: no tab
     r = c.get("/api/prices/days")
     assert r.status_code == 200, r.text
     assert {"source", "names", "now", "days", "intervals", "actual", "timezone"} <= set(r.json())

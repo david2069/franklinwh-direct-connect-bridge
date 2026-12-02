@@ -560,9 +560,21 @@ disagrees keeps its own, and the bridge log says so.
 
 ### Prices tab
 
-The **Prices** tab (#893) shows only when a **Dynamic price source** is set, just as
-**Solar** shows only with solar. You don't need a Dynamic (live) plan. You can still hide it
-in **Customise → Navbar**. **Change source** opens Billing & Utilities → Dynamic tariff.
+The **Prices** tab (#893) shows whenever the bridge knows your prices, just as **Solar**
+shows only with solar. You can still hide it in **Customise → Navbar**. The prices come from
+the first of these that has them, and the line under the title names it (#916):
+
+1. **Your billing plan (Billing & Utilities)**: the plan in force on the gateway's meter. A
+   TOU or flat plan gives each time of day its rate, today and tomorrow.
+2. **FranklinWH TOU schedule**: with no billing plan, the rates in the bridge's copy of your
+   FranklinWH TOU schedule (no extra cloud read). The cloud gives these rates without a unit;
+   the bridge assumes your currency per kWh.
+3. **Dynamic tariff source**: a Dynamic (live) plan, or nothing above, uses the source set
+   on Billing & Utilities → Dynamic tariff, as described below.
+
+**Change source** opens Billing & Utilities: **Dynamic tariff** for the Dynamic source, else
+**Plans & meters**. With a billing plan or the FranklinWH rates, the chart shows the plan's
+rate for every time of day; the rest of this section describes the Dynamic source.
 
 - **Now**: the buy and feed-in price under your retailer's names, with their descriptors.
   Renewables %, **Price spike** and **Demand window** also show when the source has them.

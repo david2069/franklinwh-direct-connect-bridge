@@ -311,7 +311,7 @@ document.addEventListener('alpine:init', () => {
     //: Every tab, except Solar when there is none (owner, 2026-11-13): the gateway's API
     //  reports no AC PV ports and no remote solar, or System Setup says none (DC is set
     //  there). Never on a guess (#238): unknown keeps it.
-    //  Prices only with a price source set on Billing & Utilities → Dynamic tariff (#893).
+    //  Prices only when prices are known: billing plan, FranklinWH TOU rates or Dynamic tariff (#893, #916).
     get navAvailable() {
       const drop = k => (k === 'solar' && this.solarInstalled === false) || (k === 'prices' && !this.priceSource);
       return this._navTabsAll.filter(t => !drop(t.key));
@@ -354,12 +354,13 @@ document.addEventListener('alpine:init', () => {
       if (this.solarInstalled === false && this.activeTab === 'solar') this.setActiveTab('dashboard');
     },
 
-    //: 'ha' / 'nem', or null: no price source, no Prices tab (#893).
+    //: 'billing' / 'fwh_tou' / 'dynamic', or null: no prices, no Prices tab (#893, #916).
     priceSource: null,
     async _loadPriceSource() {
       try {
-        const r = await fetch('api/prices/source');
-        this.priceSource = r.ok ? ((await r.json()).source || null) : null;
+        const r = await fetch('api/prices/source' + this.gwQuery('?'));
+        // billing / fwh_tou / dynamic, or null: no prices anywhere (#916)
+        this.priceSource = r.ok ? ((await r.json()).basis || null) : null;
       } catch (e) { return; }                       // unreachable: keep what it was
       if (!this.priceSource && this.activeTab === 'prices') this.setActiveTab('dashboard');
     },

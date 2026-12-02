@@ -1,12 +1,14 @@
-{#- The Prices tab (#893): shown when a price source is set on Billing & Utilities → Dynamic
-    tariff. Laid out as the Solar Forecast card (owner 2026-12-02). -#}
+{#- The Prices tab (#893): shown when prices are known, from the billing plan, else the
+    FranklinWH TOU rates, else the Dynamic tariff source (#916). Laid out as the Solar Forecast card (owner 2026-12-02). -#}
 <div x-data="pricesTab()" class="space-y-4">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
       <h2 class="page-title">Prices</h2>
       <p class="text-sm" style="color:var(--text-secondary)">
-        Your dynamic tariff's prices: now, today and tomorrow
-        <span x-show="d && d.source === 'nem'">(AEMO NEM spot price)</span>
+        Prices now, today and tomorrow, from
+        <span class="font-medium" style="color:var(--text-primary)" data-testid="prices-basis" x-text="basisLabel"></span>
+        <span x-show="basis === 'dynamic' && d && d.source === 'nem'">(AEMO NEM spot price)</span>
+        <span x-show="basis === 'fwh_tou'">(rates as the FranklinWH app holds them; unit assumed)</span>
       </p>
     </div>
     <button class="btn btn-secondary btn-sm" @click="openDynamic()">Change source</button>
@@ -131,7 +133,9 @@
       <span x-show="showRenewables && hasRenewables" class="inline-flex items-center gap-1"><span class="inline-block" style="width:14px;height:2px;background:repeating-linear-gradient(90deg,#38bdf8 0,#38bdf8 3px,transparent 3px,transparent 5px)"></span>Renewables</span>
       <span x-show="showSolar && solarBars.length" class="inline-flex items-center gap-1"><span class="inline-block rounded-sm" style="width:10px;height:8px;background:#fbbf2455"></span>Solar forecast</span>
     </div>
-    <div class="text-[10px] mt-1 text-center" style="color:var(--text-faint)">Before now: the prices the bridge recorded. After now: the source's forecast. Times in the site's zone.</div>
+    <div class="text-[10px] mt-1 text-center" style="color:var(--text-faint)"
+         x-text="fromRates ? 'The plan\'s rate for each time of day. Times in the site\'s zone.'
+                           : 'Before now: the prices the bridge recorded. After now: the source\'s forecast. Times in the site\'s zone.'"></div>
   </div>
 
   <!-- The entities the prices come from -->
