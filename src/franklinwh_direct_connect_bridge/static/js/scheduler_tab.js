@@ -1249,12 +1249,19 @@ document.addEventListener('alpine:init', () => {
       const dur = s.duration_min ? ` for ${s.duration_min} min` : '';
       return `${rec}${at}${dur}`;
     },
+    /** A force's power in the unit it was saved in (#921): pct as is, kw as is, w → kW. */
+    _powerPhrase(a) {
+      if (a.power === '' || a.power == null) return null;
+      const n = Number(a.power);
+      if (a.unit === 'pct') return `${n}% power`;
+      const kw = a.unit === 'kw' ? n : n / 1000;
+      return `${Number(kw.toFixed(2))} kW`;
+    },
     _actionPhrase(s) {
       const a = s.action || {}; const out = [];
       if (a.kind === 'force') {
         const dir = a.direction || 'discharge';
-        const pw = (a.power === '' || a.power == null) ? null
-          : (a.unit === 'pct' ? `${a.power}% power` : `${(Number(a.power) / 1000)} kW`);
+        const pw = this._powerPhrase(a);
         let t = `force ${dir}` + (pw ? ` at ${pw}` : '');
         if (a.target_soc !== '' && a.target_soc != null) t += ` until SoC reaches ${a.target_soc}%`;
         out.push(t);
