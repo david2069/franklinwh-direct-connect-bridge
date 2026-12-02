@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Fixed
+
+- **Setup wizard: the FranklinWH password can be shown.** Its box now has **Show**/**Hide**, like Settings, and is no longer a password field, so Safari can't autofill or generate a password into it. Each wrong password counts toward FranklinWH's account lockout.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
