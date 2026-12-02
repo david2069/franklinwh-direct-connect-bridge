@@ -796,7 +796,14 @@ document.addEventListener('alpine:init', () => {
 
     /** Human "next fire" from the server-computed epoch, on the schedule's gateway clock
      *  (it was in this browser's zone, #161). */
+    /** A one-off whose date has passed (#920): still enabled, nothing left to fire. Shown
+     *  as Done; its enable state is left as it is. */
+    isDone(s) {
+      const once = s.trigger_type === 'once' || (s.start_date && s.start_date === s.end_date);
+      return !!(s.enabled && once && s.end_date && !s.next_fire && !s.active_now);
+    },
     nextFireLabel(s) {
+      if (this.isDone(s)) return 'done';
       if (!s.enabled) return 'disabled';
       const ts = s.next_fire;
       if (!ts) return '—';

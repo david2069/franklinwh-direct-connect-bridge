@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Fixed
+
+- **Scheduler: a finished one-off shows Done, not On** ([#920](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/920)). A "Once on" schedule whose date has passed showed a green **On** and "Next: —", so it looked armed. It now shows **Done** and "Next: done" in Cards, Compact and Table, dimmed like an off schedule. Its on/off switch is left as it is.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

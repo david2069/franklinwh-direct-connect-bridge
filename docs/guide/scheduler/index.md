@@ -106,6 +106,8 @@ Pick how the list looks with **Cards / Compact / Table**; the browser remembers 
 | **Compact** | One line per schedule: name, time, action and **Next:**. On a phone the buttons go on a second line. |
 | **Table** | Columns Name, When, Action, Next and Status. On a phone only Name, Status and the buttons; Action and Next from tablet width. |
 
+Each schedule shows **On** or **Off**. A one-off whose date has passed shows **Done**, with "Next: done": it has nothing left to run. It stays switched on, so editing its date makes it run again.
+
 Schedule times are on each schedule's gateway clock: hover a Fire at time for its zone, and
 the form says it under **Fire at** and the windows ("On the gateway's clock: AEDT"). When your
 gateways are in different time zones, a note above the list names each gateway's zone.
