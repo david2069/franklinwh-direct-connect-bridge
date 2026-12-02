@@ -309,13 +309,25 @@ which one.
   end, day *n* of *N*, the source (**Calculated**: worked out by the bridge), last period's
   total for comparison, and a tile per part of the bill.
 
-  **Prices** (#870), shown once a source is chosen on **Dynamic tariff**: the buy and sell
-  price now under your retailer's names (e.g. *General* and *Feed-in*), each with its
+  **Your plan** (#912): the plan in force for the meter shown, its retailer and its rate
+  type (**Dynamic (live)** with its source, **Time-of-Use** with the band and rate now,
+  **Tiered**, or **Flat rate** with its rate). **More** opens that type's details only, and
+  the card remembers on this device whether it was open:
+  - **Time-of-Use:** today's bands with their $/kWh, the current one marked *now*.
+  - **Flat rate:** the rate. **Tiered:** the rate depends on the period's use; see Bill detail.
+  - **Dynamic (live):** the **Prices** below.
+
+  Dynamic prices show only when the meter's plan is Dynamic (live); with any other plan the
+  source chosen on **Dynamic tariff** is still the scheduler's price signal.
+
+  **Prices** (#870), inside **Your plan** for a Dynamic (live) plan once a source is chosen
+  on **Dynamic tariff**: the buy and sell price now under your retailer's names (e.g.
+  *General* and *Feed-in*; *Buy* and *Sell* when none is set), each with its
   descriptor when the source has one, renewables on the grid, and the forecast's **Low** and
   **High** with their times (next 24 hours, as far as the forecast goes). AusNEM has the spot
   price only, and the card says **No forecast from this source**; with Home Assistant, the
   forecast comes from the forecast entities under **More from the price source**. The same
-  card is on [Smart Dispatch](hems/smart-dispatch.md). It refreshes every 5 minutes while
+  **Your plan** card is on [Smart Dispatch](hems/smart-dispatch.md), for its gateway's meter. It refreshes every 5 minutes while
   the tab is open; `GET /api/prices/summary` gives the same.
 - **Bill detail.** The open period's bill, worked out by hems from the meter's 5-minute
   ledger (its gateways' grid readings, added together): lines grouped by tariff (General,
@@ -323,10 +335,12 @@ which one.
   `0.987 kWh × $0.25` or `14.21 days × $1.10`, then the net so far and the tax it includes.
   **Close period now** snapshots the period. **Now** shows each tariff's rate and band now,
   the demand peak so far and this demand interval, the free export left, and any energy
-  with no rate. A **Dynamic (live)** plan's **Energy** and **Feed-in credit** lines say how
-  many kWh had no price (for example `6.000 kWh with no price`): the bridge keeps no record
-  of past live prices, so hems can't price them (its fixed charges still are). The Summary's
-  figures come from the same bill. With no site timezone set
+  with no rate. A **Dynamic (live)** plan is priced from the live prices the bridge recorded
+  for the meter (see below); a time with no recorded price (before 0.5.67, or while the
+  bridge was stopped or the price source unreachable) is left unpriced, and the **Energy**
+  and **Feed-in credit** lines say how many kWh that was (for example
+  `6.000 kWh with no price`). The fixed charges are always priced. The Summary's figures
+  come from the same bill. With no site timezone set
   (Settings → Setup), the page says that time-of-use windows and the period's days are in UTC.
   The period's days, **Close period now** and the plan in force are worked out on the
   gateway's own clock (site time), the one schedules run on, not the bridge's.
@@ -477,6 +491,14 @@ The editor's **Rate type** toggle offers two, and only two, options:
   The source is saved with the tariff (`pricing.kind: "dynamic"` and `pricing.dynamic` in
   the tariff profile, as the Modbus Bridge's), so **Export** and **Import** carry it
   unchanged.
+
+  **Recorded prices (#910).** While a Dynamic (live) plan is in force, the bridge records
+  the buy and sell price it reads each minute, per meter, with a new row only when the
+  price changes. Any interval works (5, 15, 30 or 60 minutes, daily, or irregular): a change
+  is placed on its five minutes, the bill's interval. Bill detail, closed bills and
+  **Recalculate** price each five minutes from this record. A price not seen for more than
+  15 minutes is not carried across the gap: that time stays unpriced. The record is small
+  (at most 288 rows a day) and is kept with the bills.
 
 A dynamic tariff drives two things at once: the billing figures on Billing & Utilities,
 and the `tariff.spot_price` / `tariff.feed_in_price` sensors available to the
