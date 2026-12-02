@@ -24,6 +24,19 @@
     </div>
   </div>
 
+  <!-- Sub-tabs (#943): one long page was hard to find things in. -->
+  <div class="flex items-center gap-1 border-b" style="border-color:var(--border)" role="tablist">
+    <button type="button" role="tab" class="px-3 py-1.5 text-sm -mb-px border-b-2" data-testid="network-view-overview"
+            :aria-selected="view === 'overview'" :class="view === 'overview' ? 'border-emerald-400 text-emerald-300' : 'border-transparent'"
+            :style="view === 'overview' ? '' : 'color:var(--text-secondary)'" @click="setView('overview')">Overview</button>
+    <button type="button" role="tab" class="px-3 py-1.5 text-sm -mb-px border-b-2" data-testid="network-view-interfaces"
+            :aria-selected="view === 'interfaces'" :class="view === 'interfaces' ? 'border-emerald-400 text-emerald-300' : 'border-transparent'"
+            :style="view === 'interfaces' ? '' : 'color:var(--text-secondary)'" @click="setView('interfaces')">Interfaces</button>
+    <button type="button" role="tab" class="px-3 py-1.5 text-sm -mb-px border-b-2" data-testid="network-view-cloud"
+            :aria-selected="view === 'cloud'" :class="view === 'cloud' ? 'border-emerald-400 text-emerald-300' : 'border-transparent'"
+            :style="view === 'cloud' ? '' : 'color:var(--text-secondary)'" @click="setView('cloud')">Cloud</button>
+  </div>
+
   <template x-if="net && net.error && !reach.ok">
     <div class="card"><div class="text-sm" style="color:var(--warn)" x-text="'aGate unreachable: ' + net.error"></div></div>
   </template>
@@ -32,7 +45,7 @@
     <div class="space-y-4">
 
       <!-- Topology diagram: aGate → Direct Connect Bridge → browser / MQTT ; + cloud uplinks -->
-      <div class="card">
+      <div class="card" x-show="view === 'overview'">
         <div class="flex items-center justify-between">
           <div class="card-label" style="margin-bottom:0">Topology</div>
           <span class="text-[11px]" style="color:var(--text-faint)"
@@ -53,54 +66,66 @@
         </div>
         <div class="overflow-x-auto mt-2">
           <svg viewBox="0 0 980 350" width="100%" style="min-width:760px" font-family="ui-sans-serif,system-ui,sans-serif">
-            <!-- edges (drawn first, under the nodes) -->
-            <!-- aGate → AWS IoT -->
-            <line x1="140" y1="150" x2="140" y2="70" stroke-width="2" :stroke="edgeColor(topo.iot && topo.iot.connected)"/>
-            <text x="150" y="112" font-size="10" style="fill:var(--text-secondary)">:8883 IoT</text>
-            <!-- Bridge → FleetView cloud API -->
-            <line x1="520" y1="150" x2="520" y2="70" stroke-width="2" stroke-dasharray="4 3" :stroke="edgeColor(topo.cloud_api && topo.cloud_api.configured ? null : false)"/>
+            <defs>
+              <marker id="net-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0 0 L10 5 L0 10 z" style="fill:var(--text-secondary)"/>
+              </marker>
+            </defs>
+            <!-- edges (drawn first, under the nodes). Colour = the link's state (#941):
+                 green connected · red set up, not connected · orange lost · grey dashed off / not measured -->
+            <!-- aGate → FranklinWH cloud (AWS IoT) -->
+            <line x1="140" y1="150" x2="140" y2="70" stroke-width="2" :stroke="stateColor(tlinks.aws_iot)" :stroke-dasharray="stateDash(tlinks.aws_iot)"/>
+            <text x="150" y="112" font-size="10" style="fill:var(--text-secondary)">AWS IoT</text>
+            <!-- Bridge → FranklinWH Cloud API -->
+            <line x1="520" y1="150" x2="520" y2="70" stroke-width="2" :stroke="stateColor(tlinks.cloud_api)" :stroke-dasharray="stateDash(tlinks.cloud_api)"/>
             <text x="530" y="112" font-size="10" style="fill:var(--text-secondary)">Cloud API</text>
-            <!-- aGate → Bridge :9000 + :502 -->
-            <line x1="260" y1="186" x2="400" y2="186" stroke-width="2" :stroke="edgeColor(topo.agate && topo.agate.ports && topo.agate.ports.local_api_9000)"/>
-            <text x="330" y="180" font-size="10" text-anchor="middle" style="fill:var(--text-secondary)" x-text="':' + $store.app.ports.dc + ' Local API'"></text>
-            <!-- :502 is never probed (#221): judged by its last real result against the link's uptime (#617) -->
+            <!-- aGate ↔ Bridge: Direct Connect + the Modbus TCP Server -->
+            <line x1="260" y1="186" x2="380" y2="186" stroke-width="2" :stroke="stateColor(tlinks.direct_connect)" :stroke-dasharray="stateDash(tlinks.direct_connect)"/>
+            <text x="320" y="180" font-size="10" text-anchor="middle" style="fill:var(--text-secondary)">Direct Connect</text>
+            <!-- the Modbus TCP Server is never probed (#221): judged by its last real result against the link's uptime (#617) -->
             <g style="cursor:help">
-              <title x-text="':' + $store.app.ports.modbus + ' Modbus TCP Server (aGate) · ' + mb502Label(topo.agate && topo.agate.ports) + ' · from the last real connection of the Modbus client (this bridge); the bridge does not probe it'"></title>
-              <line x1="260" y1="220" x2="400" y2="220" stroke-width="2" :stroke="mb502Color(topo.agate && topo.agate.ports)" :stroke-dasharray="mb502Dash(topo.agate && topo.agate.ports)"/>
-              <text x="330" y="234" font-size="10" text-anchor="middle" style="fill:var(--text-secondary)" x-text="':' + $store.app.ports.modbus + ' Modbus TCP Server'"></text>
-              <text x="330" y="246" font-size="9" text-anchor="middle" style="fill:var(--text-faint)" x-text="mb502Dash(topo.agate && topo.agate.ports) ? mb502Label(topo.agate && topo.agate.ports) : ''"></text>
+              <title x-text="'Modbus TCP Server (aGate, port ' + $store.app.ports.modbus + ') · ' + mb502Label(topo.agate && topo.agate.ports) + ' · from the last real connection of the Modbus client (this bridge); the bridge does not probe it'"></title>
+              <line x1="260" y1="220" x2="380" y2="220" stroke-width="2" :stroke="stateColor(tlinks.modbus)" :stroke-dasharray="stateDash(tlinks.modbus)"/>
+              <text x="320" y="234" font-size="10" text-anchor="middle" style="fill:var(--text-secondary)">Modbus TCP Server</text>
+              <text x="320" y="246" font-size="9" text-anchor="middle" style="fill:var(--text-faint)" x-text="tlinks.modbus === 'up' ? '' : mb502Label(topo.agate && topo.agate.ports)"></text>
             </g>
             <!-- Bridge → Browser + MQTT -->
-            <line x1="640" y1="192" x2="730" y2="150" stroke-width="2" stroke="#34d399"/>
-            <text x="648" y="164" font-size="10" style="fill:var(--text-secondary)">:8101</text>
-            <line x1="640" y1="216" x2="730" y2="240" stroke-width="2" :stroke="edgeColor(topo.mqtt && topo.mqtt.enabled ? (topo.mqtt.connected||false) : null)"/>
-            <text x="648" y="238" font-size="10" style="fill:var(--text-secondary)">MQTT</text>
-            <!-- MQTT broker → Home Assistant (discovery) + Bridge → HA (REST notify) -->
-            <line x1="845" y1="266" x2="845" y2="290" stroke-width="2" :stroke="edgeColor(topo.mqtt && topo.mqtt.enabled ? (topo.mqtt.connected||false) : null)"/>
-            <text x="852" y="282" font-size="9" style="fill:var(--text-secondary)" x-text="(topo.home_assistant && topo.home_assistant.published_entities != null) ? (topo.home_assistant.published_entities + ' published') : 'discovery'"></text>
-            <line x1="500" y1="254" x2="730" y2="316" stroke-width="2" stroke-dasharray="4 3" :stroke="edgeColor((topo.home_assistant && topo.home_assistant.configured) ? null : false)"/>
-            <text x="548" y="300" font-size="9" style="fill:var(--text-secondary)">REST notify</text>
+            <line x1="620" y1="176" x2="730" y2="150" stroke-width="2" :stroke="stateColor(tlinks.web_ui)"/>
+            <text x="640" y="154" font-size="10" style="fill:var(--text-secondary)">Web UI</text>
+            <line x1="620" y1="216" x2="730" y2="236" stroke-width="2" :stroke="stateColor(tlinks.mqtt)" :stroke-dasharray="stateDash(tlinks.mqtt)"/>
+            <text x="640" y="214" font-size="10" style="fill:var(--text-secondary)">MQTT</text>
+            <!-- MQTT broker → Home Assistant (discovery) -->
+            <line x1="905" y1="262" x2="905" y2="290" stroke-width="2" :stroke="stateColor(tlinks.ha_discovery)" :stroke-dasharray="stateDash(tlinks.ha_discovery)" marker-end="url(#net-arrow)"/>
+            <text x="912" y="280" font-size="9" style="fill:var(--text-secondary)" x-text="(topo.home_assistant && topo.home_assistant.published_entities != null) ? (topo.home_assistant.published_entities + ' published') : 'discovery'"></text>
+            <!-- Bridge ↔ Home Assistant, one arrow per direction actually used (#941):
+                 bridge → HA notifications and service calls (REST); HA → bridge button taps
+                 over the WebSocket the bridge opens. Add-on: via the Supervisor; standalone: over the network. -->
+            <line x1="560" y1="254" x2="728" y2="300" stroke-width="2" :stroke="stateColor(tlinks.ha_rest)" :stroke-dasharray="stateDash(tlinks.ha_rest)" marker-end="url(#net-arrow)"/>
+            <text x="572" y="290" font-size="9" style="fill:var(--text-secondary)">Notifications, service calls (REST)</text>
+            <line x1="728" y1="326" x2="500" y2="256" stroke-width="2" :stroke="stateColor(tlinks.ha_taps)" :stroke-dasharray="stateDash(tlinks.ha_taps)" marker-end="url(#net-arrow)"/>
+            <text x="470" y="318" font-size="9" style="fill:var(--text-secondary)">Button taps (WebSocket)</text>
+            <text x="470" y="330" font-size="9" style="fill:var(--text-faint)" x-text="haVia()"></text>
 
             <!-- nodes -->
             <!-- AWS IoT (aGate uplink) -->
             <g style="cursor:help">
-              <title x-text="'aGate firmware → FranklinWH cloud (AWS IoT) · ' + ((topo.iot && topo.iot.endpoint) || '?') + ':' + ((topo.iot && topo.iot.port) || '') + ' · ' + ((topo.iot && topo.iot.connected) ? 'connected' : 'not connected')"></title>
+              <title x-text="'aGate firmware → FranklinWH cloud (AWS IoT) · ' + ((topo.iot && topo.iot.endpoint) || '?') + ' · ' + stateText(tlinks.aws_iot)"></title>
               <rect x="20" y="14" width="240" height="54" rx="8" style="fill:var(--surface-2);stroke:var(--border)"/>
               <text x="34" y="34" font-size="11" font-weight="600" style="fill:var(--text-primary)">FranklinWH cloud · AWS IoT</text>
-              <text x="34" y="50" font-size="9.5" style="fill:var(--text-secondary)" x-text="(topo.iot && topo.iot.port ? ':'+topo.iot.port+' · ' : '') + ((topo.iot && topo.iot.connected) ? 'connected' : 'not connected')"></text>
+              <text x="34" y="50" font-size="9.5" style="fill:var(--text-secondary)" x-text="stateText(tlinks.aws_iot)"></text>
               <text x="34" y="62" font-size="8.5" style="fill:var(--text-secondary)" x-text="(topo.iot && topo.iot.endpoint) || ''"></text>
             </g>
             <!-- FleetView / Cloud API -->
             <g style="cursor:help">
-              <title x-text="'FranklinWH FleetView / Cloud API (CloudFront) · ' + ((topo.cloud_api && topo.cloud_api.configured) ? 'account configured' : 'not configured') + ' · PoP ' + ((topo.cloud_api && topo.cloud_api.cf_pop) || '— (phase 2)')"></title>
-              <rect x="380" y="14" width="240" height="54" rx="8" style="fill:var(--surface-2);stroke:var(--border)" stroke-dasharray="4 3"/>
+              <title x-text="'FranklinWH FleetView / Cloud API (CloudFront) · ' + stateText(tlinks.cloud_api) + ' · PoP ' + ((topo.cloud_api && topo.cloud_api.cf_pop) || '—')"></title>
+              <rect x="380" y="14" width="240" height="54" rx="8" style="fill:var(--surface-2);stroke:var(--border)" :stroke-dasharray="tlinks.cloud_api === 'off' ? '4 3' : ''"/>
               <text x="394" y="34" font-size="11" font-weight="600" style="fill:var(--text-primary)">FleetView · Cloud API</text>
-              <text x="394" y="50" font-size="9.5" style="fill:var(--text-secondary)" x-text="(topo.cloud_api && topo.cloud_api.configured) ? 'account configured' : 'not configured (no cloud creds)'"></text>
-              <text x="394" y="62" font-size="8.5" style="fill:var(--text-secondary)" x-text="'CloudFront PoP: ' + ((topo.cloud_api && topo.cloud_api.cf_pop) || '—')"></text>
+              <text x="394" y="50" font-size="9.5" style="fill:var(--text-secondary)" x-text="tlinks.cloud_api === 'off' ? '[Not configured]' : stateText(tlinks.cloud_api)"></text>
+              <text x="394" y="62" font-size="8.5" style="fill:var(--text-secondary)" x-text="tlinks.cloud_api === 'off' ? '' : ('CloudFront PoP: ' + ((topo.cloud_api && topo.cloud_api.cf_pop) || '—'))"></text>
             </g>
             <!-- aGate -->
             <g style="cursor:help">
-              <title x-text="'aGate ' + ((topo.agate && topo.agate.ip) || '?') + ' · link ' + linkLabel(topo.agate && topo.agate.link) + ' · :' + $store.app.ports.dc + ' Local API ' + ((topo.agate && topo.agate.ports && topo.agate.ports.local_api_9000) ? 'up' : 'down') + ' · :' + $store.app.ports.modbus + ' Modbus TCP Server ' + mb502Label(topo.agate && topo.agate.ports) + (topo.agate && topo.agate.latency_ms != null ? (' · round-trip ' + topo.agate.latency_ms + 'ms') : '')"></title>
+              <title x-text="'aGate ' + ((topo.agate && topo.agate.ip) || '?') + ' · link ' + linkLabel(topo.agate && topo.agate.link) + ' · Direct Connect (port ' + $store.app.ports.dc + ') ' + stateText(tlinks.direct_connect) + ' · Modbus TCP Server (port ' + $store.app.ports.modbus + ') ' + mb502Label(topo.agate && topo.agate.ports) + (topo.agate && topo.agate.latency_ms != null ? (' · round-trip ' + topo.agate.latency_ms + 'ms') : '')"></title>
               <rect x="20" y="150" width="240" height="104" rx="8" style="fill:var(--surface-2);stroke:var(--accent)"/>
               <text x="34" y="176" font-size="13" font-weight="700" style="fill:var(--text-primary)">aGate</text>
               <text x="34" y="196" font-size="11" font-family="ui-monospace,monospace" style="fill:var(--text-secondary)" x-text="(topo.agate && topo.agate.ip) || '–'"></text>
@@ -109,30 +134,30 @@
               <text x="112" y="217" font-size="9.5" style="fill:#34d399" x-text="linkLabel(topo.agate && topo.agate.link)"></text>
               <text x="34" y="240" font-size="9.5" style="fill:var(--text-secondary)" x-text="topo.agate && topo.agate.latency_ms!=null ? ('round-trip ' + topo.agate.latency_ms + ' ms') : ''"></text>
             </g>
-            <!-- Direct Connect Bridge -->
+            <!-- Direct Connect Bridge (this integration) -->
             <g style="cursor:help">
-              <title x-text="'Direct Connect Bridge ' + ((topo.bridge && topo.bridge.ip) || '?') + ':8101 · uptime ' + fmtUptime(topo.bridge && topo.bridge.uptime_s) + ' · MQTT ' + ((topo.mqtt && topo.mqtt.connected) ? 'connected' : (topo.mqtt && topo.mqtt.enabled ? 'disconnected' : 'off'))"></title>
+              <title x-text="'Direct Connect Bridge (this integration) · ' + ((topo.bridge && topo.bridge.ip) || '?') + ':' + ((topo.bridge && topo.bridge.http_port) || '') + ' · uptime ' + fmtUptime(topo.bridge && topo.bridge.uptime_s) + ' · MQTT ' + stateText(tlinks.mqtt)"></title>
               <rect x="380" y="150" width="240" height="104" rx="8" style="fill:var(--surface-2);stroke:var(--accent)"/>
-              <text x="394" y="176" font-size="13" font-weight="700" style="fill:var(--text-primary)">Direct Connect</text>
-              <text x="394" y="196" font-size="11" font-family="ui-monospace,monospace" style="fill:var(--text-secondary)" x-text="((topo.bridge && topo.bridge.ip) || '–') + ' :8101'"></text>
+              <text x="394" y="174" font-size="10.5" font-weight="700" style="fill:var(--text-primary)">Direct Connect Bridge (this integration)</text>
+              <text x="394" y="196" font-size="11" font-family="ui-monospace,monospace" style="fill:var(--text-secondary)" x-text="((topo.bridge && topo.bridge.ip) || '–') + ':' + ((topo.bridge && topo.bridge.http_port) || '')"></text>
               <text x="394" y="216" font-size="9.5" style="fill:var(--text-secondary)" x-text="'uptime ' + fmtUptime(topo.bridge && topo.bridge.uptime_s)"></text>
-              <text x="394" y="234" font-size="9.5" style="fill:var(--text-secondary)" x-text="'MQTT ' + ((topo.mqtt && topo.mqtt.connected) ? 'connected' : (topo.mqtt && topo.mqtt.enabled ? 'disconnected' : 'off'))"></text>
+              <text x="394" y="234" font-size="9.5" style="fill:var(--text-secondary)" x-text="'MQTT ' + (tlinks.mqtt === 'off' ? 'off' : stateText(tlinks.mqtt))"></text>
             </g>
             <!-- Browser -->
             <g style="cursor:help">
-              <title x-text="'Your browser · ' + ((topo.browser && topo.browser.ip) || '?') + ' → bridge :8101'"></title>
+              <title x-text="'Your browser · ' + ((topo.browser && topo.browser.ip) || '?') + ' → this bridge\'s web UI'"></title>
               <rect x="730" y="120" width="230" height="56" rx="8" style="fill:var(--surface-2);stroke:var(--border)"/>
               <text x="744" y="144" font-size="11" font-weight="600" style="fill:var(--text-primary)">Browser (you)</text>
               <text x="744" y="162" font-size="10" font-family="ui-monospace,monospace" style="fill:var(--text-secondary)" x-text="(topo.browser && topo.browser.ip) || '–'"></text>
             </g>
             <!-- MQTT broker -->
             <g style="cursor:help">
-              <title x-text="'MQTT broker ' + ((topo.mqtt && topo.mqtt.host) || '?') + ':' + ((topo.mqtt && topo.mqtt.port) || '') + ' · ' + ((topo.mqtt && topo.mqtt.connected) ? 'connected' : (topo.mqtt && topo.mqtt.enabled ? 'disconnected' : 'disabled'))"></title>
-              <rect x="730" y="210" width="230" height="56" rx="8" style="fill:var(--surface-2);stroke:var(--border)"/>
-              <text x="744" y="234" font-size="11" font-weight="600" style="fill:var(--text-primary)">MQTT broker</text>
-              <text x="744" y="252" font-size="10" font-family="ui-monospace,monospace" style="fill:var(--text-secondary)" x-text="((topo.mqtt && topo.mqtt.host) || '–') + ':' + ((topo.mqtt && topo.mqtt.port) || '')"></text>
+              <title x-text="'MQTT broker · ' + mqttSub() + ' · ' + stateText(tlinks.mqtt)"></title>
+              <rect x="730" y="206" width="230" height="56" rx="8" style="fill:var(--surface-2);stroke:var(--border)" :stroke-dasharray="tlinks.mqtt === 'off' ? '4 3' : ''"/>
+              <text x="744" y="230" font-size="11" font-weight="600" style="fill:var(--text-primary)">MQTT broker</text>
+              <text x="744" y="248" font-size="10" font-family="ui-monospace,monospace" style="fill:var(--text-secondary)" x-text="mqttSub()"></text>
             </g>
-            <!-- Home Assistant (entities via MQTT discovery; actions via REST) -->
+            <!-- Home Assistant (entities via MQTT discovery; notifications and taps with the bridge) -->
             <g style="cursor:help">
               <title x-text="haTitle()"></title>
               <rect x="730" y="290" width="230" height="50" rx="8" style="fill:var(--surface-2)" :stroke="(topo.home_assistant && topo.home_assistant.configured) ? 'var(--accent)' : 'var(--border)'" :stroke-dasharray="(topo.home_assistant && topo.home_assistant.configured) ? '' : '4 3'"/>
@@ -142,12 +167,13 @@
           </svg>
         </div>
         <p class="text-[10px] mt-1" style="color:var(--text-faint)">
-          TCP <span x-text="$store.app.ports.dc"></span> = Direct Connect Local API · TCP <span x-text="$store.app.ports.modbus"></span> = Modbus TCP · 8883 = aGate firmware → FranklinWH cloud (AWS IoT) · Cloud API = FleetView (CloudFront PoP, phase 2). Home Assistant gets aGate entities via MQTT discovery and receives notifications/service calls over REST.
+          Direct Connect = the aGate's local API (port <span x-text="$store.app.ports.dc"></span>) · Modbus TCP Server = the aGate's Modbus (port <span x-text="$store.app.ports.modbus"></span>) · AWS IoT = aGate firmware → FranklinWH cloud · Cloud API = FleetView (CloudFront PoP). Home Assistant gets aGate entities via MQTT discovery; the bridge sends it notifications and service calls, and receives button taps over a WebSocket it opens.
+          Lines: <span style="color:#34d399">green</span> connected · <span style="color:#ef4444">red</span> set up but not connected · <span style="color:#f59e0b">orange</span> connection lost · grey, dashed: not configured or not measured.
         </p>
       </div>
 
       <!-- Ping test -->
-      <div class="card">
+      <div class="card" x-show="view === 'interfaces'">
         <div class="flex items-center justify-between gap-3">
           <div>
             <div class="card-label" style="margin-bottom:0">Latency test</div>
@@ -226,43 +252,25 @@
         </div>
       </div>
 
-      <!-- Connectivity chain: router → internet → cloud -->
-      <div class="card">
-        <div class="card-label">Connectivity</div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-1">
-          <template x-for="c in chain" :key="c.label">
-            <div class="rounded border px-3 py-2 flex items-center gap-2.5" style="border-color:var(--border)">
+      <!-- Status (#943): the connectivity chain and the bridge's own reachability in one
+           compact card, the same rows the Connectivity and Reachability cards had. -->
+      <div class="card" x-show="view === 'overview'" data-testid="net-status">
+        <div class="card-label">Status</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-1">
+          <template x-for="r in statusRows" :key="r.label">
+            <div class="rounded border px-3 py-2 flex items-center gap-2.5" style="border-color:var(--border)" :title="r.title || ''">
               <span class="w-2.5 h-2.5 rounded-full shrink-0"
-                    :style="statusOk(c.v) ? 'background:#34d399' : (c.v==null ? 'background:#64748b' : 'background:#ef4444')"></span>
+                    :style="'background:' + (r.state === 'up' ? '#34d399' : (r.state === 'down' ? '#ef4444' : '#64748b'))"></span>
               <div class="min-w-0">
-                <div class="text-xs" style="color:var(--text-primary)" x-text="c.label"></div>
-                <div class="text-[10px]" style="color:var(--text-faint)"
-                     x-text="c.v==null ? 'unknown' : (statusOk(c.v) ? 'connected' : 'down')"></div>
+                <div class="text-xs" style="color:var(--text-primary)" x-text="r.label"></div>
+                <div class="text-[10px] font-mono truncate" style="color:var(--text-faint)" x-text="r.text"></div>
               </div>
             </div>
           </template>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <!-- Reachability (bridge-side — the cloud can't see this) -->
-        <div class="card">
-          <div class="card-label">Reachability <span class="text-[10px] normal-case" style="color:var(--text-faint)">from the bridge</span></div>
-          <div class="space-y-1.5 mt-1 text-xs">
-            <div class="flex items-center justify-between"><span style="color:var(--text-secondary)">Ping</span>
-              <span x-text="reach.ping===true ? 'reply' : (reach.ping===false ? 'no reply' : 'n/a')"
-                    :style="reach.ping===false ? 'color:var(--text-faint)' : 'color:var(--text-primary)'"></span></div>
-            <div class="flex items-center justify-between"><span style="color:var(--text-secondary)">sendMqtt :<span x-text="$store.app.ports.dc"></span></span>
-              <span class="font-mono" :style="reach.sendmqtt_9000 ? 'color:#34d399' : 'color:#ef4444'"
-                    x-text="(reach.sendmqtt_9000 ? 'OK' : 'FAILED') + (reach.latency_ms!=null ? '  ' + reach.latency_ms + 'ms' : '')"></span></div>
-            <div class="flex items-center justify-between"><span style="color:var(--text-secondary)">aGate Modbus TCP Server :<span x-text="$store.app.ports.modbus"></span></span>
-              <span class="font-mono"
-                    :style="reach.modbus_502_state === 'up' ? 'color:#34d399' : (reach.modbus_502_state === 'down' ? 'color:#ef4444' : 'color:var(--text-faint)')"
-                    :title="reach.modbus_502 == null ? 'Not measured: the Modbus client of this bridge is off, this is a mock gateway, or it has not connected yet. The bridge does not probe the Modbus TCP Server of the aGate (:' + $store.app.ports.modbus + ') to show this; it reports its last real connection (a force, release, ratings read or Test). This is not a statement about the gateway — its own SunSpec Modbus setting is on the SunSpec Modbus card.' : (reach.modbus_502_state === 'unknown' ? 'Unknown: the last real connection of the Modbus client (this bridge) was before the aGate link last came up, or the link is down now. The bridge does not probe the Modbus TCP Server of the aGate (:' + $store.app.ports.modbus + '); a force, release, ratings read or Test updates this.' : '')"
-                    x-text="mb502Label(reach)"></span></div>
-          </div>
-        </div>
-
+      <div class="grid grid-cols-1 gap-4" x-show="view === 'cloud'">
         <!-- AWS IoT (the aGate's cloud uplink) -->
         <div class="card">
           <div class="card-label">AWS IoT <span class="text-[10px] normal-case" style="color:var(--text-faint)">aGate → FranklinWH cloud</span></div>
@@ -284,7 +292,7 @@
       </div>
 
       <!-- CloudFront edge (FleetView / Cloud API) — PoP drill-down from the background cloud poll -->
-      <div class="card" x-show="pop">
+      <div class="card" x-show="pop && view === 'cloud'">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div class="card-label" style="margin-bottom:0">CloudFront edge <span class="text-[10px] normal-case" style="color:var(--text-faint)">FleetView / Cloud API</span></div>
           <span class="text-[11px]" style="color:var(--text-secondary)" x-show="pop && pop.current_pop" x-text="(pop && pop.current_pop) ? ('current PoP: ' + pop.current_pop) : ''"></span>
@@ -468,7 +476,7 @@
       </div>
 
       <!-- Interfaces (cloud-CLI parity: enabled / link / active / available / signal) -->
-      <div class="card" x-show="diag.rows.length">
+      <div class="card" x-show="diag.rows.length && view === 'interfaces'">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div class="card-label" style="margin-bottom:0">Interfaces</div>
           <span class="text-[11px]" style="color:var(--text-secondary)"
@@ -516,13 +524,13 @@
 
       <!-- Gateway self-report unreliability (339 vs 317) — matches the cloud CLI's warning -->
       <template x-if="diag.awsReliable && !diag.awsSelfReport">
-        <div class="text-[11px] px-3 py-2 rounded border" style="border-color:#f59e0b44;color:#f59e0b;background:#f59e0b0d">
+        <div x-show="view === 'overview'" class="text-[11px] px-3 py-2 rounded border" style="border-color:#f59e0b44;color:#f59e0b;background:#f59e0b0d">
           The gateway's self-report (cmdType 339) says AWS/internet disconnected (routerStatus=<span x-text="diag.routerRaw"></span>, a raw code — not a boolean), yet traffic proves the cloud IS reachable. Those flags are known to contradict reality; this tab uses round-trip success + cmdType 317 (authoritative). Don't gate anything on 339.
         </div>
       </template>
 
 
-      <p class="text-[11px] text-slate-500">
+      <p class="text-[11px] text-slate-500" x-show="view === 'cloud'">
         The <span class="font-medium">AWS IoT</span> block is the aGate's real cloud uplink (endpoint + region, connected-state), read on-LAN.
         A CloudFront edge/PoP — what the Cloud API CLI shows — reflects the <em>bridge's</em> path to AWS, not the aGate's, and lands here once the cloud path is wired.
       </p>
@@ -533,7 +541,7 @@
        a probe describes this instant and cannot answer "when did it last work",
        "how long has it been down" or "how many retries". Only the legs the poll
        cycle genuinely measures appear; the rest are listed as stated gaps. -->
-  <div class="card" style="padding:0;overflow:hidden" x-show="link || linkError" x-cloak>
+  <div class="card" style="padding:0;overflow:hidden" x-show="(link || linkError) && view === 'interfaces'" x-cloak>
     <div class="px-5 py-3 border-b border-white/[0.06]">
       <div class="card-label" style="margin-bottom:0">Link history</div>
       <p class="text-[11px] mt-0.5" style="color:var(--text-faint)">
