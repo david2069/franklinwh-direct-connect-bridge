@@ -3065,6 +3065,9 @@ def build_snapshot(settings, store, state: dict, *, host: str | None, gateway_id
     if tick:
         snapshot.update(billing.billing_tick(store, gateway_id, snapshot.get("grid.power_w"),
                                              now, dynamic_rate=_dyn))   # demand/energy/bonus/charge
+        from . import price_series
+        price_series.record(store, gateway_id, _dyn, now.timestamp(),   # the bill's prices (#910)
+                            source=(shared_dynamic_provider(settings) or {}).get("source"))
     else:
         snapshot.update(billing.billing_read(store, gateway_id, now))   # read only: never accrues
     snapshot.update(billing.fixed_snapshot(store, gateway_id, now))   # fixed.* (pure accrual)

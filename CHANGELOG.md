@@ -14,6 +14,18 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ### Added
 
 - Scheduler: date and time values for conditions and messages: `time.hhmm`, `time.hour`, `date.weekday`, `date.weekday_name`, `date.day`, `date.month`, `date.month_name`, `date.year`, `date.iso`, `date.season`, `site.tz` and `site.utc_offset`, on the site time zone (the one Billing uses; UTC when none is set). Times compare as `HH:MM`, and `between` can run past midnight; weekday names work with `in`. See [Conditions → Date & time](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/scheduler/conditions/#date-time) (#958).
+- Scheduler → FranklinWH TOU: **edit the TOU schedule** (admins, with writes on), through franklinwh-cloud:
+- Billing & Utilities: a **Dynamic (live)** plan's prices are recorded per meter as the bridge reads them, a row only when the buy or sell price changes, so any interval works (5, 15, 30, 60 minutes, daily). **Bill detail**, closed bills and **Recalculate** now price each five minutes of usage from that record; time with no recorded price (before this release, or while the bridge was stopped or the source unreachable for over 15 minutes) stays *with no price* instead of borrowing one ([#910](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/910))
+
+### Changed
+
+- **FranklinWH sign-in: a password you type is always tried** ([#922](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/922)). After FranklinWH rejects a password, the hold now stops only the bridge's own sign-ins with the stored password. **Save & test** in Settings and **Check it works** in the setup wizard send what you typed, show FranklinWH's reply with its chances left, and lift the hold when the password works. You no longer have to clear the hold in Settings first. **Removed** (owner-approved): refusing a typed password while the hold is on.
+- Billing & Utilities → Summary: a **Your plan** card shows the plan in force for the meter shown and its rate type (Dynamic (live) and its source, Time-of-Use with the band and rate now, Tiered, Flat rate); **More** opens that type's details only: today's Time-of-Use bands with the current one marked, the flat rate, or, for a Dynamic (live) plan, the **Prices** (now and forecast). Smart Dispatch shows the same **Your plan** card for its gateway's meter, in place of its own **Prices** card, with dynamic prices only inside it for a Dynamic (live) plan, and says so when the meter has no plan. The **Prices** card no longer shows on its own on Summary or Smart Dispatch; the **Dynamic tariff** source still feeds the scheduler's price signal ([#912](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/912))
+
+### Fixed
+
+- **Setup wizard: the FranklinWH password can be shown.** Its box now has **Show**/**Hide**, like Settings, and is no longer a password field, so Safari can't autofill or generate a password into it. Each wrong password counts toward FranklinWH's account lockout.
+- Prices card: with no retailer names set, the labels read "BUY · BUY" and "SELL · SELL"; they now read "Buy" and "Sell". Price descriptors and tariff band names show in Sentence case ("Very low", "Shoulder"), not as raw values (`very_low`) ([#912](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/912))
 
 ## Releases
 

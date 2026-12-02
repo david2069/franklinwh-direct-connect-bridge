@@ -50,6 +50,9 @@ document.addEventListener('alpine:init', () => {
     // FranklinWH TOU (owner 2026-11-16): the cloud schedule's copy, and its import dialog.
     tou: null, touBusy: false, touMsg: null, touTip: '',
     touImp: { open: false, power: 100, plan: null, msg: null, done: false },
+    // The TOU editor (#421): one season's day type, or the first schedule.
+    touEd: { open: false, title: '', month: 1, day_type: 3, blocks: [], creating: false, confirming: false, msg: null },
+    touRestoreAsk: null,
     timeline: null,
     timelineGw: '',          // a gateway's id, or '*' for every gateway (#579)
     logEvents: null,
@@ -69,6 +72,8 @@ document.addEventListener('alpine:init', () => {
       this.$watch('$store.app.activeTab', (t) => { if (t === 'scheduler' && !this.schedules.length) this.load(); });
       this.$watch('$store.app.activeTab', () => this._monSchedule());
       this.$watch('view', () => this._monSchedule());
+      this.$watch('view', (v) => { Alpine.store('app').schedulerView = v; });
+      window.addEventListener('fwh-open-tou', () => this.setView('tou'));
       if (this.$store.app.activeTab === 'scheduler') this.load();
     },
 
@@ -144,7 +149,75 @@ document.addEventListener('alpine:init', () => {
       } catch (e) { this.touMsg = { kind: 'danger', text: e.message }; }
       finally { this.touBusy = false; }
     },
-    touReason(r) { return { start: 'at start-up', 'tou-mode': 'TOU mode set', manual: 'Sync now', daily: 'daily re-read' }[r] || r; },
+    touReason(r) { return { start: 'at start-up', 'tou-mode': 'TOU mode set', manual: 'Sync now', daily: 'daily re-read', edit: 'saved here', restore: 'restored here' }[r] || r; },
+    // Admins, with writes on: the server refuses anyone else.
+    get canEditTou() { const me = this.$store.app.me; return !!(this.tou && this.tou.can_edit && (!me || me.role === 'admin')); },
+    openTouEdit(si, di) {
+      const s = this.tou.latest.schedule.seasons[si], d = s.days[di];
+      this.touEd = { open: true, title: s.name + ' · ' + d.name, month: s.months[0], day_type: d.day_type || 3,
+        blocks: d.blocks.map(b => ({ start: b.start, end: b.end === '23:59' ? '24:00' : b.end, dispatch_id: b.dispatch_id, wave: b.wave })),
+        creating: false, confirming: false, msg: null };
+    },
+    // Today's season and day type, as the aGate runs it.
+    openTouEditToday() {
+      const now = new Date(), m = now.getMonth() + 1, wd = (now.getDay() + 6) % 7;
+      const seasons = this.tou.latest.schedule.seasons;
+      const si = seasons.findIndex(s => s.months.includes(m));
+      if (si < 0) return;
+      const di = seasons[si].days.findIndex(d => (d.weekdays || []).includes(wd));
+      this.openTouEdit(si, Math.max(0, di));
+    },
+    openTouCreate() {
+      this.touEd = { open: true, title: 'New schedule · every day, all year', month: new Date().getMonth() + 1, day_type: 3,
+        blocks: [{ start: '00:00', end: '24:00', dispatch_id: 6, wave: 'Off-peak' }], creating: true, confirming: false, msg: null };
+    },
+    // Blocks stay end to end: a block's end is the next one's start.
+    touEdEnd(i) { const b = this.touEd.blocks; if (b[i + 1]) b[i + 1].start = b[i].end; this.touEd.confirming = false; },
+    touEdSplit(i) {
+      const b = this.touEd.blocks[i], [s, e] = [b.start, b.end].map(t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; });
+      const mid = Math.round((s + e) / 2 / 30) * 30;
+      if (mid <= s || mid >= e) return;
+      const hm = v => String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0');
+      this.touEd.blocks.splice(i + 1, 0, { ...b, start: hm(mid) });
+      b.end = hm(mid); this.touEd.confirming = false;
+    },
+    touEdRemove(i) {
+      const b = this.touEd.blocks;
+      if (b.length < 2) return;
+      if (i > 0) b[i - 1].end = b[i].end; else b[1].start = '00:00';
+      b.splice(i, 1); this.touEd.confirming = false;
+    },
+    async saveTouEdit() {
+      if (!this.touEd.confirming) { this.touEd.confirming = true; return; }
+      this.touBusy = true; this.touEd.msg = null;
+      try {
+        const r = await fetch('api/cloud/tou/schedule/day' + this.$store.app.gwQuery(), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ month: this.touEd.month, day_type: this.touEd.day_type, blocks: this.touEd.blocks, confirm: true }) });
+        const d = await r.json();
+        if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : r.statusText);
+        this.tou = d;
+        this.touEd.msg = d.saved.verified
+          ? { kind: 'ok', text: `Saved, and read back the same. The schedule as it was is backup #${d.saved.backup_id}.` }
+          : { kind: 'warn', text: `Saved, but the schedule read back differs: ${d.saved.mismatch.join('; ')}. Backup #${d.saved.backup_id} has it as it was.` };
+      } catch (e) { this.touEd.msg = { kind: 'danger', text: "Couldn't save: " + e.message }; }
+      finally { this.touBusy = false; this.touEd.confirming = false; }
+    },
+    async restoreTou(id) {
+      if (this.touRestoreAsk !== id) { this.touRestoreAsk = id; return; }
+      this.touBusy = true; this.touMsg = null;
+      try {
+        const r = await fetch('api/cloud/tou/backups/' + id + '/restore' + this.$store.app.gwQuery(), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: true }) });
+        const d = await r.json();
+        if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : r.statusText);
+        this.tou = d;
+        this.touMsg = d.saved.verified
+          ? { kind: 'ok', text: `Backup #${id} put back, and read back the same. The schedule before it is backup #${d.saved.backup_id}.` }
+          : { kind: 'warn', text: `Backup #${id} sent, but the schedule read back differs. The schedule before it is backup #${d.saved.backup_id}.` };
+      } catch (e) { this.touMsg = { kind: 'danger', text: "Couldn't restore: " + e.message }; }
+      finally { this.touBusy = false; this.touRestoreAsk = null; }
+    },
     touRate(v) { return v == null ? '—' : String(v); },
     /** A season's day type as table rows: each block with its band's rates, then any band
      *  with a rate but no block that day, so every rate still shows. */
@@ -159,11 +232,26 @@ document.addEventListener('alpine:init', () => {
     // A span on the bridge's bar, for its hover title and the line a tap shows (#421)
     touSpanTip(b) { return b.name + ' · ' + b.label + ' · ' + b.start + '–' + b.end + (b.clash ? ' · clashes with TOU' : ''); },
     // Force spans in the TOU colour of the same battery direction, so like matches like
-    touSpanColour(b) {
-      return { charge: '#3b82f6', discharge: '#f59e0b', standby: '#64748b' }[b.direction] || '#94a3b8';
+    // Smart Dispatch's palette (owner 2026-12-02): a TOU dispatch as a plan action.
+    touAction(id) { return { 8: 'charge', 3: 'charge', 7: 'discharge', 2: 'hold', 6: 'self', 1: 'self' }[id] || ''; },
+    touShort(id) { return { 8: 'Charge', 3: 'Solar charge', 7: 'Export', 2: 'Standby', 6: 'Self', 1: 'To home' }[id] || ''; },
+    touSpanColour(b) { return FWHPalette.action({ standby: 'hold' }[b.direction] || b.direction); },
+    touColour(id) { return FWHPalette.action(this.touAction(id)); },
+    touBandColour(w) { return FWHPalette.band(w); },
+    /** Today's blocks merged into runs of the same value, as Smart Dispatch draws its rows. */
+    touRuns(key) {
+      const out = [];
+      for (const b of (this.tou && this.tou.today) || []) {
+        const v = b[key], last = out[out.length - 1];
+        if (last && last.v === v && last.end === b.start) { last.end = b.end; continue; }
+        out.push({ v, start: b.start, end: b.end, dispatch_id: b.dispatch_id, dispatch: b.dispatch, wave: b.wave });
+      }
+      return out;
     },
-    touColour(id) {
-      return { 8: '#3b82f6', 7: '#f59e0b', 2: '#64748b', 3: '#eab308', 1: '#10b981', 6: '#10b981' }[id] || '#94a3b8';
+    /** A label inside a bar segment only where it fits (Smart Dispatch's rule, ~6.5 px a character). */
+    touFits(b, label) {
+      const w = this.$refs.touBar ? this.$refs.touBar.clientWidth : 0;
+      return !!label && (this.touPct(b.end) - this.touPct(b.start)) / 100 * w > label.length * 6.5 + 6;
     },
     touWhen(e) {
       const D = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
