@@ -46,7 +46,8 @@ document.addEventListener('alpine:init', () => {
       this.loadExportValue();
     },
 
-    // #967: shown only when exporting is allowed (the export limit isn't 0) and an export
+    // #967: shown only when exporting is allowed (the export limit isn't 0; a limit the
+    // gateway doesn't report doesn't hide it) and an export
     // price is known (the Prices tab's source: billing plan, FranklinWH TOU, Dynamic).
     async loadExportValue() {
       const gwq = this.$store.app.gwQuery();
@@ -59,7 +60,7 @@ document.addEventListener('alpine:init', () => {
     },
     get exportPermitted() {
       const x = this.data && this.data.export;
-      return !!x && (x.unlimited || (x.feed_max_w || 0) > 0);
+      return !!x && !(x.feed_max_w === 0 && !x.unlimited);
     },
     get exportShown() { return this.exportPermitted && !!(this.exportValue && this.exportValue.priced); },
     get exportBasisLabel() {
