@@ -162,3 +162,13 @@ def test_the_editor_in_the_tou_view():
         assert f'data-testid="{tid}"' in html, tid
     assert "api/cloud/tou/schedule/day" in js and "/restore" in js
     assert "doesn't change the operating mode" in html
+
+
+def test_the_sidebar_opens_the_tou_editor_in_one_click():
+    """Owner 2026-12-02: the TOU editor needs its own sidebar entry, not Scheduler → sub-tab."""
+    side = (PKG / "templates/partials/sidebar.html").read_text()
+    js = (PKG / "static/js/scheduler_tab.js").read_text()
+    app = (PKG / "static/js/app.js").read_text()
+    assert 'data-testid="nav-tou"' in side and "openTou()" in side
+    assert "openTou()" in app and "fwh-open-tou" in app
+    assert "fwh-open-tou" in js and "schedulerView" in js

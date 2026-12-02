@@ -72,6 +72,8 @@ document.addEventListener('alpine:init', () => {
       this.$watch('$store.app.activeTab', (t) => { if (t === 'scheduler' && !this.schedules.length) this.load(); });
       this.$watch('$store.app.activeTab', () => this._monSchedule());
       this.$watch('view', () => this._monSchedule());
+      this.$watch('view', (v) => { Alpine.store('app').schedulerView = v; });
+      window.addEventListener('fwh-open-tou', () => this.setView('tou'));
       if (this.$store.app.activeTab === 'scheduler') this.load();
     },
 

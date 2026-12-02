@@ -288,6 +288,7 @@ see it, add conditions to it or notify on it, and a bridge schedule can work aga
   runs), **TOU block** and **Bridge** (its Force). **Edit** opens the schedule. While TOU
   mode is on, each row works against the aGate; with it off, the table says they would if
   it were set.
+- **Sidebar.** On a wide screen, **FranklinWH TOU** under Scheduler opens this view in one click. On a phone, use Scheduler → FranklinWH TOU.
 - **Editing** (#421, admins, with writes on). The section's ☁ icon means its data comes
   from the FranklinWH cloud. The bridge saves through franklinwh-cloud.
     - **Edit…** opens today's season and day type. Each table in **All seasons** has its
