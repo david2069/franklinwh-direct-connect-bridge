@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- Health: a **timeline** of the daily reports on each card, a cell per day for the last 30 days on **Daily report** and a cell per week for the last 12 weeks on **Weekly battery report** (the worst day's colour, with the count of each on hover); a cell opens its report. When a daily report's failing check is likely the network (the gateway unreachable now, or 5 % or more of its polls failed), the report says so and a **Network** button opens that gateway's Network tab. New `GET /api/health/timeline?kind=daily|weekly` ([#968](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/968)).
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
