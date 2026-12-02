@@ -40,16 +40,84 @@ def on_4g_detail(gateway_id: str) -> str:
             "Ethernet. See Network in the sidebar for troubleshooting.")
 
 
+#: Per-gateway 4G settings (#944), from the ``agate_4g`` config: gateway id ->
+#: {"only": bool, "after_min": int}. "only": the site has no other uplink.
+FOUR_G_AFTER_MIN = 30
+_FOUR_G: dict = {}
+
+
+def set_4g_settings(cfg: dict) -> None:
+    _FOUR_G.clear()
+    _FOUR_G.update({str(k): dict(v) for k, v in (cfg or {}).items() if isinstance(v, dict)})
+
+
+def four_g_settings(gateway_id: str) -> dict:
+    v = _FOUR_G.get(gateway_id or "", {})
+    return {"only": bool(v.get("only")), "after_min": int(v.get("after_min") or FOUR_G_AFTER_MIN)}
+
+
+def suggest_4g_only(net_state: dict | None) -> bool:
+    """Looks like a 4G-only site: Wi-Fi off or down and no Ethernet up (#944). A
+    suggestion for the owner to confirm, never applied by itself."""
+    n = net_state or {}
+    if not n:
+        return False
+    eth_up = any(n.get(k) in ("Active", "Available") for k in ("net_if_eth0", "net_if_eth1"))
+    return n.get("net_if_wifi") in ("Off", "Down") and not eth_up
+
+
+def on_4g_since(gateway_id: str) -> float | None:
+    """When the aGate's current run on 4G began, for Network's link history (#944)."""
+    f = alerts.facts().get((gateway_id or "", "AGATE_ON_4G"))
+    return f["since"] if f and f["bad"] else None
+
+
+def _still_on_4g_detail(gateway_id: str, net: dict, after_min: int) -> str:
+    wifi, sig = net.get("net_if_wifi"), net.get("net_wifi_signal")
+    eth = any(net.get(k) in ("Active", "Available") for k in ("net_if_eth0", "net_if_eth1"))
+    if wifi in ("Active", "Available"):
+        other = "Its Wi-Fi is available" + (f" (signal {sig})" if sig is not None else "") + \
+                " but it hasn't switched back."
+    elif eth:
+        other = "Its Ethernet is available but it hasn't switched back."
+    else:
+        other = "Neither Wi-Fi nor Ethernet is available."
+    return (f"The aGate {gateway_name(gateway_id)} has been on 4G for more than {after_min} min. "
+            f"{other} Reconnect it in the FranklinWH app. If this site has only 4G, turn on "
+            "\"This site uses 4G only\" in Network.")
+
+
 def note_local_network(gateway_id: str, lan_ok: bool, net_state: dict | None,
                        now: float | None = None) -> None:
     """The poller's local network read: on 4G while the poll answers is the warning.
     With the LAN down this is not the fault (GATEWAY_UNREACHABLE is), so the fact is
     good: one fault, one alert."""
     via = (net_state or {}).get("net_cloud_via")
+    cfg = four_g_settings(gateway_id)
+    if cfg["only"]:
+        # A 4G-only site (#944): 4G is expected, so neither 4G alert; 4G down is the fault.
+        alerts.set_condition(gateway_id, "AGATE_ON_4G", False, now=now)
+        alerts.set_condition(gateway_id, "AGATE_STILL_ON_4G", False, now=now)
+        if lan_ok and net_state:
+            down = (net_state or {}).get("net_if_4g") != "Active"
+            alerts.set_condition(gateway_id, "AGATE_4G_DOWN", down, now=now, detail=(
+                f"The aGate {gateway_name(gateway_id)} is set as 4G only, and its 4G isn't "
+                "active, so it has no way to the internet. Check the SIM and the 4G signal in "
+                "the FranklinWH app.") if down else "")
+        return
+    alerts.set_condition(gateway_id, "AGATE_4G_DOWN", False, now=now)
     if lan_ok and via is None:
         return                       # not read this cycle: the last fact stands
     alerts.set_condition(gateway_id, "AGATE_ON_4G", bool(lan_ok and via == "4G"), now=now,
                          detail=on_4g_detail(gateway_id))
+    # Still on 4G past the threshold (#944): measured from the 4G fact's own start.
+    ts = float(now if now is not None else time.time())
+    since = on_4g_since(gateway_id)
+    still = bool(lan_ok and via == "4G" and since is not None
+                 and ts - since >= cfg["after_min"] * 60)
+    alerts.set_condition(gateway_id, "AGATE_STILL_ON_4G", still, now=now,
+                         detail=_still_on_4g_detail(gateway_id, net_state or {}, cfg["after_min"])
+                         if still else "")
 
 
 def fresh(last_ok_ts, poll_interval_s: float, now: float | None = None) -> bool:

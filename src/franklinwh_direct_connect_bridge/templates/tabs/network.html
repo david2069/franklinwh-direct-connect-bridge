@@ -546,6 +546,27 @@
     <div class="px-5 py-3 text-xs" style="color:var(--danger)" x-show="linkError" x-cloak
          x-text="linkError"></div>
 
+    <!-- 4G (#944): how long the aGate has been on 4G, and this gateway's 4G settings -->
+    <div class="px-5 py-3 border-b border-white/[0.06] space-y-2 text-xs" x-show="fourG" x-cloak>
+      <div data-testid="net-on-4g-since" x-show="fourG && fourG.on_4g_since" style="color:var(--warn, #f59e0b)"
+           x-text="fourG && fourG.on_4g_since ? 'On 4G since ' + $store.app._fmtSiteTime(fourG.on_4g_since, { hour: '2-digit', minute: '2-digit', hour12: false }) + $store.app.siteTzTag(fourG.on_4g_since) + ' (' + Math.max(1, Math.round((Date.now() / 1000 - fourG.on_4g_since) / 60)) + ' min)' : ''"></div>
+      <div class="flex items-center gap-4 flex-wrap">
+        <label class="flex items-center gap-2 cursor-pointer" style="color:var(--text-primary)">
+          <input type="checkbox" data-testid="net-4g-only" :checked="fourG && fourG.only"
+                  @change="saveFourG({ only: $event.target.checked })">
+          This site uses 4G only</label>
+        <label class="flex items-center gap-2" style="color:var(--text-secondary)" x-show="fourG && !fourG.only">
+          Alert when still on 4G after
+          <input type="number" min="5" max="1440" data-testid="net-4g-after" class="form-control form-control-sm w-20"
+                 :value="fourG && fourG.after_min"
+                 @change="saveFourG({ after_min: Number($event.target.value) })"> min</label>
+      </div>
+      <div data-testid="net-4g-suggest" x-show="fourG && fourG.suggest_only && !fourG.only" style="color:var(--text-secondary)">
+        Wi-Fi is off or down and there's no Ethernet: this may be a 4G-only site. Please confirm by ticking
+        <b>This site uses 4G only</b> if it is.</div>
+      <div x-show="fourGMsg" class="text-[11px]" :style="fourGMsg.startsWith('Saved') ? 'color:var(--ok, #34d399)' : 'color:var(--danger)'" x-text="fourGMsg"></div>
+    </div>
+
     <template x-for="lg in (link ? link.legs : [])" :key="lg.leg">
       <div class="border-b border-white/[0.06]">
         <button class="w-full px-5 py-3 flex items-center justify-between gap-3 text-left"

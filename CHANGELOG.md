@@ -11,6 +11,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- **"aGate still on 4G" alert, and 4G-only sites** ([#944](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/944)). The FranklinWH app keeps no history of the aGate's retries, so there was no way to tell whether it was still trying Wi-Fi.
+  - A new warning fires when the aGate stays on 4G past a threshold. The threshold defaults to 30 min and is set per gateway in Network → Link history. The message says whether Wi-Fi or Ethernet is available, and the Wi-Fi signal.
+  - **This site uses 4G only**, also per gateway, turns both 4G alerts off. On such a site, 4G not being active is critical (`AGATE_4G_DOWN`). The bridge suggests the setting when Wi-Fi is off or down and there's no Ethernet, but you confirm it.
+  - Link history shows "On 4G since HH:MM (N min)".
+
 ### Changed
 
 - **The "aGate is using 4G" alert in plain words.** It now names the aGate and says it answers locally, reaches the internet over 4G for now, and needs some time to reconnect over its usual Wi-Fi or Ethernet. It points to Network in the sidebar. The text is the same whether the aGate or the FranklinWH cloud reported it.

@@ -5,7 +5,8 @@ from franklinwh_direct_connect_bridge import alerts, troubleshoot
 
 def _detail(monkeypatch, call):
     seen = {}
-    monkeypatch.setattr(alerts, "set_condition", lambda gid, code, on, **k: seen.update(k, code=code, on=on))
+    monkeypatch.setattr(alerts, "set_condition",           # AGATE_ON_4G's call (#944 adds others)
+                        lambda gid, code, on, **k: code == "AGATE_ON_4G" and seen.update(k, code=code, on=on))
     monkeypatch.setattr(troubleshoot, "gateway_name", lambda gid: "House", raising=False)
     call()
     return seen

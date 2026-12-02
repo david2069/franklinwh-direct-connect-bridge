@@ -266,6 +266,12 @@ class DisclaimerAckReq(BaseModel):
     client_id: str | None = None
 
 
+class FourGReq(BaseModel):
+    """A gateway's 4G settings (#944)."""
+    only: bool | None = None                              # the site has no other uplink
+    after_min: int | None = Field(None, ge=5, le=1440)    # still-on-4G alert threshold
+
+
 class ModbusToggleReq(BaseModel):
     enabled: bool | None = None
     host_override: str | None = None   # blank = auto-derive from the gateway
@@ -1186,6 +1192,11 @@ def create_app() -> FastAPI:
             if _mstore is not None:
                 from . import battery_control as _bc
                 _bc.set_enabled(_modbus_client_enabled(_mstore))
+                try:
+                    from . import troubleshoot as _ts
+                    _ts.set_4g_settings(_json.loads(_mstore.get_config("agate_4g", "{}") or "{}"))
+                except Exception:  # noqa: BLE001
+                    pass
                 try:
                     _bc.set_host_override(_mstore.get_config("modbus_host_override", "") or "",
                                           int(_mstore.get_config("modbus_port_override", "0") or 0))
@@ -6227,6 +6238,39 @@ def create_app() -> FastAPI:
         from . import live_ping
         live_ping.release_run(_gw_or_404(gateway).id, run)
         return {"ok": True}
+
+    def _four_g_view(gateway: str) -> dict:
+        from . import troubleshoot
+        gw = state.get_gateway(gateway) if gateway else state.default_gateway()
+        net = (gw.last_state or {}) if gw else {}
+        return {**troubleshoot.four_g_settings(gateway),
+                "suggest_only": troubleshoot.suggest_4g_only(net),
+                "on_4g_since": troubleshoot.on_4g_since(gateway)}
+
+    @app.get("/api/network/4g")
+    def api_network_4g(gateway: str = Depends(_gateway_q)):
+        """The gateway's 4G settings (#944): ``only`` (a 4G-only site: no 4G alerts, 4G
+        down is critical), ``after_min`` (the still-on-4G alert's threshold), whether the
+        last network read looks like a 4G-only site (a suggestion to confirm), and when the
+        current run on 4G began. No device read."""
+        return _four_g_view(gateway)
+
+    @app.put("/api/network/4g")
+    def api_network_4g_put(req: FourGReq, gateway: str = Depends(_gateway_q)):
+        from . import troubleshoot
+        _guard_writes()
+        store = db.get_store(get_settings())
+        cfg = {k: dict(v) for k, v in troubleshoot._FOUR_G.items()}
+        mine = cfg.setdefault(gateway, {})
+        if req.only is not None:
+            mine["only"] = bool(req.only)
+        if req.after_min is not None:
+            mine["after_min"] = int(req.after_min)
+        troubleshoot.set_4g_settings(cfg)
+        if store is not None:
+            store.set_config("agate_4g", _json.dumps(cfg))
+        _audit("agate_4g", gateway=gateway, detail=_json.dumps(mine), result="saved", ok=True)
+        return _four_g_view(gateway)
 
     @app.get("/api/network/dropouts")
     def api_network_dropouts(gateway: str = Depends(_gateway_q), hours: int = Query(24, ge=1, le=168)):
