@@ -2537,6 +2537,11 @@ def create_app() -> FastAPI:
             port=req.port, is_default=(current is None), enabled=(req.enabled or current is None),
             is_mock=req.is_mock, mock_seed=seed, mock_units=req.mock_units,
             publish_ha=publish_ha, description=req.description)
+        # A real gateway wins over a mock (#924): adding one while a mock is the default
+        # makes it the default, so the bridge doesn't stay on the mock.
+        if not req.is_mock and current is not None and current.get("is_mock"):
+            row = st.update_gateway(gid, is_default=True)
+            log.info("default gateway: '%s' (was the mock '%s')", row["label"], current["label"])
         state.set_default(st.ensure_one_default())
         if current is None:     # the first gateway: it takes what ran on "no gateway" (#379)
             _log_adopted(st.adopt_default_data(gid), gid)

@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Fixed
+
+- **A real aGate wins over a mock** ([#924](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/924)). Adding a real gateway while a mock was the default left the mock active, listed first and shown on every tab. Now the real one becomes the default, and the page moves to it. Real gateways are listed before mocks everywhere. A mock is still created only when you pick "Explore with a mock gateway".
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
