@@ -15,6 +15,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 - Billing & Utilities: a **Dynamic (live)** plan's prices are recorded per meter as the bridge reads them, a row only when the buy or sell price changes, so any interval works (5, 15, 30, 60 minutes, daily). **Bill detail**, closed bills and **Recalculate** now price each five minutes of usage from that record; time with no recorded price (before this release, or while the bridge was stopped or the source unreachable for over 15 minutes) stays *with no price* instead of borrowing one ([#910](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/910))
 
+### Changed
+
+- Billing & Utilities → Summary: a **Your plan** card shows the plan in force for the meter shown and its rate type (Dynamic (live) and its source, Time-of-Use with the band and rate now, Tiered, Flat rate); **More** opens that type's details only: today's Time-of-Use bands with the current one marked, the flat rate, or, for a Dynamic (live) plan, the **Prices** (now and forecast). Smart Dispatch shows the same **Your plan** card for its gateway's meter, in place of its own **Prices** card, with dynamic prices only inside it for a Dynamic (live) plan, and says so when the meter has no plan. The **Prices** card no longer shows on its own on Summary or Smart Dispatch; the **Dynamic tariff** source still feeds the scheduler's price signal ([#912](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/912))
+
+### Fixed
+
+- Prices card: with no retailer names set, the labels read "BUY · BUY" and "SELL · SELL"; they now read "Buy" and "Sell". Price descriptors and tariff band names show in Sentence case ("Very low", "Shoulder"), not as raw values (`very_low`) ([#912](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/912))
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
