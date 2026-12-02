@@ -1651,6 +1651,15 @@ def create_app() -> FastAPI:
                                 status_code=403)
         return await call_next(request)
 
+    # JSON says charset=utf-8 (#918): Safari decoded a bare application/json as Latin-1 and
+    # showed "â†’" for "→". Registered after _security, so it wraps that one's refusals too.
+    @app.middleware("http")
+    async def _json_utf8(request: Request, call_next):
+        response = await call_next(request)
+        if response.headers.get("content-type") == "application/json":
+            response.headers["content-type"] = "application/json; charset=utf-8"
+        return response
+
     # The System view overlay's page files (#428), from the shared package.
     import franklinwh_system_view as _sv
     app.mount("/system-view", StaticFiles(directory=str(_sv.static_dir())), name="system-view")
