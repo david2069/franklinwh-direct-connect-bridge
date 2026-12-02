@@ -335,10 +335,12 @@ which one.
   `0.987 kWh × $0.25` or `14.21 days × $1.10`, then the net so far and the tax it includes.
   **Close period now** snapshots the period. **Now** shows each tariff's rate and band now,
   the demand peak so far and this demand interval, the free export left, and any energy
-  with no rate. A **Dynamic (live)** plan's **Energy** and **Feed-in credit** lines say how
-  many kWh had no price (for example `6.000 kWh with no price`): the bridge keeps no record
-  of past live prices, so hems can't price them (its fixed charges still are). The Summary's
-  figures come from the same bill. With no site timezone set
+  with no rate. A **Dynamic (live)** plan is priced from the live prices the bridge recorded
+  for the meter (see below); a time with no recorded price (before 0.5.67, or while the
+  bridge was stopped or the price source unreachable) is left unpriced, and the **Energy**
+  and **Feed-in credit** lines say how many kWh that was (for example
+  `6.000 kWh with no price`). The fixed charges are always priced. The Summary's figures
+  come from the same bill. With no site timezone set
   (Settings → Setup), the page says that time-of-use windows and the period's days are in UTC.
   The period's days, **Close period now** and the plan in force are worked out on the
   gateway's own clock (site time), the one schedules run on, not the bridge's.
@@ -489,6 +491,14 @@ The editor's **Rate type** toggle offers two, and only two, options:
   The source is saved with the tariff (`pricing.kind: "dynamic"` and `pricing.dynamic` in
   the tariff profile, as the Modbus Bridge's), so **Export** and **Import** carry it
   unchanged.
+
+  **Recorded prices (#910).** While a Dynamic (live) plan is in force, the bridge records
+  the buy and sell price it reads each minute, per meter, with a new row only when the
+  price changes. Any interval works (5, 15, 30 or 60 minutes, daily, or irregular): a change
+  is placed on its five minutes, the bill's interval. Bill detail, closed bills and
+  **Recalculate** price each five minutes from this record. A price not seen for more than
+  15 minutes is not carried across the gap: that time stays unpriced. The record is small
+  (at most 288 rows a day) and is kept with the bills.
 
 A dynamic tariff drives two things at once: the billing figures on Billing & Utilities,
 and the `tariff.spot_price` / `tariff.feed_in_price` sensors available to the
