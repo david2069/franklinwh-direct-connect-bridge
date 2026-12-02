@@ -878,28 +878,6 @@
       </select>
     </div>
     <div class="flex items-center justify-between text-sm">
-      <span class="text-slate-500">Show raw keys / cmdTypes
-        <span class="block text-[11px]" style="color:var(--text-faint)">The dim <span class="font-mono">name·1301</span> API-key tags on the dashboard. Also the top-bar <span class="font-mono">&lt;/&gt;</span> button.</span></span>
-      <button type="button" @click="$store.app.toggleRawKeys()" role="switch" :aria-checked="$store.app.showRawKeys"
-              class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0"
-              :class="$store.app.showRawKeys ? 'bg-emerald-500' : 'bg-slate-500/60'">
-        <span class="inline-block h-5 w-5 rounded-full bg-white shadow transition"
-              :class="$store.app.showRawKeys ? 'translate-x-5' : 'translate-x-0.5'"></span>
-      </button>
-    </div>
-    <div class="flex items-center justify-between text-sm">
-      <span class="text-slate-500">Advanced tools
-        <span class="block text-[11px]" style="color:var(--text-faint)">Shows the Terminal console and
-          Reboot gateway. Off by default — these issue raw commands to the aGate.</span></span>
-      <button type="button" @click="$store.app.setAdvancedTools(!$store.app.advancedTools)" role="switch"
-              :aria-checked="$store.app.advancedTools"
-              class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0"
-              :class="$store.app.advancedTools ? 'bg-emerald-500' : 'bg-slate-500/60'">
-        <span class="inline-block h-5 w-5 rounded-full bg-white shadow transition"
-              :class="$store.app.advancedTools ? 'translate-x-5' : 'translate-x-0.5'"></span>
-      </button>
-    </div>
-    <div class="flex items-center justify-between text-sm">
       <span class="text-slate-500">Accent colour</span>
       <div class="flex items-center gap-1.5">
         <template x-for="a in $store.app.accents" :key="a.color">
@@ -963,6 +941,37 @@
 
   </div>
   <div x-show="sub==='admin'" x-cloak class="space-y-6">
+  <!-- ══ Advanced tools (#932: moved here from General → Display; same settings, stored
+       in this browser as before) ══ -->
+  <div class="flex items-center gap-3">
+    <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Advanced tools</span>
+    <div class="flex-1 border-t border-white/[0.08]"></div>
+  </div>
+  <div class="card space-y-3" data-testid="admin-advanced">
+    <div class="flex items-center justify-between text-sm">
+      <span class="text-slate-500">Show raw keys / cmdTypes
+        <span class="block text-[11px]" style="color:var(--text-faint)">The dim <span class="font-mono">name·1301</span> API-key tags on the dashboard. Also the top-bar <span class="font-mono">&lt;/&gt;</span> button.</span></span>
+      <button type="button" @click="$store.app.toggleRawKeys()" role="switch" :aria-checked="$store.app.showRawKeys"
+              class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0"
+              :class="$store.app.showRawKeys ? 'bg-emerald-500' : 'bg-slate-500/60'">
+        <span class="inline-block h-5 w-5 rounded-full bg-white shadow transition"
+              :class="$store.app.showRawKeys ? 'translate-x-5' : 'translate-x-0.5'"></span>
+      </button>
+    </div>
+    <div class="flex items-center justify-between text-sm">
+      <span class="text-slate-500">Advanced tools
+        <span class="block text-[11px]" style="color:var(--text-faint)">Shows the Device tab, Health → Firmware,
+          the Terminal console and Reboot gateway. Off by default — these issue raw commands to the aGate.</span></span>
+      <button type="button" @click="$store.app.setAdvancedTools(!$store.app.advancedTools)" role="switch"
+              :aria-checked="$store.app.advancedTools"
+              class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0"
+              :class="$store.app.advancedTools ? 'bg-emerald-500' : 'bg-slate-500/60'">
+        <span class="inline-block h-5 w-5 rounded-full bg-white shadow transition"
+              :class="$store.app.advancedTools ? 'translate-x-5' : 'translate-x-0.5'"></span>
+      </button>
+    </div>
+  </div>
+
   <!-- ══ Help & documentation ══ -->
   <div class="flex items-center gap-3">
     <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Help &amp; documentation</span>
