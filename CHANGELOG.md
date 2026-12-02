@@ -26,6 +26,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Fixed
 
+- **A real aGate wins over a mock** ([#924](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/924)). Adding a real gateway while a mock was the default left the mock active, listed first and shown on every tab. Now the real one becomes the default, and the page moves to it. Real gateways are listed before mocks everywhere. A mock is still created only when you pick "Explore with a mock gateway".
 - **Critical alerts: OK says what it's waiting for** ([#919](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/919)). With several alerts, OK stayed grey while an "I understand" box out of view was unticked, and nothing said why. The line next to OK now shows how many are left ("1 left to tick: show"), and clicking it scrolls to the first one. OK still needs every box ticked.
 - **JSON answers say `charset=utf-8`** ([#918](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/918)). Safari, opening one directly (for example the "network not trusted" refusal), read it as Latin-1 and showed "â†’" for "→".
 - **Scheduler: a finished one-off shows Done, not On** ([#920](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/920)). A "Once on" schedule whose date has passed showed a green **On** and "Next: —", so it looked armed. It now shows **Done** and "Next: done" in Cards, Compact and Table, dimmed like an off schedule. Its on/off switch is left as it is.

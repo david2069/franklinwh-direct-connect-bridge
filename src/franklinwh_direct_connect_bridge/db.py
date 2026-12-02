@@ -575,7 +575,8 @@ class MetricsStore:
     def gateways(self) -> list[dict]:
         with self._lock:
             return self._ha_rows(self._conn.execute(
-                "SELECT * FROM gateways ORDER BY is_default DESC, label"))
+                # Real gateways before mocks (#924), the default first.
+                "SELECT * FROM gateways ORDER BY is_default DESC, is_mock, label"))
 
     def gateway(self, gw_id: str) -> dict | None:
         with self._lock:

@@ -1037,6 +1037,7 @@ document.addEventListener('alpine:init', () => {
         if (!r.ok) return;
         const list = await r.json();
         const hadNone = !this.gateways.length;
+        const known = new Set(this.gateways.map(g => g.id));
         this.gateways = Array.isArray(list) ? list : [];
         // The active gateway: the default (listed first) when the page opens (#383), and
         // again whenever the active one is removed, disabled, offline or stopped for its
@@ -1045,7 +1046,12 @@ document.addEventListener('alpine:init', () => {
         const pick = this.gateways.find(g => g.is_default && g.enabled !== false)
                   || this.gateways.find(g => g.enabled !== false) || this.gateways[0];
         const prev = this.selectedGateway;
-        const next = usable(this.gateways.find(g => g.id === prev)) ? prev : ((pick && pick.id) || '');
+        let next = usable(this.gateways.find(g => g.id === prev)) ? prev : ((pick && pick.id) || '');
+        // A real gateway wins over a mock (#924): when one appears while the page is on a
+        // mock, move to it.
+        const onMock = (this.gateways.find(g => g.id === next) || {}).is_mock;
+        const newReal = !hadNone && this.gateways.find(g => !known.has(g.id) && !g.is_mock && usable(g));
+        if (onMock && newReal) next = newReal.id;
         this.selectedGateway = next;
         // Selecting a gateway is not just setting a variable — it has to REFETCH. This
         // assignment used to be the whole of it, so when the first gateway appeared (a
