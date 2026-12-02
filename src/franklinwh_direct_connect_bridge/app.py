@@ -774,6 +774,21 @@ class TouTariffReq(BaseModel):
     answers: dict = Field(default_factory=dict)
 
 
+class TouDayReq(BaseModel):
+    """One day type of one season of the FranklinWH TOU schedule, as edited (#421): the
+    season holding ``month``, ``day_type`` 1 weekdays / 2 weekends / 3 every day, and its
+    blocks ``[{start, end, dispatch_id, wave}]`` from 00:00 to 24:00. ``confirm`` because a
+    save replaces the whole schedule in the cloud."""
+    month: int = Field(ge=1, le=12)
+    day_type: int = Field(3, ge=1, le=3)
+    blocks: list[dict]
+    confirm: bool = False
+
+
+class TouRestoreReq(BaseModel):
+    confirm: bool = False
+
+
 class ScheduleReq(BaseModel):
     # Unknown fields are refused, not ignored (#269): a mis-shaped request otherwise saved
     # a schedule built from defaults, firing at a time nobody chose.
@@ -1635,6 +1650,15 @@ def create_app() -> FastAPI:
             return JSONResponse({"detail": f"Your role ({user['role']}) can't do this."},
                                 status_code=403)
         return await call_next(request)
+
+    # JSON says charset=utf-8 (#918): Safari decoded a bare application/json as Latin-1 and
+    # showed "â†’" for "→". Registered after _security, so it wraps that one's refusals too.
+    @app.middleware("http")
+    async def _json_utf8(request: Request, call_next):
+        response = await call_next(request)
+        if response.headers.get("content-type") == "application/json":
+            response.headers["content-type"] = "application/json; charset=utf-8"
+        return response
 
     # The System view overlay's page files (#428), from the shared package.
     import franklinwh_system_view as _sv
@@ -3145,7 +3169,7 @@ def create_app() -> FastAPI:
         from . import billing_page
         st = _ha_store()
         if st is None:
-            return {"meters": [], "meter": None, "steps": [], "complete": False}
+            return {"meters": [], "meter": None, "steps": [], "complete": False, "plan": None}
         return billing_page.page(st, meter, _site_today(st))
 
     @app.get("/api/billing/overview")
@@ -5714,9 +5738,14 @@ def create_app() -> FastAPI:
         mode = ((gw.last_state or {}).get("mode") if gw else "") or (gw.cloud_mode if gw else "")
         out = {"available": gw is not None, "reason": why, "mode": mode or "",
                "tou_active": cloud_tou.is_tou(mode), "latest": None, "today": [],
-               "conflicts": [], "bridge": {"spans": [], "clashes": []}, "history": []}
+               "conflicts": [], "bridge": {"spans": [], "clashes": []}, "history": [],
+               "backups": [], "can_edit": bool(gw is not None
+                                               and client.writes_enabled(get_settings()))}
         if gw is None or st is None:
             return out
+        out["backups"] = st.cloud_tou_backups(gateway)
+        out["dispatches"] = [{"id": k, "name": v} for k, v in cloud_tou.DISPATCH.items()]
+        out["waves"] = list(cloud_tou.WAVE.values())
         cur = cloud_tou.latest(st, gateway)
         if cur is None:
             return out
@@ -5751,6 +5780,62 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=502,
                                 detail=f"Couldn't read the TOU schedule: {e}")
         return _tou_view(gateway)
+
+    def _tou_write(action: str, gateway: str, detail: str, fn):
+        """Run one TOU write (#421) and audit it, with its outcome; HTTP errors as the
+        dialog shows them."""
+        from . import cloud_tou  # noqa: F401
+        gw, why = _tou_gateway(gateway)
+        if gw is None:
+            raise HTTPException(status_code=409, detail=why)
+        try:
+            out = fn(gw)
+        except (ValueError, LookupError) as e:
+            raise HTTPException(status_code=422, detail=str(e))
+        except providers.CloudLoginHeld as e:
+            raise HTTPException(status_code=409, detail=str(e))
+        except Exception as e:  # noqa: BLE001 — the dialog shows why
+            _audit(action, gateway=gateway, detail=detail, result=f"failed: {e}", ok=False)
+            raise HTTPException(status_code=502, detail=f"Couldn't save the TOU schedule: {e}")
+        _audit(action, gateway=gateway, detail=detail + f" (backup #{out['backup_id']})",
+               result="saved, read back the same" if out["verified"]
+               else "saved, but read back different: " + "; ".join(out["mismatch"]),
+               ok=out["verified"])
+        view = _tou_view(gateway)
+        view.update(saved={k: out[k] for k in ("verified", "mismatch", "backup_id")})
+        return view
+
+    @app.post("/api/cloud/tou/schedule/day")
+    def api_cloud_tou_save_day(req: TouDayReq, gateway: str = Depends(_gateway_q)):
+        """Save one day type of one season of the FranklinWH TOU schedule in the cloud, or
+        the first schedule when there is none (#421). Writes the cloud: a backup of the
+        schedule as it was is kept first, and the result is read back and compared. It
+        doesn't change the operating mode."""
+        from . import cloud_tou
+        _guard_writes()
+        _guard_consequential(req.confirm, "save the FranklinWH TOU schedule")
+        days = {1: "weekdays", 2: "weekends", 3: "every day"}[req.day_type]
+        spans = ", ".join(f"{b.get('start')}–{b.get('end')} "
+                          f"{cloud_tou.DISPATCH.get(b.get('dispatch_id'), '?')}"
+                          for b in req.blocks)
+        return _tou_write(
+            "tou_schedule_save", gateway, f"month {req.month}, {days}: {spans}",
+            lambda gw: cloud_tou.save_day(_gw_store(), get_settings(), gateway, gw.serial,
+                                          month=req.month, day_type=req.day_type,
+                                          blocks=req.blocks))
+
+    @app.post("/api/cloud/tou/backups/{backup_id}/restore")
+    def api_cloud_tou_restore(backup_id: int, req: TouRestoreReq,
+                              gateway: str = Depends(_gateway_q)):
+        """Put a backup of the FranklinWH TOU schedule back (the whole schedule), after
+        backing up the schedule as it is now; read back and compared (#421)."""
+        from . import cloud_tou
+        _guard_writes()
+        _guard_consequential(req.confirm, "restore the FranklinWH TOU schedule")
+        return _tou_write(
+            "tou_schedule_restore", gateway, f"backup #{backup_id}",
+            lambda gw: cloud_tou.restore(_gw_store(), get_settings(), gateway, gw.serial,
+                                         backup_id))
 
     @app.get("/api/cloud/tou/schedule/import")
     def api_cloud_tou_import_plan(gateway: str = Depends(_gateway_q),

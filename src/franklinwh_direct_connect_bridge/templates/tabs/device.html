@@ -21,23 +21,50 @@
     <div x-show="conOpen" x-cloak class="px-4 pb-4 space-y-3 border-t"
          style="border-color:var(--border)">
 
-      <div class="flex flex-wrap items-end gap-3 pt-3">
+      <div class="flex flex-wrap items-end gap-3 pt-3" @click.outside="conDrop = false">
         <label class="text-xs" style="color:var(--text-secondary)">cmdType
           <div class="flex items-center gap-2 mt-1">
-            <input type="number" class="form-control form-control-sm w-28 block" x-model="conCmd"
-                   list="cmdlist" @change="conSync()" @input="conInvalidate()">
-            <!-- Safari's <datalist> shows only the value in its dropdown, so echo the resolved
-                 alias inline — the full name is visible the instant a code is typed or picked. -->
+            <!-- The bridge's own list, not a datalist (#939): Safari cut a datalist's labels
+                 to the input's width, so only the shortest names showed. Type a code or a name. -->
+            <input type="text" inputmode="numeric" autocomplete="off" spellcheck="false"
+                   class="form-control form-control-sm w-28 block" x-model="conCmd"
+                   data-testid="con-cmd-input" role="combobox" :aria-expanded="conDrop"
+                   @focus="conInit(); conOpenList()" @input="conInvalidate(); conOpenList()"
+                   @change="conResolve()"
+                   @keydown.arrow-down.prevent="conMove(1)" @keydown.arrow-up.prevent="conMove(-1)"
+                   @keydown.enter.prevent="conDrop && conFiltered[conHi] ? conPick(conFiltered[conHi]) : (conResolve(), conDrop = false)"
+                   @keydown.escape="conDrop = false">
+            <!-- The resolved alias inline — the full name is visible the instant a code is
+                 typed or picked. -->
             <span class="font-mono text-xs px-1.5 py-0.5 rounded"
                   :style="conInfo ? 'background:var(--surface-2);color:var(--text-primary)' : 'color:var(--text-faint)'"
                   x-text="conInfo ? conInfo.name : (String(conCmd||'').length ? 'unknown code' : '')"></span>
           </div>
-          <datalist id="cmdlist">
-            <template x-for="c in conCatalog" :key="c.cmd">
-              <option :value="c.cmd" :label="`${c.cmd} — ${c.name}`" x-text="`${c.cmd} — ${c.name}`"></option>
-            </template>
-          </datalist>
         </label>
+        <!-- In the flow, on its own line under the row: the card clips anything absolute. -->
+        <div x-show="conDrop && conFiltered.length" x-cloak data-testid="con-cmd-list" role="listbox"
+             class="basis-full order-last rounded-lg border overflow-hidden"
+             style="background:var(--surface-1, var(--surface));border-color:var(--border)">
+          <div class="max-h-64 overflow-y-auto">
+            <template x-for="(c, i) in conFiltered" :key="c.cmd">
+              <button type="button" data-testid="con-cmd-option" role="option" :aria-selected="i === conHi"
+                      class="w-full flex items-center gap-3 px-3 py-1.5 text-left text-xs"
+                      :style="i === conHi ? 'background:var(--surface-2)' : ''"
+                      @mouseenter="conHi = i" @mousedown.prevent="conPick(c)">
+                <span class="font-mono w-10 shrink-0" style="color:var(--text-primary)" x-text="c.cmd"></span>
+                <span class="font-mono flex-1 truncate" style="color:var(--text-primary)" x-text="c.name"></span>
+                <span class="shrink-0 rounded px-1.5 py-0.5 text-[10px]" data-testid="con-cmd-kind"
+                      :style="conKinds(c).dangerous ? 'background:rgba(239,68,68,.15);color:#fca5a5'
+                              : (conKinds(c).write ? 'background:rgba(245,158,11,.12);color:#fbbf24'
+                              : 'background:var(--surface-2);color:var(--text-secondary)')"
+                      x-text="conKinds(c).label"></span>
+              </button>
+            </template>
+          </div>
+          <div class="px-3 py-2 text-[11px] border-t max-h-24 overflow-y-auto" data-testid="con-cmd-desc"
+               style="border-color:var(--border);color:var(--text-secondary)"
+               x-show="conFiltered[conHi]" x-text="conFiltered[conHi] ? conFiltered[conHi].description : ''"></div>
+        </div>
         <div class="flex gap-1">
           <button class="btn btn-secondary btn-sm" @click="conPreset('read')">opt:0 read</button>
           <button class="btn btn-secondary btn-sm" @click="conPreset('id')">+ id</button>

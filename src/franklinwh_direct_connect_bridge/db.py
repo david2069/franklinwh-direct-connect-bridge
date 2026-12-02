@@ -105,7 +105,9 @@ class MetricsStore:
         self._migrate_alerts()
         self._migrate_health()
         self._migrate_cloud_tou()
+        self._migrate_cloud_tou_backups()
         self._migrate_wear()
+        self._migrate_price_series()
         self._conn.commit()
 
     def _migrate_gateway_id(self) -> None:
@@ -2457,6 +2459,51 @@ class MetricsStore:
         except (ValueError, TypeError):
             return None
 
+    def _migrate_price_series(self) -> None:
+        """A Dynamic (live) plan's prices per meter (#910): a row when the price changes,
+        ``until`` when it was last seen at that price ($/kWh)."""
+        self._conn.execute(
+            """CREATE TABLE IF NOT EXISTS price_series(
+                   meter_id TEXT NOT NULL, start INTEGER NOT NULL, until INTEGER NOT NULL,
+                   import REAL, export REAL, kind TEXT NOT NULL DEFAULT 'actual', source TEXT,
+                   PRIMARY KEY(meter_id, start))""")
+        self._conn.commit()
+
+    def price_rows(self, meter_id: str, start: int, end: int) -> list[dict]:
+        """The meter's price rows that cover [start, end), oldest first: the row in force at
+        ``start`` and every row starting before ``end``."""
+        with self._lock:
+            cur = self._conn.execute(
+                "SELECT meter_id,start,until,import,export,kind,source FROM price_series "
+                "WHERE meter_id=? AND start<? AND start>=COALESCE((SELECT MAX(start) FROM "
+                "price_series WHERE meter_id=? AND start<=?), ?) ORDER BY start",
+                (meter_id, int(end), meter_id, int(start), int(start)))
+            cols = [c[0] for c in cur.description]
+            return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+    def last_price_row(self, meter_id: str) -> dict | None:
+        with self._lock:
+            cur = self._conn.execute(
+                "SELECT meter_id,start,until,import,export,kind,source FROM price_series "
+                "WHERE meter_id=? ORDER BY start DESC LIMIT 1", (meter_id,))
+            cols = [c[0] for c in cur.description]
+            r = cur.fetchone()
+        return dict(zip(cols, r)) if r else None
+
+    def add_price_row(self, meter_id: str, start: int, until: int, imp, exp, kind: str,
+                      source: str | None) -> None:
+        with self._lock:
+            self._conn.execute(
+                "INSERT OR REPLACE INTO price_series(meter_id,start,until,import,export,kind,source)"
+                " VALUES (?,?,?,?,?,?,?)", (meter_id, int(start), int(until), imp, exp, kind, source))
+            self._conn.commit()
+
+    def touch_price_row(self, meter_id: str, start: int, until: int) -> None:
+        with self._lock:
+            self._conn.execute("UPDATE price_series SET until=? WHERE meter_id=? AND start=?",
+                               (int(until), meter_id, int(start)))
+            self._conn.commit()
+
     def _migrate_dispatches(self) -> None:
         """One row per force dispatch a schedule starts. Left 'active' if the bridge
         stops before a clean release, so a boot reconcile can detect interruptions."""
@@ -3607,6 +3654,33 @@ class MetricsStore:
                 changed = True
             self._conn.commit()
         return self.latest_cloud_tou(gateway_id), changed
+
+    def _migrate_cloud_tou_backups(self) -> None:
+        """The schedule as the cloud returned it (``body``, raw) before each edit or restore
+        from the bridge (#421), so it can be put back."""
+        self._conn.execute(
+            """CREATE TABLE IF NOT EXISTS cloud_tou_backups(
+                   id INTEGER PRIMARY KEY AUTOINCREMENT, gateway_id TEXT NOT NULL,
+                   ts REAL NOT NULL, reason TEXT NOT NULL, body TEXT NOT NULL)""")
+        self._conn.commit()
+
+    def add_cloud_tou_backup(self, gateway_id: str, ts: float, reason: str, body: str) -> int:
+        with self._lock:
+            cur = self._conn.execute(
+                "INSERT INTO cloud_tou_backups(gateway_id, ts, reason, body) VALUES (?,?,?,?)",
+                (gateway_id, ts, reason, body))
+            self._conn.commit()
+            return int(cur.lastrowid)
+
+    def cloud_tou_backup(self, gateway_id: str, backup_id: int) -> dict | None:
+        rows = self._cloud_tou_rows("SELECT * FROM cloud_tou_backups WHERE gateway_id=? AND id=?",
+                                    (gateway_id, int(backup_id)))
+        return rows[0] if rows else None
+
+    def cloud_tou_backups(self, gateway_id: str, limit: int = 20) -> list[dict]:
+        return self._cloud_tou_rows(
+            "SELECT id, ts, reason FROM cloud_tou_backups WHERE gateway_id=? "
+            "ORDER BY ts DESC, id DESC LIMIT ?", (gateway_id, max(1, min(int(limit), 200))))
 
     def cloud_tou_history(self, gateway_id: str, limit: int = 50) -> list[dict]:
         return self._cloud_tou_rows(
