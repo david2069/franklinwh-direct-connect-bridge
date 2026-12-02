@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- **Health → Firmware: a tree with CSV and JSON export** ([#931](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/931)). Health now has **Overview** and **Firmware** sub-tabs. Firmware shows the aGate, then each aPower, and each part opens and closes; one aPower opens by itself. The lists the aGate reports (e.g. FPGA, BMS and serials) stay under the aGate, as the order isn't confirmed to match the aPowers. **CSV** and **JSON** export every value with its device, field and API name.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
