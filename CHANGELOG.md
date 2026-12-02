@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Changed
+
+- **Labels name the protocol, not the port** ([#936](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/936)). Labels such as "aGate :9000" (the System Status dialog), "aGate Modbus TCP Server :502" (Health, Network), "sendMqtt :9000", ":9000 Local API", ":8883 IoT" and ":8101" (Network → Topology), and "Gateway port 502 reachable" (Control) now say **Direct Connect**, **Modbus TCP Server**, **AWS IoT** and **Web UI**, because ports can be changed. The actual port still shows as a detail: in the Topology legend, tooltips, addresses and settings. A test fails on any label that is a bare port.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
