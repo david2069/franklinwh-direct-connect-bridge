@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Changed
+
+- **FranklinWH sign-in: a password you type is always tried** ([#922](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/922)). After FranklinWH rejects a password, the hold now stops only the bridge's own sign-ins with the stored password. **Save & test** in Settings and **Check it works** in the setup wizard send what you typed, show FranklinWH's reply with its chances left, and lift the hold when the password works. You no longer have to clear the hold in Settings first. **Removed** (owner-approved): refusing a typed password while the hold is on.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

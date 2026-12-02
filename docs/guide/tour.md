@@ -351,7 +351,11 @@ installs have it on; an upgraded install keeps it off until you turn it on. See
   a link to **Billing & Utilities → Dynamic tariff**, where the price signal for automation
   and the price events (spike, demand window) are set (#850).
 - **Integrations** — MQTT broker, notifications, battery dispatch, the Cloud API
-  credentials, and **Integration → Mapping** (below).
+  credentials, and **Integration → Mapping** (below). If FranklinWH rejects a password,
+  the bridge stops signing in on its own (an **on hold** notice shows FranklinWH's reply).
+  A password you enter and **Save & test** is always tried; when it works, the hold is
+  lifted. **Show** lets you check it first: FranklinWH locks the account after a few
+  wrong ones.
 - **Admin** — storage, vacuum, database backup / restore / download.
 
 **Support info** is worth knowing about before you file a bug: it produces a deliberately
