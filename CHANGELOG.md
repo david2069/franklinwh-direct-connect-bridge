@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Fixed
+
+- **JSON answers say `charset=utf-8`** ([#918](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/918)). Safari, opening one directly (for example the "network not trusted" refusal), read it as Latin-1 and showed "â†’" for "→".
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
