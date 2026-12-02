@@ -169,7 +169,7 @@ You can change all of this:
     - **Settings**: Setup, General, Gateways, Automation, Billing & Utilities, Location &
       Prices, Integrations, Admin.
     - **Scheduler**: Schedules, Timeline, History, FranklinWH TOU.
-    - **Control**: Operating mode, Reserve SoC, Off-grid, Gateway (jumps to that card).
+    - **Control**: Operating mode, Reserve SoC, Battery Control, Gateway (only with Advanced tools on), Off-grid (jumps to that card).
 
   The page you open opens its own group; ▾ closes it again. Open groups are remembered in
   this browser. With the sidebar collapsed, hovering a group lists its parts. The bottom
@@ -364,7 +364,7 @@ installs have it on; an upgraded install keeps it off until you turn it on. See
 - **Location & Prices** — the site's **Location & Solar** (forecast location and array), and
   a link to **Billing & Utilities → Dynamic tariff**, where the price signal for automation
   and the price events (spike, demand window) are set (#850).
-- **Integrations** — MQTT broker, notifications, battery dispatch, the Cloud API
+- **Integrations** — MQTT broker, notifications, battery dispatch, the **Modbus client (this bridge)** (#928), the Cloud API
   credentials, and **Integration → Mapping** (below).
 - **Admin** — storage, vacuum, database backup / restore / download.
 

@@ -168,7 +168,7 @@ ended early** (on by default).
 - **The gateway is in Time-of-Use:** outside the tasks' windows, its schedule in the
   FranklinWH app still charges and discharges.
 - **Force charge and discharge need the Modbus client:** shown when this bridge's Modbus
-  client is off (**Control → Modbus client**).
+  client is off (**Settings → Integrations → Modbus client**).
 
 ### Create schedules
 
