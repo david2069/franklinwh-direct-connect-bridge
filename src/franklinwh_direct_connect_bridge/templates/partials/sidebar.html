@@ -1,5 +1,5 @@
 <!-- ── Sidebar — Collapsible Navigation ─────────────────── -->
-<aside x-data="{ hoverText: '', hoverTop: 0, hoverTimer: null }"
+<aside x-data="{ hoverText: '', hoverTop: 0, hoverTimer: null, hoverGroup: '' }"
        :class="$store.app.sidebarCollapsed ? 'w-14' : 'w-56'"
        x-show="!$store.app.narrow" x-cloak
        class="flex flex-col bg-slate-800/50 border-r border-white/[0.08] flex-shrink-0 h-screen transition-all duration-300 relative">
@@ -28,31 +28,41 @@
          form (tabTitles) because the sidebar has the width for it. -->
     <template x-for="tab in $store.app.sidebarTabs" :key="tab.key">
       <div>
+      <div class="relative">
       <button @click="$store.app.setActiveTab(tab.key)"
-              @mouseenter="if ($store.app.sidebarCollapsed) { clearTimeout(hoverTimer); hoverText = $store.app.navLabel(tab.key); hoverTop = Math.round($el.getBoundingClientRect().top + ($el.offsetHeight / 2) - 12); hoverTimer = setTimeout(() => hoverText = '', 1500) }"
-              @mouseleave="clearTimeout(hoverTimer); hoverText = ''"
+              @mouseenter="if ($store.app.sidebarCollapsed) { clearTimeout(hoverTimer); hoverText = $store.app.navGroupKids(tab.key).length ? '' : $store.app.navLabel(tab.key); hoverGroup = $store.app.navGroupKids(tab.key).length ? tab.key : ''; hoverTop = Math.round($el.getBoundingClientRect().top + ($el.offsetHeight / 2) - 12); hoverTimer = setTimeout(() => { hoverText = ''; hoverGroup = '' }, 1500) }"
+              @mouseleave="clearTimeout(hoverTimer); hoverText = ''; hoverTimer = setTimeout(() => hoverGroup = '', 400)"
               class="nav-item w-full"
               :class="[
                 $store.app.activeTab === tab.key ? 'bg-emerald-500/10 text-emerald-300 border-l-2 border-emerald-400' : 'border-l-2 border-transparent',
-                $store.app.sidebarCollapsed ? 'justify-center px-0 !border-l-0' : 'pl-3'
+                $store.app.sidebarCollapsed ? 'justify-center px-0 !border-l-0' : 'pl-3',
+                (!$store.app.sidebarCollapsed && $store.app.navGroupKids(tab.key).length) ? 'pr-8' : ''
               ]">
         <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" x-html="tab.icon"></svg>
         <span x-show="!$store.app.sidebarCollapsed" x-transition.opacity.duration.200ms
               x-text="$store.app.navLabel(tab.key)"></span>
       </button>
-      <!-- FranklinWH TOU (#421, owner 2026-12-02): one click to the TOU schedule and its
-           editor, which live in Scheduler, so it sits right under Scheduler. -->
-      <template x-if="tab.key === 'scheduler'">
-        <button type="button" data-testid="nav-tou" @click="$store.app.openTou()"
-                class="nav-item w-full" title="FranklinWH TOU schedule"
-                :class="[
-                  ($store.app.activeTab === 'scheduler' && $store.app.schedulerView === 'tou') ? 'bg-emerald-500/10 text-emerald-300 border-l-2 border-emerald-400' : 'border-l-2 border-transparent',
-                  $store.app.sidebarCollapsed ? 'justify-center px-0 !border-l-0' : 'pl-8'
-                ]">
-          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/></svg>
-          <span x-show="!$store.app.sidebarCollapsed" x-transition.opacity.duration.200ms>FranklinWH TOU</span>
-        </button>
-      </template>
+      <!-- Sidebar groups (#926): the chevron opens a tab's parts; the page you open opens
+           its own group, and the open groups are remembered in this browser. -->
+      <button type="button" data-testid="nav-group-toggle"
+              x-show="!$store.app.sidebarCollapsed && $store.app.navGroupKids(tab.key).length"
+              @click.stop="$store.app.toggleNavGroup(tab.key)"
+              :aria-expanded="$store.app.navGroupOpen(tab.key)"
+              :aria-label="($store.app.navGroupOpen(tab.key) ? 'Hide ' : 'Show ') + $store.app.navLabel(tab.key) + ' parts'"
+              class="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500 hover:text-slate-200 hover:bg-white/[0.06]">
+        <svg class="w-4 h-4 transition-transform" :class="$store.app.navGroupOpen(tab.key) ? 'rotate-90' : ''"
+             fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+      </button>
+      </div>
+      <div x-show="!$store.app.sidebarCollapsed && $store.app.navGroupOpen(tab.key)" class="space-y-0.5 mt-0.5">
+        <template x-for="c in $store.app.navGroupKids(tab.key)" :key="c.id">
+          <button type="button" @click="$store.app.openNavChild(tab.key, c)"
+                  :data-testid="'nav-' + tab.key + '-' + c.id"
+                  class="nav-item w-full text-[13px] py-1.5 pl-11"
+                  :class="$store.app.navChildActive(tab.key, c) ? 'text-emerald-300' : 'text-slate-400'"
+                  x-text="c.label"></button>
+        </template>
+      </div>
       </div>
     </template>
 
@@ -138,6 +148,20 @@
         <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7"/>
       </svg>
     </button>
+  </div>
+
+  <!-- Collapsed sidebar: hovering a group shows its parts (#926). -->
+  <div x-show="$store.app.sidebarCollapsed && hoverGroup !== ''" x-cloak data-testid="nav-flyout"
+       @mouseenter="clearTimeout(hoverTimer)" @mouseleave="hoverGroup = ''"
+       class="sidebar-tooltip fixed left-[60px] z-[200] py-1.5 rounded-md shadow-xl min-w-[11rem]"
+       :style="`top: ${hoverTop - 6}px`">
+    <div class="px-3 pb-1 text-[11px] font-semibold text-slate-400" x-text="$store.app.navLabel(hoverGroup)"></div>
+    <template x-for="c in $store.app.navGroupKids(hoverGroup)" :key="c.id">
+      <button type="button" @click="$store.app.openNavChild(hoverGroup, c); hoverGroup = ''"
+              class="block w-full text-left px-3 py-1.5 text-xs hover:bg-white/[0.06]"
+              :class="$store.app.navChildActive(hoverGroup, c) ? 'text-emerald-300' : 'text-slate-200'"
+              x-text="c.label"></button>
+    </template>
   </div>
 
   <!-- Hover tooltip (visible only when collapsed) -->

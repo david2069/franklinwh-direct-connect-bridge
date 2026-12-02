@@ -20,6 +20,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
   Saving doesn't change the operating mode. On a wide screen, **FranklinWH TOU** under Scheduler in the sidebar opens it in one click. A new guide page lists the six dispatch codes, the tariff periods and the block settings, with where each fact comes from ([#421](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/421))
 
+- **Sidebar groups** ([#926](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/926)). Dashboard, Settings, Scheduler and Control open into their parts, each one click away: Dashboard ▸ System view; Settings ▸ its eight sub-tabs; Scheduler ▸ Schedules, Timeline, History, FranklinWH TOU; Control ▸ Operating mode, Reserve SoC, Off-grid, Gateway. The page you open opens its group, open groups are remembered in the browser, and a collapsed sidebar lists a group's parts on hover. The bottom bar on phones is unchanged.
+- **Settings → General → Start page** ([#926](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/926)): Dashboard or System view. The same preference as System view's **Start on System view**.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

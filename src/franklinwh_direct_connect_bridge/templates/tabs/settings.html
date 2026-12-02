@@ -867,6 +867,17 @@
       </p>
     </div>
     <div class="flex items-center justify-between text-sm">
+      <span class="text-slate-500">Start page
+        <span class="block text-[11px]" style="color:var(--text-faint)">What this browser opens on. Same as <span class="font-medium">Start on System view</span> in System view's Options; takes effect on the next load.</span></span>
+      <select class="form-control" style="width:auto" data-testid="start-page"
+              x-model="$store.app.startPage"
+              x-init="$nextTick(() => { $el.value = $store.app.startPage })"
+              @change="$store.app.setStartPage($store.app.startPage)">
+        <option value="dashboard">Dashboard</option>
+        <option value="systemview">System view</option>
+      </select>
+    </div>
+    <div class="flex items-center justify-between text-sm">
       <span class="text-slate-500">Show raw keys / cmdTypes
         <span class="block text-[11px]" style="color:var(--text-faint)">The dim <span class="font-mono">name·1301</span> API-key tags on the dashboard. Also the top-bar <span class="font-mono">&lt;/&gt;</span> button.</span></span>
       <button type="button" @click="$store.app.toggleRawKeys()" role="switch" :aria-checked="$store.app.showRawKeys"
