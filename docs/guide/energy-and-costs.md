@@ -584,7 +584,7 @@ control. It is optional and off until you switch it on. The full description is 
 
 ![Settings → Location & Prices → Location & Solar](../images/energy-and-costs/08-solar-forecast.png)
 
-Optional, and off until the bridge has a location. The forecast comes from Open-Meteo.
+Optional, and off until the bridge has a location. The forecast comes from Open-Meteo. It is fetched at most every 15 minutes. If Open-Meteo can't be reached, the last forecast is shown marked stale, and the bridge waits before trying again: 1 minute, doubling up to 15. The log records the first failure and the recovery, not every try.
 
 **How it is worked out.** From Open-Meteo's sunlight on your panels and the air temperature,
 scaled to your array and then calibrated against the solar your gateways measured. The
