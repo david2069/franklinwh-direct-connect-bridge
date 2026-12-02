@@ -352,7 +352,7 @@ What raises one today:
 | Code | Kind | Severity | Raised when | Clears when |
 |---|---|---|---|---|
 | `GATEWAY_UNREACHABLE` | condition | critical | Polls of the aGate have failed for 5 minutes | Polls have succeeded for 2 minutes |
-| `AGATE_ON_4G` | condition | warning | The aGate answers on your LAN, but its internet goes over 4G (its own report, or the FranklinWH cloud's), for 5 minutes | It is back on Wi-Fi or Ethernet for 2 minutes, or the LAN is down (that is `GATEWAY_UNREACHABLE`) |
+| `AGATE_ON_4G` | condition | warning | The aGate answers locally, but reaches the internet over 4G (its own report, or the FranklinWH cloud's), for 5 minutes. The message names the aGate and points to Network | It is back on Wi-Fi or Ethernet for 2 minutes, or the LAN is down (that is `GATEWAY_UNREACHABLE`) |
 | `LIVE_DATA_MISSING` | condition | critical | No live power reading for 2 minutes | Readings for 1 minute |
 | `MQTT_DOWN` | condition | warning | The MQTT broker has been disconnected for 5 minutes, on a gateway that publishes | Connected for 2 minutes |
 | `HA_UNREACHABLE` | condition | warning | Home Assistant has failed to take an alert notification for 5 minutes | One goes through and 2 minutes pass |

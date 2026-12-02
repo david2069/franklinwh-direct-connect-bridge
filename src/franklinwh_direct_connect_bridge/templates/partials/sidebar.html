@@ -27,6 +27,7 @@
          pinned first and Settings second; both are locked on. Labels use the long
          form (tabTitles) because the sidebar has the width for it. -->
     <template x-for="tab in $store.app.sidebarTabs" :key="tab.key">
+      <div>
       <button @click="$store.app.setActiveTab(tab.key)"
               @mouseenter="if ($store.app.sidebarCollapsed) { clearTimeout(hoverTimer); hoverText = $store.app.navLabel(tab.key); hoverTop = Math.round($el.getBoundingClientRect().top + ($el.offsetHeight / 2) - 12); hoverTimer = setTimeout(() => hoverText = '', 1500) }"
               @mouseleave="clearTimeout(hoverTimer); hoverText = ''"
@@ -39,6 +40,20 @@
         <span x-show="!$store.app.sidebarCollapsed" x-transition.opacity.duration.200ms
               x-text="$store.app.navLabel(tab.key)"></span>
       </button>
+      <!-- FranklinWH TOU (#421, owner 2026-12-02): one click to the TOU schedule and its
+           editor, which live in Scheduler, so it sits right under Scheduler. -->
+      <template x-if="tab.key === 'scheduler'">
+        <button type="button" data-testid="nav-tou" @click="$store.app.openTou()"
+                class="nav-item w-full" title="FranklinWH TOU schedule"
+                :class="[
+                  ($store.app.activeTab === 'scheduler' && $store.app.schedulerView === 'tou') ? 'bg-emerald-500/10 text-emerald-300 border-l-2 border-emerald-400' : 'border-l-2 border-transparent',
+                  $store.app.sidebarCollapsed ? 'justify-center px-0 !border-l-0' : 'pl-8'
+                ]">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/></svg>
+          <span x-show="!$store.app.sidebarCollapsed" x-transition.opacity.duration.200ms>FranklinWH TOU</span>
+        </button>
+      </template>
+      </div>
     </template>
 
     <!-- System view (#428): opens the shared overlay over this UI; not a tab. -->
