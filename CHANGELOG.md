@@ -17,6 +17,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
   - A new warning fires when the aGate stays on 4G past a threshold. The threshold defaults to 30 min and is set per gateway in Network → Link history. The message says whether Wi-Fi or Ethernet is available, and the Wi-Fi signal.
   - **This site uses 4G only**, also per gateway, turns both 4G alerts off. On such a site, 4G not being active is critical (`AGATE_4G_DOWN`). The bridge suggests the setting when Wi-Fi is off or down and there's no Ethernet, but you confirm it.
   - Link history shows "On 4G since HH:MM (N min)".
+- **Network, uptime and health as Scheduler values** ([#944](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/944)). New **Network** group: `net.in_use`, `net.cloud_via`, `net.wifi`, `net.4g`, `net.eth0`, `net.eth1`, `net.wifi_signal`, `net.4g_signal`, `net.cloud` (the aGate's network read every 10 minutes, the same as the Home Assistant diagnostic entities) and `net.on_4g_min`. New **Bridge & health** group: `bridge.uptime_min`, `gateway.online`, `gateway.last_poll_age_s`, `alerts.open`, `alerts.critical` and `health.status`. They work in conditions and messages; a value not read yet is no value.
 
 ### Changed
 

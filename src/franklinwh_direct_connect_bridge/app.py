@@ -82,8 +82,8 @@ from . import mockgw
 from .publish import entities
 from .state import GatewayState, get_gateway, gateways as get_gateways
 
-#: Bridge process start — for the Network tab's uptime. Module import ≈ process start.
-_STARTED_AT = time.time()
+#: Bridge process start — for the Network tab's uptime (one clock with the scheduler's).
+from .state import STARTED_AT as _STARTED_AT  # noqa: E402
 
 # Named ranges → span in seconds (Power History chart windows). Aligned with the FranklinWH
 # Modbus Bridge range menu (Live/30m/1h/2h/4h/6h/8h/12h/18h/24h/3d/5d/7d/30d).
@@ -4868,6 +4868,10 @@ def create_app() -> FastAPI:
              for i, l in scheduler.SENSORS]
             + [{"id": i, "label": l, "group": "Weather & Solar"}
                for i, l in scheduler.SOLAR_SENSORS]
+            + [{"id": i, "label": l, "group": "Network"}
+               for i, l in scheduler.NET_SENSORS]
+            + [{"id": i, "label": l, "group": "Bridge & health"}
+               for i, l in scheduler.HEALTH_SENSORS]
             + [{"id": i, "label": l, "group": "Tariff & Utility"}
                for i, l in scheduler.TARIFF_SENSORS]
             + [{"id": i, "label": l, "group": "Tariff & Utility"}
