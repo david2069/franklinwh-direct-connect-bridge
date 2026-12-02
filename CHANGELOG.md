@@ -36,6 +36,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 - **Sidebar groups** ([#926](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/926)). Dashboard, Settings, Scheduler and Control open into their parts, each one click away: Dashboard ▸ System view; Settings ▸ its eight sub-tabs; Scheduler ▸ Schedules, Timeline, History, FranklinWH TOU; Control ▸ Operating mode, Reserve SoC, Off-grid, Gateway. The page you open opens its group, open groups are remembered in the browser, and a collapsed sidebar lists a group's parts on hover. The bottom bar on phones is unchanged.
 - **Settings → General → Start page** ([#926](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/926)): Dashboard or System view. The same preference as System view's **Start on System view**.
+### Added
+
+- **Prices** tab: the prices now, and Today and Tomorrow cards with a 48-hour chart laid out like the Solar forecast ([#893](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/893)). The prices come from the first source that has them, and the tab names it: your billing plan (Billing & Utilities), else the FranklinWH TOU schedule's rates, else the Dynamic tariff source. The tab shows whenever one of them has prices
+- Billing & Utilities: a **Dynamic (live)** plan's prices are recorded per meter as the bridge reads them, a row only when the buy or sell price changes, so any interval works (5, 15, 30, 60 minutes, daily). **Bill detail**, closed bills and **Recalculate** now price each five minutes of usage from that record; time with no recorded price (before this release, or while the bridge was stopped or the source unreachable for over 15 minutes) stays *with no price* instead of borrowing one ([#910](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/910))
 
 ## Releases
 

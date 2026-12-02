@@ -6561,6 +6561,46 @@ def create_app() -> FastAPI:
             store = None
         return dynamic_price.summary(get_settings(), store, time.time())
 
+    def _prices_context(gateway):
+        """The gateway's meter, the site zone and where its prices come from (#916)."""
+        from zoneinfo import ZoneInfo
+        from . import billing_page, dynamic_price
+        from .scheduler import _meter_for_gateway
+        try:
+            store = _ha_store()
+        except Exception:  # noqa: BLE001
+            store = None
+        gw = gateway or getattr(state.default_gateway(), "id", None)   # the active gateway
+        meter = _meter_for_gateway(store, gw) if store is not None else None
+        tz = (billing_page._zone(store, {}, meter) if meter else None) or ZoneInfo("UTC")
+        basis = dynamic_price.basis(get_settings(), store, meter, gw, time.time(), tz)
+        return store, meter, tz, basis
+
+    @app.get("/api/prices/source")
+    def api_prices_source(gateway: str | None = Depends(_gateway_opt)):
+        """Where the Prices tab's prices come from (#916): ``basis`` is ``billing`` (the
+        bridge's billing plan), ``fwh_tou`` (the FranklinWH TOU rates), ``dynamic`` (the
+        Dynamic tariff source, ``source`` ``ha`` or ``nem``) or null; the tab shows only
+        with one (#893). Reads no device and no cloud."""
+        from .scheduler import shared_dynamic_provider
+        try:
+            kind = _prices_context(gateway)[3][0]
+        except Exception:  # noqa: BLE001
+            kind = None
+        return {"source": (shared_dynamic_provider(get_settings()) or {}).get("source"),
+                "basis": kind}
+
+    @app.get("/api/prices/days")
+    def api_prices_days(gateway: str | None = Depends(_gateway_opt)):
+        """The Prices tab (#893): today and tomorrow in the site's zone, the prices now, the
+        48 h forecast and today's recorded prices for the gateway's meter, from the billing
+        plan, the FranklinWH TOU rates or the Dynamic tariff source (#916). Never fails on
+        an unreachable source: its values are null."""
+        from . import dynamic_price
+        store, meter, tz, basis = _prices_context(gateway)
+        return dynamic_price.days(get_settings(), store, time.time(), tz,
+                                  meter_id=(meter or {}).get("id"), basis=basis)
+
     @app.get("/api/tariff/spot")
     def api_tariff_spot(region: str | None = Query(None)):
         """Live dynamic-tariff price — the two providers in one view (see FEAT-BILLING-WHOLESALE):

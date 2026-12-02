@@ -323,10 +323,12 @@ which one.
   `0.987 kWh × $0.25` or `14.21 days × $1.10`, then the net so far and the tax it includes.
   **Close period now** snapshots the period. **Now** shows each tariff's rate and band now,
   the demand peak so far and this demand interval, the free export left, and any energy
-  with no rate. A **Dynamic (live)** plan's **Energy** and **Feed-in credit** lines say how
-  many kWh had no price (for example `6.000 kWh with no price`): the bridge keeps no record
-  of past live prices, so hems can't price them (its fixed charges still are). The Summary's
-  figures come from the same bill. With no site timezone set
+  with no rate. A **Dynamic (live)** plan is priced from the live prices the bridge recorded
+  for the meter (see below); a time with no recorded price (before 0.5.67, or while the
+  bridge was stopped or the price source unreachable) is left unpriced, and the **Energy**
+  and **Feed-in credit** lines say how many kWh that was (for example
+  `6.000 kWh with no price`). The fixed charges are always priced. The Summary's figures
+  come from the same bill. With no site timezone set
   (Settings → Setup), the page says that time-of-use windows and the period's days are in UTC.
   The period's days, **Close period now** and the plan in force are worked out on the
   gateway's own clock (site time), the one schedules run on, not the bridge's.
@@ -478,6 +480,14 @@ The editor's **Rate type** toggle offers two, and only two, options:
   the tariff profile, as the Modbus Bridge's), so **Export** and **Import** carry it
   unchanged.
 
+  **Recorded prices (#910).** While a Dynamic (live) plan is in force, the bridge records
+  the buy and sell price it reads each minute, per meter, with a new row only when the
+  price changes. Any interval works (5, 15, 30 or 60 minutes, daily, or irregular): a change
+  is placed on its five minutes, the bill's interval. Bill detail, closed bills and
+  **Recalculate** price each five minutes from this record. A price not seen for more than
+  15 minutes is not carried across the gap: that time stays unpriced. The record is small
+  (at most 288 rows a day) and is kept with the bills.
+
 A dynamic tariff drives two things at once: the billing figures on Billing & Utilities,
 and the `tariff.spot_price` / `tariff.feed_in_price` sensors available to the
 [Scheduler](scheduler/conditions.md) — so a rule can charge when the price is negative without you
@@ -547,6 +557,49 @@ filled from the integration even when it isn't exposed; the bridge reads it eith
 On the first start of 0.5.42 a saved
 wholesale region is given to any site with no region (NSW1 → AU-NSW); a site whose region
 disagrees keeps its own, and the bridge log says so.
+
+### Prices tab
+
+The **Prices** tab (#893) shows whenever the bridge knows your prices, just as **Solar**
+shows only with solar. You can still hide it in **Customise → Navbar**. The prices come from
+the first of these that has them, and the line under the title names it (#916):
+
+1. **Your billing plan (Billing & Utilities)**: the plan in force on the gateway's meter. A
+   TOU or flat plan gives each time of day its rate, today and tomorrow.
+2. **FranklinWH TOU schedule**: with no billing plan, the rates in the bridge's copy of your
+   FranklinWH TOU schedule (no extra cloud read). The cloud gives these rates without a unit;
+   the bridge assumes your currency per kWh.
+3. **Dynamic tariff source**: a Dynamic (live) plan, or nothing above, uses the source set
+   on Billing & Utilities → Dynamic tariff, as described below.
+
+**Change source** opens Billing & Utilities: **Dynamic tariff** for the Dynamic source, else
+**Plans & meters**. With a billing plan or the FranklinWH rates, the chart shows the plan's
+rate for every time of day; the rest of this section describes the Dynamic source.
+
+- **Now**: the buy and feed-in price under your retailer's names, with their descriptors.
+  Renewables %, **Price spike** and **Demand window** also show when the source has them.
+- **Price forecast** is laid out like the [Solar forecast](#solar-forecast) card:
+    - **Today** and **Tomorrow** cards. Each shows the average buy price, the cheapest and
+      dearest times, how long the price is below zero, and the average feed-in price.
+      Today's card also shows **Recorded so far**: the average of the prices the bridge
+      recorded today.
+    - When a day's forecast stops before midnight, the card says **Forecast to** with the
+      time. Before the forecast reaches a day at all, the card says **Not published yet**.
+      With a source that has no forecast (AusNEM), it says **No forecast from this source**.
+      The bridge never guesses prices.
+    - A 48-hour chart of the buy and feed-in prices, drawn as steps, with a **Now** line:
+        - Before now, the lines show the prices the bridge recorded for a Dynamic (live) plan
+          (see Bill detail).
+        - After now, they show the source's forecast.
+        - The buy price's **Predicted range** is shaded when the source gives one (Amber's
+          `range_min` / `range_max`).
+        - **Renewables** is on the right-hand % axis, and the **Solar** forecast's hourly
+          bars sit underneath. Cheap or negative prices often line up with the midday solar
+          peak. Both have toggles, which this browser remembers.
+- **Home Assistant entities**: each entity the prices come from, with its friendly name,
+  value and when it last changed.
+
+Times are in the site's zone. The tab refreshes every 5 minutes while it is open.
 
 ---
 
