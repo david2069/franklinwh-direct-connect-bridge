@@ -6122,12 +6122,13 @@ def create_app() -> FastAPI:
                                "has_token": bool(r.get("has_token"))}
                               for r in ha_rows if r.get("enabled")],
             },
-            "links": _topology_links(gateway, s, reach, aws_connected, _ls, ha_rows,
+            "links": _topology_links(gateway, s, reach,
+                                     (nb.get("interfaces") or {}).get("awsStatus"), _ls, ha_rows,
                                      _mqtt_on, _mqtt_up, _pub_n),
         }
         return nb
 
-    def _topology_links(gateway, s, reach, aws_connected, link_state, ha_rows,
+    def _topology_links(gateway, s, reach, aws_status, link_state, ha_rows,
                         mqtt_on, mqtt_up, published):
         """Each Topology link's state (#941): ``up`` connected, ``down`` set up but not
         connected, ``lost`` connected earlier and not now, ``off`` not set up, ``unknown``
@@ -6162,7 +6163,9 @@ def create_app() -> FastAPI:
                 ha = "unknown"
             else:
                 ha = "up" if any((st.get(r["id"]) or {}).get("connected") for r in enabled) else "down"
-        return {"aws_iot": "up" if aws_connected else "down", "cloud_api": cloud,
+        # The aGate's own report; a field it didn't send is not evidence of a down link (#302).
+        aws = "unknown" if aws_status is None else ("up" if aws_status == 1 else "down")
+        return {"aws_iot": aws, "cloud_api": cloud,
                 "direct_connect": dc, "modbus": mb, "web_ui": "up", "mqtt": mqtt,
                 "ha_rest": ha, "ha_taps": ha,
                 "ha_discovery": "off" if not mqtt_on else (mqtt if enabled else "off")}

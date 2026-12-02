@@ -58,6 +58,12 @@ def test_every_link_has_a_state(tmp_path, monkeypatch):
     assert t["home_assistant"]["install"] in ("addon", "standalone")
 
 
+def test_an_unreported_aws_iot_link_is_unknown_not_down(tmp_path, monkeypatch):
+    b = {**BUNDLE, "interfaces_raw": {"commSetPara": {"currentNetType": 1}}}
+    assert _topo(tmp_path, monkeypatch, b)["links"]["aws_iot"] == "unknown"
+    assert _topo(tmp_path, monkeypatch)["links"]["aws_iot"] == "up"
+
+
 def test_no_published_count_while_mqtt_is_off(tmp_path, monkeypatch):
     t = _topo(tmp_path, monkeypatch)
     assert t["mqtt"]["enabled"] is False
@@ -93,6 +99,10 @@ def test_the_page_has_three_sub_tabs_and_sidebar_children():
     assert "group === 'network'" in APP and "fwh-open-network" in APP and "fwh-open-network" in JS
 
 
+def test_interfaces_come_first_on_their_sub_tab():
+    assert HTML.index("<!-- Interfaces (cloud-CLI parity") < HTML.index("<!-- Ping test -->") < HTML.index("Link history")
+
+
 def test_one_status_card_with_the_same_rows():
     assert 'data-testid="net-status"' in HTML
     assert '<div class="card-label">Connectivity</div>' not in HTML
@@ -111,6 +121,9 @@ def test_topology_labels_name_protocols_not_ports():
     for bad in (":8883", ":8101", ":9000", ":502", "ports.dc + ' Local", "ports.modbus + ' Modbus"):
         assert bad not in texts, bad
     assert "Direct Connect Bridge (this integration)" in svg
+    # nor in the page's other labels (#936 wording): ports appear only as configuration detail
+    for bad in ("Direct-Connect API (:", "Local API (:"):
+        assert bad not in HTML, bad
     assert "[Not configured]" in svg or "'[Not configured]'" in JS
 
 
