@@ -564,7 +564,7 @@
       <div data-testid="net-4g-suggest" x-show="fourG && fourG.suggest_only && !fourG.only" style="color:var(--text-secondary)">
         Wi-Fi is off or down and there's no Ethernet: this may be a 4G-only site. Please confirm by ticking
         <b>This site uses 4G only</b> if it is.</div>
-      <div x-show="fourGMsg" class="text-[11px]" :style="fourGMsg.startsWith('Saved') ? 'color:var(--ok, #34d399)' : 'color:var(--danger)'" x-text="fourGMsg"></div>
+      <div x-show="fourGMsg" class="text-[11px]" :style="{ color: fourGMsg.startsWith('Saved') ? 'var(--ok, #34d399)' : 'var(--danger)' }" x-text="fourGMsg"></div>
     </div>
 
     <template x-for="lg in (link ? link.legs : [])" :key="lg.leg">
