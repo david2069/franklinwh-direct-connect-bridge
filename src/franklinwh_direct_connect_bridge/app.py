@@ -6444,9 +6444,9 @@ def create_app() -> FastAPI:
             store = _ha_store()
         except Exception:  # noqa: BLE001
             store = None
-        meter = _meter_for_gateway(store, gateway) if store is not None else None
-        tz = (billing_page._zone(store, {}, meter) if meter else None) or ZoneInfo("UTC")
         gw = gateway or getattr(state.default_gateway(), "id", None)   # the active gateway
+        meter = _meter_for_gateway(store, gw) if store is not None else None
+        tz = (billing_page._zone(store, {}, meter) if meter else None) or ZoneInfo("UTC")
         basis = dynamic_price.basis(get_settings(), store, meter, gw, time.time(), tz)
         return store, meter, tz, basis
 
