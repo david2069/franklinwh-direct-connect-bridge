@@ -219,7 +219,7 @@
       <button type="button" @click="toggle('agate')"
               class="w-full px-5 pt-3 pb-1 text-left text-xs uppercase tracking-wide flex items-center gap-2"
               style="color:var(--text-secondary)">
-        <span x-text="isOpen('agate') ? '▾' : '▸'"></span><span>aGate</span>
+        <svg class="w-3.5 h-3.5 shrink-0 transition-transform" :class="isOpen('agate') ? 'rotate-90' : ''" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg><span>aGate</span>
       </button>
       <div x-show="isOpen('agate')">
         <table class="data-table">
@@ -242,7 +242,7 @@
           <button type="button" @click="toggle('lists')"
                   class="w-full px-5 pl-8 pt-3 pb-1 text-left text-xs uppercase tracking-wide flex items-center gap-2"
                   style="color:var(--text-secondary)">
-            <span x-text="isOpen('lists') ? '▾' : '▸'"></span><span>Reported lists</span>
+            <svg class="w-3.5 h-3.5 shrink-0 transition-transform" :class="isOpen('lists') ? 'rotate-90' : ''" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg><span>Reported lists</span>
             <span class="normal-case tracking-normal opacity-70" x-text="'(' + tree.lists.length + ')'"></span>
           </button>
           <div x-show="isOpen('lists')">
@@ -273,7 +273,7 @@
         <button type="button" @click="toggle('u' + dev.id)"
                 class="w-full px-5 pt-3 pb-1 text-left text-xs flex items-baseline gap-2 min-w-0"
                 style="color:var(--text-secondary)">
-          <span x-text="isOpen('u' + dev.id) ? '▾' : '▸'"></span>
+          <svg class="w-3.5 h-3.5 shrink-0 transition-transform" :class="isOpen('u' + dev.id) ? 'rotate-90' : ''" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
           <span class="uppercase tracking-wide shrink-0" x-text="`aPower ${dev.id}`"></span>
           <span x-show="!isOpen('u' + dev.id)" class="font-mono text-[11px] truncate"
                 style="color:var(--text-faint)" x-text="unitSummary(dev)"></span>
