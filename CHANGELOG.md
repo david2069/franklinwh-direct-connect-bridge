@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Fixed
+
+- **Critical alerts: OK says what it's waiting for** ([#919](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/919)). With several alerts, OK stayed grey while an "I understand" box out of view was unticked, and nothing said why. The line next to OK now shows how many are left ("1 left to tick: show"), and clicking it scrolls to the first one. OK still needs every box ticked.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
