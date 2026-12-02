@@ -1,4 +1,4 @@
-{% from "partials/prices_card.html" import prices_card %}
+{% from "partials/plan_card.html" import plan_card %}
 {% from "partials/dialog_msg.html" import dialog_msg %}
 <div x-data="energyCostsTab()" class="space-y-4 max-w-5xl"
      @fwh-open-billing.window="setSub($event.detail.sub || 'summary')">
@@ -53,8 +53,7 @@
       </template>
     </div>
 
-    <!-- Prices now and the forecast, from the Dynamic tariff source (#870) -->
-    {{ prices_card('energy_costs') }}
+    {{ plan_card('energy_costs', 'page.plan') }}
 
     <template x-if="ov && ov.configured">
       <div class="space-y-4">

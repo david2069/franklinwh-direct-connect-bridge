@@ -1686,7 +1686,6 @@ function settingsTab(opts = {}) {
 
     /** Sign in with the typed credentials and store them only if that works (#248). */
     async saveCloud() {
-      if (this.cloudBlocked) return;
       this.cloudTesting = true; this.cloudResult = null;
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 45000);

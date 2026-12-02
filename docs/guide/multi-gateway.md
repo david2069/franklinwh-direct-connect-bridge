@@ -61,7 +61,9 @@ If an aGate is replaced, remove its gateway and add it again. A locked serial is
 ![The gateway selector in the top bar](../images/multi-gateway/03-default-gateway.png)
 
 **One gateway is marked as the default**, shown with a **default** badge in Settings →
-Gateways. The first gateway you add becomes the default. The only way to change it is
+Gateways. The first gateway you add becomes the default, with one exception: **a real
+aGate added while a mock is the default becomes the default**, and the page moves to it.
+Real gateways are listed before mocks. Otherwise the only way to change it is
 **Make default** in another gateway's Edit dialog. Editing, restarting or republishing a
 gateway never moves it. (Before 0.5.18 the default was whichever gateway had been
 registered first, and editing the default gateway quietly made another one the default;
