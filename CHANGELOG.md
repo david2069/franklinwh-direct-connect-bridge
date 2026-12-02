@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Changed
+
+- Docs home, **Related FranklinWH projects**: each package links to PyPI with its current version badge (the Modbus Bridge is not on PyPI), and the table lists the other FranklinWH packages the bridge uses: `franklinwh-system-view`, `franklinwh-ha-notify`, `franklinwh-ha-cloud-analytics` and `hems`; the gateway emulator, now on PyPI, gets its PyPI link
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
