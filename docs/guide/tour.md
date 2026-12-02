@@ -364,8 +364,10 @@ installs have it on; an upgraded install keeps it off until you turn it on. See
 - **Location & Prices** — the site's **Location & Solar** (forecast location and array), and
   a link to **Billing & Utilities → Dynamic tariff**, where the price signal for automation
   and the price events (spike, demand window) are set (#850).
-- **Integrations** — MQTT broker, notifications, battery dispatch, the **Modbus client (this bridge)** (#928), the Cloud API
-  credentials, and **Integration → Mapping** (below).
+- **Integrations** — one tab per card (#934): **Modbus client** (this bridge, #928), **MQTT** (the broker),
+  **Notifications**, **FranklinWH Cloud API** (the credentials) and **Mapping** (Protocols and Field mappings,
+  below; its own tab because it covers every protocol, not only the cloud). The tab you used last is remembered
+  in this browser; links from other pages open the right tab. Battery dispatch is under **Automation**.
 - **Admin** — **Advanced tools** (the Device tab, Health → Firmware, the Terminal and Reboot gateway) and **Show raw keys / cmdTypes**, both remembered per browser; storage, vacuum, database backup / restore / download.
 
 **Support info** is worth knowing about before you file a bug: it produces a deliberately

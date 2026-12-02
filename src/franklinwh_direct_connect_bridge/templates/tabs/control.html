@@ -184,7 +184,7 @@
         <!-- The Modbus client settings live in Settings → Integrations (#928) -->
         <button type="button" data-testid="ctl-modbus-setup" x-show="!$store.app.capState('modbus').ok"
                 class="text-xs underline normal-case tracking-normal font-normal" style="color:var(--text-secondary)"
-                @click="$store.app.setActiveTab('settings'); setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-settings', { detail: { sub: 'integrations', card: 'settings-modbus-client' } })), 50)">Set up</button>
+                @click="$store.app.setActiveTab('settings'); setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-settings', { detail: { sub: 'integrations', tab: 'modbus', card: 'settings-modbus-client' } })), 50)">Set up</button>
       </div>
     </div>
 
