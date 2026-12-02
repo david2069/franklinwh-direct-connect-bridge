@@ -282,8 +282,8 @@ protocol documentation.
 | **Home Assistant** | HA instances, which HA entities to expose to the scheduler, notification devices, and a dashboard-card YAML generator. |
 | **MQTT** | What the bridge publishes, which entity groups are enabled, and a scan for other FranklinWH publishers on the same broker. |
 | **Network** | The connection picture end to end: round-trip latency to `:9000`, the Modbus TCP Server (aGate `:502`) from the Modbus client's (this bridge) last real connection (green only if it succeeded since the aGate's link last came up; grey and dashed "unknown · last OK HH:MM" when older or while the link is down; the bridge never probes `:502`), MQTT, AWS IoT, the CloudFront edge the bridge's cloud calls reach (per period: Today, 7 days, 30 days or all kept; the PoP each request went to, how long it stayed on each, the cloud calls by HTTP verb, and errors and retries by type; **Map** shows each PoP at its city, with online map tiles from OpenStreetMap; your browser sends them this page's address, as OpenStreetMap's tile usage policy requires), link history, missed polls, consecutive failures. **Latency test**: **Ping aGate** sends 5 round-trips to the Local API (`:9000`); **Watch** pings it once a second until **Stop** (it stops by itself after 15 minutes or when you leave the page; one run per gateway at a time), with running min / avg / max / loss and each drop-out's start and length. Below it, **Drop-outs in the last 24 h** lists the drop-outs the bridge's own polls recorded (after 3 failed polls in a row), with their length and error, so a drop nobody watched still shows; this sends nothing extra to the aGate. Neither touches the Modbus TCP Server (aGate `:502`). The first place to look when something feels slow. |
-| **Device** | Device identity and raw readings — model, firmware, serial — and a browser for individual `cmdType` reads. |
-| **Health** | A per-gateway connection panel: host, online/offline, round-trip latency, `Modbus :502` as Up / Down / **Not probed** (from the Modbus client's last real connection; nothing probes :502 to show it), ping, whether the host was rediscovered, MQTT, whether writes are enabled, firmware and serials, with a Refresh that forces a fresh probe. |
+| **Device** | Device identity and raw readings — model, firmware, serial — and a browser for individual `cmdType` reads. Its **Raw command console** lists every known `cmdType` with its name and whether it reads, writes, or is a dangerous write; type a code or a name to find one. |
+| **Health** | A per-gateway connection panel: host, online/offline, round-trip latency, `Modbus :502` as Up / Down / **Not probed** (from the Modbus client's last real connection; nothing probes :502 to show it), ping, whether the host was rediscovered, MQTT, whether writes are enabled, with a Refresh that forces a fresh probe. With **Advanced tools** on (Settings → Display; off by default), a **Firmware** sub-tab shows firmware and serials as a tree: **aGate** (with the lists it reports, which aren't attributed to an aPower because their order isn't confirmed), then each **aPower** from its own reading. One aPower opens by itself; with several, each shows a one-line summary until opened. **CSV** and **JSON** export every value with its device and API name. |
 | **Logs** | The bridge's own log, stored in SQLite: searchable, paginated, filterable by level and source, with a **Live** follow mode and an export. Control actions, cloud calls and connection events all land here. |
 | **Settings** | The configuration hub. Sub-tabs: **General**, **Gateways**, **Automation**, **Billing & Utilities**, **Location & Prices**, **Integrations**, **Admin**. |
 
@@ -333,7 +333,7 @@ installs have it on; an upgraded install keeps it off until you turn it on. See
 - **General** — runtime (add-on or standalone), connection (host, port, timeout, retries,
   subnet, poll interval), display and navigation preferences, log level, the Guide link,
   the **Support info** bundle, local history settings, and the legal disclaimer.
-- **Gateways** — add, edit, enable, remove; **scan** a subnet to discover aGates; add an
+- **Gateways** — the **Gateways** card comes first: add, edit, enable, remove; **scan** a subnet to discover aGates; add an
   in-app **mock** gateway. See [Multi-gateway](multi-gateway.md).
 - **Automation** — **Automation Constants** (min discharge SoC, max charge SoC,
   demand-charge min SoC, battery capacity, default operating mode). Under battery capacity,
@@ -351,7 +351,11 @@ installs have it on; an upgraded install keeps it off until you turn it on. See
   a link to **Billing & Utilities → Dynamic tariff**, where the price signal for automation
   and the price events (spike, demand window) are set (#850).
 - **Integrations** — MQTT broker, notifications, battery dispatch, the Cloud API
-  credentials, and **Integration → Mapping** (below).
+  credentials, and **Integration → Mapping** (below). If FranklinWH rejects a password,
+  the bridge stops signing in on its own (an **on hold** notice shows FranklinWH's reply).
+  A password you enter and **Save & test** is always tried; when it works, the hold is
+  lifted. **Show** lets you check it first: FranklinWH locks the account after a few
+  wrong ones.
 - **Admin** — storage, vacuum, database backup / restore / download.
 
 **Support info** is worth knowing about before you file a bug: it produces a deliberately
