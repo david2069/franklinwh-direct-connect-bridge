@@ -118,9 +118,9 @@ def test_one_card_on_summary_and_smart_dispatch():
     assert "{% macro prices_card(" in CARD and 'x-data="pricesCard(' in CARD
     assert "function pricesCard(" in JS and "api/prices/summary" in JS
     assert "static/js/prices_card.js" in INDEX
-    i = EC.index("prices_card(")
+    i = EC.index("plan_card(")                             # Prices sit inside Your plan (#912)
     assert EC.rfind("sub === 'summary'", 0, i) > EC.rfind("sub === 'detail'", 0, i)
-    assert "prices_card(" in SD
+    assert "plan_card('smart_dispatch'" in SD                 # inside Your plan (#912)
     assert "No forecast from this source" in CARD
-    assert "names.buy" in CARD and "names.sell" in CARD
+    assert "sideLabel(side)" in CARD and "this.d.names[side]" in JS   # the retailer's names (#912)
     assert "fwh-open-billing" in CARD                          # change it on Dynamic tariff

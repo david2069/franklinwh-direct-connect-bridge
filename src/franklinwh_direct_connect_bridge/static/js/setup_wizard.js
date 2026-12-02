@@ -42,7 +42,7 @@ window.setupWizard = function setupWizard() {
     // FranklinWH app credentials. Optional, and only stored once a real sign-in proves
     // they work — storing an untested password is how someone finds out months later that
     // a reserve-SoC write has been failing silently.
-    cloud: { email: '', password: '', state: '', detail: '' },   // state: '' | ok | failed
+    cloud: { email: '', password: '', show: false, state: '', detail: '' },   // state: '' | ok | failed
 
     // The setup list (from /api/setup) and where it was opened from.
     tasks: [],
