@@ -327,7 +327,7 @@ which one.
   **High** with their times (next 24 hours, as far as the forecast goes). AusNEM has the spot
   price only, and the card says **No forecast from this source**; with Home Assistant, the
   forecast comes from the forecast entities under **More from the price source**. The same
-  card is on [Smart Dispatch](hems/smart-dispatch.md) when its plan is Dynamic (live). It refreshes every 5 minutes while
+  **Your plan** card is on [Smart Dispatch](hems/smart-dispatch.md), for its gateway's meter. It refreshes every 5 minutes while
   the tab is open; `GET /api/prices/summary` gives the same.
 - **Bill detail.** The open period's bill, worked out by hems from the meter's 5-minute
   ledger (its gateways' grid readings, added together): lines grouped by tariff (General,

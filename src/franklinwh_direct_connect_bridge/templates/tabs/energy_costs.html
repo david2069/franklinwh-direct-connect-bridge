@@ -1,4 +1,4 @@
-{% from "partials/prices_card.html" import prices_card %}
+{% from "partials/plan_card.html" import plan_card %}
 {% from "partials/dialog_msg.html" import dialog_msg %}
 <div x-data="energyCostsTab()" class="space-y-4 max-w-5xl"
      @fwh-open-billing.window="setSub($event.detail.sub || 'summary')">
@@ -53,45 +53,7 @@
       </template>
     </div>
 
-    <!-- Your plan (#912): the meter's plan in force and its rate type; open, that type's details
-         only. A Dynamic (live) plan's prices now and forecast (#870) are here. -->
-    <div class="card space-y-3" x-show="page.plan" x-cloak data-testid="plan-card">
-      <button type="button" class="w-full flex items-center justify-between gap-3 text-left" data-testid="plan-card-toggle"
-              @click="togglePlan()" :aria-expanded="planOpen">
-        <span class="min-w-0">
-          <span class="card-label block" style="margin-bottom:0">Your plan</span>
-          <span class="block text-sm font-medium" style="color:var(--text-primary)" x-text="page.plan ? page.plan.name : ''"></span>
-          <span class="block text-xs" style="color:var(--text-secondary)" data-testid="plan-card-type" x-text="page.plan ? planLine() : ''"></span>
-        </span>
-        <span class="text-xs shrink-0" style="color:var(--text-faint)" x-text="planOpen ? '▾ Less' : '▸ More'"></span>
-      </button>
-      <div x-show="planOpen" x-cloak class="border-t pt-3 space-y-2" style="border-color:var(--border)" data-testid="plan-card-detail">
-        <template x-if="planOpen && page.plan && page.plan.kind === 'dynamic'">
-          <div>{{ prices_card('energy_costs', nested=True) }}</div>
-        </template>
-        <template x-if="page.plan && page.plan.kind === 'tou'">
-          <div class="space-y-1 text-sm" data-testid="plan-card-bands">
-            <div class="text-[11px]" style="color:var(--text-faint)">Today, $/kWh</div>
-            <template x-for="b in page.plan.bands" :key="b.start">
-              <div class="flex items-center justify-between gap-3 rounded px-2 py-1"
-                   :style="isNowBand(b) ? 'background:rgba(16,185,129,.12)' : ''">
-                <span><span class="tabular-nums" x-text="siteHm(b.start) + '–' + siteHm(b.end)"></span>
-                  <span style="color:var(--text-secondary)" x-text="' ' + bandName(b.band)"></span>
-                  <span x-show="isNowBand(b)" class="text-[11px] text-emerald-400"> · now</span></span>
-                <span class="tabular-nums" x-text="'$' + Number(b.rate).toFixed(4)"></span>
-              </div>
-            </template>
-          </div>
-        </template>
-        <template x-if="page.plan && page.plan.kind === 'flat'">
-          <div class="text-sm" x-text="page.plan.now ? 'Every hour $' + Number(page.plan.now.rate).toFixed(4) + '/kWh' : 'No energy rate set'"></div>
-        </template>
-        <template x-if="page.plan && page.plan.kind === 'tiered'">
-          <div class="text-sm" style="color:var(--text-secondary)">The rate depends on how much you have used this period: see <b>Bill detail</b>.</div>
-        </template>
-        <button type="button" class="text-xs underline" style="color:var(--text-secondary)" @click="setSub('plans')">Plans &amp; meters</button>
-      </div>
-    </div>
+    {{ plan_card('energy_costs', 'page.plan') }}
 
     <template x-if="ov && ov.configured">
       <div class="space-y-4">

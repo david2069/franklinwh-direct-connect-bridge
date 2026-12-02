@@ -1,8 +1,9 @@
 """#912 (owner 2026-12-02): dynamic prices shouldn't show by default when the shown meter's plan
 isn't dynamic. Billing → Summary has one "Your plan" card: collapsed, the plan in force and
 its rate type; expanded, that type's details only (Dynamic: prices now and the forecast;
-Time-of-use: today's bands with the current one; Flat / Tiered: the rate). Smart Dispatch shows
-the Prices card only for a Dynamic (live) plan."""
+Time-of-use: today's bands with the current one; Flat / Tiered: the rate). Owner 2026-12-02:
+Smart Dispatch shows the same Your plan card, for its gateway's meter, so its prices are the
+plan's (dynamic prices only inside it, for a Dynamic (live) plan)."""
 import datetime as dt
 import pathlib
 
@@ -57,13 +58,37 @@ def test_the_page_carries_it(tmp_path):
 
 
 def test_summary_has_the_plan_card_and_prices_only_for_dynamic():
-    i = EC.index('data-testid="plan-card"')
+    i = EC.index("plan_card('energy_costs', 'page.plan')")
     assert EC.rfind("sub === 'summary'", 0, i) > EC.rfind("sub === 'detail'", 0, i)
-    assert "planOpen" in EC                                       # collapsed / expanded
-    j = EC.index("prices_card(")
-    assert "page.plan.kind === 'dynamic'" in EC[EC.rfind("<template", 0, j):j]
-    k = SD.index("prices_card(")
-    assert "v.facts.dynamic" in SD[SD.rfind("<template", 0, k):k]
+    plan = (PKG / "templates/partials/plan_card.html").read_text()
+    assert "planOpen" in plan                                     # collapsed / expanded
+    j = plan.index("prices_card(")
+    assert "p.kind === 'dynamic'" in plan[plan.rfind("<template", 0, j):j]
+    assert "{% from \"partials/plan_card.html\" import plan_card %}" in EC
+
+
+PLAN = (PKG / "templates/partials/plan_card.html").read_text()
+
+
+def test_one_plan_card_on_summary_and_smart_dispatch():
+    assert "{% macro plan_card(" in PLAN and 'x-data="planCard(' in PLAN
+    assert "plan_card('energy_costs'" in EC and "plan_card('smart_dispatch'" in SD
+    assert "prices_card(" not in SD                     # inside the plan card, not on its own
+    assert "page.plan.kind === 'dynamic'" not in PLAN and "p.kind === 'dynamic'" in PLAN
+    assert "prices_card(tab, nested=True)" in PLAN
+    js = (PKG / "static/js/plan_card.js").read_text()
+    assert "function planCard(" in js and "planLine(p)" in js
+    idx = (PKG / "templates/index.html").read_text()
+    assert "static/js/plan_card.js" in idx
+    assert "No plan for this meter" in PLAN             # Smart Dispatch, with no plan
+
+
+def test_smart_dispatch_carries_its_meters_plan(tmp_path, monkeypatch):
+    from franklinwh_direct_connect_bridge import scheduler, smart_dispatch
+    st = _store(tmp_path)
+    monkeypatch.setattr(scheduler, "_meter_for_gateway", lambda store, gid: {"id": "m1"})
+    v = smart_dispatch.view(st, None, "gw", now=NOW.timestamp())
+    assert v["plan_card"] == billing_page.plan_summary(st, "m1", NOW)
 
 
 def test_prices_card_labels():

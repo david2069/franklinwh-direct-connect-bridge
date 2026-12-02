@@ -162,23 +162,6 @@ function energyCostsTab() {
       return out;
     },
 
-    // Your plan (#912): collapsed by default, remembered on this device.
-    planOpen: (function () { try { return localStorage.getItem('fwh-billing-plan-open') === '1'; } catch (e) { return false; } })(),
-    togglePlan() {
-      this.planOpen = !this.planOpen;
-      try { localStorage.setItem('fwh-billing-plan-open', this.planOpen ? '1' : '0'); } catch (e) { /* per-viewer only */ }
-    },
-    planLine() {
-      const p = this.page.plan, who = [p.retailer, p.network].filter(Boolean).join(' · ');
-      let kind = { dynamic: 'Dynamic (live)', tou: 'Time-of-Use', tiered: 'Tiered', flat: 'Flat rate' }[p.kind] || p.kind;
-      if (p.kind === 'dynamic') kind += p.source === 'nem' ? ' · AusNEM (AEMO spot) — demo' : p.source === 'ha' ? ' · Home Assistant' : '';
-      if (p.kind === 'tou' && p.now) kind += ' · now ' + this.bandName(p.now.band) + ' $' + Number(p.now.rate).toFixed(4);
-      if (p.kind === 'flat' && p.now) kind += ' · $' + Number(p.now.rate).toFixed(4) + '/kWh';
-      return (who ? who + ' · ' : '') + kind;
-    },
-    isNowBand(b) { const t = Date.now() / 1000; return b.start <= t && t < b.end; },
-    siteHm(ts) { return this.$store.app._fmtSiteTime(ts, { hour: '2-digit', minute: '2-digit', hour12: false }); },
-
     bandName(b) { return ({ super_off_peak: 'Super off-peak', off_peak: 'Off-peak', mid_peak: 'Mid-peak', on_peak: 'On-peak' })[b] || this.$store.app.sentence(String(b || '').replace(/_/g, ' ')); },
 
     get progressPct() {
