@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Fixed
+
+- **Scheduler → Explain shows a force's power in its own unit** ([#921](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/921)). A schedule saved in kW, as Smart Dispatch makes them, was explained as "0.004900000000000001 kW" instead of "4.9 kW". Watts are converted to kW, and the result is rounded to two decimals. Display only: the schedule always ran at the right power.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
