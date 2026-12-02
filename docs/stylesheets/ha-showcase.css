@@ -91,3 +91,11 @@
   color: var(--md-accent-bg-color, #fff);
   background: var(--md-accent-fg-color);
 }
+
+/* Integration groups (in and out) and their arrows. */
+.fwh-hero .grp .ic { color: var(--fwh-local); }
+.fwh-hero .grp rect { stroke-dasharray: 4 3; }
+.fwh-hero .l.arrow { marker-end: url(#fwh-arrow); }
+.fwh-hero .ah { fill: var(--fwh-local); }
+.fwh-hero .lane rect { stroke-dasharray: 6 4; }
+.fwh-hero .lane .ic { color: var(--fwh-net); }

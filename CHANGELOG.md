@@ -13,7 +13,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Added
 
-- Docs: **Home Assistant showcase**, one page with a diagram of the bridge, Home Assistant, the MQTT broker, your devices and the outside services, and cards for the Home Assistant app, notifications, MQTT entities, the Mosquitto broker and your Home Assistant instances, each linking to its guide page. Linked from the docs home and Home Assistant and MQTT
+- Docs: **Home Assistant showcase**, one page with a diagram of the bridge, Home Assistant, the MQTT broker, your devices, your Home Assistant integrations and the outside services, and cards for the Home Assistant app, notifications, MQTT entities, the Mosquitto broker and your Home Assistant instances, each linking to its guide page. Also which Home Assistant integrations feed the bridge (solar, weather, prices) and what uses its entities (automations, EMHASS, HAEO). A remote-access comparison for the Companion app away from home (Home Assistant Link, Tailscale, Cloudflare Tunnel), from Your phone, notifications and access from away. Linked from the docs home and Home Assistant and MQTT
 
 ## Releases
 
