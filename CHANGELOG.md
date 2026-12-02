@@ -11,36 +11,36 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
-### Added
-
-- `fwh-dcb`: a short name for the `franklinwh-direct-connect-bridge` command (pip installs), e.g. `fwh-dcb setup`, `fwh-dcb run`; the long name still works
-- Notification devices: smart speakers (Alexa Media, Sonos, Google / Nest, HomePod) are their own kind, **Audio (spoken)**, with an **audio** badge. They are never sent a notification with buttons (critical alerts, Release / Keep, the test alert) and that **Send to** doesn't list them; the triggers chosen for them still reach them ([#881](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/881))
-- MQTT tab: **MQTT actions** menu with Detect broker, Scan conflicts, Republish, Unpublish and **QoS**; each opens a dialog that says what it does, when you need it, its impact and its downsides, and shows the result there. **QoS** (0, 1 or 2; 0 as before) for everything the bridge publishes and the Home Assistant commands it receives, on every gateway; switching reconnects each gateway's publisher and sends everything again at the new level. Every MQTT change and action (groups, QoS, Republish, Unpublish, Detect broker, Scan conflicts) is a line in the app log with who did it ([#880](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/880))
-
 ### Changed
 
 - `franklinwh-modbus` 0.13.0 → 0.15.0, under the library update policy ([upgrade plan #895](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/895)). The bridge still opens one Modbus session per command (`persistent=False`), so the aGate's Modbus TCP Server stays free for other clients
-- Library updates never reach users by themselves: every FranklinWH and shared library is pinned to an exact version, and a release with breaking changes needs a written upgrade plan before the pin moves ([TEST_POLICY §7](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/TEST_POLICY.md)). `franklinwh-direct-connect-api` is now pinned to 0.6.2 (it was `>=0.6`)
-- Notifications: every title starts with **FWH Direct Bridge** ("FWH Direct Bridge · aGate" instead of "FranklinWH aGate"), on phones and in Home Assistant's notification panel, so you can tell them from the Modbus Bridge's. A title you write yourself (a schedule's Notify, Broadcast, an edited template) gets the prefix too
-
-### Fixed
-
-- Push notifications switched on after the FranklinWH cloud sign-in was saved stayed off (Test critical alert said "Push notifications are off", sends showed "(notifications off)") until the bridge restarted. Saving the sign-in no longer leaves running parts on old settings ([#840](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/840))
-- Phone: a tab switched off in **Customise → Navbar** is still under **More**, as the guide says. It used to disappear from both, so a hidden **Billing** left **Dynamic tariff** out of reach
-- Generator: saving a window, the exercise run or the SoC thresholds through the REST API while the generator is not installed answers 409 with the reason instead of 500 (with `franklinwh-direct-connect-api` 0.7.0) ([#875](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/875))
 
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
 
+## 2026-12-02
+
+### [0.5.65](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.65.md)
+
+Added 3 · Changed 8 · Fixed 9 · Breaking 1
+
+- `fwh-dcb`
+- Notification devices
+- MQTT tab
+- Setup wizard, Modbus step
+- Settings → Notifications still said "No HA instances yet" after an instance was…
+- Analytics → Flow drew the nodes but no links for the current period (today…
+
 ## 2026-12-01
 
 ### [0.5.64](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.64.md)
 
-Added 1 · Changed 1
+Added 1 · Changed 1 · Known issues 1
 
 - Prices
 - Dynamic tariff
+- When `franklinwh-direct-connect-api` 0.7.0 is released, saving a generator time…
 
 ## 2026-11-30
 

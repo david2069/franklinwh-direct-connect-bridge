@@ -73,10 +73,16 @@ def _generator_source(gen: dict) -> str:
     bits = [b for b in ((gen.get("genModel") or "").strip(),
                         f"{_num(gen.get('genRatedPower')) / 1000:g} kW" if gen.get("genRatedPower") else "")
             if b]
+    if gen.get("genpowerGen"):
+        return head + f"producing {_num(gen.get('genpowerGen')):g} W (genpowerGen)"
+    if "genEn" in gen:                                         # #838: the switch decides
+        if _gen.enabled(gen):
+            return head + "turned on (genEn 1)" + (": " + ", ".join(bits) if bits
+                                                   else ", no model or rating reported")
+        return head + "not turned on (genEn 0)" + (
+            f"; a stored model or rating ({', '.join(bits)}) doesn't count" if bits else "")
     if bits:
-        return head + ", ".join((["turned on"] if _gen.enabled(gen) else []) + bits)
-    if _gen.enabled(gen):
-        return head + "turned on (no model or rating reported)"
+        return head + ", ".join(bits)
     return head + "not turned on, and no model or rating"
 
 
@@ -148,10 +154,11 @@ def _derive(settings, host) -> dict:
                 sources["solar"] = _solar_source(sp, out["solar_type"], kwp)
             except Exception:                                   # noqa: BLE001
                 pass
+            gen = {}
             try:
                 gen = c.generator() or {}
-                # Installed, like Smart Circuits and V2L (owner, 2026-11-05): turned on,
-                # or a model, rating or run state reported.
+                # Turned on (genEn) or producing power; a leftover model or rating alone
+                # no longer counts (#838).
                 from . import generator as _gen
                 out["generator_input"] = _gen.installed(gen)
                 sources["generator_input"] = _generator_source(gen)
@@ -176,12 +183,21 @@ def _derive(settings, host) -> dict:
                 car = _circuits.carsw(meter, cfg)
                 used = sum(v for v in (car.get("export_lifetime_kwh"), car.get("import_lifetime_kwh"))
                            if isinstance(v, (int, float)))
-                # Installed when turned on, or when it has ever carried energy (#496).
-                out["v2l"] = bool(car.get("enabled")) or used > 0
-                if used > 0:
+                # Installed when V2L is turned on, or when real energy has gone through the
+                # car switch (#496); a few hundredths of a kWh is meter noise (#838).
+                if used >= _V2L_MIN_KWH:
+                    out["v2l"] = True
                     sources["v2l"] = (f"Read from the gateway's V2L meter: {used:g} kWh through "
                                       "the car switch")
+                elif "v2LModeEnable" in gen:
+                    # Firmware V12R02B60D00 on: 1901's own V2L switch, not the Smart
+                    # Circuits car switch (#838).
+                    out["v2l"] = gen.get("v2LModeEnable") == 1
+                    sources["v2l"] = ("Read from the gateway's generator settings: V2L "
+                                      + ("turned on (v2LModeEnable 1)" if out["v2l"]
+                                         else "not turned on (v2LModeEnable 0)"))
                 else:
+                    out["v2l"] = bool(car.get("enabled"))
                     sources["v2l"] = ("V2L (car switch) is turned on in the gateway's Smart "
                                       "Circuits settings" if out["v2l"] else
                                       "V2L (car switch) is not turned on in the gateway's "
@@ -193,6 +209,10 @@ def _derive(settings, host) -> dict:
     out["_sources"] = sources
     _derive_cache[host] = (now + _DERIVE_TTL, out)
     return out
+
+
+#: Energy through the car switch that counts as V2L use; below it is meter noise (#838).
+_V2L_MIN_KWH = 1.0
 
 
 def _gw_key(gateway_id) -> str:

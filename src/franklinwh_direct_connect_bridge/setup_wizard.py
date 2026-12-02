@@ -343,7 +343,7 @@ _TASKS = (
      {"inline": "publish"}),
     ("home_assistant", "essential", "Connect to Home Assistant",
      "For notifications and service calls on your phones.",
-     {"open": {"sub": "integrations", "card": "settings-ha-instances"}}),
+     {"open": {"tab": "ha"}}),                       # where instances are added (#845)
     ("billing", "essential", "Electricity utility, pricing & billing",
      "Your tariff, so costs and tariff conditions work.",
      {"open": {"tab": "energy_costs", "billing": "summary"}}),

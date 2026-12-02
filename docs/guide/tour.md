@@ -52,9 +52,12 @@ Three cards head the list (#741):
   5. **Existing Home Assistant entities**: see
      [below](#existing-home-assistant-entities). Always shown; it changes nothing by itself.
   6. **FranklinWH cloud** sign-in.
-  7. **Modbus client** (this bridge): where it reaches the aGate's Modbus TCP Server. When
-     the Modbus Bridge already publishes this aGate, it warns that two Modbus writers can
-     work against each other; skip it unless the other one's writes are off.
+  7. **Modbus client** (this bridge): where it reaches the aGate's Modbus TCP Server. It
+     shows *Modbus client (this bridge): On / Off* with a separate **Turn on / Turn off**,
+     and *Modbus TCP Server (aGate :502): On / Off* from the aGate's own SunSpec Modbus
+     setting (read over Direct Connect, never by opening :502), or *Unknown until Test*
+     (#843). When the Modbus Bridge already publishes this aGate, it warns that two Modbus
+     writers can work against each other; skip it unless the other one's writes are off.
   8. **Publish to Home Assistant** (MQTT). When another integration already publishes this
      aGate, **No** is suggested, so the same battery is not shown twice.
   9. **Summary**: each part marked **Done** or **Skipped**, and **Custom setup** for the
@@ -337,7 +340,11 @@ installs have it on; an upgraded install keeps it off until you turn it on. See
   **Derive from aPower** starts on the aPower model and count read from the gateway on
   screen, and names it (*read from House*); **Fill** multiplies them. The constants themselves are *not* read
   from the aGate; you set them here and they become `const.*` sensors in the Scheduler.
-  Also **System Setup**, the install profile.
+  Also **System Setup**, the install profile. **Generator input** and **Vehicle-to-Load
+  (V2L)** start from the aGate's own switches (`genEn`; `v2LModeEnable` on newer firmware,
+  else the Smart Circuits car switch) or real use (generator power, 1 kWh or more through
+  the car switch); a stored generator model or rating alone doesn't count. Switch either
+  one here when that's wrong for your site (#838).
 - **Billing & Utilities** — sites, meters, retailers and tariffs: the same editors as the
   **Billing & Utilities** page's **Plans & meters**.
 - **Location & Prices** — the site's **Location & Solar** (forecast location and array), and

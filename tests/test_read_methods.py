@@ -6,7 +6,7 @@ agate_serial, energy_history) — the same drift the library itself hit.
 """
 
 from franklinwh_direct_connect_api import catalog
-from franklinwh_direct_connect_api.client import LocalClient
+from franklinwh_direct_connect_api.client import DirectConnectClient
 
 from franklinwh_direct_connect_bridge.client import READ_METHODS
 
@@ -14,7 +14,7 @@ from franklinwh_direct_connect_bridge.client import READ_METHODS
 def test_every_catalog_read_with_a_client_method_is_exposed():
     missing = {
         info.name for info in catalog.CATALOG.values()
-        if callable(getattr(LocalClient, info.name, None))
+        if callable(getattr(DirectConnectClient, info.name, None))
         and info.name != "login"
     } - READ_METHODS
     assert not missing, f"catalog reads not exposed as endpoints: {sorted(missing)}"
@@ -41,4 +41,4 @@ def test_every_exposed_name_is_actually_callable():
     for name in READ_METHODS:
         if name == "grid_profile":
             continue  # convenience wrapper, verified by its own tests
-        assert callable(getattr(LocalClient, name, None)), name
+        assert callable(getattr(DirectConnectClient, name, None)), name

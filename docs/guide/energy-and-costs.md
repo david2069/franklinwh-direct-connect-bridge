@@ -323,7 +323,10 @@ which one.
   `0.987 kWh × $0.25` or `14.21 days × $1.10`, then the net so far and the tax it includes.
   **Close period now** snapshots the period. **Now** shows each tariff's rate and band now,
   the demand peak so far and this demand interval, the free export left, and any energy
-  with no rate. The Summary's figures come from the same bill. With no site timezone set
+  with no rate. A **Dynamic (live)** plan's **Energy** and **Feed-in credit** lines say how
+  many kWh had no price (for example `6.000 kWh with no price`): the bridge keeps no record
+  of past live prices, so hems can't price them (its fixed charges still are). The Summary's
+  figures come from the same bill. With no site timezone set
   (Settings → Setup), the page says that time-of-use windows and the period's days are in UTC.
   The period's days, **Close period now** and the plan in force are worked out on the
   gateway's own clock (site time), the one schedules run on, not the bridge's.
