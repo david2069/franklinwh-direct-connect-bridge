@@ -2072,8 +2072,9 @@
       </div>
     </div>
 
-    <!-- The account hold (2026-10-21): FranklinWH rejected a sign-in, so every cloud
-         sign-in is refused until the owner clears it here. FranklinWH's own words. -->
+    <!-- The account hold (2026-10-21; #922): FranklinWH rejected a sign-in, so the bridge's
+         own sign-ins with the stored password stop until a typed one works or the owner
+         clears it here. FranklinWH's own words. -->
     <div x-show="cfg.cloud?.hold?.active" x-cloak class="rounded-lg px-3 py-2 text-sm space-y-2"
          style="background:rgba(239,68,68,.1);color:#fca5a5">
       <div><strong>Cloud sign-in is on hold.</strong> FranklinWH said:
@@ -2081,9 +2082,10 @@
         <span class="opacity-70" x-show="cfg.cloud?.hold?.since"
               x-text="'(' + new Date((cfg.cloud?.hold?.since||0)*1000).toLocaleString() + ')'"></span></div>
       <div class="text-xs" style="color:var(--text-secondary)">
-        No sign-in is sent while the hold is on. FranklinWH locks the account (the FranklinWH
-        app too) after a few wrong passwords. Check the password by signing in to the
-        FranklinWH app first, then clear the hold and try once.</div>
+        The bridge doesn't sign in on its own while the hold is on, because FranklinWH locks
+        the account (the FranklinWH app too) after a few wrong passwords. Enter the password
+        above (Show lets you check it) and press Save &amp; test: when it works, the hold is
+        lifted.</div>
       <button class="btn btn-secondary btn-sm" @click="clearCloudHold()">Clear hold</button>
     </div>
 
@@ -2094,9 +2096,8 @@
       <div class="flex gap-2 shrink-0">
         <!-- Signs in with what is typed and stores it only if that works (#248). -->
         <button @click="saveCloud()" class="btn btn-primary btn-sm"
-                :disabled="cloudTesting || !form.fwh_cloud_email || !form.fwh_cloud_password || cloudBlocked"
-                :title="cloudBlocked ? 'FranklinWH rejected this password: change it before trying again'
-                        : ((!form.fwh_cloud_email || !form.fwh_cloud_password) ? 'Enter the email and password' : '')"
+                :disabled="cloudTesting || !form.fwh_cloud_email || !form.fwh_cloud_password"
+                :title="(!form.fwh_cloud_email || !form.fwh_cloud_password) ? 'Enter the email and password' : ''"
                 x-text="cloudTesting ? 'Signing in…' : 'Save & test'"></button>
         <button @click="testCloud()" class="btn btn-secondary btn-sm"
                 :disabled="cloudTesting" title="Check the stored credentials">Test</button>

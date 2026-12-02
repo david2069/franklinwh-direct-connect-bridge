@@ -75,6 +75,16 @@ def save(store, gateway_id: str, body: dict) -> dict:
     return cur
 
 
+def _plan_card(store, gateway_id: str, now: float) -> dict | None:
+    """The Your plan card's summary for this gateway's meter (#912, owner 2026-12-02)."""
+    from . import billing_page, scheduler
+    meter = scheduler._meter_for_gateway(store, gateway_id)
+    if not meter:
+        return None
+    return billing_page.plan_summary(store, meter["id"],
+                                     dt.datetime.fromtimestamp(now, dt.timezone.utc))
+
+
 def _plan(store, gateway_id: str, today: dt.date) -> dict | None:
     """The meter's OUTUS plan in force today, with its zone set (as the bill does)."""
     from hems import billing as hbilling
@@ -392,7 +402,8 @@ def view(store, settings, gateway_id: str, now: float | None = None, *,
            "mode": power.get("mode"), "off_grid": bool(power.get("off_grid")),
            "controls": False, "result": None, "decision": None, "drafts": None,
            "auto": _auto_view(store, gateway_id),
-           "inputs": _inputs(store, settings, gateway_id, now, plan, kwp, battery)}
+           "inputs": _inputs(store, settings, gateway_id, now, plan, kwp, battery),
+           "plan_card": _plan_card(store, gateway_id, now)}
     if missing or issues:
         return out
 
