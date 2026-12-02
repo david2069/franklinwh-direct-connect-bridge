@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- Guide: **Testing with the Gateway Emulator** ([page](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/guide/testing-with-the-emulator.md)): a separate test bridge connected to the FranklinWH Gateway Emulator over Direct Connect and Modbus TCP, force dispatch, several emulated gateways, the HAOS virtual machine, and why a bridge on franklinwh-cloud 0.6.5 must not use the emulator's simulated cloud. Linked from Installing, Multi-gateway and the guide index
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

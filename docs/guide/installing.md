@@ -15,6 +15,9 @@ Where this page and INSTALL.md disagree, INSTALL.md is the reference.
 Every screenshot here was taken on 2026-10-16 with release 0.5.0 and **mock gateways
 only**: no aGate, no MQTT broker, no cloud account. Each install started from scratch.
 
+To try the bridge against an emulated aGate, with Modbus TCP and force dispatch, see
+[Testing with the Gateway Emulator](testing-with-the-emulator.md).
+
 ---
 
 ## Home Assistant add-on

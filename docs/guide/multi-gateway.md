@@ -28,6 +28,8 @@ Three ways, and they coexist:
    uses the `FWH_PORT` setting. A result or gateway on any port but 9000, or with a serial starting `MOCK`,
    is labelled **Emulator**. Hosts × ports is capped at 1024 probes; a bigger search asks
    you to narrow it. The Modbus TCP Server (aGate :502) is never probed.
+   [Testing with the Gateway Emulator](testing-with-the-emulator.md) walks through adding
+   several emulated gateways, and how to add a second one on the same address.
 
 Each gateway can be enabled or disabled, edited, given a description, and removed, all
 from its **Edit** dialog. All of those are writes. Two rules protect the default gateway
