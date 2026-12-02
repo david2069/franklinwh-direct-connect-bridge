@@ -1788,6 +1788,15 @@ document.addEventListener('alpine:init', () => {
     // that Settings -> Display owns; all three go through setTheme.
     toggleTheme() { this.setTheme(this.theme === 'dark' ? 'light' : 'dark') },
 
+    //: Scheduler's sub-view ('schedules' | 'timeline' | 'history' | 'tou'), kept here so the
+    //  sidebar can mark FranklinWH TOU as the open page.
+    schedulerView: 'schedules',
+    //: Sidebar → FranklinWH TOU (#421): Scheduler, opened on its FranklinWH TOU view.
+    openTou() {
+      this.setActiveTab('scheduler');
+      window.dispatchEvent(new CustomEvent('fwh-open-tou'));
+    },
+
     setActiveTab(name) {
       if (!this.tabAllowed(name)) return;
       const leaving = this.activeTab === 'dashboard' && name !== 'dashboard';

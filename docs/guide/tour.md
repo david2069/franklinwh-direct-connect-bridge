@@ -333,7 +333,7 @@ installs have it on; an upgraded install keeps it off until you turn it on. See
 - **General** — runtime (add-on or standalone), connection (host, port, timeout, retries,
   subnet, poll interval), display and navigation preferences, log level, the Guide link,
   the **Support info** bundle, local history settings, and the legal disclaimer.
-- **Gateways** — add, edit, enable, remove; **scan** a subnet to discover aGates; add an
+- **Gateways** — the **Gateways** card comes first: add, edit, enable, remove; **scan** a subnet to discover aGates; add an
   in-app **mock** gateway. See [Multi-gateway](multi-gateway.md).
 - **Automation** — **Automation Constants** (min discharge SoC, max charge SoC,
   demand-charge min SoC, battery capacity, default operating mode). Under battery capacity,
@@ -351,7 +351,11 @@ installs have it on; an upgraded install keeps it off until you turn it on. See
   a link to **Billing & Utilities → Dynamic tariff**, where the price signal for automation
   and the price events (spike, demand window) are set (#850).
 - **Integrations** — MQTT broker, notifications, battery dispatch, the Cloud API
-  credentials, and **Integration → Mapping** (below).
+  credentials, and **Integration → Mapping** (below). If FranklinWH rejects a password,
+  the bridge stops signing in on its own (an **on hold** notice shows FranklinWH's reply).
+  A password you enter and **Save & test** is always tried; when it works, the hold is
+  lifted. **Show** lets you check it first: FranklinWH locks the account after a few
+  wrong ones.
 - **Admin** — storage, vacuum, database backup / restore / download.
 
 **Support info** is worth knowing about before you file a bug: it produces a deliberately
