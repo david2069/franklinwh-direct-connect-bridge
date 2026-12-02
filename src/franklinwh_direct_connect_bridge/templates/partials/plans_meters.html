@@ -191,7 +191,7 @@
       <template x-for="u in unusedUtilities()" :key="u.id">
         <div class="flex items-center justify-between gap-2 rounded px-2 py-1.5" style="background:var(--surface-1)">
           <div class="text-[11px]"><span style="color:var(--text-primary)" x-text="u.name"></span>
-            <span style="color:var(--text-faint)"> · retailer with no tariff</span></div>
+            <span style="color:var(--text-faint)" x-text="' · ' + $store.app.retailerWord + ' with no tariff'"></span></div>
           <div class="flex items-center gap-1 shrink-0">
             <button class="btn btn-secondary btn-sm" :disabled="!canWrite()" @click="editUtility(u)">Edit</button>
             <button class="btn btn-danger btn-sm btn-icon" :disabled="!canWrite()" @click="deleteUtility(u)" aria-label="Delete retailer" title="Delete retailer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
@@ -203,9 +203,9 @@
     <!-- retailer (utility) editor: opened from the tariff editor -->
     <template x-if="utilEdit"><div class="rounded-lg border p-3 space-y-2" style="border-color:var(--accent)"
          x-init="$nextTick(() => $el.scrollIntoView({ behavior: 'smooth', block: 'center' }))">
-      <div class="text-xs font-semibold" style="color:var(--text-secondary)" x-text="utilEdit.id ? 'Edit utility' : 'New utility'"></div>
+      <div class="text-xs font-semibold" style="color:var(--text-secondary)" x-text="(utilEdit.id ? 'Edit ' : 'New ') + $store.app.retailerWord"></div>
       <div class="grid grid-cols-2 gap-2">
-        <label class="text-[11px]" style="color:var(--text-secondary)">Retailer / name
+        <label class="text-[11px]" style="color:var(--text-secondary)"><span x-text="$store.app.RetailerWord + ' / name'"></span>
           <input class="form-control form-control-sm w-full mt-1" x-model="utilEdit.name" placeholder="AGL"></label>
         <label class="text-[11px]" style="color:var(--text-secondary)">Network / DNSP
           <input class="form-control form-control-sm w-full mt-1" x-model="utilEdit.network_dnsp" placeholder="Ausgrid"></label>
@@ -231,7 +231,7 @@
           <input type="date" :class="{ 'date-empty': !utilEdit.effective_end }" class="form-control form-control-sm w-full mt-1" x-model="utilEdit.effective_end">
           <span class="block mt-0.5 text-[10px]" style="color:var(--text-faint)">blank = current</span></label>
       </div>
-      <p class="text-[10px]" style="color:var(--text-faint)">Switched retailers? Add the new provider with a
+      <p class="text-[10px]" style="color:var(--text-faint)"><span x-text="'Switched ' + $store.app.retailerWord + 's?'"></span> Add the new provider with a
         <span class="font-mono">from</span> date and set the old one's <span class="font-mono">until</span> —
         don't delete it, so past bills stay attributed correctly (AU/NZ).</p>
       <p class="text-[10px]" style="color:var(--text-faint)">Permissions are informational — they surface as
@@ -257,7 +257,7 @@
       </div>
       <fieldset :disabled="!!tariffEdit.locked" class="space-y-2">
       <div class="flex items-end gap-2 flex-wrap">
-        <label class="text-[11px] flex-1 min-w-[10rem]" style="color:var(--text-secondary)">Retailer
+        <label class="text-[11px] flex-1 min-w-[10rem]" style="color:var(--text-secondary)"><span x-text="$store.app.RetailerWord"></span>
           <select data-testid="tariff-retailer" class="form-control form-control-sm w-full mt-1" x-model="tariffEdit.utility_id"
                   x-init="$nextTick(() => { $el.value = tariffEdit.utility_id })">
             <option value="">— choose —</option>
@@ -266,8 +266,8 @@
             <template x-for="u in utilities" :key="u.id"><option :value="u.id" x-text="[u.name, u.network_dnsp].filter(Boolean).join(' · ')"></option></template>
           </select></label>
         <button type="button" class="btn btn-secondary btn-sm" x-show="tariffEdit.utility_id && tariffEdit.utility_id !== '__new__'" :disabled="!canWrite()"
-                @click="editUtility(utilities.find(u => u.id === tariffEdit.utility_id))">Edit retailer</button>
-        <button type="button" data-testid="tariff-new-retailer" class="btn btn-secondary btn-sm" :disabled="!canWrite()" @click="newUtility(true)">+ New retailer</button>
+                @click="editUtility(utilities.find(u => u.id === tariffEdit.utility_id))" x-text="'Edit ' + $store.app.retailerWord"></button>
+        <button type="button" data-testid="tariff-new-retailer" class="btn btn-secondary btn-sm" :disabled="!canWrite()" @click="newUtility(true)" x-text="'+ New ' + $store.app.retailerWord"></button>
       </div>
       <div class="grid grid-cols-3 gap-2">
         <label class="text-[11px] col-span-2" style="color:var(--text-secondary)">Name
@@ -817,7 +817,7 @@
           <div style="color:var(--text-faint)" x-text="'From the FranklinWH app' + (touTar.p.cloud_updated ? ' (last changed ' + touTar.p.cloud_updated + ')' : '') + '. Rates are copied, not linked.'"></div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <label class="block">Tariff<input class="form-control form-control-sm w-full mt-1" x-model="touTar.a.tariff_name"></label>
-            <label class="block">Retailer<input class="form-control form-control-sm w-full mt-1" x-model="touTar.a.retailer"></label>
+            <label class="block"><span x-text="$store.app.RetailerWord"></span><input class="form-control form-control-sm w-full mt-1" x-model="touTar.a.retailer"></label>
             <label class="block">Network <span class="chip warn" style="font-size:.6rem">please confirm</span>
               <input class="form-control form-control-sm w-full mt-1" x-model="touTar.a.network" placeholder="e.g. Ausgrid"></label>
             <label class="block">Country<input class="form-control form-control-sm w-full mt-1" x-model="touTar.a.country"></label>

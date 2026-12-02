@@ -1164,6 +1164,15 @@ document.addEventListener('alpine:init', () => {
       if (!g) return '';
       return (g.model && g.model !== 'aGate') ? g.model : (g.model || '');
     },
+    /** "retailer" where the site is in Australia or New Zealand, else "utility" (#930,
+     *  owner 2026-12-02): from the gateway model's country or the site's zone. */
+    get retailerWord() {
+      const zone = this.siteTzLabel || '';
+      const anz = ['AU', 'NZ'].includes(this.gwModelCountry)
+        || zone.startsWith('Australia/') || zone.includes('Auckland') || zone.includes('Chatham');
+      return anz ? 'retailer' : 'utility';
+    },
+    get RetailerWord() { const w = this.retailerWord; return w[0].toUpperCase() + w.slice(1); },
     get gwModelCountry() {
       const g = this.gateways.find(x => x.id === this.selectedGateway) || this.gateways[0];
       return (g && g.model_country) || '';
