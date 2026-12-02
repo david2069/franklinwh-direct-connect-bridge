@@ -333,7 +333,7 @@ installs have it on; an upgraded install keeps it off until you turn it on. See
 - **General** — runtime (add-on or standalone), connection (host, port, timeout, retries,
   subnet, poll interval), display and navigation preferences, log level, the Guide link,
   the **Support info** bundle, local history settings, and the legal disclaimer.
-- **Gateways** — add, edit, enable, remove; **scan** a subnet to discover aGates; add an
+- **Gateways** — the **Gateways** card comes first: add, edit, enable, remove; **scan** a subnet to discover aGates; add an
   in-app **mock** gateway. See [Multi-gateway](multi-gateway.md).
 - **Automation** — **Automation Constants** (min discharge SoC, max charge SoC,
   demand-charge min SoC, battery capacity, default operating mode). Under battery capacity,
