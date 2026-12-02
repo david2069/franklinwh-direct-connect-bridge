@@ -84,13 +84,19 @@ document.addEventListener('alpine:init', () => {
     //: Which tree nodes are open: 'agate', 'lists', 'u<id>'.
     open: { agate: true },
 
+    //: What is shown: the sub-tab, but Overview only unless Advanced tools is on (#931).
+    get view() { return this.$store.app.advancedTools ? this.sub : 'overview'; },
+
     init() {
-      this.$watch('$store.app.activeTab', (t) => { if (t === 'health' && !this.fw) this.load(); });
-      if (this.$store.app.activeTab === 'health') this.load();
+      // The firmware read opens an aGate session, so it runs only when Firmware is shown.
+      const shown = () => this.$store.app.activeTab === 'health' && this.view === 'firmware';
+      this.$watch('view', (v) => { if (v === 'firmware' && !this.fw && shown()) this.load(); });
+      this.$watch('$store.app.activeTab', () => { if (shown() && !this.fw) this.load(); });
       clearOnGatewaySwitch(this, 'health', () => { this.fw = null; });
     },
 
     async load() {
+      if (this.view !== 'firmware') return;           // hidden: no aGate session for it
       this.loading = true; this.error = '';
       const gwq = this.$store.app.gwQuery();
       try {

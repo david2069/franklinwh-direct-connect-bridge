@@ -65,10 +65,23 @@ def test_health_has_overview_and_firmware_sub_tabs():
     for tid in ("health-subtabs", "fw-tree", "fw-agate", "fw-lists", "fw-apower",
                 "fw-export-csv", "fw-export-json"):
         assert f'data-testid="{tid}"' in HTML, tid
-    assert "sub === 'firmware'" in HTML and "sub === 'overview'" in HTML
+    assert "view === 'firmware'" in HTML and "view === 'overview'" in HTML
     assert "isn't confirmed to match the aPowers" in HTML
     assert "exportFw('csv')" in HTML and "exportFw('json')" in HTML
 
 
 def test_one_apower_opens_on_its_own_several_start_closed():
     assert "units.length === 1" in JS
+
+
+def test_firmware_only_with_advanced_tools():
+    """Owner 2026-12-02: Firmware is hidden unless Advanced tools (Settings → Display) is on.
+    With it off, Health shows Overview only and nothing links to Firmware."""
+    assert 'data-testid="health-subtabs"' in HTML
+    bar = HTML[HTML.index('data-testid="health-subtabs"') - 200:HTML.index('data-testid="health-subtabs"')]
+    assert 'x-show="$store.app.advancedTools"' in bar
+    assert "get view()" in JS and "this.$store.app.advancedTools ? this.sub : 'overview'" in JS
+    assert "sub === 'firmware'" not in HTML and "view === 'firmware'" in HTML
+    assert HTML.count("view === 'overview'") == 4
+    # The aGate session for firmware is opened only when Firmware is shown.
+    assert "if (v === 'firmware' && !this.fw && shown()) this.load();" in JS

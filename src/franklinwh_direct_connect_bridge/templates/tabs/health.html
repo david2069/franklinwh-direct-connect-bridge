@@ -1,8 +1,9 @@
 <!-- ── Health Tab ─────────────────────────────────────────── -->
 <div x-data="healthTab" class="space-y-6 max-w-2xl">
 
-  <!-- Sub-tabs (#931): Overview (reports, connection, link) and Firmware (the tree). -->
-  <div class="flex flex-wrap gap-1.5" data-testid="health-subtabs">
+  <!-- Sub-tabs (#931): Overview (reports, connection, link) and Firmware (the tree).
+       Firmware only with Advanced tools on (owner 2026-12-02); off, Health is Overview only. -->
+  <div x-show="$store.app.advancedTools" class="flex flex-wrap gap-1.5" data-testid="health-subtabs">
     <template x-for="t in [['overview','Overview'],['firmware','Firmware']]" :key="t[0]">
       <button class="px-3 py-1.5 rounded-lg text-xs font-medium transition"
               :class="sub === t[0] ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'"
@@ -12,7 +13,7 @@
 
   <!-- Daily report (owner 2026-11-15): the 07:00 bridge-health report, its colour and why.
        Bridge-wide, not per gateway. Read-only; Run now only builds and keeps one. -->
-  <div x-show="sub === 'overview'" class="card" style="padding:0;overflow:hidden" x-data="healthReport('daily')" data-testid="health-report">
+  <div x-show="view === 'overview'" class="card" style="padding:0;overflow:hidden" x-data="healthReport('daily')" data-testid="health-report">
     <div class="px-5 py-3 flex items-center justify-between gap-3" style="border-bottom:1px solid var(--border)">
       <div class="card-label" style="margin-bottom:0">Daily report</div>
       <div class="flex items-center gap-2">
@@ -98,7 +99,7 @@
 
   <!-- Weekly battery report (owner 2026-11-15, phase 2): per gateway, from the daily
        snapshot. Monday 07:00; Run now makes last week's at once (kept, not sent). -->
-  <div x-show="sub === 'overview'" class="card" style="padding:0;overflow:hidden" x-data="healthReport('weekly')" data-testid="health-weekly">
+  <div x-show="view === 'overview'" class="card" style="padding:0;overflow:hidden" x-data="healthReport('weekly')" data-testid="health-weekly">
     <div class="px-5 py-3 flex items-center justify-between gap-3" style="border-bottom:1px solid var(--border)">
       <div class="card-label" style="margin-bottom:0">Weekly battery report</div>
       <div class="flex items-center gap-2">
@@ -164,7 +165,7 @@
   </div>
 
   <!-- Connection -->
-  <div x-show="sub === 'overview'" class="card" style="padding:0;overflow:hidden">
+  <div x-show="view === 'overview'" class="card" style="padding:0;overflow:hidden">
     <div class="px-5 py-3 border-b border-white/[0.06]">
       <div class="card-label" style="margin-bottom:0">Connection</div>
     </div>
@@ -199,7 +200,7 @@
   <!-- Firmware — the DETAIL view, its own sub-tab (#931): a tree, aGate ▸ aPower 1…n.
        Health already spelled the tags out in plain words, so the full per-component and
        per-battery data lives here rather than the Device tab's raw codes. -->
-  <div x-show="sub === 'firmware'" x-cloak class="card" style="padding:0;overflow:hidden" data-testid="fw-tree">
+  <div x-show="view === 'firmware'" x-cloak class="card" style="padding:0;overflow:hidden" data-testid="fw-tree">
     <div class="px-5 py-3 border-b border-white/[0.06] flex items-center justify-between gap-3 flex-wrap">
       <div class="card-label" style="margin-bottom:0">Firmware</div>
       <div class="flex items-center gap-2">
@@ -303,7 +304,7 @@
 
   <!-- Link & load (#123): reachability, this bridge's connections to the aGate, and the
        bridge's own resource use. Read-only; never opens the aGate Modbus TCP Server :502. -->
-  <div x-show="sub === 'overview'" class="card" style="padding:0;overflow:hidden"
+  <div x-show="view === 'overview'" class="card" style="padding:0;overflow:hidden"
        x-data="{ d: null, busy: false, err: '',
                  async load() { this.busy = true; this.err = '';
                    try { const r = await fetch('api/diagnostics/link' + $store.app.gwQuery('?'));
