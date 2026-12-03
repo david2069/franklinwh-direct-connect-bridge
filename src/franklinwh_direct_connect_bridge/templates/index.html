@@ -74,6 +74,7 @@
   <script src="static/js/circuits_tab.js?v={{ cache_bust }}"></script>
   <script src="static/js/generator_tab.js?v={{ cache_bust }}"></script>
   <script src="static/js/solar_tab.js?v={{ cache_bust }}"></script>
+  <script src="static/js/prices_tab.js?v={{ cache_bust }}"></script>
   <script src="static/js/battery_tab.js?v={{ cache_bust }}"></script>
   <script src="static/js/device_tab.js?v={{ cache_bust }}"></script>
   <script src="static/js/sankey.js?v={{ cache_bust }}"></script>
@@ -165,6 +166,10 @@
 
         <div x-show="$store.app.activeTab === 'circuits'" x-cloak>
           {% include "tabs/circuits.html" %}
+        </div>
+
+        <div x-show="$store.app.activeTab === 'prices'" x-cloak>
+          {% include "tabs/prices.html" %}
         </div>
 
         <div x-show="$store.app.activeTab === 'solar'" x-cloak>

@@ -575,6 +575,49 @@ On the first start of 0.5.42 a saved
 wholesale region is given to any site with no region (NSW1 → AU-NSW); a site whose region
 disagrees keeps its own, and the bridge log says so.
 
+### Prices tab
+
+The **Prices** tab (#893) shows whenever the bridge knows your prices, just as **Solar**
+shows only with solar. You can still hide it in **Customise → Navbar**. The prices come from
+the first of these that has them, and the line under the title names it (#916):
+
+1. **Your billing plan (Billing & Utilities)**: the plan in force on the gateway's meter. A
+   TOU or flat plan gives each time of day its rate, today and tomorrow.
+2. **FranklinWH TOU schedule**: with no billing plan, the rates in the bridge's copy of your
+   FranklinWH TOU schedule (no extra cloud read). The cloud gives these rates without a unit;
+   the bridge assumes your currency per kWh.
+3. **Dynamic tariff source**: a Dynamic (live) plan, or nothing above, uses the source set
+   on Billing & Utilities → Dynamic tariff, as described below.
+
+**Change source** opens Billing & Utilities: **Dynamic tariff** for the Dynamic source, else
+**Plans & meters**. With a billing plan or the FranklinWH rates, the chart shows the plan's
+rate for every time of day; the rest of this section describes the Dynamic source.
+
+- **Now**: the buy and feed-in price under your retailer's names, with their descriptors.
+  Renewables %, **Price spike** and **Demand window** also show when the source has them.
+- **Price forecast** is laid out like the [Solar forecast](#solar-forecast) card:
+    - **Today** and **Tomorrow** cards. Each shows the average buy price, the cheapest and
+      dearest times, how long the price is below zero, and the average feed-in price.
+      Today's card also shows **Recorded so far**: the average of the prices the bridge
+      recorded today.
+    - When a day's forecast stops before midnight, the card says **Forecast to** with the
+      time. Before the forecast reaches a day at all, the card says **Not published yet**.
+      With a source that has no forecast (AusNEM), it says **No forecast from this source**.
+      The bridge never guesses prices.
+    - A 48-hour chart of the buy and feed-in prices, drawn as steps, with a **Now** line:
+        - Before now, the lines show the prices the bridge recorded for a Dynamic (live) plan
+          (see Bill detail).
+        - After now, they show the source's forecast.
+        - The buy price's **Predicted range** is shaded when the source gives one (Amber's
+          `range_min` / `range_max`).
+        - **Renewables** is on the right-hand % axis, and the **Solar** forecast's hourly
+          bars sit underneath. Cheap or negative prices often line up with the midday solar
+          peak. Both have toggles, which this browser remembers.
+- **Home Assistant entities**: each entity the prices come from, with its friendly name,
+  value and when it last changed.
+
+Times are in the site's zone. The tab refreshes every 5 minutes while it is open.
+
 ---
 
 ## HEMS setup

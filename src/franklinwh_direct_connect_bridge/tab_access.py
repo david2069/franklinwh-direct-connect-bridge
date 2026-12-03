@@ -16,7 +16,7 @@ from __future__ import annotations
 TABS: dict[str, str] = {
     "dashboard": "Dashboard", "systemview": "System view", "battery": "Battery",
     "analytics": "Analytics", "energy_costs": "Billing & Utilities",
-    "smart_dispatch": "Smart Dispatch", "solar": "Solar",
+    "smart_dispatch": "Smart Dispatch", "prices": "Prices", "solar": "Solar",
     "scheduler": "Scheduler", "circuits": "Smart Circuits", "generator": "Generator",
     "health": "Health", "ha": "Home Assistant", "mqtt": "MQTT", "network": "Network",
     "grid": "Grid & Inverter", "device": "Device", "control": "Control", "logs": "Logs",
@@ -30,6 +30,7 @@ SHARED_READS: tuple[str, ...] = (
     "/api/schema", "/api/catalog", "/api/alerts", "/api/status", "/api/summary",
     "/api/capabilities", "/api/providers", "/api/constants", "/api/battery/command",
     "/api/offgrid/status", "/api/generator",
+    "/api/prices/source",                  # whether the Prices tab shows (#893)
 )
 
 #: Each tab's own reads.
@@ -42,6 +43,7 @@ TAB_READS: dict[str, tuple[str, ...]] = {
     "energy_costs": ("/api/billing", "/api/tariffs", "/api/tariff", "/api/utilities",
                      "/api/meters", "/api/prices", "/api/sites"),
     "smart_dispatch": ("/api/smart-dispatch",),
+    "prices": ("/api/prices", "/api/solar/forecast"),
     "solar": ("/api/solar", "/api/metrics", "/api/energy"),
     "scheduler": ("/api/schedules", "/api/scheduler", "/api/cloud/tou", "/api/ha/notify-targets",
                   "/api/ha/notify-devices", "/api/ha/instances", "/api/ha/entities"),
