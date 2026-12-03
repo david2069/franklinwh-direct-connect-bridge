@@ -283,9 +283,10 @@ means no code was found that uses the result.
 
 7. **A fresh TCP connection and login every poll (D1).** That is 120 connects and logins
    an hour for one gateway, before any UI. A held session would remove nearly all of
-   them (CONNECTION_DESIGN). Separately, **1205 `sunsMdEn` is read every poll** for one
-   Dashboard chip; it changes only when someone toggles it. **Change:** held session;
-   read 1205 every 10 min or on demand.
+   them (CONNECTION_DESIGN). Separately, **1205 `sunsMdEn` was read every poll** for one
+   Dashboard chip; it changes only when someone toggles it. **Change:** held session (open);
+   1205 is now read at most every 10 minutes per gateway, and again after a reconnect or
+   the bridge's own change (owner 2026-12-04).
 8. **A timed-out poll leaves its thread running (D1).** `asyncio.wait_for(to_thread(...),
    30)` stops waiting but not the thread. With `fwh_timeout` 20 s and `fwh_retries` 2, a
    session to an unreachable aGate can take about 60 s to fail, plus ping and the M1
