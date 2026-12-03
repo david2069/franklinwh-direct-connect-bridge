@@ -7,7 +7,7 @@ section for section.
 The action is what a schedule does when it fires. Each schedule has one **Gateway action**
 (or *No gateway action (HA only)*) plus any number of **Home Assistant actions**.
 
-![The battery action list](../../images/scheduler/13-actions.png)
+![Gateway action Set operating mode, with Put the previous mode back when the window ends (mock bridge)](../../images/scheduler/13-actions-1280.png)
 
 ## Summary
 
@@ -42,7 +42,9 @@ Scheduler tab names it in its note at the top, and import refuses an entry that 
 
 ## Battery actions: Force Charge and Force Discharge
 
-![The force action: direction, power, power unit and target SoC](../../images/scheduler/14-force-action.png)
+![The force action: direction, power, power unit and target SoC (mock bridge)](../../images/scheduler/14-force-action-1280.png)
+
+![The force action on a phone (mock bridge)](../../images/scheduler/14-force-action-390.png){ width="260" }
 
 One action, **Force charge / discharge / standby**, with a **Direction**: *Force charge*,
 *Force discharge* or *Force standby (hold)*. It goes through the Modbus client (this
@@ -136,6 +138,11 @@ circuit or off-grid write fails with a timeout after the request left ("timed ou
 A refused connection or a connect timeout never reached the aGate: that is *failed* and
 retried while the window is open. <!-- @b ACT-41 ;; src: scheduler.py (run_action_outcome, _NO_REPLY) ;; tested: tests/test_unknown_outcome_201.py::test_a_force_that_timed_out_is_unknown_and_sent_once ;; write: yes ;; b: A device write whose failure text is a timeout after sending is UNKNOWN and sent once; refused / connect timeout stays FAILED -->
 
+Since 0.5.70 (franklinwh-direct-connect-api 0.10.0) the library does not resend a Direct
+Connect write that got no reply either. Its message, shown in the run's detail, reads
+*"write … sent, no reply (…); not resent. Whether it was applied is unknown: read it back."*
+Check the value on the Dashboard or Control tab before running the schedule again.
+
 ### Parameters you can set only through the API
 
 | Param | In the form | Effect |
@@ -182,6 +189,9 @@ or target SoC, or by the **Release** control on the Control tab.
 The mode picker lists the gateway's own mode names, stored by work mode (1 → `tou`,
 2 → `self`, 3 → `backup`); with no gateway data it offers Time-of-Use, Self-Consumption and
 Emergency Backup. <!-- @b ACT-22 ;; src: static/js/scheduler_tab.js:451-462, scheduler.py:1785-1787, client.py:371-380 ;; tested: tests/test_scheduler.py::test_operating_mode_is_a_picker_not_a_text_box ;; write: yes ;; b: Mode is a picker of tou/self/backup from the gateway's work modes; set_mode sends it over Direct Connect ;; test: — -->
+When the poll sees the new mode, the **Operating mode changed** notification goes to your
+notification devices, as for a change made anywhere else. It is on by default since 0.5.69;
+switch it off under **Settings → Integrations → Notifications → Auto-notify triggers**.
 A `set_mode` with no `mode` (API) fails when it runs and is retried. <!-- @b ACT-23 ;; src: scheduler.py:1785-1787, scheduler.py:1854-1855 ;; untested ;; write: yes ;; b: A set_mode without mode raises KeyError, returned as "set_mode failed" and retried ;; test: unit: run_action_outcome set_mode with no mode is FAILED -->
 
 **A mode or off-grid write that the aGate rejects is a failed run.** `set_mode` returns ok
@@ -191,7 +201,7 @@ behaves the same. A smart-circuit write counts *NOT confirmed* as a failure. <!-
 
 **Set reserve SoC goes through the FranklinWH cloud** (#129). The aGate discards a local
 reserve write, so the schedule sets it the way **POST /api/cloud/reserve** does: on the
-schedule's own gateway, with the cloud credentials in Settings. It is logged *"reserve tou
+schedule's own gateway, with the cloud sign-in in **Settings → Integrations → FranklinWH Cloud API**. It is logged *"reserve tou
 -> 25%: accepted by the cloud, not yet confirmed by the aGate"*; a reply the cloud refuses
 (any code but 200) is logged *"… failed: the cloud refused it: code 181: …"* and is a failed
 run (#846). With no cloud credentials, or when the credentials are for a
@@ -239,7 +249,7 @@ Under **Home Assistant actions (optional)**:
 | Field | Values | Notes |
 |---|---|---|
 | Kind | NOTIFY, ENTITY (guided), SERVICE (raw) | |
-| Notify device | a saved device | **Settings** notification devices |
+| Notify device | a saved device | **Settings → Integrations → Notifications** (Companion Devices) |
 | Title, Message (notify) | text | no length limit, no required field |
 | When | **On entry**, **On exit**, **Entry & exit** | |
 | Guard (**+ guard**) | sensor, operator, Value or Lookup | runs the action only if it holds at that moment |
@@ -307,6 +317,9 @@ SoC %battery.soc_pct%%, mode %mode.name%, grid %grid.power_w%W
 - A sensor with no value, or an unknown id, prints `?`. The message is still sent.
   <!-- @b HAA-09 ;; src: scheduler.py:191-204 ;; tested: tests/test_scheduler.py::test_unreadable_variable_renders_as_question_mark_not_a_failure ;; write: no ;; b: %id% is replaced by the snapshot value, or ? when missing ;; test: — -->
 - Numbers print as stored (no rounding).
+- Date and time values work too, on the site clock: `%time.hhmm%`, `%date.weekday_name%`,
+  `%date.iso%` and the others marked for messages in
+  [Conditions → Date & time](conditions.md#date-time) (0.5.67).
 - Ids with more than one dot work, and so do Home Assistant ids,
   `%ha:<instance>:<entity>%`, for an entity exposed to the scheduler (#169). An entity that
   isn't exposed prints `?`. <!-- @b HAA-10 ;; src: scheduler.py:_VAR ;; tested: tests/test_substitute_ha_169.py ;; write: no ;; b: The placeholder pattern allows ha:<instance>:<entity> ids ;; test: — -->
@@ -316,8 +329,8 @@ SoC %battery.soc_pct%%, mode %mode.name%, grid %grid.power_w%W
   `%schedule.priority%`, `%schedule.action%`, `%gateway.id%`, `%run.phase%` (fire or exit),
   `%run.occurrence%`, `%run.attempt%`, `%run.at%` and `%run.resource%` describe the run that
   sends the message. They are not set for **Run now**, where they print `?`.
-- **Direct Connect only: `%ask.answer%`** is the answer to the schedule's Ask before
-  continuing question in this run: the button's label, or the text typed into a reply. It
+- **Direct Connect only: `%ask.answer%`** is the answer to the schedule's **Actionable
+  notification** in this run: the button's label, or the text typed into a reply. It
   prints `?` when nobody answered.
   <!-- @b HAA-17 ;; src: scheduler.py:2375-2394, scheduler.py:2405-2406, scheduler.py:2017-2018 ;; tested: tests/test_scheduler.py::test_run_variables_substitute_in_the_same_namespace_as_sensors ;; write: no ;; b: run.* and schedule.* variables join the snapshot for fire and exit, in the same %name% syntax ;; test: — -->
 - Run now builds its values from the gateway's last poll and Home Assistant only, so tariff,
@@ -327,7 +340,8 @@ SoC %battery.soc_pct%%, mode %mode.name%, grid %grid.power_w%W
 
 A failed scheduled action raises the `SCHEDULE_FAILED` alert, with the **Run failed** push
 (on by default) (#172). <!-- @b HAA-13 ;; src: scheduler.py (SCHEDULE_FAILED), notify_engine.py (schedule_failed) ;; untested ;; write: no ;; b: A failed scheduled action raises SCHEDULE_FAILED and its Run failed push ;; test: — -->
-The notification triggers under **Settings** (aGate offline, off-grid, dispatch, SoC) are a
+The notification triggers under **Settings → Integrations → Notifications → Auto-notify
+triggers** (aGate offline, off-grid, dispatch, SoC, operating mode changed) are a
 separate engine. The **Push notifications** switch stops every push, schedule
 notifications included (#171).
 
@@ -346,7 +360,7 @@ confirmed* does, and the HA helpers report errors as *HTTP 500* or *token reject
 | Set operating mode | the gateway reachable over Direct Connect |
 | Smart circuit on/off | the gateway reachable over Direct Connect, and the circuit installed |
 | Go off-grid / reconnect | the gateway reachable over Direct Connect |
-| Set reserve SoC | FranklinWH cloud credentials for this gateway (Settings) |
+| Set reserve SoC | FranklinWH cloud credentials for this gateway (**Settings → Integrations → FranklinWH Cloud API**) |
 | Force charge / discharge / standby | the Modbus client (this bridge) switched on (**Settings → Integrations → Modbus client**), and the Modbus TCP Server (aGate :502) answering SunSpec |
 | HA action: notify | a notification device |
 | HA action: entity | a Home Assistant instance, and the entity exposed (guided) |

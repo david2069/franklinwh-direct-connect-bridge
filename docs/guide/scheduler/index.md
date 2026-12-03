@@ -11,8 +11,9 @@ opens, *whether* conditions allow it to act, *what* to send, *which gateway* to 
 and *when to stop*. The bridge checks every schedule every 15 seconds (by default), per
 gateway, against the values the poller last read.
 
-You find it on the **Scheduler** tab. It has three views: **Schedules** (the cards),
-**Timeline** and **History**.
+You find it on the **Scheduler** tab. It has four views: **Schedules** (the cards),
+**Timeline**, **History** and **FranklinWH TOU**. On a wide screen each is also one click
+away under **Scheduler** in the sidebar.
 
 !!! warning "A force command takes the battery out of its own mode"
     **Force charge / discharge / standby** writes a SunSpec power setpoint through the Modbus
@@ -53,7 +54,7 @@ spare, and stops at your minimum discharge SoC.
     is listed as *unavailable*, with the reason. To try the Scheduler without it, use the
     **Set operating mode** action instead.
 
-![Add schedule: trigger, battery action, priority, If busy, gateway, entry conditions, hold and exit conditions](../../images/scheduler/12-hold-and-conflicts.png)
+![Edit schedule: the gateway action with priority, If busy and gateway, then the entry conditions (mock bridge)](../../images/scheduler/12-hold-and-conflicts-1280.png)
 
 !!! tip "Make the form bigger"
     **Default**, **Medium** and **Full** at the top right of the form size it, and its
@@ -99,6 +100,12 @@ live**. It says *Would fire* or *Would not fire*, with the reason and each row's
 ## The entry list
 
 Pick how the list looks with **Cards / Compact / Table**; the browser remembers it.
+
+![The Schedules view as Cards (mock bridge)](../../images/scheduler/20-schedules-list-1280.png)
+
+![The same list on a phone (mock bridge)](../../images/scheduler/20-schedules-list-390.png){ width="260" }
+
+![The Schedules view as a Table (mock bridge)](../../images/scheduler/21-schedules-table-1280.png)
 
 | View | Shows |
 |---|---|
@@ -153,7 +160,7 @@ A `PUT` without `enabled` leaves it as it was (#168).
 
 ### Templates, export and import
 
-![The built-in Templates](../../images/scheduler/17-working-with-schedules.png)
+![The built-in Templates (mock bridge)](../../images/scheduler/17-working-with-schedules-1280.png)
 
 - **Templates** opens a list of presets. **Use** loads one into the form **unticked**, for
   review; nothing is saved until you press **Create Entry**. There is no prompt to enable it
@@ -181,7 +188,7 @@ A `PUT` without `enabled` leaves it as it was (#168).
       action.
     - **Cheap wholesale price** (`tariff.spot_price` ≤ 5 c/kWh) and **Cheap tariff import
       rate** (`tariff.buy_rate` ≤ $0.05/kWh): **Charge** / **Not now**; force charge to 90%.
-    - **Price spike** (`tariff.price_spike == 1`, set under Location & Prices → Prices) and **High tariff feed-in
+    - **Price spike** (`tariff.price_spike == 1`, set under **Billing & Utilities → Dynamic tariff → Price events**) and **High tariff feed-in
       rate** (`tariff.sell_rate` ≥ $0.50/kWh): only while `battery.soc_pct` is at or above
       the **min discharge SoC** Automation Constant (`const.min_discharge_soc`, default 20%).
       **Export** / **Hold**; force discharge to a 20% floor.
@@ -221,6 +228,10 @@ A `PUT` without `enabled` leaves it as it was (#168).
 **Not in this bridge:** a per-entry **Export** in the card menu.
 
 ## Visual timeline
+
+![Timeline: the operating-mode band, the SoC line and the now line; no schedules enabled today](../../images/scheduler/23-timeline-1280.png)
+
+![The Timeline on a phone](../../images/scheduler/23-timeline-390.png){ width="260" }
 
 The **Timeline** view shows today, 00:00 to 24:00, on each gateway's site clock, with a
 **lane per gateway** (#579). The list next to "now" picks a gateway or **All gateways**
@@ -319,7 +330,7 @@ see it, add conditions to it or notify on it, and a bridge schedule can work aga
       Time-of-Use.
     - **Backups** lists the schedule as it was before each save or restore. **Restore**
       (asked twice) puts one back, after backing up the schedule as it is.
-    - Every save and restore is in the **Audit Trail** (Control tab) and the Logs, with the
+    - Every save and restore is in **Logs → Audit trail** and the application log, with the
       blocks, the backup number and whether the read-back matched. Each also adds a copy
       under **Copies** (*saved here*, *restored here*).
     - REST: `POST /api/cloud/tou/schedule/day` (`month`, `day_type`, `blocks`,

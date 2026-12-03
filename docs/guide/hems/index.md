@@ -15,21 +15,26 @@ that planning can work from. It is built on **hems**, the shared energy engine t
 
 | Part | What you get | Where |
 |---|---|---|
-| [Solar forecast](solar-forecast.md) | Today's and tomorrow's solar, hour by hour, calibrated against what your system actually made | Solar tab; scheduler sensors |
+| [Solar forecast](solar-forecast.md) | Today's and tomorrow's solar, hour by hour, calibrated against what your system actually made | **Solar → Overview**; the Dashboard's **Solar Forecast** card; scheduler sensors |
 | [Load forecast](load-forecast.md) | Your home's load for the next 48 hours, learnt from its own history, with an accuracy check | Home Assistant **Load Forecast**; Health → weekly report |
 | [Battery warranty and wear](battery-wear.md) | Wear cost per kWh, warranted throughput used and left, the pace that lasts the warranty, state of health, round-trip efficiency | Settings → Gateways → *Battery warranty & wear* |
 | [Loads and controllability](loads.md) | Your always-on load, usage periods and heavy loads, each checked against what this bridge can control | Settings → Gateways → *HEMS setup* |
-| [Smart Dispatch](smart-dispatch.md) | A 24-hour battery plan for your target (backup, TOU, lowest cost, self-consumption, export earnings) within your utility's limits, with the action now and why, and the plan as Scheduler tasks on request | Smart Dispatch tab |
+| [Smart Dispatch](smart-dispatch.md) | A 24-hour battery plan for your target (backup, TOU, lowest cost, self-consumption, export earnings) within your utility's limits, with the action now and why, what it is using (**Plan inputs**), what the battery did today (**Actuals**), and the plan as Scheduler tasks on request or every hour with **Auto** On | Smart Dispatch tab |
 | [Scheduler](scheduler.md) | Forecast sensors to use in schedule conditions | Scheduler |
 | [Home Assistant](home-assistant.md) | The HEMS entities | MQTT discovery |
 
-## What it does not do (yet)
+## What it controls, and what it does not
 
-- **No automatic control.** The planner, [Smart Dispatch](smart-dispatch.md), shows a plan
-  and adds it to the Scheduler when you click **Create schedules**, or every hour with **Auto**
-  On (after a week of Shadow). Switching loads is a later phase of #612. The forecasts
-  also feed sensors and schedules you write yourself.
-- **It never writes to the aGate or to the FranklinWH cloud.** Everything here reads.
+- **The battery, through the Scheduler only.** The planner,
+  [Smart Dispatch](smart-dispatch.md), shows a plan. It adds the plan to the Scheduler as
+  force schedules when you click **Create schedules**, and every hour on its own with
+  **Auto** On (after a week of Shadow). The Scheduler then forces the battery through the
+  Modbus client (this bridge), with no review of each task. With Auto **Off** (the default)
+  or **Shadow**, nothing is forced unless you click **Create schedules**.
+- **No load switching yet.** Switching loads is a later phase of #612. The forecasts also
+  feed sensors and schedules you write yourself.
+- **Nothing else writes.** The forecasts, the wear figures, the load checks and the plan
+  itself only read; none of them writes to the aGate or to the FranklinWH cloud.
 
 ## Local, cloud and outside services
 
@@ -55,7 +60,7 @@ flowchart LR
   O[Open-Meteo<br/>forecast + archive] --> H
   C[FranklinWH cloud<br/>warranty, if signed in] --> H
   U[Your answers<br/>HEMS setup, warranty] --> H
-  H --> S[Solar tab and<br/>scheduler sensors]
+  H --> S[Solar tab, Dashboard<br/>and scheduler sensors]
   H --> L[HA Load Forecast]
   H --> W[Wear card]
   H --> R[Health report]
