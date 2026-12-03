@@ -906,6 +906,11 @@ class ReconnectWifiReq(BaseModel):
     confirm: bool = False
 
 
+class WifiAutoReq(BaseModel):
+    #: Automatic Wi-Fi tries for the gateway (#999 Phase 2).
+    enabled: bool
+
+
 class AlertAck(BaseModel):
     #: Who acknowledged (#271). This bridge has no users, so it records the source.
     source: str = "api"
@@ -6368,6 +6373,8 @@ def create_app() -> FastAPI:
         def _done(res: dict) -> None:
             _audit("wifi_reconnect", gateway=gw.id, detail="stored Wi-Fi network (cloud)",
                    result=res["outcome"], ok=bool(res["ok"]))
+            from . import wifi_auto          # a success starts automatic tries over (#999)
+            wifi_auto.on_manual_result(gw.id, res)
 
         if not troubleshoot.start(gw.id, lambda: cloud_status.switch_wifi(email, pw, serial, ssid),
                                   on_done=_done):
@@ -6397,8 +6404,42 @@ def create_app() -> FastAPI:
                      "job": troubleshoot.job(gw.id)}
         try:
             out.update(wifi_lan.saved(get_settings(), gw.active_host or gw.configured_host, gw.id))
+            from . import wifi_auto
+            wifi_auto.note_ssid(gw.id, out.get("ssid"))
         except Exception as e:  # noqa: BLE001 — shown on the tab
             out.update(ssid=None, error=f"The aGate didn't answer: {type(e).__name__}")
+        return out
+
+    # -- Automatic Wi-Fi tries (#999 Phase 2) -----------------------------------------
+    @app.get("/api/network/wifi/auto")
+    def api_network_wifi_auto(gateway: str = Depends(_gateway_q)):
+        """Automatic Wi-Fi tries for this gateway: on or off, the state (waiting,
+        scheduled, trying, limit, paused, not_today, no_saved, four_g_only, off) and why,
+        the next try, tries today, and the recent tries. No device read."""
+        from . import wifi_auto
+        return wifi_auto.status(db.get_store(get_settings()), _gw_or_404(gateway).id)
+
+    @app.put("/api/network/wifi/auto")
+    def api_network_wifi_auto_put(req: WifiAutoReq, gateway: str = Depends(_gateway_q)):
+        """Admin only: turn automatic tries on or off for this gateway."""
+        from . import wifi_auto
+        _guard_writes()
+        gid = _gw_or_404(gateway).id
+        out = wifi_auto.set_enabled(db.get_store(get_settings()), gid, req.enabled)
+        _audit("wifi_auto_setting", gateway=gid, detail="automatic Wi-Fi tries",
+               result="on" if req.enabled else "off", ok=True)
+        return out
+
+    @app.post("/api/network/wifi/auto/resume")
+    def api_network_wifi_auto_resume(gateway: str = Depends(_gateway_q)):
+        """Admin only: Resume automatic tries after a pause or Not today, from the first
+        step."""
+        from . import wifi_auto
+        _guard_writes()
+        gid = _gw_or_404(gateway).id
+        out = wifi_auto.resume(db.get_store(get_settings()), gid, by="ui")
+        _audit("wifi_auto_resume", gateway=gid, detail="automatic Wi-Fi tries",
+               result="resumed", ok=True)
         return out
 
     @app.post("/api/network/wifi/scan")
@@ -6435,6 +6476,8 @@ def create_app() -> FastAPI:
         def _done(res: dict) -> None:
             _audit(action, gateway=gw_id, detail=detail, result=res["outcome"],
                    ok=bool(res["ok"]))
+            from . import wifi_auto          # a success starts automatic tries over (#999)
+            wifi_auto.on_manual_result(gw_id, res)
         return _done
 
     @app.post("/api/network/wifi/reconnect", status_code=202)

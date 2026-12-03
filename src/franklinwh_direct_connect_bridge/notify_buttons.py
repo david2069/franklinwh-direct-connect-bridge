@@ -246,6 +246,51 @@ async def _on_stop_reminders(request, answer) -> str:
     return "reminders stopped until back on-grid"
 
 
+# ── Reconnect now / Not today (#999 Phase 2) ───────────────────────────────────
+RECONNECT_NOW, NOT_TODAY = "RECONNECT_NOW", "NOT_TODAY"
+WIFI_AUTO = "wifi_auto_started"
+WIFI_AUTO_TTL_S = 4 * 3600
+
+
+def wifi_auto_buttons() -> list[Button]:
+    return [Button(RECONNECT_NOW, "Reconnect now"), Button(NOT_TODAY, "Not today")]
+
+
+def ask_wifi_auto(store, gateway_id: str, ssid: str, minutes: int) -> bool:
+    """"aGate still on 4G" as the automatic tries start, with Reconnect now / Not today;
+    the plain one when the ask reached no one. Off with the ``wifi_auto`` trigger."""
+    from . import notify_engine
+    from .actionable import gateway_name
+    cfg = notify_engine.config(store)
+    if not notify_engine._enabled(cfg, "wifi_auto"):
+        return False
+    ids = notify_engine.target_ids(store, cfg["triggers"]["wifi_auto"].get("target") or {})
+    values = {"minutes": minutes, "ssid": ssid}
+    if _ask_from_thread(store, WIFI_AUTO, wifi_auto_buttons(), WIFI_AUTO_TTL_S, ids=ids,
+                        gateway=gateway_name(gateway_id), meta={"gateway_id": gateway_id},
+                        **values):
+        return True
+    return notify_engine.fire(store, WIFI_AUTO, gateway=gateway_name(gateway_id),
+                              gateway_id=gateway_id, cfg=cfg, **values) > 0
+
+
+async def _on_wifi_auto(request, answer) -> str:
+    from . import wifi_auto
+    gid = request.meta.get("gateway_id") or ""
+    st = _store()
+    if not gid or st is None:
+        return "not found"
+    if answer.verb == RECONNECT_NOW:
+        await asyncio.to_thread(wifi_auto.reconnect_now, st, gid)
+        log.info("[%s] Reconnect now tapped: one automatic Wi-Fi try at once", gid)
+        return "trying now"
+    if answer.verb == NOT_TODAY:
+        await asyncio.to_thread(wifi_auto.not_today, st, gid)
+        log.info("[%s] Not today tapped: no automatic Wi-Fi tries until midnight", gid)
+        return "no more tries today"
+    return "kept"
+
+
 # ── test round trip ──────────────────────────────────────────────────────────────
 async def _on_test(request, answer) -> str:
     said = "Yes" if answer.verb == YES else "No"
@@ -276,3 +321,4 @@ actionable.on(TEST_ALERT, _on_test_alert)
 for _ev in ("mode_change", "agate_on_4g", "agate_on_wifi"):
     actionable.on(_ev, _on_turn_off)
 actionable.on("off_grid_reminder", _on_stop_reminders)
+actionable.on(WIFI_AUTO, _on_wifi_auto)

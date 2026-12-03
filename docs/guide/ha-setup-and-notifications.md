@@ -280,6 +280,7 @@ off-grid reminder an interval in minutes.
 | Today's solar won't fill the battery | on | While solar is still forecast today, the solar left won't take the battery to 100 % ([Solar forecast](energy-and-costs.md#solar-forecast)). Once a day per gateway. | "Today's solar won't fill the battery [Home]: about 3.5 kWh left, and it needs 10.9 kWh to reach 100% (now 20%)." |
 | Operating mode changed | on | The operating mode read from the aGate changes, between two readings that both name a mode, including modes beyond the classic three such as Smart Energy Dispatch (the app's Energy Optimiser). Button: **Turn off**. | "Operating mode changed [gateway]: Self-Consumption → Time-of-Use." |
 | aGate on 4G mobile / off 4G | off | The **aGate is using 4G** alert opens or clears (both held 5 minutes, see [Alerts](#alerts)). Button: **Turn off**. | "aGate is using 4G mobile [gateway]: Wi-Fi is on standby." / "aGate is no longer on 4G [gateway]." |
+| Automatic Wi-Fi tries: still on 4G, paused | on | The first [automatic Wi-Fi try](#automatic-wi-fi-tries) of a run, while the aGate is still on 4G. Buttons: **Reconnect now** (one try at once) and **Not today** (no more tries until midnight). Then once when the tries pause, with the reason. | "aGate still on 4G: On 4G for 30 min [gateway]. Trying to reconnect to Wi-Fi Home-2G now, …" / "Wi-Fi tries paused: Automatic Wi-Fi tries paused: Home-2G not seen in 3 scans [gateway]. …" |
 | Still off-grid: remind every | off, 15 min | While off-grid, every interval after **Off-grid started** (5 minutes to a day). It says why, as Off-grid started does: **user requested** (simulated off-grid you asked for) or **grid outage**, how long so far, and the same figures. Button: **Stop reminders**: none for that gateway until it is back on-grid. A restart keeps the count. | "Still OFF-GRID [gateway] (user requested) for 30 min — running on battery: SoC 80%, …" |
 
 **Operating mode changed** is on by default from 0.5.69 (it was off). An install that
@@ -525,8 +526,38 @@ cloud account. This is on **Network → Wi-Fi**, and in Troubleshoot when its Ro
 **Passwords.** To reconnect, the library reads the saved password from the aGate (1111) and
 sends it straight back. A password you type in Choose another network is sent to the aGate
 once. Either is held in memory for that one call: it is never stored, logged, put in the
-Audit trail, returned to the browser or shown in an error. Nothing is retried by itself;
-automatic retries are planned for a later release (#999).
+Audit trail, returned to the browser or shown in an error. A send is never repeated by
+itself.
+
+#### Automatic Wi-Fi tries
+
+**Reconnect automatically** on Network → Wi-Fi is on for each real gateway (off for a mock).
+When **aGate still on 4G** holds (the threshold under Network → Interfaces → Link history, 30
+minutes by default) and the aGate answers on your LAN, the bridge tries to put it back on
+its saved network:
+
+- **Every try scans first.** Nothing is sent when the scan finds no Wi-Fi networks, the saved
+  network isn't in it, or it is under 30 %, and the library's check runs before any send.
+  A send is the same as **Reconnect to &lt;network&gt;**: once, never repeated.
+- **Back-off:** 30 minutes, then 1 hour, 2 hours and 4 hours between tries, and at most 4
+  tries a day. **Next try** shows when, and how many today.
+- **Pause:** after 3 tries in a row whose scan failed, or 2 sends in a row that didn't
+  connect, the tries stop until someone acts. They don't start again at midnight. One
+  notification says why, and the card shows **Paused** with the reason:
+  "Home-2G not seen in 3 scans", "Home-2G too weak in 3 scans", "the aGate's scan found no
+  Wi-Fi networks 3 times. Is the router on?" or "Home-2G didn't connect twice".
+  **Resume automatic tries** (admins) starts again from the first step.
+- **Starts over** from the first step when the aGate is back on Wi-Fi by any route, a
+  Reconnect or Choose you press succeeds, you press Resume, or the saved network changes.
+- **Notifications:** the first try of a run sends "aGate still on 4G" with **Reconnect now**
+  and **Not today** (no more tries until midnight), through
+  [Actionable Notifications](#actionable-notifications); a pause sends one more. Both
+  follow the **Automatic Wi-Fi tries** trigger.
+- **Never** on a site set as **This site uses 4G only** (no scans, tries or notifications;
+  the card says so and links to the setting), and not when the aGate has no saved Wi-Fi
+  network. **Reconnect** and **Choose another network…** stay there for admins.
+- **Recent** lists the last tries: the scan, whether anything was sent, and how it ended.
+  Each try is also in the Audit trail as **Automatic Wi-Fi try**.
 
 ### Release or Keep a running force
 
