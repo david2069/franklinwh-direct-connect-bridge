@@ -7,23 +7,31 @@ The bridge publishes your aGate to Home Assistant over **MQTT discovery**, so th
 arrives as a native HA device with sensors and a few controls. There is no custom
 integration to install.
 
+The screenshots on this page were taken on 2026-12-04 with release 0.5.70 in the Home
+Assistant add-on, on a test Home Assistant OS, with an emulated aGate (the FranklinWH
+Gateway Emulator) so that no real serial number shows. The local history screenshot is
+from a bridge reading a real aGate.
+
 Two tabs are involved, and they point in opposite directions:
 
 - **MQTT** — what *this bridge publishes outward*: the broker connection, the entity list
   with live values and topics, which groups are enabled, and a scan for other FranklinWH
   publishers on the same broker.
-- **Home Assistant** — what the bridge *reads inward from HA*: your HA instances, which
-  HA entities to expose to the Scheduler, your notification devices, and a dashboard-card
-  YAML generator.
+- **Home Assistant** — what the bridge *reads inward from HA*, in three views:
+  **Instances** (your Home Assistants), **Browse entities** (which HA entities to expose to
+  the Scheduler) and **Published by bridge** (what this bridge publishes, and a
+  dashboard-card generator).
+
+Your notification devices are in **Settings → Integrations → Notifications**.
 
 ---
 
 ## Setting up the broker
 
-![Settings → Integrations → MQTT: the broker settings, read-only, with the Connected chip](../images/home-assistant/01-broker-settings.png)
+![Settings → Integrations → MQTT: the broker settings, read-only, with the TLS row and the Connected chip](../images/home-assistant/01-broker-settings.png)
 
 The broker settings are **not live-editable**. They come from the environment (or the
-add-on's options) and need a restart to change, unlike `allow_writes` and the log level.
+add-on's options) and need a restart to change, unlike the log level.
 Settings → Integrations → MQTT shows them read-only, with a Connected chip.
 
 | Setting | Default |
@@ -61,7 +69,7 @@ Mosquitto reports it. Settings → Integrations → MQTT shows **TLS** with what
 
 ### One side effect worth knowing
 
-![Settings → Admin → Local history: the metrics store and its mode](../images/home-assistant/02-local-history-auto.png)
+![Settings → Admin → Local history: Record local history on, and how long it is kept](../images/home-assistant/02-local-history-auto.png)
 
 The bridge's own SQLite history is **on** unless you turn it off, add-on or not, MQTT
 or not. It used to switch itself off for an add-on with MQTT enabled, on the reasoning
@@ -140,7 +148,7 @@ The MQTT tab and the log name each one; open it and choose the entity again. Aut
 that use the entity id (*Entity* or *State* triggers, templates) keep working.
 
 It needs Home Assistant's API to rename entities: the add-on has it; in Docker, add your
-Home Assistant under **Settings → Home Assistant** with an administrator's token. **Without
+Home Assistant under **Home Assistant → Instances** with an administrator's token. **Without
 it, or while another bridge still publishes the old topics, nothing moves**: the old ids
 stay, the MQTT tab says why, and the move is tried again on the next start.
 
@@ -151,9 +159,10 @@ change `franklinwh-local/` to `fwh_dc/`. A prefix you set yourself (`MQTT_PREFIX
 
 ## The entities
 
-![The MQTT tab's entity list](../images/home-assistant/04-entities.png)
+![The MQTT tab: the Home Assistant ids, the filters, the published groups and the entity list](../images/home-assistant/04-entities.png)
 
-Measured live on 2026-10-15: **21 entities — 17 sensors and 4 controls.**
+The tables below list every entity the bridge can publish. Which ones appear depends on
+the [entity groups](#entity-groups) that are on and on each entity's [Source](#source).
 
 ### Sensors
 
@@ -265,14 +274,14 @@ longer are (see *Source* below). Mock gateways never have them. Each number
 shows the reserve the aGate reports locally every poll, so a change made in the app shows
 up too. The result of each change is in the bridge's log.
 
-**Battery Command** is the Battery tab's Battery Command, with the Modbus Bridge's entity
+**Battery Command** is **Control → Battery Control**, with the Modbus Bridge's entity
 names and ranges. Set **Command Power** (watts) or **Command Power %** (of the aGate's
 rating; the last one set wins), and optionally **Command Duration** and **Target SoC**,
 then choose *Force Charge*, *Force Discharge* or *Force Standby* in **Battery Command**;
-*Release* (or *Not Active*) ends the force. The numbers are the same staged values the
-Battery tab shows, and the force runs the same way: over the Modbus TCP Server (aGate
+*Release* (or *Not Active*) ends the force. The numbers are the same staged values
+Battery Control shows, and the force runs the same way: over the Modbus TCP Server (aGate
 :502), with the bridge's watchdog ending it at the duration or target, recorded like a
-Battery tab force. The controls are published only while the Modbus client is
+force from Battery Control. The controls are published only while the Modbus client is
 switched on in Settings → Integrations → Modbus client (see *Source* below); a refusal is in the bridge's log. **Battery Command** shows the
 force this bridge holds on the gateway. Mock gateways don't have these controls: they
 have no Modbus TCP Server.
@@ -332,6 +341,8 @@ above:
 | `bridge_problem` | Bridge problem | `binary_sensor` (problem) | On while any alert is open |
 | `bridge_version` | Bridge Version | `sensor` | This bridge's version, e.g. `0.5.50` (#706) |
 
+![Bridge Version in Home Assistant: Details, with its attributes](../images/home-assistant/22-bridge-version-entity.png)
+
 **Bridge Version**'s attributes say how this bridge runs:
 
 | Attribute | What it holds |
@@ -376,6 +387,8 @@ Disabling or removing a gateway in Settings → Gateways removes its entities th
 
 ### QoS
 
+![MQTT actions → QoS: the three levels with their pros and cons](../images/home-assistant/21-mqtt-qos.png){ width="480" }
+
 **MQTT actions → QoS** (or the **QoS** chip beside the menu) sets the MQTT delivery level
 for everything this bridge publishes (values, discovery, availability, alerts, the bridge's
 own device) and for the Home Assistant commands it receives, on every gateway. It starts at
@@ -408,7 +421,7 @@ so it will go with the planned clean-up work, not in a quick fix.
 
 ## Sharing a broker with other FranklinWH software
 
-![Scan conflicts on the MQTT tab (here with no broker reachable)](../images/home-assistant/10-sharing-a-broker.png)
+![MQTT actions → Scan conflicts: what it does, when you need it and its impact, before Scan](../images/home-assistant/10-sharing-a-broker.png)
 
 If you also run the FranklinWH Modbus Bridge or FWHAI against the same aGate and the same
 broker, each publishes the gateway under **its own node id** — so the same physical device
@@ -429,7 +442,7 @@ install one gateway's purge cannot delete another's entities.
 ![Before: every history row starts with the full device name](../images/home-assistant/17-names-history-before.png)
 
 Home Assistant builds each entity's friendly name from **the device name + the entity
-name**: *FranklinWH Direct 634EDA0C* + *Battery State*. On a phone, or in a history graph
+name**: *FranklinWH Direct 0A1B2C3D* + *Battery State*. On a phone, or in a history graph
 with many rows, the device part fills the space. Every row is cut to the same
 "FranklinWH Dir…", and you can't tell the rows apart.
 
@@ -445,14 +458,14 @@ nothing else changes.
    ![The device's Edit settings dialog in Home Assistant](../images/home-assistant/18-names-edit-device.png)
 
 3. Type a short **Name**. Keep part of the serial (for example the last 4 characters,
-   `aGate DA0C`) so that two aGates never share a name.
+   `aGate 2C3D`) so that two aGates never share a name.
 4. Select **Update**.
 
-   ![The device after renaming: the page title shows the new name](../images/home-assistant/19-names-device-renamed.png)
+   ![The device after renaming: the page title shows the new name, aGate 2C3D](../images/home-assistant/19-names-device-renamed.png)
 
 Every entity's friendly name now starts with the new name:
 
-![After: the history rows read "aGate DA0C ▸ Battery State"](../images/home-assistant/20-names-history-after.png)
+![After: the history rows read "aGate 2C3D ▸ Battery State"](../images/home-assistant/20-names-history-after.png)
 
 **What stays the same**
 
@@ -495,16 +508,25 @@ new entity to it. History and long-term statistics follow the id.
 
 ## The Home Assistant tab
 
-![The Home Assistant tab](../images/home-assistant/12-ha-tab.png)
+![The Home Assistant tab: Instances, Browse entities and Published by bridge](../images/home-assistant/12-ha-tab.png)
+
+![The Home Assistant tab on a phone](../images/home-assistant/12-ha-tab-390.png){ width="320" }
 
 ### Instances
 
-![Adding a Home Assistant instance](../images/home-assistant/13-instances.png)
+![Add instance: Name, Base URL, Long-lived token, Default and Enabled, with Test](../images/home-assistant/13-instances.png)
 
-Add one or more HA instances with a base URL and a long-lived token; one can be marked
-default, and each can be enabled or disabled. **Test** checks the connection. In the HA
-add-on the supervisor provides the token and URL automatically, so notifications work
-without configuring anything.
+**Add instance** adds a Home Assistant with a name, a base URL and a long-lived token.
+Tick **Default** for the one the bridge uses first, and **Enabled** to use it. **Test**
+checks the connection before you **Save**. Each instance card has **Edit**, **Disable**
+(or **Enable**) and **Remove**. **Disable** keeps the instance, its notification device aliases and its
+delivery history, and stops using it until you enable it again. In the HA add-on the
+Supervisor provides the token and URL automatically, so notifications work without
+configuring anything.
+
+When that Home Assistant also runs richo's FranklinWH integration (`franklin_wh`), the
+setup wizard's Home Assistant check says so and how to turn it off when you're ready:
+[The FranklinWH integration (richo)](tour.md#the-franklinwh-integration-richo).
 
 ### Exposing entities
 
@@ -519,9 +541,10 @@ list and keeps the exposed ones.)
 
 ### Notification devices
 
-![Settings → Integrations → Notifications](../images/home-assistant/15-notification-devices.png)
+![Settings → Integrations → Notifications: Push notifications, the Notifications check and the triggers](../images/home-assistant/15-notification-devices.png)
 
-Register notification targets, test one, or broadcast to all of them. These are what a
+Notification devices are not on the Home Assistant tab: they are in
+**Settings → Integrations → Notifications**. Register notification targets, test one, or broadcast to all of them. These are what a
 schedule's notify rows and the bridge's own alerts (an interrupted dispatch, for
 instance) send to.
 
