@@ -2,7 +2,7 @@ name: "FranklinWH Direct Connect Bridge"
 # Kept SHORT: the add-on store clips this to two lines, and the old 88-character
 # version was cut mid-phrase ("...over the Direct Connect").
 description: "Local REST + MQTT bridge and web UI for the FranklinWH aGate"
-version: "0.5.20.87"
+version: "0.5.20.88"
 # DO NOT RENAME. The slug is the add-on's identity to the Supervisor: change it and
 # Home Assistant treats this as a different add-on, losing the existing configuration.
 # It keeps the pre-rename spelling deliberately. See the display `name` above.
@@ -72,6 +72,11 @@ schema:
   mqtt_port: int?
   mqtt_username: str?
   mqtt_password: str?
+  mqtt_tls: bool?
+  mqtt_ca_certfile: str?
+  mqtt_certfile: str?
+  mqtt_keyfile: str?
+  mqtt_tls_insecure: bool?
   log_level: "list(trace|debug|info|notice|warning|error|fatal)"
   read_only: bool
   allow_writes: bool?

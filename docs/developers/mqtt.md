@@ -26,6 +26,7 @@ case.
 | `MQTT_ENABLED` | `false` | The add-on's `config.yaml` defaults it to `true` for new installs. |
 | `MQTT_HOST`, `MQTT_PORT` | `core-mosquitto`, `1883` | As an add-on, `ha_supervisor.apply_supervisor_mqtt()` fills unset broker details from the Supervisor. |
 | `MQTT_USERNAME`, `MQTT_PASSWORD` | empty | |
+| `MQTT_TLS`, `MQTT_CA_CERTFILE`, `MQTT_CERTFILE`, `MQTT_KEYFILE`, `MQTT_TLS_INSECURE` | `false`, empty, empty, empty, `false` | TLS to the broker (#995). `publish/broker.apply_tls()` runs before every paho `connect()` (publisher, identity move, scans, purge); `test_mqtt_tls.py` fails if a new connection skips it. A bare file name on the add-on resolves in `/ssl`. The Supervisor's `ssl` flag sets `MQTT_TLS`. |
 | `MQTT_PREFIX` | `franklinwh-local` (`fwh_dc` on an install 0.5.59 moved, #855) | The base of the state, availability and command topics. Needs a restart to change. A value you set is kept. |
 | `HA_DISCOVERY_PREFIX` | `homeassistant` | Needs a restart to change. |
 

@@ -70,7 +70,7 @@ Kind: **poll** (periodic data read), **probe** (reachability check that reads no
 | M4 | command | Release a force (button, window end, watchdog deadline or target SoC, shutdown). | button / window exit / watchdog / shutdown | on demand. The watchdog *checks* every 5 s but touches the Modbus TCP Server (aGate :502) only to release | per force | `_connect()` (≈3) + `reset_control_state()` (≥1) ≈ **4+** | 0 at defaults | Yes. | `battery_control.py:50-62, 92-110, 515-522`; `app.py:1196-1206`; `scheduler.py:2030-2033` |
 | M5 | discovery | Battery charge and discharge ratings (SunSpec M702) for the scheduler's `ratings.*` sensors and the at-max-rate ETA. Also used by the Grid tab and Support info, which share the cache. | scheduler tick, via `ratings_snapshot` | cached **1 h** (`_RATINGS_TTL`, failures cached too) | per host (skipped for mocks) | `connect()` (≈3 connections, 1 scan) + `_ratings()` (M702 again, 1) ≈ **4** | **≈4** (1 refresh) | Could be slower: ratings are nameplate values. Cache for the process lifetime, or persist them and refresh on demand. | `scheduler.py:1054-1068`, `scheduler.py:1969`; `battery_control.py:458-480` |
 | M6 | probe | `modbus_502` in the Network tab's reachability block and diagram, and in `/api/health`. | Network tab first shown / Refresh button; `/api/health` (no UI caller found) | on demand | per gateway | as M1: 1 or 3 connects (≤9 s) | 0 at defaults | On demand is fine. One try would do. | `client.py:234-267` (`network_bundle`), `client.py:202-231` (`health`); `app.py:3852-3858`, `app.py:1364-1366` |
-| M7 | query | "Test connection" on Control → Modbus client (this bridge). | button (`POST /api/modbus/test`) | on demand | once | as M2: ≈6 connections, 1 scan | 0 | Yes. | `app.py:4399-4412` |
+| M7 | query | "Test connection" on Settings → Integrations → Modbus client (this bridge). | button (`POST /api/modbus/test`) | on demand | once | as M2: ≈6 connections, 1 scan | 0 | Yes. | `app.py:4399-4412` |
 | M8 | query | Boot reconcile of a dispatch a restart interrupted. | startup, only if the database holds an active dispatch | once | each host with an active dispatch row (#192) | `status()` ≈6 per host, plus a release or re-force depending on policy | 0 | Yes. | `app.py:1044-1060`; `battery_control.py:327-338` |
 | M9 | probe | `/api/summary` on a **cold cache**. When no poller runs (MQTT and metrics both off) or before the first poll, every browser poll runs a full `client.summary()`, which includes M1. | page visible: `poll()` every 10 s | per browser poll | per gateway | M1 + the whole of D1 | 0 at defaults; **360** connect probes/h per open browser with MQTT and metrics off | No. On demand it should not probe the Modbus TCP Server (aGate :502) at all. | `app.py:1295-1300`; `app.py:963-968` |
 
@@ -283,9 +283,10 @@ means no code was found that uses the result.
 
 7. **A fresh TCP connection and login every poll (D1).** That is 120 connects and logins
    an hour for one gateway, before any UI. A held session would remove nearly all of
-   them (CONNECTION_DESIGN). Separately, **1205 `sunsMdEn` is read every poll** for one
-   Dashboard chip; it changes only when someone toggles it. **Change:** held session;
-   read 1205 every 10 min or on demand.
+   them (CONNECTION_DESIGN). Separately, **1205 `sunsMdEn` was read every poll** for one
+   Dashboard chip; it changes only when someone toggles it. **Change:** held session (open);
+   1205 is now read at most every 10 minutes per gateway, and again after a reconnect or
+   the bridge's own change (owner 2026-12-04).
 8. **A timed-out poll leaves its thread running (D1).** `asyncio.wait_for(to_thread(...),
    30)` stops waiting but not the thread. With `fwh_timeout` 20 s and `fwh_retries` 2, a
    session to an unreachable aGate can take about 60 s to fail, plus ping and the M1

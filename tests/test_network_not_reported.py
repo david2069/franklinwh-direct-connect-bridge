@@ -19,7 +19,7 @@ HTML = (ROOT / "templates/tabs/network.html").read_text()
 def test_interface_cells_and_write_safety_have_a_not_reported_state():
     assert "yesNo(r.enabled, 'yes', 'no')" in HTML
     assert "yesNo(r.link, 'up', 'down')" in HTML
-    assert "r.reported ? 'off' : 'not reported'" in HTML
+    assert "!r.reported ? 'not reported' : (r.enabled ? 'down' : 'off')" in HTML
     assert "!diag.reported ? 'unknown'" in HTML
     assert "'not reported'" in JS
 

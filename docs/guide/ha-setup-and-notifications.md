@@ -51,7 +51,7 @@ takes effect at once, for sending and for taps; no restart is needed.
 
 | Install | Steps |
 |---|---|
-| Home Assistant add-on | Install the Companion app on your phone. In the bridge: **Settings → Integrations → Companion Devices → + Add device**, pick your phone, **Save**, then **Test with buttons**. |
+| Home Assistant add-on | Install the Companion app on your phone. In the bridge: **Settings → Integrations → Notifications → Companion Devices → + Add device**, pick your phone, **Save**, then **Test with buttons**. |
 | Docker or pip | Create a long-lived access token in Home Assistant. In the bridge: **Home Assistant** tab → **Instances** → **Add instance** (name, URL, token), tick **Default**, **Save**. Then add your phone as for the add-on. |
 
 ```mermaid
@@ -101,7 +101,7 @@ another Home Assistant.
 1. In Home Assistant, open your profile, then **Security → Long-lived access tokens →
    Create token**. Copy it.
 2. In the bridge, open the **Home Assistant** tab → **Instances** → **Add instance**.
-   (**Settings → Integrations → HA Instances** lists them too; its **Manage in Home
+   (**Settings → Integrations → Notifications → HA Instances** lists them too; its **Manage in Home
    Assistant** button opens this tab, where they are added, edited, disabled and removed,
    #845. The setup list's **Connect to Home Assistant** opens it as well.)
 3. Fill in **Name**, **Base URL** (for example `http://192.0.2.20:8123`) and
@@ -119,7 +119,7 @@ The token is **write-only**. The bridge never sends it back to the browser: the 
 shows **Token set** or **No token — reads will fail**, and an edit form shows the token
 field as unchanged. It is stored in the bridge's database in plain text.
 
-![Settings → Integrations → HA Instances: the list, with Manage in Home Assistant](../images/ha-setup-and-notifications/01-ha-instances.png)
+![Settings → Integrations → Notifications → HA Instances: the list, with Manage in Home Assistant](../images/ha-setup-and-notifications/01-ha-instances.png)
 
 ---
 
@@ -274,7 +274,7 @@ off-grid reminder an interval in minutes.
 | Daily health report amber or red | on | The 07:00 [health report](health-report.md) is amber or red. | "FWH Direct Bridge · Health amber" and the reasons. |
 | Today's solar won't fill the battery | on | While solar is still forecast today, the solar left won't take the battery to 100 % ([Solar forecast](energy-and-costs.md#solar-forecast)). Once a day per gateway. | "Today's solar won't fill the battery [Home]: about 3.5 kWh left, and it needs 10.9 kWh to reach 100% (now 20%)." |
 
-| Operating mode changed | off | The operating mode read from the aGate changes, between two readings that both name a mode. Button: **Turn off**. | "Operating mode changed [gateway]: Self-Consumption → Time-of-Use." |
+| Operating mode changed | on | The operating mode read from the aGate changes, between two readings that both name a mode, including modes beyond the classic three such as Smart Energy Dispatch (the app's Energy Optimiser). Button: **Turn off**. | "Operating mode changed [gateway]: Self-Consumption → Time-of-Use." |
 | aGate on 4G mobile / off 4G | off | The **aGate is using 4G** alert opens or clears (both held 5 minutes, see [Alerts](#alerts)). Button: **Turn off**. | "aGate is using 4G mobile [gateway]: Wi-Fi is on standby." / "aGate is no longer on 4G [gateway]." |
 | Still off-grid: remind every | off, 15 min | While off-grid, every interval after **Off-grid started** (5 minutes to a day). It says why, as Off-grid started does: **user requested** (simulated off-grid you asked for) or **grid outage**, how long so far, and the same figures. Button: **Stop reminders**: none for that gateway until it is back on-grid. A restart keeps the count. | "Still OFF-GRID [gateway] (user requested) for 30 min — running on battery: SoC 80%, …" |
 
@@ -362,6 +362,7 @@ What raises one today:
 | `COMMAND_REFUSED` | event | critical | The Audit Trail records a control as failed or refused. Cloud sign-ins are not counted. | Acknowledged |
 | `SCHEDULE_FAILED` | event | critical | A scheduled action fails | Acknowledged |
 | `SCHEDULE_MISSED` | event | warning | A schedule's window closes without a successful run (#581) | Acknowledged |
+| `FIRMWARE_CHANGED` | event | critical | The aGate's firmware version differs from the last one seen on this gateway, including an update while the bridge was stopped or restarting. The message gives both versions. | Acknowledged |
 
 The same event again within 10 minutes is added to the open alert (its count goes up)
 rather than raising a new one. The other codes in the shared list (`COMMAND_UNCONFIRMED`,

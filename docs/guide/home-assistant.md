@@ -32,11 +32,32 @@ Settings → Integrations → MQTT shows them read-only, with a Connected chip.
 | `MQTT_HOST` | `core-mosquitto` |
 | `MQTT_PORT` | `1883` |
 | `MQTT_USERNAME` / `MQTT_PASSWORD` | empty |
+| `MQTT_TLS` | `false` |
+| `MQTT_CA_CERTFILE` | empty (the system's certificate authorities) |
+| `MQTT_CERTFILE` / `MQTT_KEYFILE` | empty |
+| `MQTT_TLS_INSECURE` | `false` |
 | `MQTT_PREFIX` | `franklinwh-local` (`fwh_dc` on an install 0.5.59 moved, #855) |
 | `HA_DISCOVERY_PREFIX` | `homeassistant` |
 
 As a Home Assistant add-on, set these in the add-on's configuration; the default host
 assumes the official Mosquitto add-on.
+
+### MQTT over TLS
+
+Set `MQTT_TLS` to `true` and `MQTT_PORT` to the broker's TLS port (usually `8883`). The
+bridge then checks the broker's certificate:
+
+- **A broker with a public certificate:** nothing else to set.
+- **A broker with its own or a self-signed certificate:** set `MQTT_CA_CERTFILE` to the
+  certificate authority (PEM) that signed it.
+- **A broker that asks for a client certificate (mutual TLS):** also set
+  `MQTT_CERTFILE` and `MQTT_KEYFILE` (PEM). Set both or neither.
+- `MQTT_TLS_INSECURE=true` skips the certificate check. The link is still encrypted, but
+  anyone in the middle could pose as the broker; use it only to get started.
+
+As an add-on, a bare file name such as `ca.pem` is looked up in Home Assistant's `/ssl`
+folder. When the bridge takes its broker from the Mosquitto add-on, it turns TLS on when
+Mosquitto reports it. Settings → Integrations → MQTT shows **TLS** with what is in use.
 
 ### One side effect worth knowing
 

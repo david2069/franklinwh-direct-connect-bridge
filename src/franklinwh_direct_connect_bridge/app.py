@@ -4343,6 +4343,7 @@ def create_app() -> FastAPI:
                 bs.mqtt_port = int(sup.get("port") or s.mqtt_port)
                 bs.mqtt_username = sup.get("username") or ""
                 bs.mqtt_password = sup.get("password") or ""
+                bs.mqtt_tls = bool(sup.get("ssl"))
         if bs is not None:
             try:
                 broker = mqtt_scan.scan_orphans(bs, _live_nodes())
@@ -5253,14 +5254,17 @@ def create_app() -> FastAPI:
                         f"'{scheduler.IMPORT_TYPE_AUTOMATIONS}' (the Modbus bridge)."))
         # Normalise a foreign bundle (Modbus 'franklinwh-automations') to our schema; our
         # own bundle passes through unchanged.
-        entries = [scheduler.normalize_spec(e)              # one notify path (#576)
-                   for e in scheduler.import_entries(req.type, req.entries)]
         st = _ha_store()
+        entries = [scheduler.normalize_spec(e)              # one notify path (#576)
+                   for e in scheduler.import_entries(
+                       req.type, req.entries, devices=st.notify_devices(),
+                       instances=[i["id"] for i in st.ha_instances()])]
         gw_ids = {g.id for g in get_gateways()}
         dev_ids = {d["id"] for d in st.notify_devices()}
         exposed = st.ha_exposed_ids()
+        inst_ids = {i["id"] for i in st.ha_instances()}
         reports = [scheduler.validate_import(e, gateway_ids=gw_ids, device_ids=dev_ids,
-                                             exposed_ha=exposed)
+                                             exposed_ha=exposed, instance_ids=inst_ids)
                    for e in entries]
         if dry_run:
             return {"entries": reports, "count": len(reports),
@@ -8176,6 +8180,7 @@ def create_app() -> FastAPI:
         for key, val in (("mqtt_host", found["host"]), ("mqtt_port", int(found["port"])),
                          ("mqtt_username", found.get("username", "")),
                          ("mqtt_password", found.get("password", "")),
+                         ("mqtt_tls", bool(found.get("ssl"))),
                          ("mqtt_enabled", True)):
             save_override(key, val)
             # Mutate the LIVE settings object as well as persisting it. Replacing the
@@ -8450,6 +8455,9 @@ def create_app() -> FastAPI:
                 "port": s.mqtt_port,
                 "username": s.mqtt_username or "",
                 "password_set": bool(s.mqtt_password),
+                "tls": s.mqtt_tls,
+                "tls_insecure": s.mqtt_tls_insecure,
+                "client_certificate": bool(s.mqtt_certfile),
                 "prefix": _identity.prefix(s),
                 "discovery_prefix": s.ha_discovery_prefix,
                 "connected": (gw.mqtt_connected if gw else

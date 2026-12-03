@@ -17,6 +17,17 @@ Full notes for each release are on the [docs site](https://david2069.github.io/f
 
 ## 2026-12-04
 
+### [0.5.69](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.69.md)
+
+Added 2 · Changed 1 · Fixed 7
+
+- MQTT
+- Docs
+- Network
+- The aGate's DER-comms switches (1205
+- aGate firmware updates went unnoticed when they happened while the bridge was…
+- Scheduler → **Import**
+
 ### [0.5.68](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.68.md)
 
 Changed 1

@@ -934,6 +934,11 @@
       <span class="chip" :class="cfg.mqtt.password_set ? 'ok' : 'muted'" x-text="cfg.mqtt.password_set ? 'set' : 'unset'"></span>
     </div>
     <div class="flex items-center justify-between text-sm">
+      <span class="text-slate-500">TLS</span>
+      <span class="chip" :class="cfg.mqtt.tls ? (cfg.mqtt.tls_insecure ? 'warn' : 'ok') : 'muted'"
+            x-text="!cfg.mqtt.tls ? 'off' : (cfg.mqtt.tls_insecure ? 'on, certificate not checked' : (cfg.mqtt.client_certificate ? 'on, client certificate' : 'on'))"></span>
+    </div>
+    <div class="flex items-center justify-between text-sm">
       <span class="text-slate-500">Prefix</span>
       <span class="font-mono text-slate-300" x-text="cfg.mqtt.prefix || '—'"></span>
     </div>

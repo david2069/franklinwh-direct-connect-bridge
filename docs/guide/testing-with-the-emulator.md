@@ -214,7 +214,7 @@ Force dispatch (Battery Control and the Scheduler's force action) goes through t
 :502)**. On the emulator, point it at the emulated gateway's Modbus TCP port.
 
 It is under **Settings → Integrations → Modbus client**, or **Control → Modbus client (this
-bridge)** on releases before that move (0.5.65 and earlier).
+bridge)** on releases before that move (0.5.66 and earlier).
 
 1. Turn the Modbus client on. It starts off on a new install.
 2. Under **Connection**, type the emulator's address in **Host override** (`127.0.0.1`) and
