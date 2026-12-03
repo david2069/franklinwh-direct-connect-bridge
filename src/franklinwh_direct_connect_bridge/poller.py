@@ -609,6 +609,8 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         elif link["transition"] == "up":
                             log.info("[%s] link RECOVERED after %s",
                                      gw.id, _fmt_outage(link.get("outage_s")))
+                            # The aGate may have restarted: read its DER switches afresh.
+                            client.forget_der_comms(gw.active_host or gw.configured_host)
                     except Exception as e:  # noqa: BLE001 — bookkeeping must not stop polling
                         log.debug("[%s] link history not recorded: %s", gw.id, e)
                 if summ.get("ok"):
