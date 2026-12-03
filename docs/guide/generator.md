@@ -46,7 +46,7 @@ Output and Rated are labelled **raw**: what those fields mean is not established
 
 Through the REST API, saving a window, the exercise run or the SoC thresholds while the
 generator is not installed answers **409** with the reason, and nothing is sent to the aGate
-(#875).
+(#875). The refusal comes from `franklinwh-direct-connect-api` itself, from 0.7.0 (#970).
 
 The generator only supplies power **off-grid**: its settings apply on grid, but it will not
 run until the aGate islands.
