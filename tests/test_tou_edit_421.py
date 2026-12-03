@@ -174,3 +174,19 @@ def test_the_sidebar_opens_the_tou_editor_in_one_click():
     assert "openNavChild(" in side
     assert "openTou()" in app and "fwh-open-tou" in app
     assert "fwh-open-tou" in js and "schedulerView" in js
+
+
+def test_the_tou_view_uses_the_smart_dispatch_palette():
+    """Owner 2026-12-02: the TOU view's colours match Smart Dispatch's (one palette)."""
+    pal = (PKG / "static/js/palette.js").read_text()
+    sd = (PKG / "static/js/smart_dispatch_tab.js").read_text()
+    js = (PKG / "static/js/scheduler_tab.js").read_text()
+    html = (PKG / "templates/tabs/scheduler.html").read_text()
+    idx = (PKG / "templates/index.html").read_text()
+    assert "window.FWHPalette" in pal and "rgba(74,222,128,.55)" in pal
+    assert idx.index("static/js/palette.js") < idx.index("static/js/scheduler_tab.js")
+    assert "FWHPalette.band(" in sd and "FWHPalette.action(" in sd
+    assert "rgba(74,222,128,.55)" not in sd                 # defined once, in palette.js
+    assert "FWHPalette" in js
+    for tid in ("tou-bar-dispatch", "tou-bar-tariff"):
+        assert f'data-testid="{tid}"' in html, tid

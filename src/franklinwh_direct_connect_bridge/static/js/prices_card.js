@@ -18,6 +18,12 @@ function pricesCard(tab) {   // the tab it refreshes on
         if (r.ok) this.d = await r.json();
       } catch (e) { /* the card stays hidden */ }
     },
+    // The retailer's name, with buy/sell when it isn't already that word ("General · buy", "Buy").
+    sideLabel(side) {
+      const word = side === 'buy' ? 'Buy' : 'Sell';
+      const name = (this.d && this.d.names[side]) || word;
+      return name.toLowerCase() === word.toLowerCase() ? word : name + ' · ' + word.toLowerCase();
+    },
     // In the site's zone, as the other times on these tabs.
     hhmm(ts) { return this.$store.app._fmtSiteTime(ts, { hour: '2-digit', minute: '2-digit', hour12: false }); },
     lastEnd() {
