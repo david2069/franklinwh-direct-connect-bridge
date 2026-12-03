@@ -362,6 +362,7 @@ What raises one today:
 | `COMMAND_REFUSED` | event | critical | The Audit Trail records a control as failed or refused. Cloud sign-ins are not counted. | Acknowledged |
 | `SCHEDULE_FAILED` | event | critical | A scheduled action fails | Acknowledged |
 | `SCHEDULE_MISSED` | event | warning | A schedule's window closes without a successful run (#581) | Acknowledged |
+| `FIRMWARE_CHANGED` | event | critical | The aGate's firmware version differs from the last one seen on this gateway, including an update while the bridge was stopped or restarting. The message gives both versions. | Acknowledged |
 
 The same event again within 10 minutes is added to the open alert (its count goes up)
 rather than raising a new one. The other codes in the shared list (`COMMAND_UNCONFIRMED`,

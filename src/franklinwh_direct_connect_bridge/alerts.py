@@ -92,6 +92,10 @@ CATALOGUE: dict[str, dict] = {
                           "title": "Setpoint changed outside the bridge"},
     "INTERNAL_ERROR": {"kind": EVENT, "severity": WARNING,
                        "title": "Internal error"},
+    # The aGate's firmware changed, also across a bridge restart (owner 2026-12-03). Critical
+    # so it shows the dialog and reaches HA: behaviour can change with firmware.
+    "FIRMWARE_CHANGED": {"kind": EVENT, "severity": CRITICAL,
+                         "title": "aGate firmware updated"},
 }
 
 #: Events of the same code within this window merge into the open, unacknowledged alert.

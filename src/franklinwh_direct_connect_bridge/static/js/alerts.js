@@ -263,6 +263,9 @@ document.addEventListener('alpine:init', () => {
       SCHEDULE_MISSED: {
         means: 'A schedule\'s window closed without a successful run, so it did not run this time.',
         todo: 'The schedule\'s activity shows why each attempt did not run.', tab: 'scheduler', link: 'Open Scheduler' },
+      FIRMWARE_CHANGED: {
+        means: 'The aGate\'s firmware version changed; the message gives the old and new versions.',
+        todo: 'Behaviour can differ after an update: check that Battery Control, modes and schedules still work.', tab: 'health', link: 'Open Health' },
       RESTART_DURING_COMMAND: {
         means: 'The bridge restarted while a command was in progress.',
         todo: 'Check the current state.', tab: 'control', link: 'Open Control' },
