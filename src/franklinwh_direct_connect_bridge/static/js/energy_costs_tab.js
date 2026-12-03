@@ -162,7 +162,7 @@ function energyCostsTab() {
       return out;
     },
 
-    bandName(b) { return ({ super_off_peak: 'Super off-peak', off_peak: 'Off-peak', mid_peak: 'Mid-peak', on_peak: 'On-peak' })[b] || b; },
+    bandName(b) { return ({ super_off_peak: 'Super off-peak', off_peak: 'Off-peak', mid_peak: 'Mid-peak', on_peak: 'On-peak' })[b] || this.$store.app.sentence(String(b || '').replace(/_/g, ' ')); },
 
     get progressPct() {
       const d = this.sum.day, t = this.sum.days;
