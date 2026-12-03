@@ -17,6 +17,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Fixed
 
+- Network: **FranklinWH cloud (AWS IoT)** could read *not connected* while the aGate's cloud link worked. It came from the aGate's 1114 status report, which read 0 while its interface report (1118) read 1 and the app showed the cloud working (read on the reference aGate, V12R02B65D00). The status now follows 1118 only, and is *unknown* when 1118 sent nothing. The page also names the aGate it shows ([#981](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/981))
 - User guide: pages that still sent you to **Control → Modbus client** now say **Settings → Integrations → Modbus client**, where 0.5.67 moved it; **HA Instances** and **Companion Devices** are under **Settings → Integrations → Notifications**
 
 ## Releases

@@ -3,7 +3,8 @@
   <div class="flex items-center justify-between gap-3 flex-wrap">
     <div>
       <h1 class="text-xl font-semibold" style="color:var(--text-primary)">Network</h1>
-      <p class="text-sm text-slate-500">On-LAN diagnostics for this aGate — connectivity, interfaces, and its cloud link. No cloud round-trip.</p>
+      <p class="text-sm text-slate-500">On-LAN diagnostics for <span class="font-medium" style="color:var(--text-primary)" data-testid="network-gateway"
+         x-text="$store.app.selectedGatewayLabel"></span> — connectivity, interfaces, and its cloud link. No cloud round-trip.</p>
       <!-- Freshness, because the probes are re-run in place: without this, a fresh
            read and a five-minute-old one look identical. -->
       <p class="text-xs font-mono mt-0.5" style="color:var(--text-faint)" x-show="ranAt && !error" x-cloak
