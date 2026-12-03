@@ -158,7 +158,7 @@ document.addEventListener('alpine:init', () => {
   // The daily bridge-health report and the weekly battery report (owner 2026-11-15).
   // Bridge-wide: no gateway. ``kind`` is 'daily' or 'weekly'.
   Alpine.data('healthReport', (kind = 'daily') => ({
-    kind, cur: null, past: [], on: true, busy: false, err: '',
+    kind, cur: null, past: [], tl: [], on: true, busy: false, err: '',
 
     init() {
       this.$watch('$store.app.activeTab', (t) => { if (t === 'health') this.load(); });
@@ -174,7 +174,29 @@ document.addEventListener('alpine:init', () => {
         const d = await (await fetch('api/health/report' + q)).json();
         this.cur = d.report; this.on = d[this.kind];
         this.past = (await (await fetch(`api/health/reports?kind=${this.kind}`)).json()).reports || [];
+        this.tl = (await (await fetch(`api/health/timeline?kind=${this.kind}`)).json()).timeline || [];
       } catch (e) { this.err = String(e); }
+    },
+
+    // The timeline (#968): a cell a day (daily) or a week (weekly) in the report's colour.
+    cellColor(level) {
+      return level === 'red' ? 'var(--danger, #dc2626)' : level === 'amber' ? 'var(--warn, #f59e0b)'
+        : level === 'green' ? 'var(--ok, #10b981)' : 'var(--border)';
+    },
+    cellTitle(c) {
+      if (this.kind === 'weekly') {
+        const n = c.counts || {};
+        return `Week of ${c.period}: ` + (c.days ? `${n.green} green, ${n.amber} amber, ${n.red} red of ${c.days} days` : 'no daily reports');
+      }
+      return `${c.period}: ` + (c.level ? `${this.$store.app.sentence(c.level)} · ${c.headline}` : 'no report');
+    },
+    openCell(c) { if (c.id) this.open(c.id); },
+
+    // A failing check that is likely the network (#968): go to that gateway's Network tab.
+    openNetwork(gw) {
+      const app = this.$store.app;
+      if (gw && app.selectedGateway !== gw) app.selectGateway(gw);
+      app.setActiveTab('network');
     },
 
     open(id) { this.load(id); },

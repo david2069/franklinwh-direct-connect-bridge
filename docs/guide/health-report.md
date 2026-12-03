@@ -8,6 +8,14 @@ battery; it reads what the bridge already keeps.
 Open it in **Health → Daily report**. **Run now** makes one at once (it is kept, but not
 sent); **Earlier reports** opens past ones. Untick **07:00 each day** to stop it.
 
+**Last 30 days** is a timeline above the report: one cell a day in that day's colour (grey
+when there was no report), oldest on the left. Hover a cell for its headline; click it to
+open that report.
+
+When a failing check is likely the network (the gateway is unreachable now, or 5 % or more
+of its polls failed), the report says **Likely a network problem** with the reason, and
+**Network** opens that gateway's Network tab.
+
 ## What it looks at
 
 Over the last 24 hours, against the 7 days before:
@@ -61,6 +69,10 @@ Every **Monday at 07:00** the bridge also reports on each gateway's battery for 
 Monday to Sunday just ended, on **Health → Weekly battery report** and as one Home Assistant
 notification (which the next replaces). It is information only, so it doesn't go to the
 phones. Untick **Mondays 07:00** to stop it; **Run now** makes last week's at once.
+
+**Last 12 weeks** is the weekly timeline: one cell a week (Monday to Sunday) in the worst
+colour of that week's daily reports; hover for how many days were green, amber and red.
+Click a week to open its battery report, when one was made.
 
 | Figure | How it is worked out |
 |---|---|

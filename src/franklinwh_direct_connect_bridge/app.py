@@ -2075,6 +2075,7 @@ def create_app() -> FastAPI:
             return None
         out = {k: row[k] for k in ("id", "kind", "period", "ts", "level", "headline")}
         out["report"] = _json.loads(row["body"])
+        out["network"] = health_report.network_suspects(out["report"])   # #968
         return out
 
     _HEALTH_KIND = Query("daily", pattern="^(daily|weekly)$")
@@ -2099,6 +2100,16 @@ def create_app() -> FastAPI:
         if store is None:
             raise HTTPException(status_code=503, detail="metrics store is off")
         return {"reports": store.health_reports(kind, limit)}
+
+    @app.get("/api/health/timeline")
+    def api_health_timeline(kind: str = _HEALTH_KIND, count: int | None = Query(None, ge=1, le=60)):
+        """The daily reports over time (#968): a cell a day (``daily``, 30 by default) or a
+        week (``weekly``, 12), oldest first."""
+        store = db.get_store(get_settings())
+        if store is None:
+            raise HTTPException(status_code=503, detail="metrics store is off")
+        n = count or (30 if kind == "daily" else 12)
+        return {"timeline": health_report.timeline(store, time.time(), kind=kind, count=n)}
 
     @app.post("/api/health/report/run")
     def api_health_report_run(kind: str = _HEALTH_KIND):

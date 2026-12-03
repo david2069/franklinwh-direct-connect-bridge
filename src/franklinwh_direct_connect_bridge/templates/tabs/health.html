@@ -25,6 +25,20 @@
                 data-testid="health-report-run" x-text="busy ? 'Working…' : 'Run now'"></button>
       </div>
     </div>
+    <!-- #968: the timeline, oldest left; a cell opens its report -->
+    <div class="px-5 pt-3" x-show="tl.length" data-testid="health-timeline-daily">
+      <div class="text-xs font-semibold uppercase tracking-wider mb-1" style="color:var(--text-secondary)">Last 30 days</div>
+      <div class="flex gap-0.5">
+        <template x-for="c in tl" :key="c.period">
+          <button type="button" class="flex-1 rounded-sm" style="height:14px;min-width:0"
+                  :style="{ background: cellColor(c.level), cursor: c.id ? 'pointer' : 'default' }"
+                  :title="cellTitle(c)" :aria-label="cellTitle(c)" @click="openCell(c)"></button>
+        </template>
+      </div>
+      <div class="flex justify-between text-[10px] mt-1" style="color:var(--text-secondary)">
+        <span x-text="tl.length ? tl[0].period : ''"></span><span x-text="tl.length ? tl[tl.length - 1].period : ''"></span>
+      </div>
+    </div>
     <div class="px-5 py-3 text-xs" x-show="err" :style="{color: 'var(--danger)'}" x-text="err"></div>
     <div class="px-5 py-4 text-xs" x-show="!cur && !err" :style="{color: 'var(--text-secondary)'}">
       No report yet. The first one comes at 07:00 site time, or use Run now.
@@ -37,6 +51,16 @@
             <div class="font-medium" style="overflow-wrap:anywhere" x-text="cur.headline"></div>
             <div class="text-xs mt-1" style="color:var(--text-secondary)" x-text="when(cur.ts)"></div>
           </div>
+        </div>
+        <!-- #968: a failing check that is likely the network links to the Network tab -->
+        <div x-show="(cur.network || []).length" data-testid="health-network">
+          <template x-for="n in (cur.network || [])" :key="n.gateway">
+            <div class="flex items-center justify-between gap-3 text-xs py-1">
+              <span style="overflow-wrap:anywhere" x-text="`Likely a network problem, ${n.name}: ${n.why}`"></span>
+              <button type="button" class="btn-secondary text-xs" style="flex-shrink:0"
+                      data-testid="health-open-network" @click="openNetwork(n.gateway)">Network</button>
+            </div>
+          </template>
         </div>
         <div x-show="r.reasons.length > 1">
           <div class="text-xs font-semibold uppercase tracking-wider mb-1" style="color:var(--text-secondary)">Why</div>
@@ -109,6 +133,20 @@
         </label>
         <button class="btn-secondary text-xs" @click="runNow()" :disabled="busy"
                 data-testid="health-weekly-run" x-text="busy ? 'Working…' : 'Run now'"></button>
+      </div>
+    </div>
+    <!-- #968: the timeline, oldest left; a cell opens its report -->
+    <div class="px-5 pt-3" x-show="tl.length" data-testid="health-timeline-weekly">
+      <div class="text-xs font-semibold uppercase tracking-wider mb-1" style="color:var(--text-secondary)">Last 12 weeks, from the daily reports</div>
+      <div class="flex gap-0.5">
+        <template x-for="c in tl" :key="c.period">
+          <button type="button" class="flex-1 rounded-sm" style="height:14px;min-width:0"
+                  :style="{ background: cellColor(c.level), cursor: c.id ? 'pointer' : 'default' }"
+                  :title="cellTitle(c)" :aria-label="cellTitle(c)" @click="openCell(c)"></button>
+        </template>
+      </div>
+      <div class="flex justify-between text-[10px] mt-1" style="color:var(--text-secondary)">
+        <span x-text="tl.length ? tl[0].period : ''"></span><span x-text="tl.length ? tl[tl.length - 1].period : ''"></span>
       </div>
     </div>
     <div class="px-5 py-3 text-xs" x-show="err" :style="{color: 'var(--danger)'}" x-text="err"></div>
