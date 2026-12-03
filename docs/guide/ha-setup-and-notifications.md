@@ -6,7 +6,12 @@ This page covers the bridge's link **into** Home Assistant: how to connect it, h
 add your phone as a notification device, what the bridge notifies you about, and the
 notifications with buttons that let you answer from your phone. Publishing the aGate's
 entities **to** Home Assistant over MQTT is a separate thing, covered in
-[Home Assistant and MQTT](home-assistant.md).
+[Home Assistant and MQTT](home-assistant.md), including
+[MQTT over TLS](home-assistant.md#mqtt-over-tls) to the broker (0.5.69).
+
+The screenshots on this page were taken on 2026-12-04 with release 0.5.70 in the Home
+Assistant add-on, on a test Home Assistant OS with no phones set up, except where a
+caption says otherwise.
 
 ---
 
@@ -105,12 +110,12 @@ another Home Assistant.
    Assistant** button opens this tab, where they are added, edited, disabled and removed,
    #845. The setup list's **Connect to Home Assistant** opens it as well.)
 3. Fill in **Name**, **Base URL** (for example `http://192.0.2.20:8123`) and
-   **Long-lived token**. Tick **Default instance** if this is your main Home Assistant,
-   and leave it enabled.
+   **Long-lived token**. Tick **Default** if this is your main Home Assistant,
+   and leave **Enabled** ticked.
 4. Press **Test**. It reports "token rejected" when Home Assistant refuses the token.
 5. Press **Save**. The bridge starts listening for button taps on it straight away.
 
-![The add-instance form: Name, URL (http://192.0.2.20:8123), Long-lived token and Default instance](../images/ha-setup-and-notifications/02-add-instance.png)
+![The Add Home Assistant form: Name, Base URL, Long-lived token, Default and Enabled, with Test](../images/ha-setup-and-notifications/02-add-instance.png)
 
 **Disable** on an instance (Home Assistant tab) keeps it, and its devices, but sends
 nothing through it and stops listening on it.
@@ -143,7 +148,7 @@ seconds, so they tick through as you fix each one; **Check again** runs them at 
 | Home Assistant's MQTT integration set up | Home Assistant has the MQTT integration loaded. | **Add-on, after Yes:** the Bridge adds it. Once the Mosquitto broker app runs, Home Assistant discovers MQTT and the Bridge confirms that discovery ("Added Home Assistant's MQTT integration for the Mosquitto broker."), only while Home Assistant has no MQTT integration; it is in the Audit Trail. If it can't: **Settings → Devices & services → Discovered → MQTT → Add**. **Otherwise:** **Settings → Devices & services → Add integration → MQTT**. |
 | Bridge entities in Home Assistant | How many of this bridge's entities Home Assistant has, plus any left over from removed gateways. Counted per device, so it works however many leftovers there are. | Remove leftover devices in Home Assistant. |
 
-![The setup wizard's Home Assistant step: the publish question and the four setup checks, all passing](../images/ha-setup-and-notifications/03-wizard-ha-checks.png)
+![The setup wizard's Home Assistant step: the publish question and the four setup checks. Here no gateway publishes yet, and this test Home Assistant still holds entities from removed gateways](../images/ha-setup-and-notifications/03-wizard-ha-checks.png)
 
 ### The Notifications check
 
@@ -151,7 +156,7 @@ For notifications, use the **Notifications check** under **Settings → Integrat
 Notifications**. It answers "would a critical alert reach me?" See
 [Troubleshooting notifications](#troubleshooting-notifications).
 
-![Settings → Integrations → Notifications: the Push notifications switch on, and the Notifications check with every check passing](../images/ha-setup-and-notifications/04-notifications-check.png)
+![The Notifications check on a Home Assistant with no phone yet: Phones and Last Test with buttons are Not set up, and Where critical alerts go fails until a phone is added](../images/ha-setup-and-notifications/04-notifications-check.png)
 
 ---
 
@@ -177,12 +182,12 @@ notifications and access from away](phone-and-remote-access.md).
 6. Press **Send test** to check that the phone receives it.
 7. Press **Save**.
 
-![The Add companion device form after Discover: the notify services, when each was last seen, and a duplicate marked](../images/ha-setup-and-notifications/06-add-device-discover.png)
+![The Add companion device form after Discover: the notify services this Home Assistant offers](../images/ha-setup-and-notifications/06-add-device-discover.png)
 
 Each saved device has an on/off switch, an icon for its kind (phone, tablet, TV,
 **Audio (spoken)** or other, guessed from the service name), **Edit**, **Test**, and remove. In **Edit**,
 **Account** says whose device it is: one of the bridge's sign-in accounts (Settings →
-Security), shown on the row as "name (role)". It is what **Send to → A role** uses; an
+Admin → Security), shown on the row as "name (role)". It is what **Send to → A role** uses; an
 admin sets it. A device on an
 instance that is switched off is marked **instance disabled**, and receives nothing.
 
@@ -205,7 +210,7 @@ shared notifications package
   the buttons, and the tap comes back. The last result is kept, and shown in the
   Notifications check.
 
-![Companion Devices: Phone and Tablet, each with Edit, Test and Test with buttons; Phone shows "Round trip works: you tapped Yes"](../images/ha-setup-and-notifications/05-companion-devices.png)
+![Companion Devices (taken on 2026-11-06 on a mock-only bridge): Phone and Tablet, each with Edit, Test and Test with buttons; Phone shows "Round trip works: you tapped Yes"](../images/ha-setup-and-notifications/05-companion-devices.png)
 
 **Broadcast** sends one message to every enabled device.
 
@@ -251,7 +256,7 @@ running force** (the two rows under the triggers), and on a schedule's **Ask bef
 continuing** step. Devices that show buttons are marked **buttons**. **A role** is not
 available on a schedule's step yet, and there is no Send to a single user.
 
-![Auto-notify triggers: aGate offline / online set to Chosen devices, with the device list open and Phone and Tablet ticked](../images/ha-setup-and-notifications/07-triggers-send-to.png)
+![Auto-notify triggers with their defaults: Operating mode changed is on, aGate on 4G mobile and Still off-grid are off, then the Scheduler triggers and who notifications with buttons go to](../images/ha-setup-and-notifications/07-triggers-send-to.png)
 
 ### Push to your notification devices
 
@@ -273,10 +278,12 @@ off-grid reminder an interval in minutes.
 | Bridge started / restarted / stopped | on | The bridge starts or stops. A start after a clean stop is a **restart**: it says how long the bridge was down and, after an update, the version it came from. A start with no clean stop before it (first run, or a crash or power cut) is **started**. | "Bridge started (v0.5.36)." / "Bridge restarted (v0.5.36, updated from 0.5.35) after 1 min 35 s down." / "Bridge stopping (v0.5.36) — no polling or notifications until it starts again." |
 | Daily health report amber or red | on | The 07:00 [health report](health-report.md) is amber or red. | "FWH Direct Bridge · Health amber" and the reasons. |
 | Today's solar won't fill the battery | on | While solar is still forecast today, the solar left won't take the battery to 100 % ([Solar forecast](energy-and-costs.md#solar-forecast)). Once a day per gateway. | "Today's solar won't fill the battery [Home]: about 3.5 kWh left, and it needs 10.9 kWh to reach 100% (now 20%)." |
-
 | Operating mode changed | on | The operating mode read from the aGate changes, between two readings that both name a mode, including modes beyond the classic three such as Smart Energy Dispatch (the app's Energy Optimiser). Button: **Turn off**. | "Operating mode changed [gateway]: Self-Consumption → Time-of-Use." |
 | aGate on 4G mobile / off 4G | off | The **aGate is using 4G** alert opens or clears (both held 5 minutes, see [Alerts](#alerts)). Button: **Turn off**. | "aGate is using 4G mobile [gateway]: Wi-Fi is on standby." / "aGate is no longer on 4G [gateway]." |
 | Still off-grid: remind every | off, 15 min | While off-grid, every interval after **Off-grid started** (5 minutes to a day). It says why, as Off-grid started does: **user requested** (simulated off-grid you asked for) or **grid outage**, how long so far, and the same figures. Button: **Stop reminders**: none for that gateway until it is back on-grid. A restart keeps the count. | "Still OFF-GRID [gateway] (user requested) for 30 min — running on battery: SoC 80%, …" |
+
+**Operating mode changed** is on by default from 0.5.69 (it was off). An install that
+had already saved its notification settings keeps its choice.
 
 **Turn off** switches that trigger off; its row then says "Turned off from a notification"
 and when, until you turn it on again. On a phone that doesn't show buttons the message
@@ -313,7 +320,9 @@ titled "FWH Direct Bridge · Scheduled dispatch …". See
 that scrolls; **All in Logs** opens **Logs → Notifications** with every delivery, newest
 first (#845). Deliveries are kept for 30 days.
 
-![Recent notifications: time, message, and the device each one went to](../images/ha-setup-and-notifications/08-recent-notifications.png)
+![Recent notifications: time, message, and where it went (here no devices yet)](../images/ha-setup-and-notifications/08-recent-notifications.png)
+
+![Logs → Notifications: every delivery, newest first](../images/ha-setup-and-notifications/11-logs-notifications.png)
 
 ### Home Assistant persistent notifications
 
@@ -722,8 +731,8 @@ tokens.
 - **No quiet hours, cooldown or rate limit.**
 - **No filter for phones.** The service list shows every `notify.*` service, not only
   `mobile_app_*`.
-- **Buttons on these only:** Release / Keep, alerts (Acknowledge, Re-discover), **Ask
-  before continuing**, **Test with buttons** and **Test critical alert**, and **Turn off** /
+- **Buttons on these only:** Release / Keep, alerts (Acknowledge, Re-discover), **Actionable
+  notification**, **Test with buttons** and **Test critical alert**, and **Turn off** /
   **Stop reminders** on the mode-change, 4G and off-grid-reminder triggers. Other
   auto-notify triggers and schedule notify steps are plain.
 

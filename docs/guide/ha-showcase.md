@@ -157,9 +157,10 @@ notifications**, turns them all on or off.
 
     ---
 
-    Switch on the ones you want: aGate offline, off-grid started and ended, battery
-    dispatch, SoC thresholds, bridge restarts, the daily health report, solar that won't
-    fill the battery, and schedules that fail or miss their window. Critical alerts also
+    Switch on the ones you want: aGate offline, off-grid started and ended, a reminder
+    while still off-grid, battery dispatch, SoC thresholds, bridge restarts, the daily
+    health report, solar that won't fill the battery, the operating mode changing (on by
+    default), the aGate on 4G mobile, and schedules that fail or miss their window. Critical alerts also
     appear in Home Assistant's notification panel.
 
     [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> What the bridge notifies you about](ha-setup-and-notifications.md#4-what-the-bridge-notifies-you-about)
@@ -272,6 +273,9 @@ Assistant. Installing two gives you a backup.
 
 The aGate arrives in Home Assistant as a device, with no custom integration to install.
 Each gateway is its own device.
+A separate **FranklinWH Direct Connect Bridge** device holds the bridge's own entities:
+its heartbeat, **Bridge problem** and **Bridge Version**, whose attributes say how the
+bridge runs ([The bridge's own device](home-assistant.md#the-bridges-own-device)).
 [Home Assistant and MQTT](home-assistant.md)
 
 <div class="grid cards" markdown>
@@ -361,7 +365,8 @@ The entities need an MQTT broker that both the bridge and Home Assistant use.
 
     Set the host, port, username and password: in the app's configuration, or with
     `MQTT_HOST` and the other `MQTT_*` settings in Docker and pip. Credentials you set are
-    never replaced by the Supervisor's.
+    never replaced by the Supervisor's. TLS to the broker, with your own certificate
+    authority or a client certificate, is one setting away ([MQTT over TLS](home-assistant.md#mqtt-over-tls)).
 
     [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> Broker settings](home-assistant.md#setting-up-the-broker)
 

@@ -13,6 +13,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Changed
 
+- Docs: Home Assistant pages refreshed for 0.5.70 (#980): Home Assistant and MQTT, the showcase, Home Assistant setup and notifications, and the add-on install, with new screenshots from a test Home Assistant OS; the HA tab's views, instance Disable and the richo note, MQTT over TLS and the operating-mode-changed default; a serial tail removed from the device-naming example
 - Docs tooling: `tools/docs_capture.py` takes the user-guide screenshots at 1280 and 390 px from a shot list (`docs/images/_shots.json`), masks serials, gateway ids, location, IPs, email, Tailscale hostnames and SSIDs in the API data before the page renders, and refuses to save a shot that still shows any of them (#980). How to run it: `docs/dev/docs-capture.md`
 
 ## Releases
