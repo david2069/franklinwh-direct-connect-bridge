@@ -267,7 +267,9 @@ function networkTab() {
       const g = (k) => this.dig(c, k);
       const ifAws = this.net && this.net.interfaces && this.net.interfaces.awsStatus;
       const router = this.tri([g('wifiConnectRouterStatus'), g('EthConnectRouterStatus'), g('4GConnectBSStatus')]);
-      const cloud = this.tri([ifAws, g('awsStatus')]);
+      // 1118 decides (#981): on the reference aGate 1114 awsStatus read 0 while 1118 read 1 and
+      // the cloud worked (B30D06 and B65D00), so a 1114 0 alone is no evidence of a down link.
+      const cloud = ifAws == null ? null : this.statusOk(ifAws);
       // No dedicated reliable "internet" flag — cloud-reachable implies internet, else netStatus.
       const inet = cloud === true ? true : this.tri([g('netStatus')]);
       return [
