@@ -34,9 +34,10 @@ DEFAULT_TRIGGERS: dict = {
     "bridge": {"enabled": True, "label": "Bridge started / restarted / stopped"},
     "health_report": {"enabled": True, "label": "Daily health report amber or red"},
     "solar_wont_fill": {"enabled": True, "label": "Today's solar won't fill the battery"},
-    # #763 (owner 2026-11-19), all off until you turn them on. Each carries a button that
-    # turns further ones off; `interval_min` present → the UI shows a minutes field.
-    "mode_change": {"enabled": False, "label": "Operating mode changed"},
+    # #763 (owner 2026-11-19), off until you turn them on, except the mode change: on by
+    # default since owner 2026-12-03. Each carries a button that turns further ones off;
+    # `interval_min` present → the UI shows a minutes field.
+    "mode_change": {"enabled": True, "label": "Operating mode changed"},
     "agate_on_4g": {"enabled": False, "label": "aGate on 4G mobile / off 4G"},
     "off_grid_reminder": {"enabled": False, "label": "Still off-grid: remind every",
                           "interval_min": 15},
