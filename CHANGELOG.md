@@ -14,7 +14,6 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ### Added
 
 - MQTT: **TLS to the broker** (#995). Turn it on with `mqtt_tls` and the broker's TLS port. The bridge checks the broker's certificate against the system's CAs or your own (`mqtt_ca_certfile`). It can present a client certificate for mutual TLS (`mqtt_certfile`, `mqtt_keyfile`). `mqtt_tls_insecure` skips the check. On the add-on, file names are looked up in `/ssl`, and TLS turns on when Mosquitto reports it. Every connection the bridge makes to the broker uses it, and Settings → Integrations → MQTT shows it
-
 - Docs: **The Bridge and the FranklinWH app**, a side-by-side comparison (access, modes, planning and automation, notifications and health, integrations and security), including the app's Energy Optimiser (Smart Energy Dispatch) and what the Bridge does with it today
 
 ### Changed
@@ -25,7 +24,6 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ### Fixed
 
 - Network: the Topology diagram showed **Ethernet · available** when the aGate had Ethernet switched on but no cable link and no address (#997). The link pills now use the same rule as the Interfaces table and the Home Assistant `net_if_*` entities. Available means switched on with a link or an address (4G: switched on). A switched-on link with neither now reads **down**, in the pills, the legend and the Interfaces table, where it used to read "off"
-
 - The aGate's DER-comms switches (1205: SunSpec Modbus, IEEE 2030.5) were read on every poll for the Dashboard's *IEEE 2030.5/CSIP* line, though they rarely change. They are now read at most every 10 minutes per gateway, and again after a reconnect or a change made from the bridge: about 95 % fewer 1205 requests to the aGate. On V12R02B65D00 a 1205 read once went unanswered just before the aGate dropped off the network (franklinwh-direct-connect-api#73; cause not established)
 - aGate firmware updates went unnoticed when they happened while the bridge was stopped or restarting (e.g. V12R02B60D00 → V12R02B65D00): the last version was kept in memory only. It is now kept per gateway, and a change raises a critical **FIRMWARE_CHANGED** alert (the alert dialog until acknowledged, Alerts, Home Assistant) as well as the push notification it already sent
 - Scheduler → **Import**: an HA instance id this bridge doesn't have (the Modbus Bridge exports `local`) made the imported HA actions skip and `ha:` conditions read as missing, without a warning. With one HA instance here the import now uses it; with several it warns
