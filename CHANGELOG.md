@@ -18,11 +18,15 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ### Added
 
 - Scheduler → FranklinWH TOU: **edit the TOU schedule** (admins, with writes on), through franklinwh-cloud:
-  - one season's weekdays, weekends or every day at a time, each block with its dispatch and tariff period;
-  - **Create one…** when the aGate has no TOU schedule;
-  - a backup of the schedule as it was before every save, a read-back that is compared with what was saved, **Restore** for any backup, and every save and restore in the Audit Trail.
+- Billing & Utilities: a **Dynamic (live)** plan's prices are recorded per meter as the bridge reads them, a row only when the buy or sell price changes, so any interval works (5, 15, 30, 60 minutes, daily). **Bill detail**, closed bills and **Recalculate** now price each five minutes of usage from that record; time with no recorded price (before this release, or while the bridge was stopped or the source unreachable for over 15 minutes) stays *with no price* instead of borrowing one ([#910](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/910))
 
-  Saving doesn't change the operating mode. On a wide screen, **FranklinWH TOU** under Scheduler in the sidebar opens it in one click. A new guide page lists the six dispatch codes, the tariff periods and the block settings, with where each fact comes from ([#421](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/421))
+### Changed
+
+- Billing & Utilities → Summary: a **Your plan** card shows the plan in force for the meter shown and its rate type (Dynamic (live) and its source, Time-of-Use with the band and rate now, Tiered, Flat rate); **More** opens that type's details only: today's Time-of-Use bands with the current one marked, the flat rate, or, for a Dynamic (live) plan, the **Prices** (now and forecast). Smart Dispatch shows the same **Your plan** card for its gateway's meter, in place of its own **Prices** card, with dynamic prices only inside it for a Dynamic (live) plan, and says so when the meter has no plan. The **Prices** card no longer shows on its own on Summary or Smart Dispatch; the **Dynamic tariff** source still feeds the scheduler's price signal ([#912](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/912))
+
+### Fixed
+
+- Prices card: with no retailer names set, the labels read "BUY · BUY" and "SELL · SELL"; they now read "Buy" and "Sell". Price descriptors and tariff band names show in Sentence case ("Very low", "Shoulder"), not as raw values (`very_low`) ([#912](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/912))
 
 - **Sidebar groups** ([#926](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/926)). Dashboard, Settings, Scheduler and Control open into their parts, each one click away: Dashboard ▸ System view; Settings ▸ its eight sub-tabs; Scheduler ▸ Schedules, Timeline, History, FranklinWH TOU; Control ▸ Operating mode, Reserve SoC, Off-grid, Gateway. The page you open opens its group, open groups are remembered in the browser, and a collapsed sidebar lists a group's parts on hover. The bottom bar on phones is unchanged.
 - **Settings → General → Start page** ([#926](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/926)): Dashboard or System view. The same preference as System view's **Start on System view**.
@@ -30,6 +34,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
+
+## 2026-12-03
+
+### [0.5.66](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.66.md)
+
+Changed 1
+
+- `franklinwh-modbus` 0.13.0 → 0.15.0, under the library update policy ([upgrade…
 
 ## 2026-12-02
 

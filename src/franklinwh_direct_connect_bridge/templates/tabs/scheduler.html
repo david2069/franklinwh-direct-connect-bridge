@@ -386,16 +386,35 @@
           </div>
           <div>
             <div class="text-[10px] uppercase tracking-wide mb-1" style="color:var(--text-secondary)">Today</div>
-            <div class="relative h-4 rounded overflow-hidden" style="background:var(--surface-2)" data-testid="tou-bar">
-              <template x-for="(b, i) in tou.today" :key="i">
-                <div class="absolute top-0 bottom-0" :title="b.start + '–' + b.end + ' ' + b.dispatch"
-                     :style="{ left: touPct(b.start) + '%', width: (touPct(b.end) - touPct(b.start)) + '%', background: touColour(b.dispatch_id) }"></div>
+            <!-- Dispatch and Tariff rows in Smart Dispatch's colours (owner 2026-12-02) -->
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] w-14 shrink-0" style="color:var(--text-secondary)">Dispatch</span>
+            <div class="relative h-5 rounded overflow-hidden flex-1" style="background:var(--surface-2)" data-testid="tou-bar" x-ref="touBar">
+              <template x-for="(b, i) in touRuns('dispatch_id')" :key="i">
+                <div class="absolute top-0 bottom-0 flex items-center justify-center text-[10px] font-semibold overflow-hidden whitespace-nowrap"
+                     data-testid="tou-bar-dispatch" :title="b.start + '–' + b.end + ' ' + b.dispatch"
+                     style="color:#f8fafc;box-shadow:inset -1px 0 0 rgba(15,23,42,.6)"
+                     :style="{ left: touPct(b.start) + '%', width: (touPct(b.end) - touPct(b.start)) + '%', background: touColour(b.dispatch_id) }"
+                     x-text="touFits(b, touShort(b.dispatch_id)) ? touShort(b.dispatch_id) : ''"></div>
               </template>
               <!-- the clashing minutes, outlined on the TOU bar too (owner 2026-11-18) -->
               <template x-for="(m, k) in tou.bridge.clashes" :key="'tc' + k">
                 <div class="absolute top-0 bottom-0 rounded-sm pointer-events-none" data-testid="tou-bar-clash"
                      :style="{ left: touPct(m.start) + '%', width: Math.max(0.4, touPct(m.end) - touPct(m.start)) + '%', boxShadow: 'inset 0 0 0 2px ' + (tou.tou_active ? 'var(--danger)' : 'var(--warn)') }"></div>
               </template>
+            </div>
+            </div>
+            <div class="flex items-center gap-2 mt-1">
+              <span class="text-[11px] w-14 shrink-0" style="color:var(--text-secondary)">Tariff</span>
+              <div class="relative h-5 rounded overflow-hidden flex-1" style="background:var(--surface-2)">
+                <template x-for="(b, i) in touRuns('wave')" :key="'w' + i">
+                  <div class="absolute top-0 bottom-0 flex items-center justify-center text-[10px] font-semibold overflow-hidden whitespace-nowrap"
+                       data-testid="tou-bar-tariff" :title="b.start + '–' + b.end + ' ' + (b.wave || '')"
+                       style="color:#f8fafc;box-shadow:inset -1px 0 0 rgba(15,23,42,.6)"
+                       :style="{ left: touPct(b.start) + '%', width: (touPct(b.end) - touPct(b.start)) + '%', background: touBandColour(b.wave) }"
+                       x-text="touFits(b, b.wave || '') ? b.wave : ''"></div>
+                </template>
+              </div>
             </div>
             <!-- This bridge's mode and Force schedules on the same 24 h scale, clashes marked
                  (owner 2026-11-18: "visual time representation of conflicts") -->
@@ -439,7 +458,8 @@
                       <td class="py-1.5 pr-3 font-mono whitespace-nowrap">
                         <span class="inline-block w-2.5 h-2.5 rounded-sm align-middle mr-1" :style="{ background: touColour(b.dispatch_id) }"></span><span x-text="b.start + '–' + b.end"></span></td>
                       <td class="py-1.5 pr-3" style="color:var(--text-primary)" x-text="b.dispatch"></td>
-                      <td class="py-1.5 pr-3 whitespace-nowrap" style="color:var(--text-secondary)" x-text="b.wave || '—'"></td>
+                      <td class="py-1.5 pr-3 whitespace-nowrap" style="color:var(--text-secondary)">
+                        <span x-show="b.wave" class="inline-block w-2.5 h-2.5 rounded-sm align-middle mr-1" :style="{ background: touBandColour(b.wave) }"></span><span x-text="b.wave || '—'"></span></td>
                       <td class="py-1.5 pr-3 text-right font-mono" data-testid="tou-rates" x-text="touRate(b.buy)"></td>
                       <td class="py-1.5 text-right font-mono" x-text="touRate(b.sell)"></td>
                     </tr>
