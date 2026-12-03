@@ -27,9 +27,12 @@ there.
 
 ### Prices
 
-The **Prices** card (#870) shows the live price source's buy and sell price now and the
-forecast's low and high, the same card as on
-[Billing & Utilities → Summary](../energy-and-costs.md#billing-utilities).
+The **Your plan** card (#912) shows the plan in force for this gateway's meter: its name,
+retailer and rate type. **More** opens that type's details: today's Time-of-Use bands with the
+current one marked, the flat rate, or, for a **Dynamic (live)** plan, the **Prices** (#870), the
+live price source's buy and sell price now and the forecast's low and high. It's the same card
+as on [Billing & Utilities → Summary](../energy-and-costs.md#billing-utilities). With no plan
+for the meter, it says so and links to Billing & Utilities.
 
 The plan is priced from your utility plan's rates. A **Dynamic (live)** plan is priced from
 the price source on **Billing & Utilities → Dynamic tariff** (#870):
