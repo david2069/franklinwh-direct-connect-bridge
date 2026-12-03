@@ -319,7 +319,7 @@ function networkTab() {
       const c = this.net && this.net.connectivity;
       const rows = this.diag.rows;
       // A field the aGate didn't send is not evidence that a link is off (#302).
-      const mk = (name, ifNames, sigKey) => {
+      const mk = (name, sigKey, ifNames = [name]) => {
         const rs = rows.filter((r) => ifNames.includes(r.name));
         const conn = this.tri(rs.map((r) => r.link));
         const enabled = this.tri(rs.map((r) => r.enabled));
@@ -328,9 +328,9 @@ function networkTab() {
                  signal: sigKey ? this.dig(c, sigKey) : null };
       };
       return [
-        mk('WiFi', ['WiFi'], 'WifiSignalStrength'),
-        mk('Ethernet', ['eth0', 'eth1'], null),
-        mk('4G', ['4G'], '4GSignalStrength'),
+        mk('WiFi', 'WifiSignalStrength'),
+        mk('Ethernet', null, ['eth0', 'eth1']),
+        mk('4G', '4GSignalStrength'),
       ];
     },
     linkColor(state) { return state === 'active' ? '#34d399' : (state === 'available' ? '#60a5fa' : '#64748b'); },
