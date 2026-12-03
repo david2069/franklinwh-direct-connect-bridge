@@ -10,8 +10,10 @@ sources together localise it:
   (``cloud_status.read_connectivity`` → the library's ``get_network_state()``).
 
 Either one publishes the ``AGATE_ON_4G`` fact; the alert monitor applies the thresholds.
-Reconnect to Wi-Fi is the library's ``switch_to_wifi(ssid, password=None)``: the bridge
-never holds, logs or shows a Wi-Fi password.
+Reconnect to Wi-Fi over the cloud is the library's ``switch_to_wifi(ssid, password=None)``:
+the bridge never holds, logs or shows a Wi-Fi password. Over the LAN (#999, ``wifi_lan``)
+the Direct Connect library reads the stored password and sends it straight back, in memory
+only; the job below runs either route, one attempt per gateway at a time.
 """
 from __future__ import annotations
 
@@ -272,9 +274,10 @@ def job(gateway_id: str) -> dict:
         return dict(_jobs.get(gateway_id) or {"state": "idle", "result": None})
 
 
-def outcome(res: dict) -> dict:
+def outcome(res: dict, route: str = "cloud") -> dict:
     """The library's section 5.3 result as the dialog shows it. A refused preflight and a
-    verify timeout come back, not raised; both send the user to the app."""
+    verify timeout come back, not raised; both send the user to the app. ``route`` "lan"
+    (#999) adds the address the aGate holds and words the timeout as the LAN dialog does."""
     pre = res.get("preflight") or {}
     ver = res.get("verification") or {}
     if not pre.get("passed", False):
@@ -283,27 +286,44 @@ def outcome(res: dict) -> dict:
                 "message": "Not sent: the check before writing refused it, so nothing was "
                            "changed on the aGate."}
     if ver.get("state") == "connected":
-        return {"ok": True, "outcome": "connected", "use_app": False,
-                "elapsed_s": ver.get("elapsed_s"),
-                "message": f"The aGate is back on Wi-Fi (confirmed after "
-                           f"{round(float(ver.get('elapsed_s') or 0))} s)."}
-    return {"ok": False, "outcome": "timeout" if ver.get("state") == "timeout" else "unconfirmed",
-            "use_app": True, "elapsed_s": ver.get("elapsed_s"),
-            "message": "The aGate accepted the change, but it was not confirmed back on Wi-Fi. "
-                       "It keeps 4G meanwhile; it was not retried."}
+        out = {"ok": True, "outcome": "connected", "use_app": False,
+               "elapsed_s": ver.get("elapsed_s"),
+               "message": f"The aGate is back on Wi-Fi (confirmed after "
+                          f"{round(float(ver.get('elapsed_s') or 0))} s)."}
+        if route == "lan":
+            out["ip"] = (ver.get("after") or {}).get("ip")
+        return out
+    out = {"ok": False, "outcome": "timeout" if ver.get("state") == "timeout" else "unconfirmed",
+           "use_app": True, "elapsed_s": ver.get("elapsed_s"),
+           "message": "The aGate accepted the change, but it was not confirmed back on Wi-Fi. "
+                      "It keeps 4G meanwhile; it was not retried."}
+    if route == "lan":
+        out["message"] = ("Not confirmed in 3 minutes. The aGate may still be joining. Check "
+                          "again, or follow the FranklinWH app steps. It was not resent.")
+    return out
 
 
-def start(gateway_id: str, run, on_done=None) -> bool:
+def progress(gateway_id: str, **steps) -> None:
+    """A step of the running attempt, for the LAN dialog (#999): times only."""
+    with _jobs_lock:
+        j = _jobs.get(gateway_id)
+        if j is not None and j.get("state") == "running":
+            j["steps"] = {**(j.get("steps") or {}), **steps}
+
+
+def start(gateway_id: str, run, on_done=None, route: str = "cloud") -> bool:
     """Start ``run()`` (which returns the library result) for this gateway; ``on_done``
-    gets the shown result. False while one is already running."""
+    gets the shown result. False while one is already running, whichever route it took:
+    the cloud (#614) or the LAN (#999)."""
     with _jobs_lock:
         if (_jobs.get(gateway_id) or {}).get("state") == "running":
             return False
-        _jobs[gateway_id] = {"state": "running", "result": None, "started_ts": time.time()}
+        _jobs[gateway_id] = {"state": "running", "result": None, "started_ts": time.time(),
+                             "route": route, "steps": {}}
 
     def _go():
         try:
-            res = outcome(run())
+            res = outcome(run(), route)
         except ValueError:
             # The library's refusal to reuse a password for any other network.
             res = {"ok": False, "outcome": "ssid_changed", "use_app": True,
@@ -311,7 +331,8 @@ def start(gateway_id: str, run, on_done=None) -> bool:
                               "is no stored password to reuse. Nothing was sent."}
         except Exception as e:  # noqa: BLE001 — shown in the dialog, never raised
             res = {"ok": False, "outcome": "error", "use_app": True,
-                   "message": f"The FranklinWH cloud didn't complete it: {type(e).__name__}: {e}"}
+                   "message": (f"The aGate didn't complete it: {e}" if route == "lan" else
+                               f"The FranklinWH cloud didn't complete it: {type(e).__name__}: {e}")}
         log.log(logging.INFO if res["ok"] else logging.WARNING,
                 "[%s] Reconnect to Wi-Fi: %s", gateway_id, res["outcome"])
         with _jobs_lock:

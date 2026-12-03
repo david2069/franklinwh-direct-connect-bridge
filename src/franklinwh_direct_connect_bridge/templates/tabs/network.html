@@ -33,6 +33,9 @@
     <button type="button" role="tab" class="px-3 py-1.5 text-sm -mb-px border-b-2" data-testid="network-view-interfaces"
             :aria-selected="view === 'interfaces'" :class="view === 'interfaces' ? 'border-emerald-400 text-emerald-300' : 'border-transparent'"
             :style="view === 'interfaces' ? '' : 'color:var(--text-secondary)'" @click="setView('interfaces')">Interfaces</button>
+    <button type="button" role="tab" class="px-3 py-1.5 text-sm -mb-px border-b-2" data-testid="network-view-wifi"
+            :aria-selected="view === 'wifi'" :class="view === 'wifi' ? 'border-emerald-400 text-emerald-300' : 'border-transparent'"
+            :style="view === 'wifi' ? '' : 'color:var(--text-secondary)'" @click="setView('wifi')">Wi-Fi</button>
     <button type="button" role="tab" class="px-3 py-1.5 text-sm -mb-px border-b-2" data-testid="network-view-cloud"
             :aria-selected="view === 'cloud'" :class="view === 'cloud' ? 'border-emerald-400 text-emerald-300' : 'border-transparent'"
             :style="view === 'cloud' ? '' : 'color:var(--text-secondary)'" @click="setView('cloud')">Cloud</button>
@@ -298,6 +301,155 @@
           <p class="text-[11px] mt-1" style="color:var(--text-faint)"
              x-show="dropouts && !dropouts.dropouts.length">None in the last 24 h.</p>
         </div>
+      </div>
+
+      <!-- ── Wi-Fi (#999), laid out like the app's Network Settings ───────────────
+           The strip: aGate → the link in use → Internet, a tick or cross on each side. -->
+      <div class="card space-y-2" x-show="view === 'wifi'" data-testid="wifi-strip">
+        <div class="grid items-center gap-1 py-1" style="grid-template-columns:auto 1fr auto 1fr auto">
+          <div class="flex flex-col items-center gap-1 text-[11px]" style="color:var(--text-secondary)">
+            <span class="w-9 h-9 rounded-lg border-2 grid place-items-center" style="border-color:var(--text-primary);color:var(--text-primary)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10 7h4"/></svg></span>
+            <span>aGate</span>
+          </div>
+          <div class="relative h-0.5 grid place-items-center" :style="'background:' + edgeColor(stripLeft)" data-testid="wifi-strip-left">
+            <span class="absolute text-[10px] font-bold rounded-full px-1.5" style="color:#0f172a"
+                  :style="'background:' + edgeColor(stripLeft)" x-text="stripLeft === true ? '✓' : (stripLeft === false ? '✕' : '?')"></span>
+          </div>
+          <div class="flex flex-col items-center gap-1 text-[11px]" style="color:var(--text-secondary)">
+            <span class="w-9 h-9 rounded-lg border-2 grid place-items-center" data-testid="wifi-strip-icon"
+                  :style="'border-color:' + (inUse ? wifiStateColor(inUse.state) : 'var(--text-faint)') + ';color:' + (inUse ? wifiStateColor(inUse.state) : 'var(--text-faint)')"
+                  x-html="inUse ? wifiIcon(inUse.key) : '<span class=&quot;text-sm&quot;>?</span>'"></span>
+            <span x-text="inUse ? inUse.label : 'Link'"></span>
+          </div>
+          <div class="relative h-0.5 grid place-items-center" :style="'background:' + edgeColor(stripRight)" data-testid="wifi-strip-right">
+            <span class="absolute text-[10px] font-bold rounded-full px-1.5" style="color:#0f172a"
+                  :style="'background:' + edgeColor(stripRight)" x-text="stripRight === true ? '✓' : (stripRight === false ? '✕' : '?')"></span>
+          </div>
+          <div class="flex flex-col items-center gap-1 text-[11px]" style="color:var(--text-secondary)">
+            <span class="w-9 h-9 rounded-lg border-2 grid place-items-center" style="border-color:var(--text-primary);color:var(--text-primary)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
+            <span>Internet</span>
+          </div>
+        </div>
+        <div class="text-xs text-center" style="color:var(--text-secondary)" x-text="stripText" data-testid="wifi-strip-text"></div>
+        <p class="text-[11px] pt-2 border-t" style="border-color:var(--border);color:var(--text-faint)">
+          The middle is the link in use: Wi-Fi, Ethernet or 4G. The left tick is the aGate's own side (its link to the
+          router or mobile network). The right tick is the outside network (the internet). A red cross shows which side
+          failed, for example aGate ✓ Wi-Fi ✕ Internet: the LAN is fine, the internet past the router isn't.</p>
+      </div>
+
+      <!-- Ethernet / Wi-Fi / 4G: the same four states as the Topology pills and the HA entities -->
+      <div class="card" style="padding-top:.25rem;padding-bottom:.25rem" x-show="view === 'wifi'" data-testid="wifi-links">
+        <template x-for="l in wifiLinks" :key="l.key">
+          <button type="button" class="w-full flex items-center justify-between gap-3 py-2 border-b text-left"
+                  style="border-color:var(--border)" @click="setView('interfaces')" title="Open Interfaces">
+            <span class="flex items-center gap-2.5 text-sm" style="color:var(--text-primary)">
+              <span class="w-7 h-7 rounded-md grid place-items-center" :data-state="l.state"
+                    :style="'background:' + wifiStateColor(l.state) + '26;color:' + wifiStateColor(l.state)"
+                    x-html="wifiIcon(l.key)"></span>
+              <span x-text="l.label"></span>
+            </span>
+            <span class="flex items-center gap-1.5 text-xs" style="color:var(--text-secondary)">
+              <span x-text="l.text + (l.signal != null ? ' · signal ' + l.signal : '')"></span>
+              <span class="w-4 h-4 rounded-full grid place-items-center text-[9px] font-bold"
+                    :style="'background:' + (l.state === 'off' || l.state === 'not reported' ? 'transparent' : wifiStateColor(l.state) + '2e') + ';color:' + wifiStateColor(l.state)"
+                    x-text="wifiMark(l.state)"></span>
+              <span style="color:var(--text-faint)">›</span>
+            </span>
+          </button>
+        </template>
+        <div class="flex flex-wrap gap-x-3 gap-y-1 pt-2 pb-1 text-[11px]" style="color:var(--text-secondary)">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background:#34d399"></span>active</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background:#60a5fa"></span>available, standby</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background:#f87171"></span>down</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background:#64748b"></span>off</span>
+        </div>
+      </div>
+
+      <!-- The saved network: Reconnect, and Choose another network (admins only) -->
+      <div class="card space-y-2 text-sm" x-show="view === 'wifi'" data-testid="wifi-saved">
+        <div x-show="wifiLoading && !wifi" class="text-xs" style="color:var(--text-secondary)">Reading the saved network from the aGate…</div>
+        <div x-show="wifi && wifi.error" class="text-xs" style="color:var(--danger)" x-text="wifi && wifi.error"></div>
+        <template x-if="wifi && !wifi.error">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-3">
+              <span style="color:var(--text-secondary)">Saved network</span>
+              <span class="font-mono text-xs" style="color:var(--text-primary)" x-text="wifi.ssid || 'None saved'"></span>
+            </div>
+            <div class="flex items-center justify-between gap-3" x-show="wifi.scan && wifi.scan.saved_signal_pct != null">
+              <span style="color:var(--text-secondary)" x-text="'Signal (last scan ' + wifiScanTime(wifi.scan && wifi.scan.ts) + ')'"></span>
+              <span x-text="(wifi.scan && wifi.scan.saved_signal_pct) + ' %'"></span>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <span style="color:var(--text-secondary)">If Wi-Fi fails</span>
+              <span class="chip" :class="wifi.preflight && wifi.preflight.fallback ? 'ok' : 'warn'"
+                    x-text="wifi.preflight && wifi.preflight.fallback
+                            ? ({ '4g': '4G', eth0: 'Ethernet', eth1: 'Ethernet' }[wifi.preflight.fallback] || wifi.preflight.fallback) + ' takes over'
+                            : 'Nothing takes over'"></span>
+            </div>
+            <div class="space-y-2 pt-1" x-show="wifi && wifi.admin">
+              <button class="btn btn-primary btn-sm w-full justify-center disabled:opacity-40 disabled:cursor-not-allowed" data-testid="wifi-reconnect" x-show="wifi.ssid"
+                      :disabled="$store.wifi.running" @click="reconnectWifi()"
+                      x-text="'Reconnect to ' + wifi.ssid"></button>
+              <button class="btn btn-secondary btn-sm w-full justify-center disabled:opacity-40 disabled:cursor-not-allowed" data-testid="wifi-choose"
+                      :disabled="$store.wifi.running" @click="chooseWifi()">Choose another network…</button>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <!-- Reconnect automatically (#999 Phase 2): back-off 30 min → 1 h → 2 h → 4 h, 4 a day -->
+      <div class="card space-y-2 text-sm" x-show="view === 'wifi' && auto" data-testid="wifi-auto">
+        <template x-if="auto">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="font-semibold" style="color:var(--text-primary)">Reconnect automatically</div>
+                <div class="text-xs" style="color:var(--text-secondary)"
+                     x-text="'When still on 4G after ' + auto.after_min + ' min'"></div>
+              </div>
+              <button type="button" role="switch" :aria-checked="auto.enabled" data-testid="wifi-auto-switch"
+                      x-show="auto.state !== 'four_g_only'"
+                      :disabled="!(wifi && wifi.admin) || autoSaving" @click="setAuto(!auto.enabled)"
+                      :title="wifi && wifi.admin ? '' : 'Admins only'"
+                      class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0 disabled:opacity-60"
+                      :class="auto.enabled ? 'bg-emerald-500' : 'bg-slate-600'">
+                <span class="inline-block h-5 w-5 rounded-full bg-white transition" :class="auto.enabled ? 'translate-x-5' : 'translate-x-0.5'"></span>
+              </button>
+            </div>
+            <!-- Why it doesn't run, or the pause and its reason -->
+            <div x-show="auto.state === 'four_g_only'" class="text-xs" style="color:var(--text-secondary)" data-testid="wifi-auto-4g-only">
+              <span x-text="auto.text"></span>.
+              <button type="button" class="underline" @click="setView('interfaces')">Change "This site uses 4G only"</button>
+            </div>
+            <div x-show="auto.state === 'no_saved'" class="text-xs" style="color:var(--text-secondary)" x-text="auto.text"></div>
+            <div x-show="auto.state === 'paused' || auto.state === 'not_today'" class="rounded-lg border px-3 py-2 space-y-2"
+                 style="border-color:rgba(251,191,36,.45)" data-testid="wifi-auto-paused">
+              <div class="flex items-start gap-2">
+                <span class="chip warn shrink-0" x-text="auto.state === 'paused' ? 'Paused' : 'Not today'"></span>
+                <span class="text-xs" style="color:var(--text-primary)" x-text="auto.text"></span>
+              </div>
+              <button class="btn btn-secondary btn-sm w-full justify-center disabled:opacity-40" x-show="wifi && wifi.admin"
+                      :disabled="autoSaving" @click="resumeAuto()" data-testid="wifi-auto-resume">Resume automatic tries</button>
+            </div>
+            <div class="flex items-center justify-between gap-3"
+                 x-show="auto.enabled && ['waiting', 'scheduled', 'trying', 'limit'].includes(auto.state)">
+              <span style="color:var(--text-secondary)">Next try</span>
+              <span class="text-xs text-right" x-text="autoNext()"></span>
+            </div>
+            <div x-show="autoMsg" class="text-xs" style="color:var(--danger)" x-text="autoMsg"></div>
+            <div x-show="auto.history && auto.history.length" class="pt-1">
+              <div class="text-[10px] font-semibold uppercase tracking-wide mb-1" style="color:var(--text-faint)">Recent</div>
+              <template x-for="h in (auto.history || []).slice(0, 6)" :key="h.ts + h.text">
+                <div class="grid gap-2 text-xs py-0.5" style="grid-template-columns:3.2rem 1fr">
+                  <span class="font-mono" style="color:var(--text-faint)" x-text="autoWhen(h.ts)"></span>
+                  <span style="color:var(--text-secondary)" x-text="h.text"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
       </div>
 
       <!-- Status (#943): the connectivity chain and the bridge's own reachability in one

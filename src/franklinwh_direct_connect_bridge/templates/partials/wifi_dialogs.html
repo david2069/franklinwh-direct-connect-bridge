@@ -1,0 +1,169 @@
+{% from "partials/dialog_msg.html" import dialog_msg %}
+<!-- ── aGate Wi-Fi over the LAN (#999) ──────────────────────────────────────────
+     Choose a Wi-Fi network, and the progress of a reconnect. Above Troubleshoot (z-115),
+     below the typed-confirm dialog (z-125). Every result stays here until Close. -->
+<div x-show="$store.wifi.chooseOpen" x-cloak
+     class="fixed inset-0 z-[120] flex items-center justify-center p-4"
+     @keydown.escape.window="$store.wifi.chooseOpen && $store.wifi.closeChoose()"
+     role="dialog" aria-modal="true" aria-labelledby="wifiChooseTitle" data-testid="wifi-choose-dialog">
+  <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="$store.wifi.closeChoose()"></div>
+  <div class="relative w-full max-w-md rounded-xl border shadow-2xl flex flex-col"
+       style="background:var(--surface-0, #0f172a);border-color:var(--border);max-height:calc(100dvh - 2rem)">
+    <div class="px-5 py-3 border-b flex items-center justify-between gap-2 shrink-0" style="border-color:var(--border)">
+      <div id="wifiChooseTitle" class="text-sm font-semibold" style="color:var(--text-primary)">Choose a Wi-Fi network</div>
+      <button class="btn btn-secondary btn-sm" @click="$store.wifi.closeChoose()">Close</button>
+    </div>
+    <div class="px-5 py-4 space-y-3 overflow-y-auto min-h-0 text-sm">
+      <div class="text-xs" style="color:var(--text-secondary)">
+        <span x-show="$store.wifi.scanning">Scanning from the aGate… (about 15 s)</span>
+        <span x-show="!$store.wifi.scanning && $store.wifi.scan"
+              x-text="'Scanned ' + $store.wifi.hm($store.wifi.scan && $store.wifi.scan.ts) + ' · took ' + Math.round(($store.wifi.scan && $store.wifi.scan.scan_seconds) || 0) + ' s · '"></span>
+        <button type="button" class="underline" x-show="!$store.wifi.scanning" :disabled="$store.wifi.scanning"
+                @click="$store.wifi.doScan()" data-testid="wifi-scan-again">Scan again</button>
+      </div>
+      {{ dialog_msg('$store.wifi.scanMsg') }}
+
+      <div class="rounded-lg border p-1.5 space-y-0.5" style="border-color:var(--border);background:var(--surface-1, #1e293b)"
+           x-show="$store.wifi.scan && $store.wifi.scan.networks.length" data-testid="wifi-networks">
+        <template x-for="n in ($store.wifi.scan ? $store.wifi.scan.networks : [])" :key="n.ssid">
+          <button type="button" class="w-full grid items-center gap-2 px-2 py-1.5 rounded-md text-left"
+                  :style="'grid-template-columns:18px 1fr auto;' + ($store.wifi.sel && $store.wifi.sel.ssid === n.ssid && !$store.wifi.hidden ? 'background:rgba(16,185,129,.12);outline:1px solid rgba(16,185,129,.5);' : '') + (n.usable ? '' : 'opacity:.5;cursor:not-allowed')"
+                  :disabled="!n.usable" @click="$store.wifi.pick(n)">
+            <span class="flex items-end gap-0.5 h-3" aria-hidden="true">
+              <template x-for="(on, i) in $store.wifi.sigBars(n.signal_pct)" :key="i">
+                <i class="w-[3px] rounded-sm" :style="'height:' + (4 + i * 3) + 'px;background:' + (on ? '#34d399' : 'var(--text-faint)')"></i>
+              </template>
+            </span>
+            <span class="font-mono text-xs truncate" style="color:var(--text-primary)" x-text="n.ssid"></span>
+            <span class="text-xs" style="color:var(--text-secondary)"
+                  x-text="(n.secured ? '🔒 ' : '') + n.signal_pct + ' %' + (n.usable ? '' : ' · too weak')"
+                  :title="n.secured ? 'Needs a password' : 'Open network'"></span>
+          </button>
+        </template>
+      </div>
+      <div class="text-xs" x-show="$store.wifi.scan && !$store.wifi.scan.networks.length" style="color:var(--text-secondary)">
+        The aGate heard no networks.</div>
+
+      <div class="text-xs" style="color:var(--text-secondary)">
+        The aGate joins 2.4 GHz networks only. A 5 GHz-only network won't appear. Hidden network?
+        <button type="button" class="underline" @click="$store.wifi.typeName()">Type its name</button>
+      </div>
+      <div x-show="$store.wifi.hidden" class="space-y-1">
+        <div class="text-[10px] font-semibold uppercase tracking-wide" style="color:var(--text-faint)">Network name</div>
+        <input type="text" class="form-control form-control-sm w-full font-mono" maxlength="32" autocomplete="off"
+               x-model="$store.wifi.hiddenName" @change="$store.wifi.check()" data-testid="wifi-hidden-name">
+      </div>
+
+      <div x-show="$store.wifi.target && $store.wifi.secured" class="space-y-1">
+        <div class="text-[10px] font-semibold uppercase tracking-wide" style="color:var(--text-faint)"
+             x-text="'Password for ' + $store.wifi.target"></div>
+        <div class="flex items-center gap-2">
+          <input :type="$store.wifi.showPw ? 'text' : 'password'" class="form-control form-control-sm w-full"
+                 maxlength="63" autocomplete="new-password" x-model="$store.wifi.pw" data-testid="wifi-password">
+          <button type="button" class="btn btn-secondary btn-sm" @click="$store.wifi.showPw = !$store.wifi.showPw"
+                  x-text="$store.wifi.showPw ? 'Hide' : 'Show'"></button>
+        </div>
+        <div class="text-xs" style="color:var(--text-secondary)">Sent to the aGate once. The bridge doesn't keep, log or show it.</div>
+      </div>
+
+      <div class="rounded-lg border p-3 space-y-1.5" style="border-color:var(--border);background:var(--surface-1, #1e293b)"
+           x-show="$store.wifi.target" data-testid="wifi-check">
+        <div class="text-[10px] font-semibold uppercase tracking-wide" style="color:var(--text-faint)">Check before sending</div>
+        <div x-show="$store.wifi.preBusy" class="text-xs" style="color:var(--text-secondary)">Checking…</div>
+        {{ dialog_msg('$store.wifi.preMsg') }}
+        <template x-if="$store.wifi.pre && !$store.wifi.preBusy">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span style="color:var(--text-secondary)">Another link takes over if this fails</span>
+              <span class="chip" :class="$store.wifi.pre.fallback ? 'ok' : 'warn'"
+                    x-text="$store.wifi.pre.fallback ? $store.wifi.label($store.wifi.pre.fallback) : 'None'"></span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span style="color:var(--text-secondary)" x-text="'Signal at least ' + $store.wifi.pre.min_signal_pct + ' %'"></span>
+              <span class="chip" :class="($store.wifi.pre.target_signal_pct || 0) >= $store.wifi.pre.min_signal_pct ? 'ok' : 'warn'"
+                    x-text="$store.wifi.pre.target_signal_pct != null ? $store.wifi.pre.target_signal_pct + ' %' : 'Not seen'"></span>
+            </div>
+            <ul x-show="!$store.wifi.pre.passed" class="list-disc pl-5 text-xs space-y-0.5" style="color:var(--warn)">
+              <template x-for="r in $store.wifi.pre.reasons" :key="r"><li x-text="r"></li></template>
+            </ul>
+          </div>
+        </template>
+      </div>
+
+      <button class="btn btn-primary btn-sm w-full justify-center disabled:opacity-40 disabled:cursor-not-allowed" :disabled="!$store.wifi.canConnect"
+              @click="$store.wifi.connect()" data-testid="wifi-connect">Connect</button>
+    </div>
+  </div>
+</div>
+
+<div x-show="$store.wifi.progOpen" x-cloak
+     class="fixed inset-0 z-[121] flex items-center justify-center p-4"
+     @keydown.escape.window="$store.wifi.progOpen && $store.wifi.closeProgress()"
+     role="dialog" aria-modal="true" aria-labelledby="wifiProgTitle" data-testid="wifi-progress-dialog">
+  <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="$store.wifi.closeProgress()"></div>
+  <div class="relative w-full max-w-md rounded-xl border shadow-2xl flex flex-col"
+       style="background:var(--surface-0, #0f172a);border-color:var(--border);max-height:calc(100dvh - 2rem)">
+    <div class="px-5 py-3 border-b flex items-center justify-between gap-2 shrink-0" style="border-color:var(--border)">
+      <div id="wifiProgTitle" class="text-sm font-semibold" style="color:var(--text-primary)"
+           x-text="($store.wifi.kind === 'reconnect' ? 'Reconnect to ' : 'Connect to ') + $store.wifi.ssid"></div>
+    </div>
+    <div class="px-5 py-4 space-y-3 overflow-y-auto min-h-0 text-sm">
+      {{ dialog_msg('$store.wifi.msg') }}
+      <div class="space-y-2" x-show="$store.wifi.job.state !== 'idle'" data-testid="wifi-steps">
+        <!-- 1. the library's check -->
+        <div class="grid gap-2 items-start" style="grid-template-columns:18px 1fr auto">
+          <span class="w-4 h-4 rounded-full grid place-items-center text-[10px] font-bold mt-0.5"
+                :class="$store.wifi.steps.checked_ts ? '' : 'animate-spin'"
+                :style="$store.wifi.steps.checked_ts ? ($store.wifi.steps.passed ? 'background:#34d39926;color:#34d399' : 'background:#f8717126;color:#f87171') : 'border:2px solid #60a5fa;border-right-color:transparent'"
+                x-text="$store.wifi.steps.checked_ts ? ($store.wifi.steps.passed ? '✓' : '✕') : ''"></span>
+          <span x-text="$store.wifi.checkText"></span>
+          <span class="text-xs" style="color:var(--text-secondary)" x-text="$store.wifi.hm($store.wifi.steps.checked_ts, true)"></span>
+        </div>
+        <!-- 2. sent once -->
+        <div class="grid gap-2 items-start" style="grid-template-columns:18px 1fr auto" x-show="$store.wifi.steps.sent_ts">
+          <span class="w-4 h-4 rounded-full grid place-items-center text-[10px] font-bold mt-0.5"
+                :style="$store.wifi.steps.sent_unconfirmed ? 'background:#fbbf2426;color:#fbbf24' : 'background:#34d39926;color:#34d399'"
+                x-text="$store.wifi.steps.sent_unconfirmed ? '!' : '✓'"></span>
+          <span x-text="$store.wifi.sentText"></span>
+          <span class="text-xs" style="color:var(--text-secondary)" x-text="$store.wifi.hm($store.wifi.steps.sent_ts, true)"></span>
+        </div>
+        <!-- 3. joined, with an address -->
+        <div class="grid gap-2 items-start" style="grid-template-columns:18px 1fr auto" x-show="$store.wifi.steps.joined_ts">
+          <span class="w-4 h-4 rounded-full grid place-items-center text-[10px] font-bold mt-0.5" style="background:#34d39926;color:#34d399">✓</span>
+          <span>aGate joined <span class="font-mono text-xs" x-text="$store.wifi.ssid"></span> and has an address</span>
+          <span class="text-xs" style="color:var(--text-secondary)" x-text="$store.wifi.joinedAfter"></span>
+        </div>
+        <!-- 4. its internet moves off 4G (the library confirms, up to 3 minutes) -->
+        <div class="grid gap-2 items-start" style="grid-template-columns:18px 1fr auto" x-show="$store.wifi.steps.sent_ts">
+          <span class="w-4 h-4 rounded-full grid place-items-center text-[10px] font-bold mt-0.5"
+                :class="$store.wifi.result ? '' : 'animate-spin'"
+                :style="!$store.wifi.result ? 'border:2px solid #60a5fa;border-right-color:transparent'
+                        : ($store.wifi.result.ok ? 'background:#34d39926;color:#34d399' : 'background:#fbbf2426;color:#fbbf24')"
+                x-text="$store.wifi.result ? ($store.wifi.result.ok ? '✓' : '!') : ''"></span>
+          <span>Waiting for its internet to move off 4G</span>
+          <span class="text-xs font-mono" style="color:var(--text-secondary)" x-text="$store.wifi.waitClock"></span>
+        </div>
+      </div>
+
+      <!-- The result: stays until Close -->
+      <template x-if="$store.wifi.result">
+        <div class="rounded-lg border px-3 py-2 flex gap-2 items-start" data-testid="wifi-result"
+             :style="'border-color:' + ($store.wifi.result.ok ? 'rgba(52,211,153,.45)' : 'rgba(251,191,36,.45)')">
+          <span class="w-2 h-2 rounded-full mt-1.5 shrink-0" :style="'background:' + ($store.wifi.result.ok ? '#34d399' : '#fbbf24')"></span>
+          <div class="min-w-0">
+            <div class="font-semibold" style="color:var(--text-primary)" x-text="$store.wifi.resultTitle"></div>
+            <div class="text-xs break-words" style="color:var(--text-secondary)" x-text="$store.wifi.resultDetail"></div>
+          </div>
+        </div>
+      </template>
+
+    </div>
+    <!-- Buttons as the command dialog (#847): Try again after a failure, then Close (Hide while it runs). -->
+    <div class="px-5 py-3 border-t flex justify-end gap-2 shrink-0" style="border-color:var(--border)">
+      <button class="btn btn-primary btn-sm" x-show="$store.wifi.result && !$store.wifi.result.ok"
+              @click="$store.wifi.tryAgain()" data-testid="wifi-try-again">Try again</button>
+      <button class="btn btn-secondary btn-sm" @click="$store.wifi.closeProgress()"
+              x-text="$store.wifi.running ? 'Hide' : 'Close'"></button>
+    </div>
+  </div>
+</div>

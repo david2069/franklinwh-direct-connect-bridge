@@ -85,6 +85,12 @@ def env(monkeypatch):
         return fake
 
     monkeypatch.setattr(cloud_status, "_client_for", client_for)
+
+    def no_lan_wifi(s, host):
+        raise OSError("the saved Wi-Fi is not read on the LAN here (#999 tests the LAN route)")
+
+    from franklinwh_direct_connect_bridge import wifi_lan
+    monkeypatch.setattr(wifi_lan, "saved_ssid", no_lan_wifi)
     store = db.get_store(s)
     logbuffer.set_store(store)
     yield {"gw": gw, "cloud": fake, "store": store, "mp": monkeypatch,

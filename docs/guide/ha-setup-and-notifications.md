@@ -280,6 +280,7 @@ off-grid reminder an interval in minutes.
 | Today's solar won't fill the battery | on | While solar is still forecast today, the solar left won't take the battery to 100 % ([Solar forecast](energy-and-costs.md#solar-forecast)). Once a day per gateway. | "Today's solar won't fill the battery [Home]: about 3.5 kWh left, and it needs 10.9 kWh to reach 100% (now 20%)." |
 | Operating mode changed | on | The operating mode read from the aGate changes, between two readings that both name a mode, including modes beyond the classic three such as Smart Energy Dispatch (the app's Energy Optimiser). Button: **Turn off**. | "Operating mode changed [gateway]: Self-Consumption → Time-of-Use." |
 | aGate on 4G mobile / off 4G | off | The **aGate is using 4G** alert opens or clears (both held 5 minutes, see [Alerts](#alerts)). Button: **Turn off**. | "aGate is using 4G mobile [gateway]: Wi-Fi is on standby." / "aGate is no longer on 4G [gateway]." |
+| Automatic Wi-Fi tries: still on 4G, paused | on | The first [automatic Wi-Fi try](#automatic-wi-fi-tries) of a run, while the aGate is still on 4G. Buttons: **Reconnect now** (one try at once) and **Not today** (no more tries until midnight). Then once when the tries pause, with the reason. | "aGate still on 4G: On 4G for 30 min [gateway]. Trying to reconnect to Wi-Fi Home-2G now, …" / "Wi-Fi tries paused: Automatic Wi-Fi tries paused: Home-2G not seen in 3 scans [gateway]. …" |
 | Still off-grid: remind every | off, 15 min | While off-grid, every interval after **Off-grid started** (5 minutes to a day). It says why, as Off-grid started does: **user requested** (simulated off-grid you asked for) or **grid outage**, how long so far, and the same figures. Button: **Stop reminders**: none for that gateway until it is back on-grid. A restart keeps the count. | "Still OFF-GRID [gateway] (user requested) for 30 min — running on battery: SoC 80%, …" |
 
 **Operating mode changed** is on by default from 0.5.69 (it was off). An install that
@@ -452,8 +453,10 @@ together:
   say why it left Wi-Fi), "aGate is online via 4G (cloud) but not on
   your LAN — it has left Wi-Fi" or "aGate is offline everywhere". The cloud is asked when the
   panel opens and on **Check again**, never in the background. Only the connection type
-  and status are read, plus the name of the Wi-Fi network the aGate stores. Its password is
-  never read into the bridge. Under the verdict it says whose reading it rests on: the
+  and status are read, plus the name of the Wi-Fi network the aGate stores. On the cloud
+  route its password is never read into the bridge; on the LAN route the Direct Connect
+  library reads it and sends it straight back (see
+  [Getting the aGate back on Wi-Fi](#getting-the-agate-back-on-wi-fi)). Under the verdict it says whose reading it rests on: the
   FranklinWH cloud just now, or, when the cloud is not set up or didn't answer, the aGate's
   own report (1118 `currentNetType`, read every 10 minutes) with the time it was read. An
   aGate report older than two reads is not used. The LAN line says "not answering lately"
@@ -464,14 +467,21 @@ together:
   link (1118 `awsStatus`) and the last good poll, each pass or fail. It does not touch the
   Modbus TCP Server (aGate :502).
 - **Open Network** — the Network tab, for the full picture.
-- **Reconnect to Wi-Fi** — shown when the cloud says the aGate is on 4G. Admins only; it runs
-  when pressed (before 0.5.50 it asked you to type `RECONNECT`). The FranklinWH cloud puts the aGate back on the Wi-Fi
-  network it already stores, with the password it already stores (franklinwh-cloud
-  `switch_to_wifi(ssid, password=None)`). It refuses first when no other connection would
-  remain, then waits up to 3 minutes for the link and is not retried. The result stays in
-  the panel, and each attempt is in the Audit trail.
-- **Use the FranklinWH app** — shown without a cloud account, or when a reconnect is
-  refused, not confirmed, or the stored network has changed. The steps are for iOS or
+- **Reconnect to Wi-Fi** — shown when the aGate is on 4G. Admins only; it runs when pressed
+  (before 0.5.50 it asked you to type `RECONNECT`). **Route** says which way it goes:
+  - **Your LAN (Direct Connect)** when the aGate answers on your LAN, the usual 4G case. It
+    needs no cloud account, and **Choose another network…** is there too. See
+    [Getting the aGate back on Wi-Fi](#getting-the-agate-back-on-wi-fi).
+  - **FranklinWH cloud** when it doesn't, as before: the cloud puts the aGate back on the Wi-Fi
+    network it already stores, with the password it already stores (franklinwh-cloud
+    `switch_to_wifi(ssid, password=None)`). It refuses first when no other connection would
+    remain, then waits up to 3 minutes for the link and is not retried. The result stays in
+    the panel.
+
+  Each attempt is in the Audit trail.
+- **Use the FranklinWH app** — shown when neither route is possible (no cloud account and the
+  aGate isn't answering on your LAN), or when a reconnect is refused, not confirmed, or the
+  stored network has changed. The steps are for iOS or
   Android, one at a time: Settings → Network → Wifi → Configure, choose your network, enter
   the password, and wait up to 5 minutes.
 - **Steps** — only those that fit what the bridge sees: **power** only when the aGate
@@ -482,6 +492,72 @@ together:
 The bridge also watches for 4G by itself: every 10 minutes its network read asks the aGate
 which link it uses (1118 `currentNetType`), and raises `AGATE_ON_4G` when that is 4G while
 the LAN works.
+
+### Getting the aGate back on Wi-Fi
+
+When the aGate falls back to 4G it often still answers on your LAN: its Wi-Fi is joined but
+has no route out. The bridge can then put it back on Wi-Fi over the LAN itself, through the
+Direct Connect library (franklinwh-direct-connect-api 0.10.0 `network`), with no FranklinWH
+cloud account. This is on **Network → Wi-Fi**, and in Troubleshoot when its Route is **Your LAN
+(Direct Connect)**.
+
+- **The strip** — aGate → the link in use (Wi-Fi, Ethernet or 4G, from the aGate's 1118
+  `currentNetType`) → Internet. The left tick or cross is the aGate's own side (its link to
+  the router or mobile network); the right one is the internet past it.
+- **Ethernet, Wi-Fi and 4G** — each coloured by state: green active, blue available
+  (standby), red down (switched on, no link), grey off. These are the states the Topology
+  and the Home Assistant `net_if_*` entities use. A row opens **Interfaces**.
+- **Saved network** — the name of the network the aGate stores, its signal in the last scan,
+  and what takes over if Wi-Fi fails (the library's check: another link must stay available).
+- **Reconnect to &lt;network&gt;** (admins) — sends the saved network back to the aGate, as the
+  FranklinWH app's Confirm does. The dialog shows each step: the check, the network sent,
+  the aGate joined with an address, then up to 3 minutes for its internet to move off 4G.
+  The result stays in the dialog until you close it. If it isn't confirmed in 3 minutes it
+  says so and is not resent; **Try again** sends it once more, only when you press it.
+- **Choose another network…** (admins) — the aGate scans (about 15 seconds; **Scan again**
+  repeats it), so the list is what the aGate hears, not what your phone hears. Each network
+  shows its signal and a lock when it needs a password; one under 30 % is shown as too weak
+  and can't be chosen. The aGate joins 2.4 GHz networks only, so a 5 GHz-only network won't
+  appear. **Type its name** is for a hidden network: it is never in a scan, so the check
+  doesn't pass and **Connect** stays off. Below the password is **Check before sending**:
+  another link takes over if this fails, and the signal is at least 30 %. **Connect** stays
+  off until both pass. The progress and the result show in the same dialog as Reconnect.
+
+**Passwords.** To reconnect, the library reads the saved password from the aGate (1111) and
+sends it straight back. A password you type in Choose another network is sent to the aGate
+once. Either is held in memory for that one call: it is never stored, logged, put in the
+Audit trail, returned to the browser or shown in an error. A send is never repeated by
+itself.
+
+#### Automatic Wi-Fi tries
+
+**Reconnect automatically** on Network → Wi-Fi is on for each real gateway (off for a mock).
+When **aGate still on 4G** holds (the threshold under Network → Interfaces → Link history, 30
+minutes by default) and the aGate answers on your LAN, the bridge tries to put it back on
+its saved network:
+
+- **Every try scans first.** Nothing is sent when the scan finds no Wi-Fi networks, the saved
+  network isn't in it, or it is under 30 %, and the library's check runs before any send.
+  A send is the same as **Reconnect to &lt;network&gt;**: once, never repeated.
+- **Back-off:** 30 minutes, then 1 hour, 2 hours and 4 hours between tries, and at most 4
+  tries a day. **Next try** shows when, and how many today.
+- **Pause:** after 3 tries in a row whose scan failed, or 2 sends in a row that didn't
+  connect, the tries stop until someone acts. They don't start again at midnight. One
+  notification says why, and the card shows **Paused** with the reason:
+  "Home-2G not seen in 3 scans", "Home-2G too weak in 3 scans", "the aGate's scan found no
+  Wi-Fi networks 3 times. Is the router on?" or "Home-2G didn't connect twice".
+  **Resume automatic tries** (admins) starts again from the first step.
+- **Starts over** from the first step when the aGate is back on Wi-Fi by any route, a
+  Reconnect or Choose you press succeeds, you press Resume, or the saved network changes.
+- **Notifications:** the first try of a run sends "aGate still on 4G" with **Reconnect now**
+  and **Not today** (no more tries until midnight), through
+  [Actionable Notifications](#actionable-notifications); a pause sends one more. Both
+  follow the **Automatic Wi-Fi tries** trigger.
+- **Never** on a site set as **This site uses 4G only** (no scans, tries or notifications;
+  the card says so and links to the setting), and not when the aGate has no saved Wi-Fi
+  network. **Reconnect** and **Choose another network…** stay there for admins.
+- **Recent** lists the last tries: the scan, whether anything was sent, and how it ended.
+  Each try is also in the Audit trail as **Automatic Wi-Fi try**.
 
 ### Release or Keep a running force
 

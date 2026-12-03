@@ -39,6 +39,8 @@ DEFAULT_TRIGGERS: dict = {
     # `interval_min` present → the UI shows a minutes field.
     "mode_change": {"enabled": True, "label": "Operating mode changed"},
     "agate_on_4g": {"enabled": False, "label": "aGate on 4G mobile / off 4G"},
+    # #999: automatic Wi-Fi tries — the first, with Reconnect now / Not today, and a pause.
+    "wifi_auto": {"enabled": True, "label": "Automatic Wi-Fi tries: still on 4G, paused"},
     "off_grid_reminder": {"enabled": False, "label": "Still off-grid: remind every",
                           "interval_min": 15},
     # The scheduler's own (#581). Failed is the SCHEDULE_FAILED critical alert's push.
@@ -210,6 +212,7 @@ TRIGGER = {"aGate_online": "aGate_offline", "on_grid": "off_grid",
            "dispatch_start": "dispatch", "dispatch_end": "dispatch", "dispatch_at_boot": "dispatch",
            "bridge_started": "bridge", "bridge_restarted": "bridge", "bridge_stopped": "bridge",
            "agate_on_wifi": "agate_on_4g",
+           "wifi_auto_started": "wifi_auto", "wifi_auto_paused": "wifi_auto",
            "smart_dispatch_started": "smart_dispatch", "smart_dispatch_ended": "smart_dispatch"}
 
 #: Every companion-push event and its default text (#374 P2). ``{gateway}`` is the
@@ -268,6 +271,12 @@ EVENTS = (
     Event("agate_on_4g", "FranklinWH aGate",
           "aGate is using 4G mobile [{gateway}]: Wi-Fi is on standby."),
     Event("agate_on_wifi", "FranklinWH aGate", "aGate is no longer on 4G [{gateway}]."),
+    # #999 Phase 2
+    Event("wifi_auto_started", "aGate still on 4G",
+          "On 4G for {minutes} min [{gateway}]. Trying to reconnect to Wi-Fi {ssid} now, then "
+          "after 30 min, 1 h, 2 h and 4 h (at most 4 tries a day).", ("minutes", "ssid")),
+    Event("wifi_auto_paused", "Wi-Fi tries paused",
+          "{reason} [{gateway}]. Resume them on the bridge's Network → Wi-Fi.", ("reason",)),
     Event("off_grid_reminder", "FranklinWH off-grid",
           "Still OFF-GRID [{gateway}] ({reason}) for {duration} — {metrics}.",
           ("reason", "duration", "metrics")),
