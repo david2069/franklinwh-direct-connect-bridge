@@ -9,6 +9,7 @@ import paho.mqtt.client as mqtt
 
 from ..config import Settings
 from . import entities, identity
+from .broker import apply_tls
 
 log = logging.getLogger("franklinwh_direct_connect_bridge.publish.mqtt_publisher")
 
@@ -70,6 +71,7 @@ class MqttPublisher:
             pass
 
     def start(self) -> None:
+        apply_tls(self.client, self.s)
         self.client.connect(self.s.mqtt_host, self.s.mqtt_port)
         self.client.loop_start()
         self.client.publish(self.avail_topic, "online", qos=entities.qos(), retain=True)
@@ -192,6 +194,7 @@ class BridgeHeartbeat:
         client.publish(self.version_topic, json.dumps(self.version_config), qos=entities.qos(), retain=True)
 
     def start(self) -> None:
+        apply_tls(self.client, self.s)
         self.client.connect(self.s.mqtt_host, self.s.mqtt_port)
         self.client.loop_start()
 

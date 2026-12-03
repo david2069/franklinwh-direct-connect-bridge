@@ -19,6 +19,7 @@ import paho.mqtt.client as mqtt
 
 from ..config import Settings
 from . import entities, identity
+from .broker import apply_tls
 
 
 def topics_for(node: str, settings: Settings) -> list[str]:
@@ -53,6 +54,7 @@ def retained(settings: Settings, topics: list[str], wait_s: float = 2.0,
             found[msg.topic] = msg.payload
 
     c.on_message = on_message
+    apply_tls(c, settings)
     c.connect(settings.mqtt_host, settings.mqtt_port)
     c.loop_start()
     try:
@@ -74,6 +76,7 @@ def purge(settings: Settings, node: str, *, dry_run: bool = False, wait_s: float
         return {"ok": True, "dry_run": True, "node": node, "topics": len(topics),
                 "would_remove": sorted(before)}
     c = factory(settings, "purge")
+    apply_tls(c, settings)
     c.connect(settings.mqtt_host, settings.mqtt_port)
     c.loop_start()
     try:

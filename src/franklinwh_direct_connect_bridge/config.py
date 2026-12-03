@@ -69,6 +69,14 @@ class Settings(BaseSettings):
     mqtt_port: int = 1883
     mqtt_username: str = ""
     mqtt_password: str = ""
+    # TLS to the broker (#995). CA file empty = the system's CAs; a certificate and key =
+    # mutual TLS. On the add-on a bare file name is looked up in Home Assistant's /ssl.
+    # Insecure skips the certificate check (a broker with a self-signed certificate).
+    mqtt_tls: bool = False
+    mqtt_ca_certfile: str = ""
+    mqtt_certfile: str = ""
+    mqtt_keyfile: str = ""
+    mqtt_tls_insecure: bool = False
     # "" = the identity's own: fwh_dc, or franklinwh-local until the move (#252).
     mqtt_prefix: str = ""
     ha_discovery_prefix: str = "homeassistant"
@@ -210,6 +218,7 @@ _OVERRIDE_KEYS = {"allow_writes", "log_level", "ha_notify", "ha_url", "ha_token"
                   # and a restart. Enabling it CREATES Home Assistant entities, so it stays
                   # an explicit action, never something startup decides.
                   "mqtt_enabled", "mqtt_host", "mqtt_port", "mqtt_username", "mqtt_password",
+                  "mqtt_tls",
                   # Local history on/off and how long it is kept, from Settings (#540).
                   "metrics_enabled", "metrics_retention_days",
                   # Battery recordings' purge limits (owner, 2026-11-11).

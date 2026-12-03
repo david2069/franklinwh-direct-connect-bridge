@@ -23,6 +23,7 @@ import logging
 import threading
 import time
 from typing import Any, Callable
+from .broker import apply_tls
 
 log = logging.getLogger("franklinwh_direct_connect_bridge.publish.identity")
 
@@ -180,6 +181,7 @@ def old_bridge_live(settings, *, listen_s: float = LIVE_LISTEN_S, factory=None) 
         if not msg.retain and msg.payload:
             seen.append(msg.topic)
     c.on_message = on_message
+    apply_tls(c, settings)
     c.connect(settings.mqtt_host, settings.mqtt_port)
     c.loop_start()
     try:
@@ -291,6 +293,7 @@ def _remove(settings, topics: list[str], purge_mod) -> list[str]:
     if not before:
         return []
     c = purge_mod._client(settings, "identity")
+    apply_tls(c, settings)
     c.connect(settings.mqtt_host, settings.mqtt_port)
     c.loop_start()
     try:

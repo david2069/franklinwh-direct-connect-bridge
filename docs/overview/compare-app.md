@@ -75,7 +75,7 @@ side on the same aGate.
 |---|---|---|
 | Home Assistant | — (community integrations use the cloud) | Optional: entities through MQTT Discovery, a Home Assistant add-on, HA entities in Scheduler conditions, HA service calls as actions |
 | REST API | No public API | Yes, with an OpenAPI description (`/openapi.json`, browsable at `/docs` and `/redoc`) and expiring API tokens |
-| MQTT | No | Publishes every value with Home Assistant MQTT Discovery; uses a username and password when you set them (the add-on gets them from Mosquitto). MQTT over TLS isn't supported |
+| MQTT | No | Publishes every value with Home Assistant MQTT Discovery; uses a username and password when you set them (the add-on gets them from Mosquitto). MQTT over TLS and a client certificate (mutual TLS) when you set them |
 | Security | FranklinWH account sign-in | New installs: sign-in, HTTPS and trusted networks on by default. An upgraded install keeps open access until you turn Security on |
 
 ## The Energy Optimiser (Smart Energy Dispatch)

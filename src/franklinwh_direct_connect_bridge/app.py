@@ -4343,6 +4343,7 @@ def create_app() -> FastAPI:
                 bs.mqtt_port = int(sup.get("port") or s.mqtt_port)
                 bs.mqtt_username = sup.get("username") or ""
                 bs.mqtt_password = sup.get("password") or ""
+                bs.mqtt_tls = bool(sup.get("ssl"))
         if bs is not None:
             try:
                 broker = mqtt_scan.scan_orphans(bs, _live_nodes())
@@ -8179,6 +8180,7 @@ def create_app() -> FastAPI:
         for key, val in (("mqtt_host", found["host"]), ("mqtt_port", int(found["port"])),
                          ("mqtt_username", found.get("username", "")),
                          ("mqtt_password", found.get("password", "")),
+                         ("mqtt_tls", bool(found.get("ssl"))),
                          ("mqtt_enabled", True)):
             save_override(key, val)
             # Mutate the LIVE settings object as well as persisting it. Replacing the
@@ -8453,6 +8455,9 @@ def create_app() -> FastAPI:
                 "port": s.mqtt_port,
                 "username": s.mqtt_username or "",
                 "password_set": bool(s.mqtt_password),
+                "tls": s.mqtt_tls,
+                "tls_insecure": s.mqtt_tls_insecure,
+                "client_certificate": bool(s.mqtt_certfile),
                 "prefix": _identity.prefix(s),
                 "discovery_prefix": s.ha_discovery_prefix,
                 "connected": (gw.mqtt_connected if gw else

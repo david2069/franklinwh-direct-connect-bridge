@@ -421,6 +421,7 @@ def apply_supervisor_mqtt(settings) -> bool:
         settings.mqtt_port = result["port"]
         settings.mqtt_username = result.get("username", "")
         settings.mqtt_password = result.get("password", "")
+        settings.mqtt_tls = bool(result.get("ssl"))
     except Exception as e:  # noqa: BLE001 — never block startup
         log.warning("MQTT auto-config could not apply creds: %s", e)
         return False

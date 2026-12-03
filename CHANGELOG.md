@@ -13,6 +13,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Added
 
+- MQTT: **TLS to the broker** (#995). Turn it on with `mqtt_tls` and the broker's TLS port. The bridge checks the broker's certificate against the system's CAs or your own (`mqtt_ca_certfile`). It can present a client certificate for mutual TLS (`mqtt_certfile`, `mqtt_keyfile`). `mqtt_tls_insecure` skips the check. On the add-on, file names are looked up in `/ssl`, and TLS turns on when Mosquitto reports it. Every connection the bridge makes to the broker uses it, and Settings → Integrations → MQTT shows it
+
 - Docs: **The Bridge and the FranklinWH app**, a side-by-side comparison (access, modes, planning and automation, notifications and health, integrations and security), including the app's Energy Optimiser (Smart Energy Dispatch) and what the Bridge does with it today
 
 ### Changed
