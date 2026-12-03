@@ -5,12 +5,20 @@ running well, and is anything getting worse? The answer is **green**, **amber** 
 with the reason on the first line. Nothing in the check talks to the aGate or changes the
 battery; it reads what the bridge already keeps.
 
-Open it in **Health → Daily report**. **Run now** makes one at once (it is kept, but not
+Open it on **Health → Overview**, the **Daily report** card. **Run now** makes one at once (it is kept, but not
 sent); **Earlier reports** opens past ones. Untick **07:00 each day** to stop it.
 
 **Last 30 days** is a timeline above the report: one cell a day in that day's colour (grey
 when there was no report), oldest on the left. Hover a cell for its headline; click it to
 open that report.
+
+![Health → Overview → Daily report, with the Last 30 days timeline](../images/health/01-daily-report-1280.png)
+![The daily report on a phone](../images/health/01-daily-report-390.png){ width="260" }
+
+Health has two sub-tabs only with **Advanced tools** on (Settings → Admin): **Overview**
+(these reports, then each gateway's connection) and **Firmware** (the aGate's and each
+aPower's firmware as a tree, with CSV and JSON export). With Advanced tools off, Health is
+the Overview alone.
 
 When a failing check is likely the network (the gateway is unreachable now, or 5 % or more
 of its polls failed), the report says **Likely a network problem** with the reason, and
@@ -66,13 +74,15 @@ runs on its first minute back.
 ## Weekly battery report
 
 Every **Monday at 07:00** the bridge also reports on each gateway's battery for the week
-Monday to Sunday just ended, on **Health → Weekly battery report** and as one Home Assistant
+Monday to Sunday just ended, on **Health → Overview**, the **Weekly battery report** card, and as one Home Assistant
 notification (which the next replaces). It is information only, so it doesn't go to the
 phones. Untick **Mondays 07:00** to stop it; **Run now** makes last week's at once.
 
 **Last 12 weeks** is the weekly timeline: one cell a week (Monday to Sunday) in the worst
 colour of that week's daily reports; hover for how many days were green, amber and red.
 Click a week to open its battery report, when one was made.
+
+![Health → Overview → Weekly battery report, with the Last 12 weeks timeline](../images/health/02-weekly-report-1280.png)
 
 | Figure | How it is worked out |
 |---|---|
@@ -99,3 +109,14 @@ aGate's daily totals (battery charged and discharged, solar, grid import and exp
 load), the last SoC, the aPowers' average state of health and the day's alerts, plus a row for the bridge with its alerts,
 warnings and errors. These rows are kept for good (about 100 bytes a day per gateway), so
 later reports can show trends longer than the bridge's other history keeps.
+
+## Firmware
+
+With **Advanced tools** on, **Health → Firmware** shows the firmware of the aGate, then of
+each aPower from its own reading. One aPower opens by itself; with several, each shows a
+one-line summary until opened. The lists the aGate reports (FPGA, BMS, serials) stay under
+the aGate, because their order isn't confirmed to match the aPowers. **CSV** and **JSON**
+export every value with its device and API name. It reads the aGate when you open it; it
+is not polled.
+
+![Health → Firmware on a mock gateway (mock bridge)](../images/health/03-firmware-1280.png)

@@ -14,6 +14,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ### Changed
 
 - Docs tooling: `tools/docs_capture.py` takes the user-guide screenshots at 1280 and 390 px from a shot list (`docs/images/_shots.json`), masks serials, gateway ids, location, IPs, email, Tailscale hostnames and SSIDs in the API data before the page renders, and refuses to save a shot that still shows any of them (#980). How to run it: `docs/dev/docs-capture.md`
+- Docs: core pages refreshed for 0.5.70 (#980): the guide index, use cases, quick install (PyPI, `fwh-dcb`, `setup`), tour, control, battery dispatch, generator, multi-gateway, security, health reports, phone access and the emulator page, with new screenshots at 1280 and 390 px
 
 ### Fixed
 
