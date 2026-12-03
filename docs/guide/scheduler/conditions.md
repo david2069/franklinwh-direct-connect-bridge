@@ -291,10 +291,13 @@ group **per Home Assistant instance**:
 |---|---|---|
 | Gateway | 15 | the gateway's last poll |
 | Automation Constants | 4 | **Settings → Automation → Automation Constants** |
+| Bridge & health | 6 | the bridge, the gateway's poll, its open alerts and the daily health report (#944) |
+| Date & time | 13 | the site's clock, in the site time zone (#958) |
 | Demand / Tariff | 5 | the gateway's meter tariff, fed each tick |
 | Derived Battery | 10 | computed from the poll, the constants and a rate |
 | Energy | 5 | the gateway's meter tariff, fed each tick |
 | Fixed Charges | 5 | the meter tariff's fixed charges |
+| Network | 10 | the aGate's network read every 10 minutes, the same as the Home Assistant diagnostic entities (#944) |
 | Generator | 6 | the gateway's last poll and its 60-second generator read; *installed* from **Settings → Setup** (#698) |
 | Smart Circuits | 13 | the gateway's last poll, and its 60-second metering read (#698) |
 | System Setup | 8 | **Settings → Setup**, derived from the aGate where possible |
@@ -485,10 +488,78 @@ Solar), and the tracker `solar_forecast.day_pct` / `vs_expected_pct` (Derived Ba
 PV size, tilt and azimuth shape the forecast. See [HEMS → Scheduler](../hems/scheduler.md)
 for how they are worked out, with examples.
 
-### Time
+### Network
 
-**Not in this bridge.** There are no `time.*` sensors. A trigger with calendar restrictions
-(days, months, dates) does that job; see [Triggers](triggers.md).
+The aGate's network, from the bridge's network read every **10 minutes**: the same values as
+the Home Assistant diagnostic entities (Network In Use, WiFi Signal, …). Until the first read,
+and always for a mock gateway, they read **None** (no value). Every value works in a condition
+and in a message.
+
+| Sensor id | What it is | Values | Read |
+|---|---|---|---|
+| `net.in_use` | The link carrying traffic | `WiFi`, `Ethernet 0`, `Ethernet 1`, `4G`, `None` | every 10 min |
+| `net.cloud_via` | The link to the FranklinWH cloud | `WiFi`, `Ethernet`, `4G` | every 10 min |
+| `net.wifi`, `net.4g`, `net.eth0`, `net.eth1` | Each interface's state | `Active` (carrying traffic), `Available` (up, standby), `Off` (disabled), `Down` | every 10 min |
+| `net.wifi_signal` | Wi-Fi signal | % | every 10 min |
+| `net.4g_signal` | 4G signal, as the aGate reports it | a number | every 10 min |
+| `net.cloud` | The aGate's link to the FranklinWH cloud | `Connected`, `Not connected` | every 10 min |
+| `net.on_4g_min` | Minutes on 4G so far, from the same fact as the 4G alerts | minutes; `0` when not on 4G | every poll |
+
+Example: tell me when the aGate has been on 4G for an hour with Wi-Fi available:
+`net.on_4g_min >= 60` and `net.wifi == Available`. The **aGate still on 4G** alert
+(`AGATE_STILL_ON_4G`) does this for you; see [alerts](../ha-setup-and-notifications.md).
+
+### Bridge and health
+
+| Sensor id | What it is | Values | Read |
+|---|---|---|---|
+| `bridge.uptime_min` | Minutes since the bridge started | minutes | every poll |
+| `gateway.online` | The gateway answers polls (the debounced link state, not one poll) | `1`, `0`; None while unknown | every poll |
+| `gateway.last_poll_age_s` | Seconds since the last good poll | seconds; None before the first | every poll |
+| `alerts.open` | Open alerts for this gateway | a count | every poll |
+| `alerts.critical` | Open critical alerts for this gateway | a count | every poll |
+| `health.status` | The latest daily health report's verdict (Health → report) | `ok`, `warning`, `critical`; None before the first report | each daily report |
+
+All of them work in conditions and messages. Example: `%alerts.open% alerts open` in a
+message, or `gateway.last_poll_age_s < 120` so a schedule acts only on fresh data.
+<!-- @b SEN-944 ;; src: scheduler.py net_health_snapshot, NET_KEYS ;; tested: tests/test_net_health_values_944.py ;; write: no ;; b: net.* from the network read, None until read; net.on_4g_min from the AGATE_ON_4G fact; bridge/gateway/alerts/health values ;; test: — -->
+
+### Date & time
+
+The **Date & time** group (#958). Every value is on the **site time zone**: the one Billing
+uses (the meter's zone, else its site's, else the zone from setup), never the bridge host's.
+A bridge has one site time zone; all its gateways are taken to share it. With no zone set the
+values are in UTC, and the picker's group says so: **Date & time (UTC: no site time zone set)**.
+
+| Value | Example | Condition | Message |
+|---|---|---|---|
+| `time.hhmm` | `17:30` | yes | yes |
+| `time.hour` | `17` | yes | — |
+| `date.weekday` | `1` (Mon) … `7` (Sun) | yes | — |
+| `date.weekday_name` | `Mon` | yes | yes |
+| `date.day` | `3` | yes | yes |
+| `date.month` | `12` | yes | — |
+| `date.month_name` | `Dec` | — | yes |
+| `date.month_full` | `December` | — | yes |
+| `date.year` | `2026` | — | yes |
+| `date.iso` | `2026-12-03` | — | yes |
+| `date.season` | `summer` | yes | yes |
+| `site.tz` | `Australia/Sydney` | yes | yes |
+| `site.utc_offset` | `+11:00` (follows DST) | — | yes |
+
+- **Times compare as times.** `time.hhmm` with `<`, `<=`, `>=`, `>` or `between` takes
+  `HH:MM` on the right: `time.hhmm between 17:00 and 21:00`. A `between` whose first time is
+  later than the second runs past midnight: `between 22:00 and 06:00`.
+- **Weekday names** work with `in` / `not_in`: `date.weekday_name in Sat, Sun`. Numbers work
+  with ranges: `date.weekday in 1-5`.
+- **Season** is meteorological, by hemisphere from the site's latitude (south: Dec–Feb is
+  summer). Without a latitude it has no value. `tariff.season` (the plan's own season) is
+  separate.
+- A trigger's calendar restrictions (days, months, dates) still decide *when* a schedule
+  fires; see [Triggers](triggers.md). These values are for conditions and messages.
+- **Presence** needs no new value: an HA `person.*` entity, exposed on the Home Assistant
+  tab, is a condition (`home` reads `1`). With an **always** trigger the schedule fires when
+  it becomes true, e.g. "when someone gets home": `ha:<instance>:person.alex == 1`.
 
 ### Notes on some sensors
 
@@ -533,7 +604,7 @@ grouped by `GET /api/schedules`. *Needs* and *without it* are per group.
 | Actionable notification (`ask.answer`) | the schedule's Actionable notification, answered in this run; read by exit conditions and HA action guards | None |
 | an HA instance | the instance enabled and the entity exposed | None (also while the entity is `unavailable` or `unknown`, since 0.5.4, #167) |
 
-??? example "All sensor ids (118 + your Home Assistant entities)"
+??? example "All sensor ids (134 + your Home Assistant entities)"
 
     **Gateway**
 
@@ -556,6 +627,32 @@ grouped by `GET /api/schedules`. *Needs* and *without it* are per group.
     | Debug Mode — FranklinWH remote support session | `status.debug` |
     | Programme id (9 = VPP; others are arbitrary ids) | `status.programme_id` |
     | Round-trip latency (ms) | `bridge.latency_ms` |
+
+    **Network**
+
+    | Picker label | Sensor id |
+    |---|---|
+    | Network: link in use (Wi-Fi, Ethernet, 4G; read every 10 min) | `net.in_use` |
+    | Network: link to the FranklinWH cloud (read every 10 min) | `net.cloud_via` |
+    | Network: Wi-Fi (Active, Available, Off, Down; read every 10 min) | `net.wifi` |
+    | Network: 4G (Active, Available, Off, Down; read every 10 min) | `net.4g` |
+    | Network: Ethernet 0 (Active, Available, Off, Down; read every 10 min) | `net.eth0` |
+    | Network: Ethernet 1 (Active, Available, Off, Down; read every 10 min) | `net.eth1` |
+    | Network: Wi-Fi signal (%; read every 10 min) | `net.wifi_signal` |
+    | Network: 4G signal (read every 10 min) | `net.4g_signal` |
+    | Network: FranklinWH cloud (Connected, Not connected; read every 10 min) | `net.cloud` |
+    | Network: minutes on 4G so far (0 when not on 4G) | `net.on_4g_min` |
+
+    **Bridge & health**
+
+    | Picker label | Sensor id |
+    |---|---|
+    | Bridge: minutes since it started (every poll) | `bridge.uptime_min` |
+    | Gateway: answers polls (1/0; every poll) | `gateway.online` |
+    | Gateway: seconds since the last good poll (every poll) | `gateway.last_poll_age_s` |
+    | Alerts: open for this gateway (every poll) | `alerts.open` |
+    | Alerts: open critical alerts for this gateway (every poll) | `alerts.critical` |
+    | Health: the latest daily health report (ok, warning, critical) | `health.status` |
 
     **Derived Battery**
 

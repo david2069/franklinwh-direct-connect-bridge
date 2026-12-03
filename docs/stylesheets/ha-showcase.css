@@ -1,0 +1,101 @@
+/* Home Assistant showcase (docs/guide/ha-showcase.md): the hero diagram and the
+   "coming" badge. Every rule is scoped to .fwh-hero or .fwh-badge, so no other page
+   changes. Colours are tokens, redefined for the dark (slate) scheme. */
+
+.fwh-hero {
+  --fwh-panel: #f5f7fa;
+  --fwh-node: #ffffff;
+  --fwh-node-stroke: #d2d9e2;
+  --fwh-text: #1d2126;
+  --fwh-muted: #56606e;
+  --fwh-local: #00897b;
+  --fwh-mqtt: #7e57c2;
+  --fwh-net: #8a94a3;
+  --fwh-dev: #0288d1;
+  /* Home Assistant wordmark text: #1D2126 on light, #F2F4F9 on dark (the official
+     colour-on-light and colour-on-dark versions). */
+  --fwh-ha-text: #1d2126;
+  margin: 1em 0 1.6em;
+  padding: 12px;
+  border: 1px solid var(--fwh-node-stroke);
+  border-radius: 12px;
+  background: var(--fwh-panel);
+}
+
+[data-md-color-scheme="slate"] .fwh-hero {
+  --fwh-panel: #1b1f28;
+  --fwh-node: #252a35;
+  --fwh-node-stroke: #3a4151;
+  --fwh-text: #e8ebf1;
+  --fwh-muted: #a6aebc;
+  --fwh-local: #4db6ac;
+  --fwh-mqtt: #b39ddb;
+  --fwh-net: #7f899b;
+  --fwh-dev: #4fc3f7;
+  --fwh-ha-text: #f2f4f9;
+}
+
+.fwh-hero svg { display: block; width: 100%; height: auto; }
+.fwh-hero svg.fwh-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.fwh-hero .fwh-tall { display: none; }
+
+@media screen and (max-width: 44.9375em) {
+  .fwh-hero { padding: 8px; }
+  .fwh-hero .fwh-wide { display: none; }
+  .fwh-hero .fwh-tall { display: block; max-width: 420px; margin: 0 auto; }
+}
+
+.fwh-hero .n rect { fill: var(--fwh-node); stroke: var(--fwh-node-stroke); stroke-width: 1.2; }
+.fwh-hero text { font-family: var(--md-text-font-family, sans-serif); }
+.fwh-hero .n .t { font-size: 13px; font-weight: 600; fill: var(--fwh-text); }
+.fwh-hero .n .s { font-size: 11px; fill: var(--fwh-muted); }
+.fwh-hero .ic { color: var(--fwh-local); }
+.fwh-hero .ext .ic { color: var(--fwh-net); }
+.fwh-hero .mq .ic { color: var(--fwh-mqtt); }
+.fwh-hero .dv .ic { color: var(--fwh-dev); }
+.fwh-hero .ha { color: var(--fwh-ha-text); }
+
+.fwh-hero .l { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fwh-hero .l.local { stroke: var(--fwh-local); }
+.fwh-hero .l.dev { stroke: var(--fwh-dev); }
+.fwh-hero .l.mqtt { stroke: var(--fwh-mqtt); }
+.fwh-hero .l.net { stroke: var(--fwh-net); stroke-dasharray: 6 5; }
+.fwh-hero .l.opt { stroke-dasharray: 1 5; }
+
+/* Line labels: a halo in the panel colour keeps them readable where they cross a line. */
+.fwh-hero .lb {
+  font-size: 11px;
+  font-weight: 500;
+  fill: var(--fwh-muted);
+  paint-order: stroke;
+  stroke: var(--fwh-panel);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.fwh-hero figcaption {
+  max-width: none;
+  margin: 0.8em 0 0;
+  font-size: 0.68rem;
+  color: var(--md-default-fg-color--light);
+  text-align: left;
+}
+
+.fwh-badge {
+  display: inline-block;
+  padding: 0 0.5em;
+  border-radius: 1em;
+  font-size: 0.7em;
+  font-weight: 600;
+  vertical-align: middle;
+  color: var(--md-accent-bg-color, #fff);
+  background: var(--md-accent-fg-color);
+}
+
+/* Integration groups (in and out) and their arrows. */
+.fwh-hero .grp .ic { color: var(--fwh-local); }
+.fwh-hero .grp rect { stroke-dasharray: 4 3; }
+.fwh-hero .l.arrow { marker-end: url(#fwh-arrow); }
+.fwh-hero .ah { fill: var(--fwh-local); }
+.fwh-hero .lane rect { stroke-dasharray: 6 4; }
+.fwh-hero .lane .ic { color: var(--fwh-net); }

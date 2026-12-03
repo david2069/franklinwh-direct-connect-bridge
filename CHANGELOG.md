@@ -17,6 +17,17 @@ Full notes for each release are on the [docs site](https://david2069.github.io/f
 
 ## 2026-12-03
 
+### [0.5.67](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.67.md)
+
+Added 16 · Changed 12 · Fixed 12
+
+- Solar export value
+- Solar
+- Settings → General → Start page
+- Sidebar groups
+- Scheduler
+- Health
+
 ### [0.5.66](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.66.md)
 
 Changed 1

@@ -321,13 +321,14 @@ code { font-family: var(--f-mono); font-size: .9em; background: var(--surface-2)
         </ul>
       </div>
       <div class="ph">
-        <div class="when">4 Oct – 18 Nov 2026</div>
+        <div class="when">4 Oct – 3 Dec 2026</div>
         <h3>Public and Home Assistant app</h3>
         <ul>
           <li>Public release on GitHub<em>4 Oct</em></li>
           <li>First live HA add-on install; install guide on HA OS with 0.5.0<em>15–16 Oct</em></li>
           <li>System view overlay<em>0.5.22, 1 Nov</em></li>
-          <li>Current release<em>0.5.52, 18 Nov</em></li>
+          <li>Prices tab, TOU schedule editing, sidebar groups and sub-tabs<em>0.5.67, 3 Dec</em></li>
+          <li>Current release; feature freeze, bug fixes only from here<em>0.5.67, 3 Dec</em></li>
         </ul>
       </div>
     </div>
@@ -361,6 +362,8 @@ code { font-family: var(--f-mono); font-size: .9em; background: var(--surface-2)
           <li>Several gateways from one install, with LAN discovery</li>
           <li>Local SQLite history, charts, Analytics and CSV export</li>
           <li>Scheduler, tariffs and billing, solar forecast</li>
+          <li>Prices tab from your plan, the FranklinWH TOU rates or a Dynamic source</li>
+          <li>Install on a phone or tablet home screen (Docker and standalone)</li>
           <li>Writes stay off until you enable them</li>
         </ul>
         <div class="chips"><span class="chip">HA add-on</span><span class="chip">Docker</span><span class="chip">Python 3.11+</span></div>
@@ -390,6 +393,7 @@ code { font-family: var(--f-mono); font-size: .9em; background: var(--surface-2)
         <ul class="gains">
           <li>Reserve SoC write (the aGate discards it locally)</li>
           <li>Cloud-native mode and smart-circuit setters</li>
+          <li>Edit the FranklinWH TOU schedule, with a backup and read-back</li>
                     <li>The Bridge shows which transport handles each feature</li>
         </ul>
               </article>
@@ -406,6 +410,7 @@ code { font-family: var(--f-mono); font-size: .9em; background: var(--surface-2)
           <li>Bridge watchdog and a global Release, so a dropped link can't leave the battery dispatched</li>
           <li>No separate Modbus Bridge service needed</li>
           <li>Modbus reachability shown in Health</li>
+          <li>A Modbus unit id per gateway</li>
         </ul>
               </article>
 
@@ -444,7 +449,7 @@ code { font-family: var(--f-mono); font-size: .9em; background: var(--surface-2)
         <p class="what">Pushes to your phone through the HA Companion app, plus persistent notices in HA.</p>
         <div class="need"><b>You need</b>A linked Home Assistant and the Companion app on your phone.</div>
         <ul class="gains">
-          <li>aGate offline or back online</li>
+          <li>aGate offline or back online; still on 4G</li>
           <li>Off-grid started or ended</li>
           <li>Battery dispatch the Bridge didn't start (VPP)</li>
           <li>SoC below or above your thresholds</li>

@@ -82,8 +82,8 @@ from . import mockgw
 from .publish import entities
 from .state import GatewayState, get_gateway, gateways as get_gateways
 
-#: Bridge process start — for the Network tab's uptime. Module import ≈ process start.
-_STARTED_AT = time.time()
+#: Bridge process start — for the Network tab's uptime (one clock with the scheduler's).
+from .state import STARTED_AT as _STARTED_AT  # noqa: E402
 
 # Named ranges → span in seconds (Power History chart windows). Aligned with the FranklinWH
 # Modbus Bridge range menu (Live/30m/1h/2h/4h/6h/8h/12h/18h/24h/3d/5d/7d/30d).
@@ -266,10 +266,17 @@ class DisclaimerAckReq(BaseModel):
     client_id: str | None = None
 
 
+class FourGReq(BaseModel):
+    """A gateway's 4G settings (#944)."""
+    only: bool | None = None                              # the site has no other uplink
+    after_min: int | None = Field(None, ge=5, le=1440)    # still-on-4G alert threshold
+
+
 class ModbusToggleReq(BaseModel):
     enabled: bool | None = None
     host_override: str | None = None   # blank = auto-derive from the gateway
     port_override: int | None = None
+    unit_id: int | None = Field(None, ge=0, le=247)   # this gateway's; 0 = the default (#937)
 
 
 class RestoreReq(BaseModel):
@@ -774,6 +781,21 @@ class TouTariffReq(BaseModel):
     answers: dict = Field(default_factory=dict)
 
 
+class TouDayReq(BaseModel):
+    """One day type of one season of the FranklinWH TOU schedule, as edited (#421): the
+    season holding ``month``, ``day_type`` 1 weekdays / 2 weekends / 3 every day, and its
+    blocks ``[{start, end, dispatch_id, wave}]`` from 00:00 to 24:00. ``confirm`` because a
+    save replaces the whole schedule in the cloud."""
+    month: int = Field(ge=1, le=12)
+    day_type: int = Field(3, ge=1, le=3)
+    blocks: list[dict]
+    confirm: bool = False
+
+
+class TouRestoreReq(BaseModel):
+    confirm: bool = False
+
+
 class ScheduleReq(BaseModel):
     # Unknown fields are refused, not ignored (#269): a mis-shaped request otherwise saved
     # a schedule built from defaults, firing at a time nobody chose.
@@ -1187,8 +1209,17 @@ def create_app() -> FastAPI:
                 from . import battery_control as _bc
                 _bc.set_enabled(_modbus_client_enabled(_mstore))
                 try:
+                    from . import troubleshoot as _ts
+                    _ts.set_4g_settings(_json.loads(_mstore.get_config("agate_4g", "{}") or "{}"))
+                except Exception:  # noqa: BLE001
+                    pass
+                try:
                     _bc.set_host_override(_mstore.get_config("modbus_host_override", "") or "",
                                           int(_mstore.get_config("modbus_port_override", "0") or 0))
+                except Exception:  # noqa: BLE001
+                    pass
+                try:
+                    _bc.set_unit_ids(_json.loads(_mstore.get_config("modbus_unit_ids", "{}") or "{}"))
                 except Exception:  # noqa: BLE001
                     pass
         except Exception:  # noqa: BLE001 — never block startup on a config read
@@ -1636,6 +1667,15 @@ def create_app() -> FastAPI:
                                 status_code=403)
         return await call_next(request)
 
+    # JSON says charset=utf-8 (#918): Safari decoded a bare application/json as Latin-1 and
+    # showed "â†’" for "→". Registered after _security, so it wraps that one's refusals too.
+    @app.middleware("http")
+    async def _json_utf8(request: Request, call_next):
+        response = await call_next(request)
+        if response.headers.get("content-type") == "application/json":
+            response.headers["content-type"] = "application/json; charset=utf-8"
+        return response
+
     # The System view overlay's page files (#428), from the shared package.
     import franklinwh_system_view as _sv
     app.mount("/system-view", StaticFiles(directory=str(_sv.static_dir())), name="system-view")
@@ -1845,7 +1885,8 @@ def create_app() -> FastAPI:
     @app.get("/signin", response_class=HTMLResponse)
     def signin_page(request: Request):
         resp = _TEMPLATES.TemplateResponse(request, "signin.html", {"version": __version__,
-                                                                     "cache_bust": _asset_version()})
+                                                                     "cache_bust": _asset_version(),
+                                                                     "pwa": _pwa(request)})
         resp.headers["Cache-Control"] = "no-store"
         return resp
 
@@ -2034,6 +2075,7 @@ def create_app() -> FastAPI:
             return None
         out = {k: row[k] for k in ("id", "kind", "period", "ts", "level", "headline")}
         out["report"] = _json.loads(row["body"])
+        out["network"] = health_report.network_suspects(out["report"])   # #968
         return out
 
     _HEALTH_KIND = Query("daily", pattern="^(daily|weekly)$")
@@ -2058,6 +2100,16 @@ def create_app() -> FastAPI:
         if store is None:
             raise HTTPException(status_code=503, detail="metrics store is off")
         return {"reports": store.health_reports(kind, limit)}
+
+    @app.get("/api/health/timeline")
+    def api_health_timeline(kind: str = _HEALTH_KIND, count: int | None = Query(None, ge=1, le=60)):
+        """The daily reports over time (#968): a cell a day (``daily``, 30 by default) or a
+        week (``weekly``, 12), oldest first."""
+        store = db.get_store(get_settings())
+        if store is None:
+            raise HTTPException(status_code=503, detail="metrics store is off")
+        n = count or (30 if kind == "daily" else 12)
+        return {"timeline": health_report.timeline(store, time.time(), kind=kind, count=n)}
 
     @app.post("/api/health/report/run")
     def api_health_report_run(kind: str = _HEALTH_KIND):
@@ -2537,6 +2589,11 @@ def create_app() -> FastAPI:
             port=req.port, is_default=(current is None), enabled=(req.enabled or current is None),
             is_mock=req.is_mock, mock_seed=seed, mock_units=req.mock_units,
             publish_ha=publish_ha, description=req.description)
+        # A real gateway wins over a mock (#924): adding one while a mock is the default
+        # makes it the default, so the bridge doesn't stay on the mock.
+        if not req.is_mock and current is not None and current.get("is_mock"):
+            row = st.update_gateway(gid, is_default=True)
+            log.info("default gateway: '%s' (was the mock '%s')", row["label"], current["label"])
         state.set_default(st.ensure_one_default())
         if current is None:     # the first gateway: it takes what ran on "no gateway" (#379)
             _log_adopted(st.adopt_default_data(gid), gid)
@@ -3140,7 +3197,7 @@ def create_app() -> FastAPI:
         from . import billing_page
         st = _ha_store()
         if st is None:
-            return {"meters": [], "meter": None, "steps": [], "complete": False}
+            return {"meters": [], "meter": None, "steps": [], "complete": False, "plan": None}
         return billing_page.page(st, meter, _site_today(st))
 
     @app.get("/api/billing/overview")
@@ -4851,12 +4908,19 @@ def create_app() -> FastAPI:
             _lfd = _e.get("last_fired_day")
             _e["next_fire"] = scheduler.next_fire_ts(_e, _now, _lfd)
             _e["active_now"] = scheduler.active_now(_e, _now, _lfd)
+        # Date & time is on the site clock (#958); say so when no site zone is set.
+        _dt_group = ("Date & time" if scheduler.site_zone(_ha_store()) is not None
+                     else "Date & time (UTC: no site time zone set)")
         _sensors = [
             {**row, "inactive": scheduler.sensor_inactive(row["id"], _features)}
             for row in [{"id": i, "label": l, "group": "Gateway"}
              for i, l in scheduler.SENSORS]
             + [{"id": i, "label": l, "group": "Weather & Solar"}
                for i, l in scheduler.SOLAR_SENSORS]
+            + [{"id": i, "label": l, "group": "Network"}
+               for i, l in scheduler.NET_SENSORS]
+            + [{"id": i, "label": l, "group": "Bridge & health"}
+               for i, l in scheduler.HEALTH_SENSORS]
             + [{"id": i, "label": l, "group": "Tariff & Utility"}
                for i, l in scheduler.TARIFF_SENSORS]
             + [{"id": i, "label": l, "group": "Tariff & Utility"}
@@ -4877,6 +4941,9 @@ def create_app() -> FastAPI:
                for i, l in scheduler.CONST_SENSORS]
             + [{"id": i, "label": l, "group": "Derived Battery"}
                for i, l in scheduler.DERIVED_SENSORS]
+            + [{"id": i, "label": l, "group": _dt_group,
+                **({"use": scheduler.DATETIME_USE[i]} if i in scheduler.DATETIME_USE else {})}
+               for i, l in scheduler.DATETIME_SENSORS]
             + [{"id": i, "label": l, "group": "Ask before continuing"}
                for i, l in scheduler.ASK_SENSORS]
             + scheduler.device_sensor_rows(_circuit_names())
@@ -5709,9 +5776,14 @@ def create_app() -> FastAPI:
         mode = ((gw.last_state or {}).get("mode") if gw else "") or (gw.cloud_mode if gw else "")
         out = {"available": gw is not None, "reason": why, "mode": mode or "",
                "tou_active": cloud_tou.is_tou(mode), "latest": None, "today": [],
-               "conflicts": [], "bridge": {"spans": [], "clashes": []}, "history": []}
+               "conflicts": [], "bridge": {"spans": [], "clashes": []}, "history": [],
+               "backups": [], "can_edit": bool(gw is not None
+                                               and client.writes_enabled(get_settings()))}
         if gw is None or st is None:
             return out
+        out["backups"] = st.cloud_tou_backups(gateway)
+        out["dispatches"] = [{"id": k, "name": v} for k, v in cloud_tou.DISPATCH.items()]
+        out["waves"] = list(cloud_tou.WAVE.values())
         cur = cloud_tou.latest(st, gateway)
         if cur is None:
             return out
@@ -5746,6 +5818,62 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=502,
                                 detail=f"Couldn't read the TOU schedule: {e}")
         return _tou_view(gateway)
+
+    def _tou_write(action: str, gateway: str, detail: str, fn):
+        """Run one TOU write (#421) and audit it, with its outcome; HTTP errors as the
+        dialog shows them."""
+        from . import cloud_tou  # noqa: F401
+        gw, why = _tou_gateway(gateway)
+        if gw is None:
+            raise HTTPException(status_code=409, detail=why)
+        try:
+            out = fn(gw)
+        except (ValueError, LookupError) as e:
+            raise HTTPException(status_code=422, detail=str(e))
+        except providers.CloudLoginHeld as e:
+            raise HTTPException(status_code=409, detail=str(e))
+        except Exception as e:  # noqa: BLE001 — the dialog shows why
+            _audit(action, gateway=gateway, detail=detail, result=f"failed: {e}", ok=False)
+            raise HTTPException(status_code=502, detail=f"Couldn't save the TOU schedule: {e}")
+        _audit(action, gateway=gateway, detail=detail + f" (backup #{out['backup_id']})",
+               result="saved, read back the same" if out["verified"]
+               else "saved, but read back different: " + "; ".join(out["mismatch"]),
+               ok=out["verified"])
+        view = _tou_view(gateway)
+        view.update(saved={k: out[k] for k in ("verified", "mismatch", "backup_id")})
+        return view
+
+    @app.post("/api/cloud/tou/schedule/day")
+    def api_cloud_tou_save_day(req: TouDayReq, gateway: str = Depends(_gateway_q)):
+        """Save one day type of one season of the FranklinWH TOU schedule in the cloud, or
+        the first schedule when there is none (#421). Writes the cloud: a backup of the
+        schedule as it was is kept first, and the result is read back and compared. It
+        doesn't change the operating mode."""
+        from . import cloud_tou
+        _guard_writes()
+        _guard_consequential(req.confirm, "save the FranklinWH TOU schedule")
+        days = {1: "weekdays", 2: "weekends", 3: "every day"}[req.day_type]
+        spans = ", ".join(f"{b.get('start')}–{b.get('end')} "
+                          f"{cloud_tou.DISPATCH.get(b.get('dispatch_id'), '?')}"
+                          for b in req.blocks)
+        return _tou_write(
+            "tou_schedule_save", gateway, f"month {req.month}, {days}: {spans}",
+            lambda gw: cloud_tou.save_day(_gw_store(), get_settings(), gateway, gw.serial,
+                                          month=req.month, day_type=req.day_type,
+                                          blocks=req.blocks))
+
+    @app.post("/api/cloud/tou/backups/{backup_id}/restore")
+    def api_cloud_tou_restore(backup_id: int, req: TouRestoreReq,
+                              gateway: str = Depends(_gateway_q)):
+        """Put a backup of the FranklinWH TOU schedule back (the whole schedule), after
+        backing up the schedule as it is now; read back and compared (#421)."""
+        from . import cloud_tou
+        _guard_writes()
+        _guard_consequential(req.confirm, "restore the FranklinWH TOU schedule")
+        return _tou_write(
+            "tou_schedule_restore", gateway, f"backup #{backup_id}",
+            lambda gw: cloud_tou.restore(_gw_store(), get_settings(), gateway, gw.serial,
+                                         backup_id))
 
     @app.get("/api/cloud/tou/schedule/import")
     def api_cloud_tou_import_plan(gateway: str = Depends(_gateway_q),
@@ -6007,6 +6135,10 @@ def create_app() -> FastAPI:
         _pub_n = getattr(gw, "published_entities", None)
         if _pub_n is not None:
             ha_exposed = _pub_n
+        _mqtt_on = bool(s.mqtt_enabled)
+        _mqtt_up = bool(getattr(gw, "mqtt_connected", False))
+        if not (_mqtt_on and _mqtt_up):
+            ha_exposed = None     # nothing is being published now: no stale count (#941)
         nb["topology"] = {
             # aGate ← LAN → Bridge ← browser/MQTT ; aGate → AWS IoT ; account → FleetView cloud
             "agate": {"ip": host_ip, "link": _active_link(nb.get("connectivity")),
@@ -6017,7 +6149,7 @@ def create_app() -> FastAPI:
                                 "modbus_502_state": reach.get("modbus_502_state"),
                                 "modbus_502_at": reach.get("modbus_502_at")},
                       "latency_ms": reach.get("latency_ms")},
-            "bridge": {"ip": _bridge_ip_toward(host_ip), "http_port": 8101,
+            "bridge": {"ip": _bridge_ip_toward(host_ip), "http_port": s.http_port,
                        "uptime_s": round(time.time() - _STARTED_AT, 1),
                        "mqtt_connected": bool(getattr(gw, "mqtt_connected", False))},
             "browser": {"ip": request.client.host if request.client else None},
@@ -6031,6 +6163,7 @@ def create_app() -> FastAPI:
             # Home Assistant sees the aGate two ways: MQTT discovery (broker → HA) and a direct
             # REST link (bridge → HA) for actionable notifications + service calls.
             "home_assistant": {
+                "install": "addon" if environment.IS_HA_ADDON else "standalone",
                 "configured": bool(ha_rows),
                 "count": len(ha_rows),
                 "via_mqtt": bool(s.mqtt_enabled),
@@ -6041,8 +6174,53 @@ def create_app() -> FastAPI:
                                "has_token": bool(r.get("has_token"))}
                               for r in ha_rows if r.get("enabled")],
             },
+            "links": _topology_links(gateway, s, reach,
+                                     (nb.get("interfaces") or {}).get("awsStatus"), _ls, ha_rows,
+                                     _mqtt_on, _mqtt_up, _pub_n),
         }
         return nb
+
+    def _topology_links(gateway, s, reach, aws_status, link_state, ha_rows,
+                        mqtt_on, mqtt_up, published):
+        """Each Topology link's state (#941): ``up`` connected, ``down`` set up but not
+        connected, ``lost`` connected earlier and not now, ``off`` not set up, ``unknown``
+        not measured. The diagram colours them; nothing here touches a device."""
+        dc_up = bool(reach.get("sendmqtt_9000"))
+        dc = "up" if dc_up else ("lost" if (link_state or {}).get("last_ok_ts") else "down")
+        mb = {"up": "up", "down": "down", "unknown": "unknown"}.get(reach.get("modbus_502_state"), "off")
+        mqtt = "off" if not mqtt_on else ("up" if mqtt_up else ("lost" if published is not None else "down"))
+        try:
+            from . import providers as _prov
+            auth = _prov.cloud_auth_status().get("state")
+            held = _prov.cloud_hold().get("active")
+        except Exception:  # noqa: BLE001 — never fail the diagram
+            auth, held = None, False
+        if not s.fwh_cloud_email:
+            cloud = "off"
+        elif held or auth in ("invalid", "locked"):
+            cloud = "down"
+        else:
+            cloud = "up" if auth == "valid" else "unknown"
+        enabled = [r for r in ha_rows if r.get("enabled")]
+        if not enabled:
+            ha = "off"
+        else:
+            from . import actionable
+            n = actionable.notifier()
+            try:
+                st = n.listener_status() if n is not None else None
+            except Exception:  # noqa: BLE001
+                st = None
+            if st is None:
+                ha = "unknown"
+            else:
+                ha = "up" if any((st.get(r["id"]) or {}).get("connected") for r in enabled) else "down"
+        # The aGate's own report; a field it didn't send is not evidence of a down link (#302).
+        aws = "unknown" if aws_status is None else ("up" if aws_status == 1 else "down")
+        return {"aws_iot": aws, "cloud_api": cloud,
+                "direct_connect": dc, "modbus": mb, "web_ui": "up", "mqtt": mqtt,
+                "ha_rest": ha, "ha_taps": ha,
+                "ha_discovery": "off" if not mqtt_on else (mqtt if enabled else "off")}
 
     def _latest_cf_pop():
         """The most-recent CloudFront PoP the bridge's cloud calls hit, or None."""
@@ -6227,6 +6405,39 @@ def create_app() -> FastAPI:
         from . import live_ping
         live_ping.release_run(_gw_or_404(gateway).id, run)
         return {"ok": True}
+
+    def _four_g_view(gateway: str) -> dict:
+        from . import troubleshoot
+        gw = state.get_gateway(gateway) if gateway else state.default_gateway()
+        net = (gw.last_state or {}) if gw else {}
+        return {**troubleshoot.four_g_settings(gateway),
+                "suggest_only": troubleshoot.suggest_4g_only(net),
+                "on_4g_since": troubleshoot.on_4g_since(gateway)}
+
+    @app.get("/api/network/4g")
+    def api_network_4g(gateway: str = Depends(_gateway_q)):
+        """The gateway's 4G settings (#944): ``only`` (a 4G-only site: no 4G alerts, 4G
+        down is critical), ``after_min`` (the still-on-4G alert's threshold), whether the
+        last network read looks like a 4G-only site (a suggestion to confirm), and when the
+        current run on 4G began. No device read."""
+        return _four_g_view(gateway)
+
+    @app.put("/api/network/4g")
+    def api_network_4g_put(req: FourGReq, gateway: str = Depends(_gateway_q)):
+        from . import troubleshoot
+        _guard_writes()
+        store = db.get_store(get_settings())
+        cfg = {k: dict(v) for k, v in troubleshoot._FOUR_G.items()}
+        mine = cfg.setdefault(gateway, {})
+        if req.only is not None:
+            mine["only"] = bool(req.only)
+        if req.after_min is not None:
+            mine["after_min"] = int(req.after_min)
+        troubleshoot.set_4g_settings(cfg)
+        if store is not None:
+            store.set_config("agate_4g", _json.dumps(cfg))
+        _audit("agate_4g", gateway=gateway, detail=_json.dumps(mine), result="saved", ok=True)
+        return _four_g_view(gateway)
 
     @app.get("/api/network/dropouts")
     def api_network_dropouts(gateway: str = Depends(_gateway_q), hours: int = Query(24, ge=1, le=168)):
@@ -6434,6 +6645,70 @@ def create_app() -> FastAPI:
         except Exception:  # noqa: BLE001
             store = None
         return dynamic_price.summary(get_settings(), store, time.time())
+
+    def _prices_context(gateway):
+        """The gateway's meter, the site zone and where its prices come from (#916)."""
+        from zoneinfo import ZoneInfo
+        from . import billing_page, dynamic_price
+        from .scheduler import _meter_for_gateway
+        try:
+            store = _ha_store()
+        except Exception:  # noqa: BLE001
+            store = None
+        gw = gateway or getattr(state.default_gateway(), "id", None)   # the active gateway
+        meter = _meter_for_gateway(store, gw) if store is not None else None
+        tz = (billing_page._zone(store, {}, meter) if meter else None) or ZoneInfo("UTC")
+        basis = dynamic_price.basis(get_settings(), store, meter, gw, time.time(), tz)
+        return store, meter, tz, basis
+
+    @app.get("/api/prices/source")
+    def api_prices_source(gateway: str | None = Depends(_gateway_opt)):
+        """Where the Prices tab's prices come from (#916): ``basis`` is ``billing`` (the
+        bridge's billing plan), ``fwh_tou`` (the FranklinWH TOU rates), ``dynamic`` (the
+        Dynamic tariff source, ``source`` ``ha`` or ``nem``) or null; the tab shows only
+        with one (#893). Reads no device and no cloud."""
+        from .scheduler import shared_dynamic_provider
+        try:
+            kind = _prices_context(gateway)[3][0]
+        except Exception:  # noqa: BLE001
+            kind = None
+        return {"source": (shared_dynamic_provider(get_settings()) or {}).get("source"),
+                "basis": kind}
+
+    @app.get("/api/prices/days")
+    def api_prices_days(gateway: str | None = Depends(_gateway_opt)):
+        """The Prices tab (#893): today and tomorrow in the site's zone, the prices now, the
+        48 h forecast and today's recorded prices for the gateway's meter, from the billing
+        plan, the FranklinWH TOU rates or the Dynamic tariff source (#916). Never fails on
+        an unreachable source: its values are null."""
+        from . import dynamic_price
+        store, meter, tz, basis = _prices_context(gateway)
+        return dynamic_price.days(get_settings(), store, time.time(), tz,
+                                  meter_id=(meter or {}).get("id"), basis=basis)
+
+    @app.get("/api/solar/export-value")
+    def api_solar_export_value(gateway: str | None = Depends(_gateway_opt)):
+        """What the solar sent to the grid is worth (#967): per hour today and tomorrow, the
+        export price from the Prices tab's source (#916) and, for the hours so far, the
+        solar exported (Energy Flow's solar-to-grid) and its value. The page shows it only
+        when exporting is allowed (the Solar tab's export limit) and ``priced``."""
+        import datetime as dt
+        from . import dynamic_price, solar_export
+        store, meter, tz, basis = _prices_context(gateway)
+        now = time.time()
+        d = dynamic_price.days(get_settings(), store, now, tz,
+                               meter_id=(meter or {}).get("id"), basis=basis)
+        sell_at = solar_export.sell_lookup((d.get("actual") or []) + (d.get("intervals") or []))
+        day0 = int(dt.datetime.combine(dt.datetime.fromtimestamp(now, tz).date(), dt.time(),
+                                       tz).timestamp())
+        gw = gateway or getattr(state.default_gateway(), "id", None)
+        mstore = db.get_store(get_settings())
+        rows: list[dict] = []
+        if mstore is not None and gw and state.get_gateway(gw) is not None and now > day0:
+            raw = mstore.query(day0, int(now), db.history_bucket(day0, 60), gateway=_metrics_gw_key(gw))
+            rows = [{**r, "home_w": r.get("load_w")} for r in raw]   # Energy Flow speaks home_w
+        out = solar_export.hours(rows, tz, day0, sell_at, now)
+        return {**out, "basis": d.get("basis"), "timezone": d.get("timezone")}
 
     @app.get("/api/tariff/spot")
     def api_tariff_spot(region: str | None = Query(None)):
@@ -6786,7 +7061,8 @@ def create_app() -> FastAPI:
         ov = battery_control.host_override()
         return {"enabled": battery_control.is_enabled(), "available": ok, "reason": why,
                 "resolved_host": eff_host or None, "resolved_port": eff_port,
-                "unit_id": battery_control.UNIT_ID,
+                "unit_id": battery_control.unit_id_for(base),
+                "unit_id_set": gateway in battery_control.unit_ids(),
                 "host_override": ov["host"] or "", "port_override": ov["port"],
                 "auto": not ov["host"]}
 
@@ -6814,14 +7090,28 @@ def create_app() -> FastAPI:
                 store.set_config("modbus_port_override", str(port_ov or ""))
             _audit("modbus_host_override", detail=f"host={host_ov!r} port={port_ov or 502}",
                    result="set" if host_ov else "cleared", ok=True)
+        if req.unit_id is not None and gateway:
+            units = battery_control.unit_ids()
+            if req.unit_id:
+                units[gateway] = req.unit_id
+            else:
+                units.pop(gateway, None)            # 0: back to the default
+            battery_control.set_unit_ids(units)
+            if store is not None:
+                store.set_config("modbus_unit_ids", _json.dumps(units))
+            _audit("modbus_unit_id", gateway=gateway,
+                   detail=f"unit={req.unit_id or battery_control.UNIT_ID}",
+                   result="set" if req.unit_id else "default", ok=True)
         if req.enabled is not None or req.host_override is not None \
-                or req.port_override is not None:
+                or req.port_override is not None or req.unit_id is not None:
             _avail_invalidate()
         ov = battery_control.host_override()
         base = _modbus_host(gateway)
         eff_host, eff_port = battery_control.effective_target(base)
         return {"enabled": battery_control.is_enabled(),
                 "resolved_host": eff_host or None, "resolved_port": eff_port,
+                "unit_id": battery_control.unit_id_for(base),
+                "unit_id_set": gateway in battery_control.unit_ids(),
                 "host_override": ov["host"] or "", "port_override": ov["port"],
                 "auto": not ov["host"]}
 
@@ -9149,19 +9439,42 @@ def create_app() -> FastAPI:
 
     def _ui_ports() -> dict:
         """Direct Connect port (``fwh_port``) and the Modbus TCP Server port of the default
-        gateway (the Control tab's override, else ``modbus_port``)."""
+        gateway (the Modbus client card's override in Settings → Integrations, else ``modbus_port``)."""
         from . import battery_control
         gw = state.default_gateway()
         host = (gw.active_host or gw.configured_host) if gw else ""
         modbus = battery_control.effective_target(host)[1] if host else battery_control.default_port()
         return {"dc": get_settings().fwh_port, "modbus": modbus}
 
+    def _pwa(request: Request) -> bool:
+        """The installed app (#888): pip, container and standalone only. Never on the Home
+        Assistant add-on, on any port, nor through ingress: HA and its Companion app are the
+        phone app there, and a worker would sit on HA's origin (owner 2026-12-01)."""
+        return not environment.IS_HA_ADDON and not request.headers.get("X-Ingress-Path")
+
+    @app.get("/manifest.webmanifest", include_in_schema=False)
+    def pwa_manifest(request: Request):
+        if not _pwa(request):
+            raise HTTPException(status_code=404)
+        return Response((Path(__file__).parent / "static" / "manifest.json").read_text(),
+                        media_type="application/manifest+json")
+
+    @app.get("/sw.js", include_in_schema=False)
+    def pwa_worker(request: Request):
+        # Served from the root so its scope is the whole app; 404 on the add-on, which also
+        # makes a browser drop a worker registered there earlier.
+        if not _pwa(request):
+            raise HTTPException(status_code=404)
+        js = (Path(__file__).parent / "static" / "js" / "sw.js").read_text()
+        return Response(js.replace("__VERSION__", _asset_version()),
+                        media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request):
         resp = _TEMPLATES.TemplateResponse(
             request, "index.html",
             {"version": __version__, "base_path": _base_path(request),
-             "cache_bust": _asset_version(),
+             "cache_bust": _asset_version(), "pwa": _pwa(request),
              "host": get_settings().fwh_host,
              # The page opens on the default gateway (#383), and names it from its first
              # request: no call goes out before the gateway list has loaded (#379).

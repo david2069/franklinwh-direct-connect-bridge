@@ -2,7 +2,7 @@
 {% from "partials/device_multiselect.html" import device_multiselect %}
 <!-- ── Settings Tab (read-only) ───────────────────────────── -->
 <div class="space-y-6 max-w-5xl" x-data="settingsTab()"
-     @fwh-open-settings.window="if ($event.detail.site) locSite = $event.detail.site; setSub($event.detail.sub); setTimeout(() => { const el = document.getElementById($event.detail.card); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50)">
+     @fwh-open-settings.window="if ($event.detail.site) locSite = $event.detail.site; setSub($event.detail.sub); if ($event.detail.sub === 'integrations') setIntTab($event.detail.tab || intTabFor($event.detail.card) || intTabs[0].key); setTimeout(() => { const el = document.getElementById($event.detail.card); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50)">
 
   <!-- Settings sub-tabs -->
   <div class="flex flex-wrap gap-1.5">
@@ -270,6 +270,248 @@
   </div>
 
   </div>
+  <div x-show="sub==='gateways'" x-cloak class="space-y-6">
+  <!-- ══ Gateways ══ -->
+  <div class="flex items-center gap-3">
+    <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Gateways <a :href="$store.app.guideUrl('multi-gateway/#registering-gateways')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a></span>
+    <div class="flex-1 border-t border-white/[0.08]"></div>
+    <button class="btn btn-secondary btn-sm" @click="openAddGateway()">+ Add Gateway</button>
+  </div>
+  <div class="card p-0 overflow-hidden">
+    <div x-show="gwErr" x-cloak class="px-4 py-2 text-xs" style="background:rgba(239,68,68,.1);color:#fca5a5"
+         x-text="gwErr"></div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm" style="border-collapse:collapse">
+        <thead>
+          <tr class="text-[10px] uppercase tracking-wide" style="color:var(--text-secondary)">
+            <th class="text-left font-medium px-4 py-2">Name</th>
+            <th class="text-left font-medium px-3 py-2">Host</th>
+            <th class="text-left font-medium px-3 py-2 hidden sm:table-cell">Serial</th>
+            <th class="text-left font-medium px-3 py-2 hidden sm:table-cell">Model</th>
+            <th class="text-left font-medium px-3 py-2 hidden md:table-cell">TZ</th>
+            <th class="text-center font-medium px-3 py-2">Enabled</th>
+            <th class="text-right font-medium px-3 py-2 hidden md:table-cell">Poll</th>
+            <th class="px-3 py-2"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="gw in gateways" :key="gw.id">
+            <tr class="border-t" style="border-color:var(--border)">
+              <td class="px-4 py-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-1.5 h-1.5 rounded-full shrink-0"
+                        :class="gw.identity_error ? 'bg-red-500' : (gw.ok ? 'bg-emerald-400' : (gw.enabled ? 'bg-amber-400' : 'bg-slate-600'))"></span>
+                  <span class="font-medium" style="color:var(--text-primary)" x-text="gw.label"></span>
+                  <span x-show="gw.is_mock" class="text-[9px] px-1.5 rounded"
+                        style="background:rgba(167,139,250,.2);color:#c4b5fd">MOCK</span>
+                  <span x-show="gw.emulator" class="text-[9px] px-1.5 rounded"
+                        style="background:rgba(167,139,250,.2);color:#c4b5fd">Emulator</span>
+                  <span x-show="gw.is_default" class="chip ok" style="font-size:.55rem">default</span>
+                </div>
+                <!-- Stopped: its aGate is not the one this gateway is locked to (#381) -->
+                <div x-show="gw.identity_error" x-cloak class="text-xs mt-1" style="color:#f87171"
+                     x-text="gw.identity_error"></div>
+              </td>
+              <td class="px-3 py-2 font-mono text-xs" style="color:var(--text-secondary)"
+                  x-text="(gw.host || '—') + (gw.port && gw.port !== $store.app.ports.dc ? ':' + gw.port : '')"></td>
+              <td class="px-3 py-2 font-mono text-xs hidden sm:table-cell" style="color:var(--text-secondary)"
+                  x-text="gw.serial || '—'"></td>
+              <td class="px-3 py-2 text-xs hidden sm:table-cell" style="color:var(--text-secondary)"
+                  x-text="gw.model || 'aGate'"></td>
+              <td class="px-3 py-2 text-xs font-mono hidden md:table-cell" style="color:var(--text-secondary)"
+                  x-text="_gwTz[gw.id] || '—'"></td>
+              <td class="px-3 py-2 text-center text-xs"
+                  :style="gw.enabled ? 'color:#6ee7b7' : 'color:var(--text-secondary)'"
+                  x-text="gw.enabled ? 'Enabled' : 'Disabled'"></td>
+              <td class="px-3 py-2 text-right text-xs hidden md:table-cell" style="color:var(--text-secondary)"
+                  x-text="!gw.enabled ? 'off' : (gw.identity_error ? 'stopped' : (gw.ok ? 'live' : (gw.cached ? 'stale' : 'cold')))"></td>
+              <td class="px-3 py-2 text-right">
+                <button class="btn btn-secondary btn-sm" @click="openEditGateway(gw)"
+                        title="Edit gateway">Edit</button>
+              </td>
+            </tr>
+          </template>
+          <tr x-show="!gateways.length">
+            <td colspan="8" class="px-4 py-6 text-center text-xs" style="color:var(--text-secondary)">
+              No gateways configured.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <!-- Add panel: Discover (primary, real gateways) + Manual (advanced) -->
+    <template x-if="gwAdd">
+      <div class="border-t px-4 py-4 space-y-4" style="border-color:var(--border)">
+        <!-- Discover real gateways -->
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button class="btn btn-primary btn-sm inline-flex items-center gap-1.5"
+                    @click="discoverGateways()" :disabled="scanning">
+              <svg class="w-3.5 h-3.5" :class="scanning && 'animate-spin'" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.3-4.3"/></svg>
+              <span x-text="scanning ? 'Scanning…' : 'Discover gateways'"></span>
+            </button>
+            <input class="form-control form-control-sm" style="width:11rem" x-model="scanSubnet"
+                   placeholder="subnet (auto)" title="e.g. 192.0.2.0/24 — blank auto-detects">
+            <input class="form-control form-control-sm" style="width:8rem" x-model="scanPorts"
+                   :placeholder="'ports (' + $store.app.ports.dc + ')'" title="Blank = the Direct Connect port. A port, list or range finds emulators: 9020, 9000,9020 or 9020-9030">
+            <button class="btn btn-secondary btn-sm ml-auto" @click="cancelAddGateway()">Close</button>
+          </div>
+          <p class="text-[10px] mt-1" style="color:var(--text-faint)">Sweeps TCP <span x-text="$store.app.ports.dc"></span>, where every aGate listens, and confirms each with a Direct-Connect Local-API login. No manual entry needed — finds 0, 1 or more. To find emulators, give a port, list or range (9020, 9000,9020 or 9020-9030): a gateway on any other port is an emulator.</p>
+          <template x-if="scanCands !== null">
+            <div class="mt-2 space-y-1">
+              <template x-if="!confirmedCands().length">
+                <div class="text-xs" style="color:var(--text-secondary)">No aGates found on <span class="font-mono" x-text="scanSubnet"></span>.</div>
+              </template>
+              <!-- Only CONFIRMED aGates (answered the Local-API login) are addable. One row per
+                   address and port (#416); any port but 9000 is an emulator. -->
+              <template x-for="c in confirmedCands()" :key="c.host + ':' + c.port">
+                <div class="flex flex-wrap items-center gap-2 text-sm rounded px-2 py-1.5" style="background:var(--surface-2)">
+                  <span class="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-400"></span>
+                  <span class="font-mono" style="color:var(--text-primary)" x-text="c.host + (c.port !== $store.app.ports.dc ? ':' + c.port : '')"></span>
+                  <span class="font-mono text-xs" style="color:var(--text-secondary)" x-text="c.serial || ''"></span>
+                  <span x-show="!c.emulator" class="text-[9px] px-1 rounded" style="background:rgba(52,211,153,.2);color:#6ee7b7">aGate</span>
+                  <span x-show="c.emulator" class="text-[9px] px-1 rounded" style="background:rgba(167,139,250,.2);color:#c4b5fd">Emulator</span>
+                  <button class="btn btn-sm ml-auto" :class="c.already_added ? 'btn-secondary' : 'btn-primary'"
+                          :disabled="c.already_added" @click="addFromScan(c)"
+                          x-text="c.already_added ? 'Added' : 'Add'"></button>
+                </div>
+              </template>
+              <!-- Non-aGate hosts that merely had 9000 open — noted, not offered. -->
+              <div x-show="unconfirmedCount()" class="text-[10px] pt-0.5" style="color:var(--text-faint)">
+                <span x-text="unconfirmedCount()"></span> other host(s) had a searched port open but didn't answer the aGate login (not FranklinWH). Add one via "manually" below if you're sure.
+              </div>
+            </div>
+          </template>
+        </div>
+        <!-- Add a real gateway manually — the DEFAULT path (Discover above is easiest) -->
+        <div class="border-t pt-3" style="border-color:var(--border)">
+          <div class="text-xs uppercase tracking-wide mb-2" style="color:var(--text-secondary)">Add a gateway manually</div>
+          <p class="text-[11px] text-slate-500 mb-2">Most installs just use <strong>Discover</strong> above. Or enter the aGate's IP directly:</p>
+          <div class="flex flex-wrap items-end gap-2">
+            <label class="text-xs" style="color:var(--text-secondary)">Name
+              <input class="form-control form-control-sm block mt-1" style="width:10rem" x-model="gwAdd.label" placeholder="Home"></label>
+            <label class="text-xs" style="color:var(--text-secondary)">Host
+              <input class="form-control form-control-sm block mt-1" style="width:11rem" x-model="gwAdd.host" placeholder="192.0.2.110"></label>
+            <label class="text-xs" style="color:var(--text-secondary)">Port
+              <input type="number" class="form-control form-control-sm block mt-1" style="width:5.5rem" x-model.number="gwAdd.port"></label>
+            <button class="btn btn-primary btn-sm" @click="saveAddGateway()">Add</button>
+          </div>
+        </div>
+        <!-- Mock gateway (in-process emulator) — OPTIONAL, for testing only -->
+        <details class="border-t pt-3" style="border-color:var(--border)">
+          <summary class="text-xs uppercase tracking-wide cursor-pointer" style="color:var(--text-secondary)">Add a mock gateway (testing) <span class="text-[9px] px-1.5 rounded ml-1" style="background:rgba(167,139,250,.2);color:#c4b5fd">OPTIONAL</span></summary>
+          <p class="text-[11px] text-slate-500 my-2 leading-relaxed">
+            A <strong>mock</strong> is an in-process emulated aGate — no hardware, no network, running inside
+            the bridge — for trying the UI and dashboards. Each mock is a deterministic
+            <em>seed-derived</em> site: it simulates <strong>battery + aPowers, live power flow, operating
+            modes, Smart Circuits and daily energy history</strong>. It does <strong>not</strong> simulate a
+            Generator or V2L (those read as absent). Set the number of aPowers (1–8); an optional seed makes
+            the profile reproducible (leave blank for a random one). A mock is <strong>never published to
+            Home Assistant</strong>, so synthetic data never pollutes your HA statistics. Remove it anytime with the
+            gateway's <em>Edit → Remove</em>.
+          </p>
+          <div class="flex flex-wrap items-end gap-3">
+            <label class="text-xs" style="color:var(--text-secondary)">Name
+              <input class="form-control form-control-sm block mt-1" style="width:9rem" x-model="mockForm.label" placeholder="Mock"></label>
+            <label class="text-xs" style="color:var(--text-secondary)">aPowers
+              <input type="number" min="1" max="8" class="form-control form-control-sm block mt-1" style="width:5rem" x-model.number="mockForm.units"></label>
+            <label class="text-xs" style="color:var(--text-secondary)">Seed <span class="text-slate-600">(optional)</span>
+              <input type="number" class="form-control form-control-sm block mt-1" style="width:6rem" x-model="mockForm.seed" placeholder="random"></label>
+            <button class="btn btn-primary btn-sm" @click="saveMockGateway()">Add mock</button>
+          </div>
+        </details>
+      </div>
+    </template>
+    <div class="px-4 py-2 text-[10px]" style="color:var(--text-faint)">
+      Each gateway is one aGate. Disabling a gateway stops its poller (and unpublishes its HA entities). Requires writes enabled.
+    </div>
+  </div>
+
+  <!-- Edit Gateway modal -->
+  <div x-show="gwEdit.open" x-cloak class="fixed inset-0 z-[110] flex items-center justify-center p-4"
+       @keydown.escape.window="closeEditGateway()">
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="closeEditGateway()"></div>
+    <div class="relative w-full max-w-lg rounded-xl border shadow-2xl max-h-[90vh] overflow-auto"
+         style="background:var(--surface-0,#0f172a);border-color:var(--border)">
+      <div class="px-5 py-3 border-b flex items-center justify-between" style="border-color:var(--border)">
+        <div class="text-sm font-semibold" style="color:var(--text-primary)">
+          Edit gateway <span class="font-normal" style="color:var(--text-secondary)" x-text="gwEdit.label"></span>
+          <span x-show="gwEdit.is_mock" class="text-[9px] px-1.5 rounded ml-1" style="background:rgba(167,139,250,.2);color:#c4b5fd">MOCK</span>
+        </div>
+        <button class="text-slate-400 hover:text-slate-200" @click="closeEditGateway()"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="px-5 py-4 space-y-3">
+        <div x-show="gwErr" x-cloak class="rounded px-3 py-2 text-xs" style="background:rgba(239,68,68,.1);color:#fca5a5" x-text="gwErr"></div>
+        <div x-show="gwNote" x-cloak class="rounded px-3 py-2 text-xs" style="background:rgba(16,185,129,.1);color:#6ee7b7" x-text="gwNote"></div>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="text-xs" style="color:var(--text-secondary)">Name
+            <input class="form-control form-control-sm block mt-1 w-full" x-model="gwEdit.label"></label>
+          <template x-if="!gwEdit.is_mock">
+            <label class="text-xs" style="color:var(--text-secondary)">Host
+              <input class="form-control form-control-sm block mt-1 w-full" x-model="gwEdit.host"></label>
+          </template>
+          <template x-if="!gwEdit.is_mock">
+            <label class="text-xs" style="color:var(--text-secondary)">Port
+              <input type="number" class="form-control form-control-sm block mt-1 w-full" x-model.number="gwEdit.port"></label>
+          </template>
+          <template x-if="gwEdit.is_mock">
+            <label class="text-xs" style="color:var(--text-secondary)">aPowers
+              <input type="number" min="1" max="8" class="form-control form-control-sm block mt-1 w-full" x-model.number="gwEdit.mock_units"></label>
+          </template>
+        </div>
+        <label x-show="meters.length" class="text-xs block" style="color:var(--text-secondary)">Meter
+          <select class="form-control form-control-sm block mt-1 w-full" x-model="gwEdit.meter_id"
+                  x-init="$nextTick(() => { $el.value = gwEdit.meter_id })">
+            <template x-for="m in meters" :key="m.id">
+              <option :value="m.id" x-text="m.name + ' — ' + acLabel(m.ac_type) + (m.meter_number ? ' (' + m.meter_number + ')' : '')"></option>
+            </template>
+          </select>
+          <span class="text-[10px] block mt-0.5" style="color:var(--text-faint)">Which meter this gateway connects to (→ its site).</span></label>
+        <label class="text-xs block" style="color:var(--text-secondary)">Description
+          <input class="form-control form-control-sm block mt-1 w-full" x-model="gwEdit.description" placeholder="optional"></label>
+        <div class="space-y-1.5 text-xs" style="color:var(--text-secondary)">
+          <div x-show="!gwEdit.is_mock" class="flex items-center justify-between gap-2"><span>Publish to Home Assistant (MQTT)</span><button type="button" @click="gwEdit.publish_ha = !gwEdit.publish_ha" role="switch" :aria-checked="gwEdit.publish_ha" class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0" :class="gwEdit.publish_ha ? 'bg-emerald-500' : 'bg-slate-600'"><span class="inline-block h-5 w-5 rounded-full bg-white transition" :class="gwEdit.publish_ha ? 'translate-x-5' : 'translate-x-0.5'"></span></button></div>
+          <div class="flex items-center justify-between gap-2"><span>Enabled</span><button type="button" @click="gwEdit.enabled = !gwEdit.enabled" :disabled="gwEdit.is_default" role="switch" :aria-checked="gwEdit.enabled" class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0" :class="[gwEdit.enabled ? 'bg-emerald-500' : 'bg-slate-600', gwEdit.is_default ? 'opacity-50 cursor-not-allowed' : '']"><span class="inline-block h-5 w-5 rounded-full bg-white transition" :class="gwEdit.enabled ? 'translate-x-5' : 'translate-x-0.5'"></span></button></div>
+          <p x-show="gwEdit.is_default" class="text-[10px]" style="color:var(--text-faint)">The default gateway can't be disabled. Make another gateway the default first.</p>
+          <div class="flex items-center justify-between gap-2"><span>Default gateway</span>
+            <span x-show="gwEdit.is_default" class="chip ok" style="font-size:.6rem">default</span>
+            <button x-show="!gwEdit.is_default" type="button" class="btn btn-secondary btn-sm"
+                    :disabled="!gwEdit.was_enabled" @click="makeDefaultGateway()">Make default</button></div>
+          <p class="text-[10px]" style="color:var(--text-faint)">The default gateway is listed first and is the active gateway when the page opens, and whenever the active one is disabled or offline.<span x-show="!gwEdit.is_default && !gwEdit.was_enabled"> Enable this gateway before making it the default.</span></p>
+        </div>
+        <p x-show="gwEdit.is_mock" class="text-[10px]" style="color:var(--text-faint)">Mock host/port are managed by the in-process emulator. Changing aPowers restarts it. A mock is never published to Home Assistant.</p>
+        <p class="text-[10px]" style="color:var(--text-faint)">Poll interval &amp; timeout are global (Connection, above) and apply on reconnect.</p>
+        <div class="flex items-center gap-2 pt-1">
+          <button class="btn btn-primary btn-sm" @click="saveEditGateway()">Save Changes</button>
+          <button class="btn btn-secondary btn-sm" @click="closeEditGateway()">Cancel</button>
+        </div>
+      </div>
+      <!-- Diagnostics -->
+      <div class="px-5 py-3 border-t space-y-2" style="border-color:var(--border)">
+        <div class="text-[10px] uppercase tracking-wide" style="color:var(--text-secondary)">Connection &amp; diagnostics</div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button class="btn btn-secondary btn-sm" @click="testEditGateway()" :disabled="gwTesting"
+                  x-text="gwTesting ? 'Testing…' : 'Test'"></button>
+          <button class="btn btn-secondary btn-sm" @click="restartEditGateway()">Restart</button>
+          <template x-if="gwTest">
+            <span class="text-xs" :style="gwTest.ok || gwTest.restarted ? 'color:#6ee7b7' : 'color:#fca5a5'"
+                  x-text="gwTest.restarted ? 'restarted' : (gwTest.ok ? ('ok · ' + (gwTest.latency ?? '?') + ' ms' + (gwTest.serial ? ' · ' + gwTest.serial : '')) : ('failed' + (gwTest.error ? ' · ' + gwTest.error : '')))"></span>
+          </template>
+        </div>
+      </div>
+      <!-- Danger zone -->
+      <div class="px-5 py-3 border-t" style="border-color:var(--border)">
+        <div class="text-[10px] uppercase tracking-wide mb-2" style="color:#fca5a5">Danger zone</div>
+        <button class="btn btn-sm" style="background:var(--danger);border-color:var(--danger)"
+                :disabled="gwEdit.was_enabled" :class="gwEdit.was_enabled ? 'opacity-50 cursor-not-allowed' : ''"
+                @click="removeEditGateway()">Remove Gateway</button>
+        <p x-show="gwEdit.was_enabled" class="text-[10px] mt-1" style="color:var(--text-faint)"
+           x-text="gwEdit.is_default ? 'The default gateway can\'t be removed. Make another gateway the default, disable this one, then remove it.' : 'Disable this gateway (Enabled off, then Save) before removing it.'"></p>
+      </div>
+    </div>
+  </div>
+
+  </div>
+
   <div x-show="sub==='gateways'" x-cloak class="space-y-6">
   <!-- ══ System Setup ══ -->
   <div class="flex items-center gap-3">
@@ -569,247 +811,6 @@
             @click="$store.app.setActiveTab('energy_costs'); setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-billing', { detail: { sub: 'dynamic' } })), 50)">Open Dynamic tariff</button>
   </div>
   </div>
-  <div x-show="sub==='gateways'" x-cloak class="space-y-6">
-  <!-- ══ Gateways ══ -->
-  <div class="flex items-center gap-3">
-    <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Gateways <a :href="$store.app.guideUrl('multi-gateway/#registering-gateways')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a></span>
-    <div class="flex-1 border-t border-white/[0.08]"></div>
-    <button class="btn btn-secondary btn-sm" @click="openAddGateway()">+ Add Gateway</button>
-  </div>
-  <div class="card p-0 overflow-hidden">
-    <div x-show="gwErr" x-cloak class="px-4 py-2 text-xs" style="background:rgba(239,68,68,.1);color:#fca5a5"
-         x-text="gwErr"></div>
-    <div class="overflow-x-auto">
-      <table class="w-full text-sm" style="border-collapse:collapse">
-        <thead>
-          <tr class="text-[10px] uppercase tracking-wide" style="color:var(--text-secondary)">
-            <th class="text-left font-medium px-4 py-2">Name</th>
-            <th class="text-left font-medium px-3 py-2">Host</th>
-            <th class="text-left font-medium px-3 py-2 hidden sm:table-cell">Serial</th>
-            <th class="text-left font-medium px-3 py-2 hidden sm:table-cell">Model</th>
-            <th class="text-left font-medium px-3 py-2 hidden md:table-cell">TZ</th>
-            <th class="text-center font-medium px-3 py-2">Enabled</th>
-            <th class="text-right font-medium px-3 py-2 hidden md:table-cell">Poll</th>
-            <th class="px-3 py-2"></th>
-          </tr>
-        </thead>
-        <tbody>
-          <template x-for="gw in gateways" :key="gw.id">
-            <tr class="border-t" style="border-color:var(--border)">
-              <td class="px-4 py-2">
-                <div class="flex items-center gap-2">
-                  <span class="w-1.5 h-1.5 rounded-full shrink-0"
-                        :class="gw.identity_error ? 'bg-red-500' : (gw.ok ? 'bg-emerald-400' : (gw.enabled ? 'bg-amber-400' : 'bg-slate-600'))"></span>
-                  <span class="font-medium" style="color:var(--text-primary)" x-text="gw.label"></span>
-                  <span x-show="gw.is_mock" class="text-[9px] px-1.5 rounded"
-                        style="background:rgba(167,139,250,.2);color:#c4b5fd">MOCK</span>
-                  <span x-show="gw.emulator" class="text-[9px] px-1.5 rounded"
-                        style="background:rgba(167,139,250,.2);color:#c4b5fd">Emulator</span>
-                  <span x-show="gw.is_default" class="chip ok" style="font-size:.55rem">default</span>
-                </div>
-                <!-- Stopped: its aGate is not the one this gateway is locked to (#381) -->
-                <div x-show="gw.identity_error" x-cloak class="text-xs mt-1" style="color:#f87171"
-                     x-text="gw.identity_error"></div>
-              </td>
-              <td class="px-3 py-2 font-mono text-xs" style="color:var(--text-secondary)"
-                  x-text="(gw.host || '—') + (gw.port && gw.port !== $store.app.ports.dc ? ':' + gw.port : '')"></td>
-              <td class="px-3 py-2 font-mono text-xs hidden sm:table-cell" style="color:var(--text-secondary)"
-                  x-text="gw.serial || '—'"></td>
-              <td class="px-3 py-2 text-xs hidden sm:table-cell" style="color:var(--text-secondary)"
-                  x-text="gw.model || 'aGate'"></td>
-              <td class="px-3 py-2 text-xs font-mono hidden md:table-cell" style="color:var(--text-secondary)"
-                  x-text="_gwTz[gw.id] || '—'"></td>
-              <td class="px-3 py-2 text-center text-xs"
-                  :style="gw.enabled ? 'color:#6ee7b7' : 'color:var(--text-secondary)'"
-                  x-text="gw.enabled ? 'Enabled' : 'Disabled'"></td>
-              <td class="px-3 py-2 text-right text-xs hidden md:table-cell" style="color:var(--text-secondary)"
-                  x-text="!gw.enabled ? 'off' : (gw.identity_error ? 'stopped' : (gw.ok ? 'live' : (gw.cached ? 'stale' : 'cold')))"></td>
-              <td class="px-3 py-2 text-right">
-                <button class="btn btn-secondary btn-sm" @click="openEditGateway(gw)"
-                        title="Edit gateway">Edit</button>
-              </td>
-            </tr>
-          </template>
-          <tr x-show="!gateways.length">
-            <td colspan="8" class="px-4 py-6 text-center text-xs" style="color:var(--text-secondary)">
-              No gateways configured.</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <!-- Add panel: Discover (primary, real gateways) + Manual (advanced) -->
-    <template x-if="gwAdd">
-      <div class="border-t px-4 py-4 space-y-4" style="border-color:var(--border)">
-        <!-- Discover real gateways -->
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button class="btn btn-primary btn-sm inline-flex items-center gap-1.5"
-                    @click="discoverGateways()" :disabled="scanning">
-              <svg class="w-3.5 h-3.5" :class="scanning && 'animate-spin'" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.3-4.3"/></svg>
-              <span x-text="scanning ? 'Scanning…' : 'Discover gateways'"></span>
-            </button>
-            <input class="form-control form-control-sm" style="width:11rem" x-model="scanSubnet"
-                   placeholder="subnet (auto)" title="e.g. 192.0.2.0/24 — blank auto-detects">
-            <input class="form-control form-control-sm" style="width:8rem" x-model="scanPorts"
-                   :placeholder="'ports (' + $store.app.ports.dc + ')'" title="Blank = the Direct Connect port. A port, list or range finds emulators: 9020, 9000,9020 or 9020-9030">
-            <button class="btn btn-secondary btn-sm ml-auto" @click="cancelAddGateway()">Close</button>
-          </div>
-          <p class="text-[10px] mt-1" style="color:var(--text-faint)">Sweeps TCP <span x-text="$store.app.ports.dc"></span>, where every aGate listens, and confirms each with a Direct-Connect Local-API login. No manual entry needed — finds 0, 1 or more. To find emulators, give a port, list or range (9020, 9000,9020 or 9020-9030): a gateway on any other port is an emulator.</p>
-          <template x-if="scanCands !== null">
-            <div class="mt-2 space-y-1">
-              <template x-if="!confirmedCands().length">
-                <div class="text-xs" style="color:var(--text-secondary)">No aGates found on <span class="font-mono" x-text="scanSubnet"></span>.</div>
-              </template>
-              <!-- Only CONFIRMED aGates (answered the Local-API login) are addable. One row per
-                   address and port (#416); any port but 9000 is an emulator. -->
-              <template x-for="c in confirmedCands()" :key="c.host + ':' + c.port">
-                <div class="flex flex-wrap items-center gap-2 text-sm rounded px-2 py-1.5" style="background:var(--surface-2)">
-                  <span class="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-400"></span>
-                  <span class="font-mono" style="color:var(--text-primary)" x-text="c.host + (c.port !== $store.app.ports.dc ? ':' + c.port : '')"></span>
-                  <span class="font-mono text-xs" style="color:var(--text-secondary)" x-text="c.serial || ''"></span>
-                  <span x-show="!c.emulator" class="text-[9px] px-1 rounded" style="background:rgba(52,211,153,.2);color:#6ee7b7">aGate</span>
-                  <span x-show="c.emulator" class="text-[9px] px-1 rounded" style="background:rgba(167,139,250,.2);color:#c4b5fd">Emulator</span>
-                  <button class="btn btn-sm ml-auto" :class="c.already_added ? 'btn-secondary' : 'btn-primary'"
-                          :disabled="c.already_added" @click="addFromScan(c)"
-                          x-text="c.already_added ? 'Added' : 'Add'"></button>
-                </div>
-              </template>
-              <!-- Non-aGate hosts that merely had 9000 open — noted, not offered. -->
-              <div x-show="unconfirmedCount()" class="text-[10px] pt-0.5" style="color:var(--text-faint)">
-                <span x-text="unconfirmedCount()"></span> other host(s) had a searched port open but didn't answer the aGate login (not FranklinWH). Add one via "manually" below if you're sure.
-              </div>
-            </div>
-          </template>
-        </div>
-        <!-- Add a real gateway manually — the DEFAULT path (Discover above is easiest) -->
-        <div class="border-t pt-3" style="border-color:var(--border)">
-          <div class="text-xs uppercase tracking-wide mb-2" style="color:var(--text-secondary)">Add a gateway manually</div>
-          <p class="text-[11px] text-slate-500 mb-2">Most installs just use <strong>Discover</strong> above. Or enter the aGate's IP directly:</p>
-          <div class="flex flex-wrap items-end gap-2">
-            <label class="text-xs" style="color:var(--text-secondary)">Name
-              <input class="form-control form-control-sm block mt-1" style="width:10rem" x-model="gwAdd.label" placeholder="Home"></label>
-            <label class="text-xs" style="color:var(--text-secondary)">Host
-              <input class="form-control form-control-sm block mt-1" style="width:11rem" x-model="gwAdd.host" placeholder="192.0.2.110"></label>
-            <label class="text-xs" style="color:var(--text-secondary)">Port
-              <input type="number" class="form-control form-control-sm block mt-1" style="width:5.5rem" x-model.number="gwAdd.port"></label>
-            <button class="btn btn-primary btn-sm" @click="saveAddGateway()">Add</button>
-          </div>
-        </div>
-        <!-- Mock gateway (in-process emulator) — OPTIONAL, for testing only -->
-        <details class="border-t pt-3" style="border-color:var(--border)">
-          <summary class="text-xs uppercase tracking-wide cursor-pointer" style="color:var(--text-secondary)">Add a mock gateway (testing) <span class="text-[9px] px-1.5 rounded ml-1" style="background:rgba(167,139,250,.2);color:#c4b5fd">OPTIONAL</span></summary>
-          <p class="text-[11px] text-slate-500 my-2 leading-relaxed">
-            A <strong>mock</strong> is an in-process emulated aGate — no hardware, no network, running inside
-            the bridge — for trying the UI and dashboards. Each mock is a deterministic
-            <em>seed-derived</em> site: it simulates <strong>battery + aPowers, live power flow, operating
-            modes, Smart Circuits and daily energy history</strong>. It does <strong>not</strong> simulate a
-            Generator or V2L (those read as absent). Set the number of aPowers (1–8); an optional seed makes
-            the profile reproducible (leave blank for a random one). A mock is <strong>never published to
-            Home Assistant</strong>, so synthetic data never pollutes your HA statistics. Remove it anytime with the
-            gateway's <em>Edit → Remove</em>.
-          </p>
-          <div class="flex flex-wrap items-end gap-3">
-            <label class="text-xs" style="color:var(--text-secondary)">Name
-              <input class="form-control form-control-sm block mt-1" style="width:9rem" x-model="mockForm.label" placeholder="Mock"></label>
-            <label class="text-xs" style="color:var(--text-secondary)">aPowers
-              <input type="number" min="1" max="8" class="form-control form-control-sm block mt-1" style="width:5rem" x-model.number="mockForm.units"></label>
-            <label class="text-xs" style="color:var(--text-secondary)">Seed <span class="text-slate-600">(optional)</span>
-              <input type="number" class="form-control form-control-sm block mt-1" style="width:6rem" x-model="mockForm.seed" placeholder="random"></label>
-            <button class="btn btn-primary btn-sm" @click="saveMockGateway()">Add mock</button>
-          </div>
-        </details>
-      </div>
-    </template>
-    <div class="px-4 py-2 text-[10px]" style="color:var(--text-faint)">
-      Each gateway is one aGate. Disabling a gateway stops its poller (and unpublishes its HA entities). Requires writes enabled.
-    </div>
-  </div>
-
-  <!-- Edit Gateway modal -->
-  <div x-show="gwEdit.open" x-cloak class="fixed inset-0 z-[110] flex items-center justify-center p-4"
-       @keydown.escape.window="closeEditGateway()">
-    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="closeEditGateway()"></div>
-    <div class="relative w-full max-w-lg rounded-xl border shadow-2xl max-h-[90vh] overflow-auto"
-         style="background:var(--surface-0,#0f172a);border-color:var(--border)">
-      <div class="px-5 py-3 border-b flex items-center justify-between" style="border-color:var(--border)">
-        <div class="text-sm font-semibold" style="color:var(--text-primary)">
-          Edit gateway <span class="font-normal" style="color:var(--text-secondary)" x-text="gwEdit.label"></span>
-          <span x-show="gwEdit.is_mock" class="text-[9px] px-1.5 rounded ml-1" style="background:rgba(167,139,250,.2);color:#c4b5fd">MOCK</span>
-        </div>
-        <button class="text-slate-400 hover:text-slate-200" @click="closeEditGateway()"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
-      </div>
-      <div class="px-5 py-4 space-y-3">
-        <div x-show="gwErr" x-cloak class="rounded px-3 py-2 text-xs" style="background:rgba(239,68,68,.1);color:#fca5a5" x-text="gwErr"></div>
-        <div x-show="gwNote" x-cloak class="rounded px-3 py-2 text-xs" style="background:rgba(16,185,129,.1);color:#6ee7b7" x-text="gwNote"></div>
-        <div class="grid grid-cols-2 gap-3">
-          <label class="text-xs" style="color:var(--text-secondary)">Name
-            <input class="form-control form-control-sm block mt-1 w-full" x-model="gwEdit.label"></label>
-          <template x-if="!gwEdit.is_mock">
-            <label class="text-xs" style="color:var(--text-secondary)">Host
-              <input class="form-control form-control-sm block mt-1 w-full" x-model="gwEdit.host"></label>
-          </template>
-          <template x-if="!gwEdit.is_mock">
-            <label class="text-xs" style="color:var(--text-secondary)">Port
-              <input type="number" class="form-control form-control-sm block mt-1 w-full" x-model.number="gwEdit.port"></label>
-          </template>
-          <template x-if="gwEdit.is_mock">
-            <label class="text-xs" style="color:var(--text-secondary)">aPowers
-              <input type="number" min="1" max="8" class="form-control form-control-sm block mt-1 w-full" x-model.number="gwEdit.mock_units"></label>
-          </template>
-        </div>
-        <label x-show="meters.length" class="text-xs block" style="color:var(--text-secondary)">Meter
-          <select class="form-control form-control-sm block mt-1 w-full" x-model="gwEdit.meter_id"
-                  x-init="$nextTick(() => { $el.value = gwEdit.meter_id })">
-            <template x-for="m in meters" :key="m.id">
-              <option :value="m.id" x-text="m.name + ' — ' + acLabel(m.ac_type) + (m.meter_number ? ' (' + m.meter_number + ')' : '')"></option>
-            </template>
-          </select>
-          <span class="text-[10px] block mt-0.5" style="color:var(--text-faint)">Which meter this gateway connects to (→ its site).</span></label>
-        <label class="text-xs block" style="color:var(--text-secondary)">Description
-          <input class="form-control form-control-sm block mt-1 w-full" x-model="gwEdit.description" placeholder="optional"></label>
-        <div class="space-y-1.5 text-xs" style="color:var(--text-secondary)">
-          <div x-show="!gwEdit.is_mock" class="flex items-center justify-between gap-2"><span>Publish to Home Assistant (MQTT)</span><button type="button" @click="gwEdit.publish_ha = !gwEdit.publish_ha" role="switch" :aria-checked="gwEdit.publish_ha" class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0" :class="gwEdit.publish_ha ? 'bg-emerald-500' : 'bg-slate-600'"><span class="inline-block h-5 w-5 rounded-full bg-white transition" :class="gwEdit.publish_ha ? 'translate-x-5' : 'translate-x-0.5'"></span></button></div>
-          <div class="flex items-center justify-between gap-2"><span>Enabled</span><button type="button" @click="gwEdit.enabled = !gwEdit.enabled" :disabled="gwEdit.is_default" role="switch" :aria-checked="gwEdit.enabled" class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0" :class="[gwEdit.enabled ? 'bg-emerald-500' : 'bg-slate-600', gwEdit.is_default ? 'opacity-50 cursor-not-allowed' : '']"><span class="inline-block h-5 w-5 rounded-full bg-white transition" :class="gwEdit.enabled ? 'translate-x-5' : 'translate-x-0.5'"></span></button></div>
-          <p x-show="gwEdit.is_default" class="text-[10px]" style="color:var(--text-faint)">The default gateway can't be disabled. Make another gateway the default first.</p>
-          <div class="flex items-center justify-between gap-2"><span>Default gateway</span>
-            <span x-show="gwEdit.is_default" class="chip ok" style="font-size:.6rem">default</span>
-            <button x-show="!gwEdit.is_default" type="button" class="btn btn-secondary btn-sm"
-                    :disabled="!gwEdit.was_enabled" @click="makeDefaultGateway()">Make default</button></div>
-          <p class="text-[10px]" style="color:var(--text-faint)">The default gateway is listed first and is the active gateway when the page opens, and whenever the active one is disabled or offline.<span x-show="!gwEdit.is_default && !gwEdit.was_enabled"> Enable this gateway before making it the default.</span></p>
-        </div>
-        <p x-show="gwEdit.is_mock" class="text-[10px]" style="color:var(--text-faint)">Mock host/port are managed by the in-process emulator. Changing aPowers restarts it. A mock is never published to Home Assistant.</p>
-        <p class="text-[10px]" style="color:var(--text-faint)">Poll interval &amp; timeout are global (Connection, above) and apply on reconnect.</p>
-        <div class="flex items-center gap-2 pt-1">
-          <button class="btn btn-primary btn-sm" @click="saveEditGateway()">Save Changes</button>
-          <button class="btn btn-secondary btn-sm" @click="closeEditGateway()">Cancel</button>
-        </div>
-      </div>
-      <!-- Diagnostics -->
-      <div class="px-5 py-3 border-t space-y-2" style="border-color:var(--border)">
-        <div class="text-[10px] uppercase tracking-wide" style="color:var(--text-secondary)">Connection &amp; diagnostics</div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button class="btn btn-secondary btn-sm" @click="testEditGateway()" :disabled="gwTesting"
-                  x-text="gwTesting ? 'Testing…' : 'Test'"></button>
-          <button class="btn btn-secondary btn-sm" @click="restartEditGateway()">Restart</button>
-          <template x-if="gwTest">
-            <span class="text-xs" :style="gwTest.ok || gwTest.restarted ? 'color:#6ee7b7' : 'color:#fca5a5'"
-                  x-text="gwTest.restarted ? 'restarted' : (gwTest.ok ? ('ok · ' + (gwTest.latency ?? '?') + ' ms' + (gwTest.serial ? ' · ' + gwTest.serial : '')) : ('failed' + (gwTest.error ? ' · ' + gwTest.error : '')))"></span>
-          </template>
-        </div>
-      </div>
-      <!-- Danger zone -->
-      <div class="px-5 py-3 border-t" style="border-color:var(--border)">
-        <div class="text-[10px] uppercase tracking-wide mb-2" style="color:#fca5a5">Danger zone</div>
-        <button class="btn btn-sm" style="background:var(--danger);border-color:var(--danger)"
-                :disabled="gwEdit.was_enabled" :class="gwEdit.was_enabled ? 'opacity-50 cursor-not-allowed' : ''"
-                @click="removeEditGateway()">Remove Gateway</button>
-        <p x-show="gwEdit.was_enabled" class="text-[10px] mt-1" style="color:var(--text-faint)"
-           x-text="gwEdit.is_default ? 'The default gateway can\'t be removed. Make another gateway the default, disable this one, then remove it.' : 'Disable this gateway (Enabled off, then Save) before removing it.'"></p>
-      </div>
-    </div>
-  </div>
-
-  </div>
   <div x-show="sub==='general'" x-cloak class="space-y-6">
   <!-- ══ Display ══ -->
   <!-- Client-side only: persisted to localStorage, applied live to the UI. NOT a
@@ -867,26 +868,15 @@
       </p>
     </div>
     <div class="flex items-center justify-between text-sm">
-      <span class="text-slate-500">Show raw keys / cmdTypes
-        <span class="block text-[11px]" style="color:var(--text-faint)">The dim <span class="font-mono">name·1301</span> API-key tags on the dashboard. Also the top-bar <span class="font-mono">&lt;/&gt;</span> button.</span></span>
-      <button type="button" @click="$store.app.toggleRawKeys()" role="switch" :aria-checked="$store.app.showRawKeys"
-              class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0"
-              :class="$store.app.showRawKeys ? 'bg-emerald-500' : 'bg-slate-500/60'">
-        <span class="inline-block h-5 w-5 rounded-full bg-white shadow transition"
-              :class="$store.app.showRawKeys ? 'translate-x-5' : 'translate-x-0.5'"></span>
-      </button>
-    </div>
-    <div class="flex items-center justify-between text-sm">
-      <span class="text-slate-500">Advanced tools
-        <span class="block text-[11px]" style="color:var(--text-faint)">Shows the Terminal console and
-          Reboot gateway. Off by default — these issue raw commands to the aGate.</span></span>
-      <button type="button" @click="$store.app.setAdvancedTools(!$store.app.advancedTools)" role="switch"
-              :aria-checked="$store.app.advancedTools"
-              class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0"
-              :class="$store.app.advancedTools ? 'bg-emerald-500' : 'bg-slate-500/60'">
-        <span class="inline-block h-5 w-5 rounded-full bg-white shadow transition"
-              :class="$store.app.advancedTools ? 'translate-x-5' : 'translate-x-0.5'"></span>
-      </button>
+      <span class="text-slate-500">Start page
+        <span class="block text-[11px]" style="color:var(--text-faint)">What this browser opens on. Same as <span class="font-medium">Start on System view</span> in System view's Options; takes effect on the next load.</span></span>
+      <select class="form-control" style="width:auto" data-testid="start-page"
+              x-model="$store.app.startPage"
+              x-init="$nextTick(() => { $el.value = $store.app.startPage })"
+              @change="$store.app.setStartPage($store.app.startPage)">
+        <option value="dashboard">Dashboard</option>
+        <option value="systemview">System view</option>
+      </select>
     </div>
     <div class="flex items-center justify-between text-sm">
       <span class="text-slate-500">Accent colour</span>
@@ -909,7 +899,14 @@
   </div>
 
   </div>
-  <div x-show="sub==='integrations'" x-cloak class="space-y-6">
+  <!-- Integrations: one tab per card (#934) -->
+  <div x-show="sub==='integrations'" x-cloak class="flex flex-wrap gap-1.5" data-testid="int-tabs">
+    <template x-for="t in intTabs" :key="t.key">
+      <button type="button" class="chip" :class="intTab === t.key ? 'ok' : 'muted'"
+              :data-testid="'int-tab-' + t.key" @click="setIntTab(t.key)" x-text="t.label"></button>
+    </template>
+  </div>
+  <div x-show="sub==='integrations' && intTab==='mqtt'" x-cloak class="space-y-6" id="settings-mqtt">
   <!-- ══ MQTT ══ -->
   <div class="flex items-center gap-3">
     <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-500">MQTT <a :href="$store.app.guideUrl('home-assistant/#setting-up-the-broker')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a></span>
@@ -952,6 +949,37 @@
 
   </div>
   <div x-show="sub==='admin'" x-cloak class="space-y-6">
+  <!-- ══ Advanced tools (#932: moved here from General → Display; same settings, stored
+       in this browser as before) ══ -->
+  <div class="flex items-center gap-3">
+    <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Advanced tools</span>
+    <div class="flex-1 border-t border-white/[0.08]"></div>
+  </div>
+  <div class="card space-y-3" data-testid="admin-advanced">
+    <div class="flex items-center justify-between text-sm">
+      <span class="text-slate-500">Show raw keys / cmdTypes
+        <span class="block text-[11px]" style="color:var(--text-faint)">The dim <span class="font-mono">name·1301</span> API-key tags on the dashboard. Also the top-bar <span class="font-mono">&lt;/&gt;</span> button.</span></span>
+      <button type="button" @click="$store.app.toggleRawKeys()" role="switch" :aria-checked="$store.app.showRawKeys"
+              class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0"
+              :class="$store.app.showRawKeys ? 'bg-emerald-500' : 'bg-slate-500/60'">
+        <span class="inline-block h-5 w-5 rounded-full bg-white shadow transition"
+              :class="$store.app.showRawKeys ? 'translate-x-5' : 'translate-x-0.5'"></span>
+      </button>
+    </div>
+    <div class="flex items-center justify-between text-sm">
+      <span class="text-slate-500">Advanced tools
+        <span class="block text-[11px]" style="color:var(--text-faint)">Shows the Device tab, Health → Firmware,
+          the Terminal console and Reboot gateway. Off by default — these issue raw commands to the aGate.</span></span>
+      <button type="button" @click="$store.app.setAdvancedTools(!$store.app.advancedTools)" role="switch"
+              :aria-checked="$store.app.advancedTools"
+              class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0"
+              :class="$store.app.advancedTools ? 'bg-emerald-500' : 'bg-slate-500/60'">
+        <span class="inline-block h-5 w-5 rounded-full bg-white shadow transition"
+              :class="$store.app.advancedTools ? 'translate-x-5' : 'translate-x-0.5'"></span>
+      </button>
+    </div>
+  </div>
+
   <!-- ══ Help & documentation ══ -->
   <div class="flex items-center gap-3">
     <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Help &amp; documentation</span>
@@ -1442,7 +1470,7 @@
   </div>
 
   </div>
-  <div x-show="sub==='integrations'" x-cloak class="space-y-6">
+  <div x-show="sub==='integrations' && intTab==='notifications'" x-cloak class="space-y-6" id="settings-notifications">
   <!-- ══ Notifications ══ -->
   <div class="flex items-center gap-3">
     <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Notifications</span>
@@ -2008,12 +2036,113 @@
 
   </div>
   <div x-show="sub==='integrations'" x-cloak class="space-y-6">
+  <!-- ══ Modbus client (this bridge) ══ moved here from Control (#928): it's setup, not control -->
+  <div id="settings-modbus-client" x-show="intTab==='modbus'" class="card" style="padding:0;overflow:hidden" x-init="$store.app.loadModbus()">
+    <div class="px-5 py-3 border-b border-white/[0.06]">
+      <div class="card-label" style="margin-bottom:0">Modbus client (this bridge) <a :href="$store.app.guideUrl('control/#battery-force-two-paths-and-which-one-you-are-on')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a></div>
+    </div>
+    <div class="p-5">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <div class="text-sm" style="color:var(--text-primary)">This bridge connects to the aGate's Modbus TCP Server</div>
+          <div class="text-xs text-slate-500">
+            Powers battery ratings (max charge/discharge) and force dispatch. Off → this bridge
+            falls back to the max-power constant and cannot force-dispatch.
+          </div>
+          <!-- Two different things get called "Modbus enable": this flag, and the aGate's own
+               SunSpec listener (cmdType 1205 sunsMdEn). Say which one this is, because the
+               "Port 502 reachable" badge below makes it read like a gateway setting. -->
+          <div class="text-[11px] mt-1" style="color:var(--text-faint)">
+            Affects <span class="font-medium">this bridge only</span>. It does not change what
+            the gateway listens for — other clients (the Modbus Bridge, Energipay, the app)
+            are unaffected. The aGate's own SunSpec listener is
+            <span class="font-mono">sunsMdEn</span>, shown on the Dashboard.
+          </div>
+        </div>
+        <button type="button" @click="$store.app.toggleModbus()" role="switch"
+                :aria-checked="$store.app.modbus.enabled"
+                class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0"
+                :class="$store.app.modbus.enabled ? 'bg-emerald-500' : 'bg-slate-600'">
+          <span class="inline-block h-5 w-5 rounded-full bg-white transition"
+                :class="$store.app.modbus.enabled ? 'translate-x-5' : 'translate-x-0.5'"></span>
+        </button>
+      </div>
+      <div class="flex items-center gap-2 mt-3 text-xs flex-wrap">
+        <!-- Reachability of the GATEWAY's port at the Modbus client's last REAL connection
+             (#221): nothing probes :502 to show it. With the client off, a mock, or no
+             connection yet it reads "not probed" — NOT a claim that the port is shut. -->
+        <span class="chip"
+              :class="$store.app.summary.modbus_502 === true ? 'ok' : ($store.app.summary.modbus_502 === false ? 'error' : 'muted')"
+              :title="$store.app.summary.modbus_502 == null ? 'Not measured: the Modbus client of this bridge is off, this is a mock gateway, or it has not connected yet. The bridge does not probe the Modbus TCP Server of the aGate (:' + $store.app.ports.modbus + ') to show this; it reports its last real connection (a force, release, ratings read or Test). This is not a statement about the gateway — its own SunSpec Modbus setting is on the SunSpec Modbus card.' : 'The gateway\'s port ' + $store.app.ports.modbus + ' at the Modbus client\'s last real connection' + ($store.app.summary.modbus_502_at ? ' (' + new Date($store.app.summary.modbus_502_at * 1000).toLocaleString() + (($store.app.summary.modbus_502_source) ? ', ' + $store.app.summary.modbus_502_source : '') + ')' : '') + '. Not probed on a timer (#221).'"
+              x-text="$store.app.summary.modbus_502 === true ? 'Modbus TCP Server reachable' : ($store.app.summary.modbus_502 === false ? 'Modbus TCP Server not reachable' : 'Modbus TCP Server not probed')"></span>
+        <span class="text-slate-500" x-show="!$store.app.modbus.enabled && $store.app.modbus.reason"
+              x-text="$store.app.modbus.reason"></span>
+      </div>
+
+      <!-- Connection target: resolved host:port + unit, with an optional override -->
+      <div class="mt-4 pt-4 border-t border-white/[0.06] space-y-3">
+        <div class="flex items-baseline justify-between gap-2">
+          <span class="text-xs font-semibold" style="color:var(--text-secondary)">Connection</span>
+          <span class="text-[11px]" style="color:var(--text-faint)">
+            target
+            <span class="font-mono" style="color:var(--text-primary)"
+                  x-text="($store.app.modbus.resolved_host || '—') + ':' + $store.app.modbus.resolved_port"></span>
+            · <span x-text="$store.app.modbus.auto ? 'auto (from gateway)' : 'override'"></span>
+            · unit <span class="font-mono" x-text="$store.app.modbus.unit_id ?? '—'"></span>
+            <span x-text="'(' + ($store.app.modbus.unit_id_set ? 'set' : 'default') + ')'"></span>
+          </span>
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          <label class="col-span-2 text-[11px] text-slate-500">Host override
+            <input type="text" class="form-control form-control-sm w-full mt-1 font-mono"
+                   x-model="$store.app.modbus.host_override"
+                   :placeholder="$store.app.modbus.resolved_host || 'auto from gateway'"
+                   @keydown.enter="$store.app.saveModbusOverride()"></label>
+          <label class="text-[11px] text-slate-500">Port
+            <input type="number" min="1" max="65535" class="form-control form-control-sm w-full mt-1 font-mono"
+                   x-model="$store.app.modbus.port_override" :placeholder="$store.app.ports.modbus"
+                   @keydown.enter="$store.app.saveModbusOverride()"></label>
+          <!-- #937: this gateway's Modbus unit id; blank = the default, 2 -->
+          <label class="text-[11px] text-slate-500" title="The aGate's Modbus unit (slave) id, 1–247. Blank = 2, the FranklinWH default.">Unit id
+            <input type="number" min="1" max="247" data-testid="modbus-unit-id"
+                   class="form-control form-control-sm w-full mt-1 font-mono"
+                   x-model="$store.app.modbus.unit_id_input" placeholder="2"
+                   @keydown.enter="$store.app.saveModbusOverride()"></label>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" class="btn btn-secondary btn-sm" @click="$store.app.saveModbusOverride()">Save</button>
+          <button type="button" class="btn btn-secondary btn-sm"
+                  @click="$store.app.modbus.host_override=''; $store.app.modbus.port_override=null; $store.app.saveModbusOverride()"
+                  x-show="!$store.app.modbus.auto">Clear (auto)</button>
+          <button type="button" class="btn btn-primary btn-sm" @click="$store.app.testModbus()"
+                  :disabled="$store.app.modbusTesting">
+            <span x-show="!$store.app.modbusTesting">Test</span>
+            <span x-show="$store.app.modbusTesting">Testing…</span>
+          </button>
+          <template x-if="$store.app.modbusTest">
+            <span class="text-[11px]" :style="$store.app.modbusTest.ok ? 'color:var(--ok,#10b981)' : 'color:var(--danger,#ef4444)'">
+              <span x-show="$store.app.modbusTest.ok"
+                    x-text="'reachable at ' + $store.app.modbusTest.target + ' · ' + ($store.app.modbusTest.max_charge_w||'?') + '/' + ($store.app.modbusTest.max_discharge_w||'?') + ' W'"></span>
+              <span x-show="!$store.app.modbusTest.ok"
+                    x-text="'unreachable — ' + ($store.app.modbusTest.target || '') + ' · ' + ($store.app.modbusTest.reason || '')"></span>
+            </span>
+          </template>
+        </div>
+        <p class="text-[11px]" style="color:var(--text-faint)">
+          Leave the host blank to use each gateway's own IP (the usual case — the aGate's
+          Modbus TCP Server is on the same IP). Set it only when the <strong>default gateway's</strong>
+          Modbus TCP Server is reachable at a different host/port; other gateways always use their own.
+        </p>
+      </div>
+    </div>
+  </div>
+
   <!-- ══ Cloud API ══════════════════════════════════════════════
        Credentials for the writes the local protocol cannot do — reserve SoC, TOU
        schedules, force charge/discharge. Probed, not assumed: the gateway accepts
        and discards all three locally. Without valid credentials those features are
        disabled rather than offered and failing. -->
-  <div class="card p-4 space-y-3" id="settings-cloud-api">
+  <div class="card p-4 space-y-3" id="settings-cloud-api" x-show="intTab==='cloud'">
     <div class="flex items-center justify-between">
       <div class="card-label" style="margin-bottom:0">FranklinWH Cloud API</div>
       <span class="chip" :class="cloudOk ? 'ok' : 'muted'"
@@ -2071,8 +2200,9 @@
       </div>
     </div>
 
-    <!-- The account hold (2026-10-21): FranklinWH rejected a sign-in, so every cloud
-         sign-in is refused until the owner clears it here. FranklinWH's own words. -->
+    <!-- The account hold (2026-10-21; #922): FranklinWH rejected a sign-in, so the bridge's
+         own sign-ins with the stored password stop until a typed one works or the owner
+         clears it here. FranklinWH's own words. -->
     <div x-show="cfg.cloud?.hold?.active" x-cloak class="rounded-lg px-3 py-2 text-sm space-y-2"
          style="background:rgba(239,68,68,.1);color:#fca5a5">
       <div><strong>Cloud sign-in is on hold.</strong> FranklinWH said:
@@ -2080,9 +2210,10 @@
         <span class="opacity-70" x-show="cfg.cloud?.hold?.since"
               x-text="'(' + new Date((cfg.cloud?.hold?.since||0)*1000).toLocaleString() + ')'"></span></div>
       <div class="text-xs" style="color:var(--text-secondary)">
-        No sign-in is sent while the hold is on. FranklinWH locks the account (the FranklinWH
-        app too) after a few wrong passwords. Check the password by signing in to the
-        FranklinWH app first, then clear the hold and try once.</div>
+        The bridge doesn't sign in on its own while the hold is on, because FranklinWH locks
+        the account (the FranklinWH app too) after a few wrong passwords. Enter the password
+        above (Show lets you check it) and press Save &amp; test: when it works, the hold is
+        lifted.</div>
       <button class="btn btn-secondary btn-sm" @click="clearCloudHold()">Clear hold</button>
     </div>
 
@@ -2093,22 +2224,23 @@
       <div class="flex gap-2 shrink-0">
         <!-- Signs in with what is typed and stores it only if that works (#248). -->
         <button @click="saveCloud()" class="btn btn-primary btn-sm"
-                :disabled="cloudTesting || !form.fwh_cloud_email || !form.fwh_cloud_password || cloudBlocked"
-                :title="cloudBlocked ? 'FranklinWH rejected this password: change it before trying again'
-                        : ((!form.fwh_cloud_email || !form.fwh_cloud_password) ? 'Enter the email and password' : '')"
+                :disabled="cloudTesting || !form.fwh_cloud_email || !form.fwh_cloud_password"
+                :title="(!form.fwh_cloud_email || !form.fwh_cloud_password) ? 'Enter the email and password' : ''"
                 x-text="cloudTesting ? 'Signing in…' : 'Save & test'"></button>
         <button @click="testCloud()" class="btn btn-secondary btn-sm"
                 :disabled="cloudTesting" title="Check the stored credentials">Test</button>
       </div>
     </div>
 
+  </div>
+
   <!-- ══ Integration → Mapping ══════════════════════════════════════
-       Where each value comes from, with a live Probe. Lives under Integrations
-       because that is what it configures; it is not a separate concern. -->
+       Where each value comes from, with a live Probe. Its own Integrations tab (#934):
+       it covers every protocol, not only the FranklinWH Cloud API. -->
   <!-- ── Integration → Mapping ──────────────────────────────────────────────── -->
   <!-- Loads when Settings shows Integrations (#841): there is no top-level tab for it. -->
-  <div x-data="integrationsTab()" class="space-y-4"
-       x-effect="if (sub === 'integrations' && !protocols.length && !loading && !error) load()">
+  <div x-data="integrationsTab()" class="space-y-4" id="settings-mapping" x-show="intTab==='mapping'"
+       x-effect="if (sub === 'integrations' && intTab === 'mapping' && !protocols.length && !loading && !error) load()">
 
     <div class="flex items-center justify-between gap-3 flex-wrap">
       <div>
@@ -2227,8 +2359,6 @@
       can be checked rather than assumed. SunSpec note: this aGate's map starts at offset <span class="font-mono">0</span>,
       not <span class="font-mono">40000</span> — a 4xxxx address must be converted first.
     </p>
-  </div>
-
   </div>
 
   <!-- Everything editable here auto-saves on change (persisted across restarts). -->

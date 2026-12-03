@@ -331,6 +331,67 @@ def grade(report: dict) -> tuple[str, list[str]]:
     return (found[0][0] if found else GREEN), [r for _, r in found]
 
 
+#: Open alerts that say the bridge can't reach the gateway (#968).
+NETWORK_CODES = {"GATEWAY_UNREACHABLE"}
+
+
+def network_suspects(report: dict) -> list[dict]:
+    """Gateways whose failing check is likely the network (#968): an open unreachable
+    alert, or the share of failed polls that turns the report amber. ``{gateway, name,
+    why}``; empty for the weekly report."""
+    names = {g["gateway"]: g["name"] for g in report.get("link", [])}
+    out: dict[str, dict] = {}
+    for al in report.get("alerts", {}).get("open", []):
+        if al.get("code") in NETWORK_CODES and al.get("gateway"):
+            out.setdefault(al["gateway"], {"gateway": al["gateway"],
+                                           "name": names.get(al["gateway"], al["gateway"]),
+                                           "why": al["title"]})
+    for g in report.get("link", []):
+        share = g.get("failed_share")
+        if share is not None and g["probes"] >= LINK_MIN_PROBES and share >= LINK_FAIL_SHARE:
+            out.setdefault(g["gateway"], {"gateway": g["gateway"], "name": g["name"],
+                                          "why": f"{share:.0%} of polls failed"})
+    return list(out.values())
+
+
+def timeline(store, now: float, *, kind: str = "daily", count: int = 30) -> list[dict]:
+    """The daily reports over time (#968), oldest first. ``daily``: one cell a day for the
+    last ``count`` days, the day's latest report (``level`` None when there is none).
+    ``weekly``: one cell a week (Monday) for the last ``count`` weeks, the worst daily
+    colour, the count of each, and that week's battery report if one was made."""
+    today = _midnight(_local(store, now))
+    span = count if kind == "daily" else count * 7
+    first = today - dt.timedelta(days=(span - 1) if kind == "daily"
+                                 else today.weekday() + (count - 1) * 7)
+    daily: dict[str, dict] = {}
+    for r in store.health_reports("daily", 400):            # newest first: first one wins
+        if r["period"] >= _day(first):
+            daily.setdefault(r["period"], r)
+    if kind == "daily":
+        out = []
+        for i in range(count):
+            d = _day(first + dt.timedelta(days=i))
+            r = daily.get(d)
+            out.append({"period": d, "id": r and r["id"], "level": r and r["level"],
+                        "headline": r and r["headline"]})
+        return out
+    weekly: dict[str, dict] = {}
+    for r in store.health_reports("weekly", 400):
+        weekly.setdefault(r["period"], r)
+    out = []
+    for w in range(count):
+        monday = first + dt.timedelta(days=7 * w)
+        days = [daily[d] for d in (_day(monday + dt.timedelta(days=i)) for i in range(7))
+                if d in daily]
+        counts = {lv: sum(1 for r in days if r["level"] == lv) for lv in (GREEN, AMBER, RED)}
+        worst = max((r["level"] for r in days), key=lambda lv: _RANK.get(lv, 0), default=None)
+        rep = weekly.get(_day(monday))
+        out.append({"period": _day(monday), "id": rep and rep["id"],
+                    "headline": rep and rep["headline"], "level": worst,
+                    "days": len(days), "counts": counts})
+    return out
+
+
 def _headline(level: str, reasons: list[str], report: dict) -> str:
     if reasons:
         more = f" (+{len(reasons) - 1} more)" if len(reasons) > 1 else ""

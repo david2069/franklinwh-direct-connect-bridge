@@ -3,7 +3,8 @@ meter's plans as OUTUS plans, and the open period's bill.
 
 The setup steps (site → meter → plan → tariffs) come from hems, the OUTUS engine, so the
 page, Explain and the scheduler's messages all say the same thing. A bridge tariff becomes
-an OUTUS plan through its tariff-profile export, which hems imports.
+an OUTUS plan through its tariff-profile export, which hems imports. A Dynamic (live) plan is
+priced from the prices the bridge recorded for the meter (``price_series``, #910).
 """
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from hems import billing as hbilling, ledger, periods, profile_v1, setup
 
-from . import setup_wizard, tariff_io
+from . import price_series, setup_wizard, tariff_io
 
 
 def _meters(store) -> list[dict[str, Any]]:
@@ -53,14 +54,66 @@ def _plans(store, meter_id: str) -> list[dict[str, Any]]:
             for p in [outus_plan(store, t["id"])] if p]
 
 
-def page(store, meter_id: str | None, today: dt.date) -> dict[str, Any]:
-    """The meters to choose from, the chosen one (``meter_id``, else the default) and its
-    setup steps."""
+def page(store, meter_id: str | None, today: dt.date,
+         now: dt.datetime | None = None) -> dict[str, Any]:
+    """The meters to choose from, the chosen one (``meter_id``, else the default), its
+    setup steps and its plan in force (``plan_summary``)."""
     meters = _meters(store)
     meter = next((m for m in meters if m["id"] == meter_id), None) or (meters[0] if meters else None)
     steps = setup.steps(store.sites(), meters, _plans(store, meter["id"]) if meter else [],
                         meter["id"] if meter else None, today)
-    return {"meters": meters, "meter": meter, "steps": steps, "complete": setup.complete(steps)}
+    plan = plan_summary(store, meter["id"], now or dt.datetime.now(dt.timezone.utc)) if meter else None
+    return {"meters": meters, "meter": meter, "steps": steps, "complete": setup.complete(steps),
+            "plan": plan}
+
+
+def plan_summary(store, meter_id: str, now: dt.datetime) -> dict[str, Any] | None:
+    """The meter's plan in force, for the Your plan card (#912): name, retailer, rate type
+    (``dynamic``, ``tou``, ``tiered`` or ``flat``), the dynamic source, the import rate and
+    band now, and today's bands (TOU). None with no plan in force. ``now`` is aware."""
+    from hems import dispatch as hdispatch
+    row = store.meter(meter_id) or {}
+    plans = _plans(store, meter_id)
+    probe = hbilling.plan_in_force(plans, now.date())
+    if probe is None:
+        return None
+    tz = _zone(store, probe, row) or ZoneInfo("UTC")
+    local = now.astimezone(tz)
+    plan = hbilling.plan_in_force(plans, local.date())
+    if plan is None:
+        return None
+    plan = {**plan, "timezone": str(tz)}
+    general = [t for t in plan.get("tariffs") or [] if t.get("applies_to") == "general"]
+    charges = [c for t in general for c in t.get("charges") or []]
+    out: dict[str, Any] = {"id": plan.get("id"), "name": plan.get("name"),
+                           "retailer": (plan.get("retailer") or {}).get("name"),
+                           "network": (plan.get("retailer") or {}).get("network"),
+                           "kind": "flat", "source": None, "now": None, "bands": []}
+    if any((t.get("price_source") or {}).get("kind") == "series" for t in general):
+        out["kind"] = "dynamic"
+        out["source"] = ((plan.get("x-tariff-profile-v1") or {}).get("pricing") or {}).get(
+            "dynamic", {}).get("source")
+        return out
+    if any(c.get("basis") == "tier" for c in charges):
+        out["kind"] = "tiered"
+    day = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    steps = hdispatch.step_prices(plan, day.timestamp(), 48, 1800)
+    for st in steps:
+        b = out["bands"][-1] if out["bands"] else None
+        if b and (b["band"], b["rate"]) == (st["band"], st["import"]):
+            b["end"] = st["start"] + 1800
+        else:
+            out["bands"].append({"band": st["band"], "rate": st["import"],
+                                 "start": st["start"], "end": st["start"] + 1800})
+    if out["kind"] == "flat" and len(out["bands"]) > 1:
+        out["kind"] = "tou"
+    cur = next((b for b in out["bands"] if b["start"] <= local.timestamp() < b["end"]), None)
+    out["now"] = {"rate": cur["rate"], "band": cur["band"]} if cur else None
+    if out["kind"] == "tiered":
+        out["now"] = None                     # the tier depends on the period's use so far
+    if out["kind"] != "tou":
+        out["bands"] = []
+    return out
 
 
 def _zone(store, plan: dict, meter: dict) -> ZoneInfo | None:
@@ -131,14 +184,22 @@ def bill(store, meter_id: str | None, now: dt.datetime) -> dict[str, Any] | None
     cyc = plan.get("billing") or {}
     start, end = periods.bounds(local, cyc.get("cycle", "monthly"), cyc.get("cycle_day", 1))
     ivs = _ledger(store, meter["id"], meter["gateway_ids"], start, local)
-    out = hbilling.bill(plan, {"general": ivs}, start, end, now=local)
+    prices = _prices(store, plan, meter["id"], start, end)
+    out = hbilling.bill(plan, {"general": ivs}, start, end, now=local, prices=prices)
     out["meter"] = {"ref": meter["id"], "commodity": "electricity", "unit": "kWh"}
-    out["x-now-rates"] = hbilling.now_rates(plan, local)     # band and rate now (Bill detail)
+    out["x-now-rates"] = hbilling.now_rates(plan, local, prices)   # band and rate now (Bill detail)
     out["x-tariffs"] = {t["id"]: t.get("name") or t["id"] for t in plan.get("tariffs") or []}
     out["x-timezone"] = str(tz)
     if no_zone:                       # TOU windows and the period's days are then in UTC
         out["x-timezone-missing"] = True
     return out
+
+
+def _prices(store, plan: dict, meter_id: str, start: dt.datetime, end: dt.datetime):
+    """The recorded prices for a Dynamic (live) plan's period, else None."""
+    if not any((t.get("price_source") or {}).get("kind") == "series" for t in plan.get("tariffs") or []):
+        return None
+    return price_series.book(store, meter_id, int(start.timestamp()), int(end.timestamp()))
 
 
 def _readings_ledger(store, meter_id: str, gateway_ids: list[str], start: dt.datetime,
@@ -155,7 +216,8 @@ def _readings_ledger(store, meter_id: str, gateway_ids: list[str], start: dt.dat
 def _final_bill(store, meter: dict, plan: dict, tz: ZoneInfo, start: dt.datetime,
                 end: dt.datetime, n: int = 1) -> dict:
     ivs = _readings_ledger(store, meter["id"], meter["gateway_ids"], start, end)
-    out = hbilling.bill({**plan, "timezone": str(tz)}, {"general": ivs}, start, end)
+    out = hbilling.bill({**plan, "timezone": str(tz)}, {"general": ivs}, start, end,
+                        prices=_prices(store, plan, meter["id"], start, end))
     out["id"] = f"{meter['id']}:{start.date().isoformat()}" + (f":{n}" if n > 1 else "")
     out["meter"] = {"ref": meter["id"], "commodity": "electricity", "unit": "kWh"}
     out["x-tariffs"] = {t["id"]: t.get("name") or t["id"] for t in plan.get("tariffs") or []}

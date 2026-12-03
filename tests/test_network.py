@@ -117,7 +117,17 @@ def test_network_topology_home_assistant_node(tmp_path, monkeypatch):
     # the token must never leak into the diagram payload
     assert "SEKRET" not in str(out)
     assert all("token" not in i for i in ha["instances"])
-    # exposed-entity count (what the bridge publishes to HA via MQTT discovery)
+    # #941: with MQTT off nothing is being published, so there is no count (it was a
+    # stale "75 published" while MQTT was off).
+    assert ha["published_entities"] is None
+    # With MQTT on and connected: the count of entities the bridge publishes to HA.
+    monkeypatch.setenv("MQTT_ENABLED", "true")
+    monkeypatch.setattr(config, "_settings", None)
+    state.get_gateway(GW).mqtt_connected = True
+    try:
+        ha = TestClient(app_module.create_app()).get("/api/network?" + G).json()["topology"]["home_assistant"]
+    finally:
+        state.get_gateway(GW).mqtt_connected = False
     assert isinstance(ha["published_entities"], int) and ha["published_entities"] > 0
 
 
