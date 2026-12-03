@@ -17,6 +17,12 @@ Full notes for each release are on the [docs site](https://david2069.github.io/f
 
 ## 2026-12-04
 
+### [0.5.70](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.70.md)
+
+Changed 1
+
+- Dependencies
+
 ### [0.5.69](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.69.md)
 
 Added 2 · Changed 1 · Fixed 7
