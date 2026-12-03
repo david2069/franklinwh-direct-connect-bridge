@@ -347,7 +347,7 @@ confirmed* does, and the HA helpers report errors as *HTTP 500* or *token reject
 | Smart circuit on/off | the gateway reachable over Direct Connect, and the circuit installed |
 | Go off-grid / reconnect | the gateway reachable over Direct Connect |
 | Set reserve SoC | FranklinWH cloud credentials for this gateway (Settings) |
-| Force charge / discharge / standby | the Modbus client (this bridge) switched on (**Control → Modbus client**), and the Modbus TCP Server (aGate :502) answering SunSpec |
+| Force charge / discharge / standby | the Modbus client (this bridge) switched on (**Settings → Integrations → Modbus client**), and the Modbus TCP Server (aGate :502) answering SunSpec |
 | HA action: notify | a notification device |
 | HA action: entity | a Home Assistant instance, and the entity exposed (guided) |
 | No battery action | nothing |

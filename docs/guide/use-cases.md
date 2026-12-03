@@ -85,8 +85,9 @@ against actual.
 
 ### See a detailed network map and troubleshoot
 
-The **Network** tab shows the connection end to end: the local link to the aGate, the
-Modbus client (this bridge), MQTT and the cloud, with latency, link history and missed polls.
+The **Network** tab shows the connection end to end, in three sub-tabs: **Overview** (the
+topology, each link coloured by its state, and a status row), **Interfaces** (Wi-Fi, Ethernet
+and 4G, latency, link history and missed polls) and **Cloud** (AWS IoT and the CloudFront edge).
 The **Health** tab shows each gateway's connection, and **Logs** keeps the Bridge's own log,
 searchable and with a live follow mode. To find where a value on screen comes from, use the
 **Probe** under **Settings → Integrations → Mapping**.

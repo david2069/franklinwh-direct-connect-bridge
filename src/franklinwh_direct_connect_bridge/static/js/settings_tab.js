@@ -257,8 +257,28 @@ function settingsTab(opts = {}) {
       { key: 'admin', label: 'Admin' },
     ],
     sub: (function () { try { return localStorage.getItem('fwh-settings-sub') || 'general'; } catch (e) { return 'general'; } })(),
+    // Integrations: one tab per card (#934). Remembered in this browser like the sub-tab.
+    intTabs: [
+      { key: 'modbus', label: 'Modbus client' },
+      { key: 'mqtt', label: 'MQTT' },
+      { key: 'notifications', label: 'Notifications' },
+      { key: 'cloud', label: 'FranklinWH Cloud API' },
+      { key: 'mapping', label: 'Mapping' },
+    ],
+    intTab: (function () { try { return localStorage.getItem('fwh-settings-int') || 'modbus'; } catch (e) { return 'modbus'; } })(),
+    setIntTab(k) {
+      if (!this.intTabs.some(t => t.key === k)) k = this.intTabs[0].key;
+      this.intTab = k;
+      try { localStorage.setItem('fwh-settings-int', k); } catch (e) { /**/ }
+    },
+    /** The Integrations tab that holds a card, for links that name only the card. */
+    intTabFor(card) {
+      return { 'settings-modbus-client': 'modbus', 'settings-mqtt': 'mqtt', 'settings-notifications': 'notifications',
+               'settings-cloud-api': 'cloud', 'settings-mapping': 'mapping' }[card] || '';
+    },
     setSub(k) {
       this.sub = k;
+      Alpine.store('app').settingsSub = k;          // the sidebar marks the open one (#926)
       if (k === 'billing' && !this.embedded) this.loadLoc();   // Location & Solar (#675)
       try { localStorage.setItem('fwh-settings-sub', k); } catch (e) { /**/ }
     },

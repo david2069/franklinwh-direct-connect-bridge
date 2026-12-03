@@ -11,6 +11,20 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Changed
+
+- **Network in three sub-tabs, with clearer Topology** ([#943](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/943), [#941](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/941)). **Overview** (Topology and one **Status** card), **Interfaces** (interfaces, latency test, link history) and **Cloud** (AWS IoT, CloudFront edge); also under **Network** in the sidebar. The Connectivity and Reachability cards are now that one Status card, with the same rows. In Topology:
+  - Links are named by protocol, not port, and coloured by state: green connected, red set up but not connected, orange connection lost, grey and dashed not configured or not measured.
+  - The bridge's box reads **Direct Connect Bridge (this integration)** and shows its real web UI port (it always said 8101).
+  - MQTT, Home Assistant and the Cloud API say **[Not configured]** when they aren't set up.
+  - The "published" count shows only while MQTT is connected (it could show "75 published" with MQTT off).
+  - Home Assistant has one arrow per direction (notifications and service calls; button taps), labelled for the add-on (via the Supervisor) or standalone (over the network).
+- **Settings → Integrations has one tab per card** ([#934](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/934)): **Modbus client**, **MQTT**, **Notifications**, **FranklinWH Cloud API** and **Mapping**. **Mapping** (Protocols and Field mappings) has its own tab, instead of sitting inside the FranklinWH Cloud API card, because it covers every protocol. The last tab is remembered in this browser. Links from other pages open the right tab, for example Control → Battery Control → **Set up** opens **Modbus client**. Every setting and where it's stored is unchanged.
+
+- **The Device tab is an advanced tool** ([#932](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/932)). It shows in the sidebar, the bottom bar and More only with **Advanced tools** on (off by default). Turning Advanced tools off while on Device returns to the Dashboard, and a remembered Device tab opens the Dashboard instead. Its **Readings** groups now open expanded each time you open the tab.
+- **Advanced tools and Show raw keys / cmdTypes moved to Settings → Admin**, from General → Display. Same settings, still remembered in the browser.
+- **Control re-organised (#928).** Operating Mode comes first, with Reserve SoC inside it. Battery Control is next and more compact: power, duration and target SoC are one row each, with the presets beside the slider. The Gateway card (Reboot) shows only when Advanced tools is on, instead of an empty card with a hint. Off-grid is last. The **Modbus client (this bridge)** settings move to **Settings → Integrations**, because they're setup rather than control; Battery Control links there with **Set up**. The sidebar's Control entry follows the new order and adds Battery Control. Messages that said *Control → Modbus client* now say *Settings → Integrations → Modbus client*.
+
 ### Added
 
 - **"aGate still on 4G" alert, and 4G-only sites** ([#944](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/944)). The FranklinWH app keeps no history of the aGate's retries, so there was no way to tell whether it was still trying Wi-Fi.
@@ -47,6 +61,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 - **Device → Raw command console: the cmdType list shows every name, and says read or write** ([#939](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/939)). In Safari the list cut every name but the shortest ("1103 —"). It is now the bridge's own list, as wide as the console. Each line shows the code, the name and **read**, **read · write**, **read · write (discarded)** or **read · dangerous write**, with the highlighted command's description below. Type a code or a name to filter; arrow keys, Enter and Escape work.
 - **Setup wizard: the FranklinWH password can be shown.** Its box now has **Show**/**Hide**, like Settings, and is no longer a password field, so Safari can't autofill or generate a password into it. Each wrong password counts toward FranklinWH's account lockout.
 - Prices card: with no retailer names set, the labels read "BUY · BUY" and "SELL · SELL"; they now read "Buy" and "Sell". Price descriptors and tariff band names show in Sentence case ("Very low", "Shoulder"), not as raw values (`very_low`) ([#912](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/912))
+
+- **Sidebar groups** ([#926](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/926)). Dashboard, Settings, Scheduler and Control open into their parts, each one click away: Dashboard ▸ System view; Settings ▸ its eight sub-tabs; Scheduler ▸ Schedules, Timeline, History, FranklinWH TOU; Control ▸ Operating mode, Reserve SoC, Off-grid, Gateway. The page you open opens its group, open groups are remembered in the browser, and a collapsed sidebar lists a group's parts on hover. The bottom bar on phones is unchanged.
+- **Settings → General → Start page** ([#926](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/926)): Dashboard or System view. The same preference as System view's **Start on System view**.
 
 ## Releases
 

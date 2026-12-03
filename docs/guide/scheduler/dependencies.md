@@ -45,7 +45,7 @@ Where to set each one:
 | Dependency | Where |
 |---|---|
 | Gateway poll | **Settings → Gateways** (host, enabled). A gateway whose last poll is older than three poll intervals (at least 90 s) is not evaluated at all. |
-| Modbus client (this bridge) | **Control → Modbus client**: on, with the aGate's Modbus TCP Server (aGate :502) reachable and answering SunSpec. |
+| Modbus client (this bridge) | **Settings → Integrations → Modbus client**: on, with the aGate's Modbus TCP Server (aGate :502) reachable and answering SunSpec. |
 | Constants | **Settings → Automation → Automation Constants** |
 | Meter, utility, tariff | **Energy & costs** (meters, utilities, tariffs); see [Energy and costs](../energy-and-costs.md) |
 | NEM region, HA price entities, PV location | **Settings → Integrations** |
@@ -116,8 +116,8 @@ Start with two tools on the Scheduler tab:
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| **Force** is greyed *unavailable* in the list | The Modbus client (this bridge) is off, not installed, or cannot read SunSpec from the Modbus TCP Server (aGate :502) | Fix it under **Control → Modbus client**. The reason is shown under the list. |
-| History shows *error* — "force charge failed: …" | The Modbus client (this bridge) path refused the force: client off, "could not connect…", or SunSpec not answering. It is retried while the window is open | Fix it under **Control → Modbus client**. Check the **Logs** tab. |
+| **Force** is greyed *unavailable* in the list | The Modbus client (this bridge) is off, not installed, or cannot read SunSpec from the Modbus TCP Server (aGate :502) | Fix it under **Settings → Integrations → Modbus client**. The reason is shown under the list. |
+| History shows *error* — "force charge failed: …" | The Modbus client (this bridge) path refused the force: client off, "could not connect…", or SunSpec not answering. It is retried while the window is open | Fix it under **Settings → Integrations → Modbus client**. Check the **Logs** tab. |
 | History shows *error* — "mode -> tou: failed: …" | The aGate rejected the mode or off-grid write. It is retried while the window is open | Read the result in the row. |
 | **Set reserve SoC** shows *fired* but nothing changed | It was skipped: no cloud credentials, or they are for a different gateway. A skip counts as success; the reason is in the run (*"reserve_soc skipped: …"*) | Sign in to the FranklinWH cloud for this gateway under **Settings → Integrations → FranklinWH Cloud API**. |
 | A smart circuit turned **on** when the schedule said **Off**, or the gateway went **off-grid** when it said reconnect | Before 0.5.5 the form saved **Off** as text that ran as on (#188, fixed in 0.5.5) | Update, then check what such schedules did in **History**. Since 0.5.5 an On/Off value the bridge cannot read is refused, with no write. |

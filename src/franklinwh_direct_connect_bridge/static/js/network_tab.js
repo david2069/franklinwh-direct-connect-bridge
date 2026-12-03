@@ -38,8 +38,19 @@ function networkTab() {
     watchStopped: '',
     // Drop-outs in the last 24 h, from the link history (no extra aGate traffic).
     dropouts: null,
+    // Sub-tab (#943): overview | interfaces | cloud, remembered in this browser.
+    view: (function () { try { const v = localStorage.getItem('fwh-network-view'); return ['overview', 'interfaces', 'cloud'].includes(v) ? v : 'overview'; } catch (e) { return 'overview'; } })(),
+
+    setView(v) {
+      this.view = ['overview', 'interfaces', 'cloud'].includes(v) ? v : 'overview';
+      try { localStorage.setItem('fwh-network-view', this.view); } catch (e) { /* private mode */ }
+    },
 
     init() {
+      // The sidebar's Network children open a sub-tab, and mark the open one (#943).
+      this.$store.app.networkView = this.view;
+      this.$watch('view', (v) => { this.$store.app.networkView = v; });
+      window.addEventListener('fwh-open-network', (e) => this.setView(e.detail && e.detail.view));
       // Loads on first SHOW, not on page load — see lazyTab(). load() pulls the link
       // history in too, so the card arrives with the probes rather than separately.
       const t = lazyTab(this, 'network', () => this.load());
@@ -319,6 +330,51 @@ function networkTab() {
       ];
     },
     linkColor(state) { return state === 'active' ? '#34d399' : (state === 'available' ? '#60a5fa' : '#64748b'); },
+
+    // ── Topology link states (#941) ──────────────────────────────────────
+    // The server's verdict per link: up / down (set up, not connected) / lost (was
+    // connected, isn't now) / off (not set up) / unknown (not measured).
+    get tlinks() { return (this.topo && this.topo.links) || {}; },
+    stateColor(s) { return s === 'up' ? '#34d399' : s === 'down' ? '#ef4444' : s === 'lost' ? '#f59e0b' : '#475569'; },
+    stateDash(s) { return (s === 'off' || s === 'unknown') ? '4 3' : ''; },
+    stateText(s) {
+      return { up: 'connected', down: 'not connected', lost: 'connection lost', off: 'not configured', unknown: 'not measured' }[s] || 'not measured';
+    },
+    //: How Home Assistant and the bridge reach each other on this install.
+    haVia() {
+      const h = this.topo && this.topo.home_assistant;
+      return (h && h.install === 'addon') ? 'via Supervisor' : 'over the network';
+    },
+    mqttSub() {
+      const m = this.topo && this.topo.mqtt;
+      if (!m || !m.enabled) return '[Not configured]';
+      return (m.host || '–') + (m.port ? ':' + m.port : '');
+    },
+
+    // One Status card (#943): the connectivity chain and the bridge's own reachability,
+    // the same rows the two cards had.
+    get statusRows() {
+      const r = this.reach;
+      const dot = (v) => (v === true ? 'up' : (v === false ? 'down' : 'unknown'));
+      const c = this.chain;
+      const mbState = r.modbus_502_state;
+      return [
+        { label: 'Router / LAN', state: dot(c[0].v), text: c[0].v == null ? 'unknown' : (c[0].v ? 'connected' : 'down') },
+        { label: 'Internet', state: dot(c[1].v), text: c[1].v == null ? 'unknown' : (c[1].v ? 'connected' : 'down') },
+        { label: 'FranklinWH cloud (AWS IoT)', state: dot(c[2].v), text: c[2].v == null ? 'unknown' : (c[2].v ? 'connected' : 'down') },
+        { label: 'Ping', state: r.ping === true ? 'up' : (r.ping === false ? 'down' : 'unknown'),
+          text: r.ping === true ? 'reply' : (r.ping === false ? 'no reply' : 'n/a') },
+        { label: 'Direct Connect', state: r.sendmqtt_9000 ? 'up' : 'down',
+          text: (r.sendmqtt_9000 ? 'OK' : 'FAILED') + (r.latency_ms != null ? ' · ' + r.latency_ms + ' ms' : '') },
+        { label: 'Modbus TCP Server', state: mbState === 'up' ? 'up' : (mbState === 'down' ? 'down' : 'unknown'),
+          text: this.mb502Label(r), title: this.mb502Title(r) },
+      ];
+    },
+    mb502Title(r) {
+      if (r.modbus_502 == null) return 'Not measured: the Modbus client of this bridge is off, this is a mock gateway, or it has not connected yet. The bridge does not probe the Modbus TCP Server of the aGate to show this; it reports its last real connection (a force, release, ratings read or Test). This is not a statement about the gateway — its own SunSpec Modbus setting is on the SunSpec Modbus card.';
+      if (r.modbus_502_state === 'unknown') return 'Unknown: the last real connection of the Modbus client (this bridge) was before the aGate link last came up, or the link is down now. The bridge does not probe the Modbus TCP Server of the aGate; a force, release, ratings read or Test updates this.';
+      return '';
+    },
     yesNo(v, yes, no) { return v === null ? 'not reported' : (v ? yes : no); },
 
     // Cloud-CLI-parity interface model: enabled / link / active (carrying) / available
@@ -397,14 +453,15 @@ function networkTab() {
       const h = this.topo && this.topo.home_assistant;
       if (!h || !h.configured) return "Home Assistant — not linked (add an HA instance in Settings)";
       const names = (h.instances || []).map((i) => i.name || i.host).filter(Boolean).join(", ");
-      const ent = (h.published_entities != null) ? (h.published_entities + " published") : "discovery";
+      const ent = (h.published_entities != null) ? (h.published_entities + " published") : "nothing published now";
       return "Home Assistant · " + h.count + " instance" + (h.count === 1 ? "" : "s")
-        + (names ? " · " + names : "")
-        + " · " + ent + " " + (h.via_mqtt ? "via MQTT discovery" : "(MQTT publishing off)") + " + REST notify/actions";
+        + (names ? " · " + names : "") + " · " + this.haVia()
+        + " · " + ent + " " + (h.via_mqtt ? "via MQTT discovery" : "(MQTT publishing off)")
+        + " · bridge → HA: notifications and service calls (REST) · HA → bridge: button taps (WebSocket the bridge opens)";
     },
     haSub() {
       const h = this.topo && this.topo.home_assistant;
-      if (!h || !h.configured) return "not linked";
+      if (!h || !h.configured) return "[Not configured]";
       const first = (h.instances && h.instances[0]) || {};
       const host = (first.host || "linked") + (h.count > 1 ? (" +" + (h.count - 1)) : "");
       return (h.exposed_entities != null ? (h.exposed_entities + " entities \u00b7 ") : "") + host;

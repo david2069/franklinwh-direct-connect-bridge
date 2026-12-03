@@ -70,7 +70,7 @@ How it behaves:
 Charge when the AEMO wholesale price drops below 5 c/kWh; stop when it rises to 8 c/kWh or
 the battery is full.
 
-Needs: a NEM region (or a Home Assistant price entity) under **Settings → Integrations**.
+Needs: a NEM region (or a Home Assistant price entity) under **Billing & Utilities → Dynamic tariff**.
 
 | Field | Value |
 |---|---|
