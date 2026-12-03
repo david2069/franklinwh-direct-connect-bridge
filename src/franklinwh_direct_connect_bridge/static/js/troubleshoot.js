@@ -148,7 +148,7 @@ document.addEventListener('alpine:init', () => {
       const l = this.data && this.data.lan;
       if (!l) return '';
       const al = Alpine.store('alerts'), at = ts => al.at(ts) + al.tzTag(ts);
-      if (l.up) return 'LAN: answering on :' + window.FWH_BOOT.ports.dc + (l.last_ok_ts ? ' · last good ' + at(l.last_ok_ts) : '');
+      if (l.up) return 'LAN: Direct Connect answering' + (l.last_ok_ts ? ' · last good ' + at(l.last_ok_ts) : '');
       if (l.state === 'down') return 'LAN: not answering since ' + at(l.down_since_ts);
       // Still "up" in the link record, but no good poll lately (#728).
       if (l.state === 'stale') return 'LAN: not answering lately · last good ' + at(l.last_ok_ts);

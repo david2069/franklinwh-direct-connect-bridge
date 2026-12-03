@@ -22,13 +22,60 @@ function deviceTab() {
     conResult: null,
     conError: '',
     conCatalog: [],
+    conWrites: [],      // cmdTypes the catalog knows a write for (/api/raw/catalog writes + discarded)
+    conDiscarded: [],   // of those, writes the aGate accepts and silently discards
+    conDrop: false,     // the cmdType list is open (#939)
+    conHi: 0,           // its highlighted line
 
     async conInit() {
       if (this.conCatalog.length) return;
       try {
-        const r = await fetch('api/raw/catalog');
-        this.conCatalog = (await r.json()).commands || [];
+        const d = await (await fetch('api/raw/catalog')).json();
+        this.conCatalog = d.commands || [];
+        this.conWrites = Object.values(d.writes || {}).map(w => w.cmd);
+        this.conDiscarded = Object.values(d.discarded || {});
       } catch { /* autocomplete is a nicety; the console works without it */ }
+    },
+
+    /** One line's read / write label (#939). Every catalog command has a read; a write is
+     *  one the catalog knows a write for, or a dangerous one. */
+    conKinds(c) {
+      const dangerous = !!c.dangerous_write;
+      const discarded = this.conDiscarded.includes(c.cmd);
+      const write = dangerous || discarded || this.conWrites.includes(c.cmd);
+      const label = dangerous ? 'read · dangerous write'
+        : discarded ? 'read · write (discarded)' : write ? 'read · write' : 'read';
+      return { write, dangerous, discarded, label };
+    },
+
+    /** The list, filtered by what is typed: a code (by its start) or a name (anywhere).
+     *  The code already picked shows the whole list. */
+    get conFiltered() {
+      const q = String(this.conCmd ?? '').trim().toLowerCase();
+      if (!q || this.conCatalog.some(c => String(c.cmd) === q)) return this.conCatalog;
+      return this.conCatalog.filter(c => String(c.cmd).startsWith(q) || c.name.toLowerCase().includes(q));
+    },
+
+    conOpenList() { this.conDrop = true; this.conHi = 0; },
+
+    conMove(step) {
+      if (!this.conDrop) { this.conOpenList(); return; }
+      const n = this.conFiltered.length;
+      if (n) this.conHi = (this.conHi + step + n) % n;
+    },
+
+    conPick(c) {
+      this.conCmd = c.cmd;
+      this.conDrop = false;
+      this.conInvalidate();
+      this.conSync();
+    },
+
+    /** A typed name that matches one command becomes its code; a code loads its payload. */
+    conResolve() {
+      const f = this.conFiltered;
+      if (!/^\d+$/.test(String(this.conCmd ?? '').trim()) && f.length === 1) { this.conPick(f[0]); return; }
+      this.conSync();
     },
 
     toggleConsole() {
@@ -205,6 +252,10 @@ function deviceTab() {
 
     /** Honour a request from elsewhere in the UI (e.g. Health's firmware card). */
     watchDeviceReadRequest() {
+      // Readings open expanded every time the tab is entered (owner 2026-12-02, #932);
+      // Collapse all still works while you're on it.
+      this.expandAllNav();
+      this.$watch('$store.app.activeTab', (t) => { if (t === 'device') this.expandAllNav(); });
       // Readings and console replies belong to the gateway they were read from (#352).
       clearOnGatewaySwitch(this, 'device', () => {
         this.results = {}; this.sentFrames = {}; this.rawOpen = {}; this.conResult = null;

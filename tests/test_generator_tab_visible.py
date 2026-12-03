@@ -23,6 +23,7 @@ def test_nav_never_filters_the_generator_tab():
     # Only Solar is ever dropped for hardware, and only when known absent (owner, 2026-11-13);
     # Prices goes without a price source (#893). Never the generator.
     assert "generator" not in line, line
+    # Device only goes with Advanced tools off (#932); never the generator.
     assert "k === 'solar' && this.solarInstalled === false" in line and line.count("filter(") == 1, line
 
 

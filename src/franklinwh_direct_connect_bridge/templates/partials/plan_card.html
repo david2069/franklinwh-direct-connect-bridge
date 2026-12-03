@@ -1,0 +1,55 @@
+{%- from "partials/prices_card.html" import prices_card -%}
+{#- Your plan (#912): the meter's plan in force and its rate type; open, that type's details
+    only. A Dynamic (live) plan's prices now and forecast (#870) are here. On Billing &
+    Utilities → Summary and on Smart Dispatch (owner 2026-12-02: Smart Dispatch's prices are its
+    gateway's plan). ``tab`` is the tab it sits on, ``plan`` the expression holding the
+    plan summary, ``empty`` whether to say so when the meter has no plan. -#}
+{% macro plan_card(tab, plan, empty=False) %}
+  <div x-data="planCard('{{ tab }}')" data-testid="plan-card-wrap">
+    {% if empty %}
+    <div class="card text-sm" x-show="!({{ plan }})" x-cloak data-testid="plan-card-none" style="color:var(--text-secondary)">
+      No plan for this meter: set one in
+      <button type="button" class="underline" @click="openPlans()">Billing &amp; Utilities</button>.
+    </div>
+    {% endif %}
+    <template x-if="{{ plan }}">
+      <div class="card space-y-3" x-data="{ get p() { return {{ plan }}; } }" data-testid="plan-card">
+        <button type="button" class="w-full flex items-center justify-between gap-3 text-left" data-testid="plan-card-toggle"
+                @click="togglePlan()" :aria-expanded="planOpen">
+          <span class="min-w-0">
+            <span class="card-label block" style="margin-bottom:0">Your plan</span>
+            <span class="block text-sm font-medium" style="color:var(--text-primary)" x-text="p.name"></span>
+            <span class="block text-xs" style="color:var(--text-secondary)" data-testid="plan-card-type" x-text="planLine(p)"></span>
+          </span>
+          <span class="text-xs shrink-0" style="color:var(--text-faint)" x-text="planOpen ? '▾ Less' : '▸ More'"></span>
+        </button>
+        <div x-show="planOpen" x-cloak class="border-t pt-3 space-y-2" style="border-color:var(--border)" data-testid="plan-card-detail">
+          <template x-if="planOpen && p.kind === 'dynamic'">
+            <div>{{ prices_card(tab, nested=True) }}</div>
+          </template>
+          <template x-if="p.kind === 'tou'">
+            <div class="space-y-1 text-sm" data-testid="plan-card-bands">
+              <div class="text-[11px]" style="color:var(--text-faint)">Today, $/kWh</div>
+              <template x-for="b in p.bands" :key="b.start">
+                <div class="flex items-center justify-between gap-3 rounded px-2 py-1"
+                     :style="isNowBand(b) ? 'background:rgba(16,185,129,.12)' : ''">
+                  <span><span class="tabular-nums" x-text="siteHm(b.start) + '–' + siteHm(b.end)"></span>
+                    <span style="color:var(--text-secondary)" x-text="' ' + bandName(b.band)"></span>
+                    <span x-show="isNowBand(b)" class="text-[11px] text-emerald-400"> · now</span></span>
+                  <span class="tabular-nums" x-text="'$' + Number(b.rate).toFixed(4)"></span>
+                </div>
+              </template>
+            </div>
+          </template>
+          <template x-if="p.kind === 'flat'">
+            <div class="text-sm" x-text="p.now ? 'Every hour $' + Number(p.now.rate).toFixed(4) + '/kWh' : 'No energy rate set'"></div>
+          </template>
+          <template x-if="p.kind === 'tiered'">
+            <div class="text-sm" style="color:var(--text-secondary)">The rate depends on how much you have used this period: see <b>Bill detail</b>.</div>
+          </template>
+          <button type="button" class="text-xs underline" style="color:var(--text-secondary)" @click="openPlans()">Plans &amp; meters</button>
+        </div>
+      </div>
+    </template>
+  </div>
+{% endmacro %}

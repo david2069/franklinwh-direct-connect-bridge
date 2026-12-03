@@ -309,13 +309,25 @@ which one.
   end, day *n* of *N*, the source (**Calculated**: worked out by the bridge), last period's
   total for comparison, and a tile per part of the bill.
 
-  **Prices** (#870), shown once a source is chosen on **Dynamic tariff**: the buy and sell
-  price now under your retailer's names (e.g. *General* and *Feed-in*), each with its
+  **Your plan** (#912): the plan in force for the meter shown, its retailer and its rate
+  type (**Dynamic (live)** with its source, **Time-of-Use** with the band and rate now,
+  **Tiered**, or **Flat rate** with its rate). **More** opens that type's details only, and
+  the card remembers on this device whether it was open:
+  - **Time-of-Use:** today's bands with their $/kWh, the current one marked *now*.
+  - **Flat rate:** the rate. **Tiered:** the rate depends on the period's use; see Bill detail.
+  - **Dynamic (live):** the **Prices** below.
+
+  Dynamic prices show only when the meter's plan is Dynamic (live); with any other plan the
+  source chosen on **Dynamic tariff** is still the scheduler's price signal.
+
+  **Prices** (#870), inside **Your plan** for a Dynamic (live) plan once a source is chosen
+  on **Dynamic tariff**: the buy and sell price now under your retailer's names (e.g.
+  *General* and *Feed-in*; *Buy* and *Sell* when none is set), each with its
   descriptor when the source has one, renewables on the grid, and the forecast's **Low** and
   **High** with their times (next 24 hours, as far as the forecast goes). AusNEM has the spot
   price only, and the card says **No forecast from this source**; with Home Assistant, the
   forecast comes from the forecast entities under **More from the price source**. The same
-  card is on [Smart Dispatch](hems/smart-dispatch.md). It refreshes every 5 minutes while
+  **Your plan** card is on [Smart Dispatch](hems/smart-dispatch.md), for its gateway's meter. It refreshes every 5 minutes while
   the tab is open; `GET /api/prices/summary` gives the same.
 - **Bill detail.** The open period's bill, worked out by hems from the meter's 5-minute
   ledger (its gateways' grid readings, added together): lines grouped by tariff (General,
@@ -523,6 +535,11 @@ integration** lists what it found by name too.
   **General** and **Feed-in**, label the prices wherever they show; empty shows Buy and
   Sell. **Fill from the same integration** proposes them for Amber Electric and **Use
   these** saves them, unless you have set your own.
+
+  The labels say **retailer** when the site is in Australia or New Zealand (the gateway's
+  model country, or the site's time zone) and **utility** elsewhere; Plans & meters does the
+  same. If Home Assistant can't be reached, the entity pickers say so and show entity ids
+  only, because the friendly names come from Home Assistant.
 - **More from the price source** — the other dynamic-pricing attributes, each a scheduler
   sensor, from a Home Assistant entity:
 
@@ -615,7 +632,7 @@ control. It is optional and off until you switch it on. The full description is 
 
 ![Settings → Location & Prices → Location & Solar](../images/energy-and-costs/08-solar-forecast.png)
 
-Optional, and off until the bridge has a location. The forecast comes from Open-Meteo.
+Optional, and off until the bridge has a location. The forecast comes from Open-Meteo. It is fetched at most every 15 minutes. If Open-Meteo can't be reached, the last forecast is shown marked stale, and the bridge waits before trying again: 1 minute, doubling up to 15. The log records the first failure and the recovery, not every try.
 
 **How it is worked out.** From Open-Meteo's sunlight on your panels and the air temperature,
 scaled to your array and then calibrated against the solar your gateways measured. The

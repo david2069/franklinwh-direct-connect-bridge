@@ -1,6 +1,7 @@
 # Home Assistant and MQTT
 
-[Back to the guide index](index.md)
+[Back to the guide index](index.md) · [Home Assistant showcase](ha-showcase.md): everything
+the bridge does with Home Assistant, on one page
 
 The bridge publishes your aGate to Home Assistant over **MQTT discovery**, so the gateway
 arrives as a native HA device with sensors and a few controls. There is no custom
@@ -251,7 +252,7 @@ then choose *Force Charge*, *Force Discharge* or *Force Standby* in **Battery Co
 Battery tab shows, and the force runs the same way: over the Modbus TCP Server (aGate
 :502), with the bridge's watchdog ending it at the duration or target, recorded like a
 Battery tab force. The controls are published only while the Modbus client is
-switched on in Control → Modbus client (see *Source* below); a refusal is in the bridge's log. **Battery Command** shows the
+switched on in Settings → Integrations → Modbus client (see *Source* below); a refusal is in the bridge's log. **Battery Command** shows the
 force this bridge holds on the gateway. Mock gateways don't have these controls: they
 have no Modbus TCP Server.
 
@@ -267,7 +268,7 @@ writes (#711):
 |---|---|---|
 | `local` | The aGate's Direct Connect API, which the bridge polls | Always |
 | `cloud` | The FranklinWH cloud | Only while your FranklinWH cloud credentials are set and are for this gateway's aGate |
-| `modbus` | This bridge's Modbus client, to the aGate's Modbus TCP Server (:502) | Only while the Modbus client is on (Control → Modbus client) |
+| `modbus` | This bridge's Modbus client, to the aGate's Modbus TCP Server (:502) | Only while the Modbus client is on (Settings → Integrations → Modbus client) |
 
 The TOU entities are worked out once a minute from the bridge's latest copy of the
 TOU schedule (Scheduler → FranklinWH TOU), so they cost no cloud read. The copy is read

@@ -105,6 +105,7 @@ class MetricsStore:
         self._migrate_alerts()
         self._migrate_health()
         self._migrate_cloud_tou()
+        self._migrate_cloud_tou_backups()
         self._migrate_wear()
         self._migrate_price_series()
         self._conn.commit()
@@ -574,7 +575,8 @@ class MetricsStore:
     def gateways(self) -> list[dict]:
         with self._lock:
             return self._ha_rows(self._conn.execute(
-                "SELECT * FROM gateways ORDER BY is_default DESC, label"))
+                # Real gateways before mocks (#924), the default first.
+                "SELECT * FROM gateways ORDER BY is_default DESC, is_mock, label"))
 
     def gateway(self, gw_id: str) -> dict | None:
         with self._lock:
@@ -3652,6 +3654,33 @@ class MetricsStore:
                 changed = True
             self._conn.commit()
         return self.latest_cloud_tou(gateway_id), changed
+
+    def _migrate_cloud_tou_backups(self) -> None:
+        """The schedule as the cloud returned it (``body``, raw) before each edit or restore
+        from the bridge (#421), so it can be put back."""
+        self._conn.execute(
+            """CREATE TABLE IF NOT EXISTS cloud_tou_backups(
+                   id INTEGER PRIMARY KEY AUTOINCREMENT, gateway_id TEXT NOT NULL,
+                   ts REAL NOT NULL, reason TEXT NOT NULL, body TEXT NOT NULL)""")
+        self._conn.commit()
+
+    def add_cloud_tou_backup(self, gateway_id: str, ts: float, reason: str, body: str) -> int:
+        with self._lock:
+            cur = self._conn.execute(
+                "INSERT INTO cloud_tou_backups(gateway_id, ts, reason, body) VALUES (?,?,?,?)",
+                (gateway_id, ts, reason, body))
+            self._conn.commit()
+            return int(cur.lastrowid)
+
+    def cloud_tou_backup(self, gateway_id: str, backup_id: int) -> dict | None:
+        rows = self._cloud_tou_rows("SELECT * FROM cloud_tou_backups WHERE gateway_id=? AND id=?",
+                                    (gateway_id, int(backup_id)))
+        return rows[0] if rows else None
+
+    def cloud_tou_backups(self, gateway_id: str, limit: int = 20) -> list[dict]:
+        return self._cloud_tou_rows(
+            "SELECT id, ts, reason FROM cloud_tou_backups WHERE gateway_id=? "
+            "ORDER BY ts DESC, id DESC LIMIT ?", (gateway_id, max(1, min(int(limit), 200))))
 
     def cloud_tou_history(self, gateway_id: str, limit: int = 50) -> list[dict]:
         return self._cloud_tou_rows(
