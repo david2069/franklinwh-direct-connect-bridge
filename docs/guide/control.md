@@ -4,15 +4,16 @@
 
 This page is about changing things, and about the gates that stand between a click and
 your battery. As of 0.5.2 only two of the three still act: `confirm` and provider
-availability.
+availability. Checked against 0.5.70 on 2026-12-04.
 
 ---
 
 ## The Control tab
 
-![The Control tab: Operating Mode and Off-grid](../images/control/01-control-tab.png)
+![The Control tab: Operating Mode with Reserve SoC, then Battery Control](../images/control/01-control-tab-1280.png)
+![The Control tab on a phone](../images/control/01-control-tab-390.png){ width="260" }
 
-One page per gateway, scoped to whichever gateway the top-bar selector names. The cards
+One page per gateway, scoped to the active gateway (the one the top-bar selector names). The cards
 are in this order (#928): Operating Mode with Reserve SoC, Battery Control, Gateway (only
 with Advanced tools on), Off-grid. The sidebar's Control entry opens to each of them.
 
@@ -39,15 +40,21 @@ with Advanced tools on), Off-grid. The sidebar's Control entry opens to each of 
 - **Operating mode** — switching the mode from the top bar, Control or the Dashboard asks
   you to confirm, then the dialog stays open until the aGate reports the new mode (up to
   60 s), refuses it (with the reason) or the time runs out. The header shows the time so
-  far against the maximum, for example "12 s of max 60 s".
+  far against the maximum, for example "12 s of max 60 s". The **Operating mode changed**
+  notification is on by default from 0.5.69, so your phone hears of a change made anywhere.
 - **Smart circuits and the generator** — switching a circuit, saving its schedule, and
   saving a generator window, exercise run or start/stop SoC use the same dialog (#847). It
   waits for the aGate to read the value back (up to 60 s) and shows the result: *Done: the
   aGate reads back the new value*, *Sent, but the aGate still reads back the old value*, or
   the refusal. It stays open until you close it.
+- **Sent, no reply** — when the aGate doesn't answer a write, the bridge sends it once and
+  doesn't resend it (0.5.70). The result says *sent, no reply; not resent*: the write may or
+  may not have applied, and the dialog's read-back shows which.
 - **Try again** — after a refusal or a timeout, these dialogs offer **Try
   again**, which sends the command once more. The bridge never re-sends a command on its
   own: while it waits it only reads the aGate back.
+
+![The command dialog after a mode change, waiting for the aGate to report the new mode: the time so far against the maximum (mock bridge)](../images/control/11-command-dialog-result-1280.png)
 - **Reserve SoC** — the reserve is written through the FranklinWH cloud. It counts as set
   only when the cloud's reply says success (code 200); otherwise the dialog shows the
   cloud's reason. The bridge then reads the reserve back from the aGate for up to 10 s:
@@ -62,12 +69,18 @@ with Advanced tools on), Off-grid. The sidebar's Control entry opens to each of 
   (on/off, kW) when installed. Installed is what **System Setup** says: what the gateway
   reported, or your answer there. Opening Details reads the circuits (and generator) from
   the aGate; a read that fails is shown, and the rest still appears.
+
+![Control → Off-grid: Reconnect SoC and the off-grid switch](../images/control/12-control-offgrid-1280.png)
 - The go-off-grid and reconnect dialogs name the aGate, and each switch is saved in the
   Audit Trail with the same snapshot (from the last poll; nothing extra is read before the
   write).
-- **Modbus** — enable the Modbus path, override host and port, and **Test** it. The
-  override applies to every Modbus path in the bridge, not just this tab.
-- **Gateway** — reboot the aGate.
+
+The **Modbus client (this bridge)** is set up under **Settings → Integrations → Modbus
+client**, not on Control (#928): turn it on or off, override the host and port, set the
+**Unit id** for each gateway (0.5.67), and **Test** it. The host override applies only to
+the default gateway; other gateways always use their own address.
+
+![Logs → Audit trail: each consequential action and its result (mock bridge)](../images/control/06-which-gate-applies-1280.png)
 
 Every consequential control is recorded **twice**: once as a structured row in the
 **Audit trail** (Logs → Audit trail: each action and its result, newest first, in
@@ -105,7 +118,7 @@ you saves a lot of guessing.
 
 ### 1. `allow_writes` — no longer blocks writes
 
-![The Health tab's connection panel, including whether writes are enabled](../images/control/10-read-only-default.png)
+![The Health tab's connection panel, including whether writes are enabled](../images/control/10-read-only-default-1280.png)
 
 **As of 0.5.2, `allow_writes` does not stop anything.** The global write gate was dropped:
 the bridge always reports writes as enabled, and reversible writes (a force command, a
@@ -114,6 +127,9 @@ was under **Settings → Automation → Control** was removed; the `allow_writes
 accepted, so older setups keep working, but has no effect. The physically consequential actions are guarded by `confirm` instead
 (below).
 
+**Settings → Automation → Control** still shows a **Read only** chip. It reflects an old
+setting and blocks nothing.
+
 So there is no read-only mode today. If you need the bridge not to write, do not give it
 a path: leave the Modbus client (this bridge) off, and do not enter cloud credentials.
 The local Direct Connect path is always available for mode, smart-circuit and off-grid
@@ -121,7 +137,7 @@ writes, each of which asks for confirmation.
 
 ### 2. `confirm` — the consequential-action gate
 
-![Choosing a mode asks for confirmation first](../images/control/03-confirm-gate.png)
+![Choosing a mode asks for confirmation first (mock bridge)](../images/control/03-confirm-gate-1280.png)
 
 A handful of actions are physically consequential enough that they require an explicit
 confirmation flag regardless of anything else, and refuse with **428** without it. This
@@ -130,15 +146,13 @@ the UI.
 
 ### 3. Provider availability — can the path be reached at all
 
-![The Modbus client (this bridge) card: the path the force controls need](../images/control/04-provider-availability.png)
+![Settings → Integrations → Modbus client (this bridge): the path the force controls need](../images/control/04-provider-availability-1280.png)
 
 Separate again. A control whose path is missing refuses with a reason: **503** when no
 provider is configured, **501** when a path is detected but deliberately not wired,
 **502** when the provider is unreachable.
 
 ### Which gate applies to what
-
-![The audit trail of consequential actions](../images/control/06-which-gate-applies.png)
 
 Read from `app.py` on this repository's `main`. Since `allow_writes` no longer blocks
 anything, `confirm` is the only gate that a request can fail on, apart from provider
@@ -167,7 +181,8 @@ that names the command, both `opt` values, and any known danger text for that `c
 
 ## Battery force: two paths, and which one you are on
 
-![Battery Control, marked as needing the Modbus client (this bridge)](../images/control/05-battery-force-two-paths.png)
+![Control → Battery Control: Command, power, duration and target SoC, marked NEEDS MODBUS while the Modbus client (this bridge) is off](../images/control/05-battery-force-two-paths-1280.png)
+![Battery Control on a phone](../images/control/05-battery-force-two-paths-390.png){ width="260" }
 
 This is the part of the bridge with the most moving parts, so it is worth being precise.
 
@@ -205,7 +220,7 @@ another schedule or Battery Control has replaced its force since.
 
 ### After a bridge restart mid-dispatch
 
-![Settings → Automation → Battery dispatch: the interrupted-dispatch policy](../images/control/08-after-restart-mid-dispatch.png)
+![Settings → Automation → Battery dispatch: the interrupted-dispatch policy](../images/control/08-after-restart-mid-dispatch-1280.png)
 
 Controlled by `dispatch_interrupt_policy`, which defaults to **`release`**: on boot, and
 only when the Modbus path is actually available, the bridge reconciles dispatches the
@@ -224,7 +239,7 @@ against rather than guessing.
 
 ## Grid & Inverter limits are unverified
 
-![The Grid & Inverter tab](../images/control/09-grid-inverter-unverified.png)
+![The Grid & Inverter tab](../images/control/09-grid-inverter-unverified-1280.png)
 
 The **Grid & Inverter** tab writes the `1701` grid power-plane fields (import/export
 enables, soft and hard limits). The code marks this write **UNVERIFIED** and says so in

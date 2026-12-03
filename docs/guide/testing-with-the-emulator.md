@@ -20,7 +20,9 @@ battery.
     page lists what it copies and what it guesses.
 
 **Checked on 2026-12-03** with emulator 0.3.3 (the newest on PyPI) and bridge 0.5.65, on
-macOS, all on one machine. Each section says what was run and what was not.
+macOS, all on one machine. Each section says what was run and what was not. On 2026-12-04
+the page was read again against bridge 0.5.70 (the labels and the cloud warning); the runs
+were not repeated.
 
 ---
 
@@ -222,6 +224,9 @@ bridge)** on releases before that move (0.5.66 and earlier).
 3. **Save**, then **Test**. It answers with the battery ratings, such as
    `reachable at 127.0.0.1:5020 · 5000/5000 W`.
 
+**Unit id** (from 0.5.67) is set per gateway; blank uses 2, the FranklinWH default. The
+connection line says whether it is the default or set. *Not tried on the emulator.*
+
 ![The Modbus client (this bridge) connected to an emulated gateway, Test answered](../images/emulator/03-modbus-client-test.png)
 
 The setup wizard's **Modbus TCP** step (in the setup list) does the same.
@@ -276,10 +281,10 @@ and [Cloud API clients](https://github.com/david2069/franklinwh-gateway-emulator
 pages.
 
 !!! danger "Don't use the bridge's cloud features against the emulator yet"
-    The bridge (0.5.65) uses franklinwh-cloud 0.6.5. In that version, sign-in ignores the
+    The bridge (0.5.65 to 0.5.70) uses franklinwh-cloud 0.6.5. In that version, sign-in ignores the
     cloud address it is given and always goes to the **real FranklinWH cloud**
     ([franklinwh-cloud#39](https://github.com/david2069/franklinwh-cloud/issues/39)). It is
-    fixed on franklinwh-cloud's main branch, but not released yet (2026-12-03); this page
+    fixed on franklinwh-cloud's main branch, but not released yet (checked 2026-12-04); this page
     will name the version once it is. The bridge also has no setting for the cloud
     address yet.
 
