@@ -205,6 +205,7 @@ function networkTab() {
         this.link = await r.json();
         this.linkError = '';
         this.loadDropouts();
+        this.loadFourG();
       } catch (e) {
         const m = (e && e.message) || String(e);
         this.linkError = /load failed|failed to fetch|networkerror/i.test(m)
@@ -487,6 +488,24 @@ function networkTab() {
     dropLen(d) { return this.dur(((d.end || Date.now()) - d.start) / 1000); },
     get watchLoss() { return this.watchSent ? Math.round(1000 * this.watchLost / this.watchSent) / 10 : 0; },
     get watchElapsed() { return this.dur((Date.now() - this.watchStarted) / 1000); },
+    // 4G settings and the current run on 4G (#944)
+    fourG: null, fourGMsg: '',
+    async loadFourG() {
+      try {
+        const r = await fetch('api/network/4g' + this.$store.app.gwQuery());
+        if (r.ok) this.fourG = await r.json();
+      } catch (e) { /* optional */ }
+    },
+    async saveFourG(change) {
+      this.fourGMsg = '';
+      try {
+        const r = await fetch('api/network/4g' + this.$store.app.gwQuery(), {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(change) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(Array.isArray(d.detail) ? 'between 5 and 1440 min' : (d.detail || r.statusText));
+        this.fourG = d; this.fourGMsg = 'Saved.';
+      } catch (e) { this.fourGMsg = 'Not saved: ' + e.message; await this.loadFourG(); }
+    },
     async loadDropouts() {
       try {
         const r = await fetch('api/network/dropouts' + this.$store.app.gwQuery());
