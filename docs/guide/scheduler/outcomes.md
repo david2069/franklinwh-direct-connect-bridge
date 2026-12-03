@@ -23,6 +23,10 @@ dispatch-outcomes record (see [below](#the-dispatch-record)).
 
 ## Monitor
 
+![History with the Monitor card and the filter chips, including Yours and Smart Dispatch](../../images/scheduler/22-history-monitor-1280.png)
+
+![History on a phone](../../images/scheduler/22-history-monitor-390.png){ width="260" }
+
 The **Monitor** card at the top of **History** shows why each schedule is, or is not,
 running. Open it and it adds one line per enabled schedule per gateway after every
 scheduler tick (every 15 s by default). Tap or hover a line to see each condition with its live
@@ -201,7 +205,9 @@ requested. Tracked in
 ## Notifications
 
 A failed run raises the `SCHEDULE_FAILED` alert and its **Run failed** push; a missed run
-sends **Run missed** (#172, #581). Set them under **Settings → Integrations →
+sends **Run missed** (#172, #581). The same group has **Run aborted (stopped, deferred or
+ended early)** (off by default), **No reply to an actionable notification** and **Smart
+Dispatch task started / ended early** (both on by default). Set them under **Settings → Integrations →
 Notifications → Auto-notify triggers** (Scheduler group). See
 [Notifications](../ha-setup-and-notifications.md#scheduler).
 <!-- @b OUT-18 ;; src: scheduler.py (SCHEDULE_FAILED), notify_engine.py (schedule_failed, schedule_missed) ;; unclear ;; write: no ;; b: A failed run raises SCHEDULE_FAILED with the Run failed push; a missed run sends Run missed ;; test: — -->
@@ -212,7 +218,7 @@ reconcile notifies your enabled notification devices ("FWH Direct Bridge · Sche
 
 ## Run now and Stop
 
-![The schedule list; Run now and Stop are also REST calls](../../images/scheduler/18-using-schedules-from-ha.png)
+![A card's ⋮ menu: Turn on, Test against live, Run now, Duplicate, Delete (mock bridge)](../../images/scheduler/18-using-schedules-from-ha-1280.png)
 
 | Control | Shown | What it does |
 |---|---|---|

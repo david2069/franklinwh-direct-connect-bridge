@@ -3,7 +3,10 @@
 [HEMS overview](index.md)
 
 The solar forecast is today's and tomorrow's solar production for the site, hour by hour.
-It shows on the **Solar** tab and as scheduler sensors. It needs the site's location and the
+It shows on **Solar → Overview**, on the Dashboard's **Solar Forecast** card and as
+scheduler sensors. With exporting allowed and a feed-in price known, **Solar → Overview** also
+shows the **Solar export value**: today's solar sent to the grid, what it's worth and the
+feed-in price now (see [Energy and costs → Solar](../energy-and-costs.md#solar-tab)). It needs the site's location and the
 array's size, tilt and direction (Settings → Location & Prices → **Location & Solar**; see
 [History, costs and tariffs → Solar forecast](../energy-and-costs.md#solar-forecast) for
 setting them up, and for one location per site).

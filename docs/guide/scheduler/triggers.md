@@ -9,7 +9,9 @@ while it is open. This page covers starting **by time**; starting **by event** o
 sensor** is a trigger plus entry conditions (see [Concepts](concepts.md#three-ways-to-start)
 and [Conditions](conditions.md)).
 
-![Add schedule, with the trigger types listed](../../images/scheduler/01-trigger-types.png)
+![Edit schedule: Trigger type Recurring windows, weekdays, 17:00 to 20:00 (mock bridge)](../../images/scheduler/01-trigger-types-1280.png)
+
+![The same form on a phone (mock bridge)](../../images/scheduler/01-trigger-types-390.png){ width="260" }
 
 ## Summary
 
@@ -61,7 +63,7 @@ play no part.
 
 ## Recurring windows
 
-![A Recurring windows trigger: days of the week and time windows](../../images/scheduler/02-calendar-restrictions.png)
+![A Recurring windows trigger with Advanced… open: days of the week, time windows and a date range (mock bridge)](../../images/scheduler/02-calendar-restrictions-1280.png)
 
 1. Tick the **Days** ("none = every day").
 2. Type a **start → end** time. **+ add window** adds another; **×** removes one.

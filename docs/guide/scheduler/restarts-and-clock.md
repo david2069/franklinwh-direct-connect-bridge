@@ -23,7 +23,7 @@ schedule runs on.
 <!-- @b RST-03 ;; src: scheduler.py:538-541, db.py:920-931 ;; tested: tests/test_scheduler.py::test_fires_once_per_day ;; write: yes ;; b: last_fired_day is stored, so after a restart an entry that already fired this occurrence does not fire again; one that has not fires on the first tick that passes ;; test: -->
 <!-- @b RST-05 ;; src: scheduler_worker.py:190-200, db.py:2080-2100 ;; tested: tests/test_occurrences.py::test_a_restart_while_paused_resolves_to_terminal ;; write: no ;; b: At worker start every paused run is resolved to stopped with a reason ;; test: -->
 
-The interrupted-dispatch policy (**Settings**, `dispatch_interrupt_policy`) decides what
+The interrupted-dispatch policy (**Settings → Automation → Battery dispatch**, `dispatch_interrupt_policy`) decides what
 start-up does with a force a restart cut short:
 
 | Policy | Window ended | Window still open |

@@ -20,7 +20,9 @@ Each schedule has two condition blocks in the form:
 A condition row has a **sensor**, an **operator** and a right-hand side: a **Value** you type
 or a **Lookup** of another sensor.
 
-![An entry condition: Battery SoC > 20](../../images/scheduler/05-conditions.png)
+![Entry conditions: Battery SoC >= 60 and a Match ANY group, with a 5-minute hold (mock bridge; the tariff rows warn that the meter has no tariff)](../../images/scheduler/05-conditions-1280.png)
+
+![The same conditions on a phone (mock bridge)](../../images/scheduler/05-conditions-390.png){ width="260" }
 
 ## Rules for every condition
 
@@ -169,7 +171,7 @@ on one while it fails on another (see [Targets](targets.md)).
 
 ## Hold for (dwell)
 
-![Priority, If busy and Hold](../../images/scheduler/12-hold-and-conflicts.png)
+![Priority, If busy and the entry conditions (mock bridge)](../../images/scheduler/12-hold-and-conflicts-1280.png)
 
 **Hold (HH:MM:SS) — must stay true this long before firing** sits under the entry conditions
 (`entry_hold_s` in the API):
@@ -281,7 +283,9 @@ the AEMO NEM price for the same sensor.
 
 ## Every sensor in the picker
 
-![The grouped sensor picker](../../images/scheduler/10-what-you-can-gate-on.png)
+![The grouped sensor picker, with its filter box (mock bridge)](../../images/scheduler/10-what-you-can-gate-on-1280.png)
+
+![The sensor picker on a phone (mock bridge)](../../images/scheduler/10-what-you-can-gate-on-390.png){ width="260" }
 
 This bridge's picker groups its sensors differently from the Modbus Bridge. The groups, in
 the order the picker shows them: **Gateway** first, then the others alphabetically, then one
@@ -298,10 +302,10 @@ group **per Home Assistant instance**:
 | Energy | 5 | the gateway's meter tariff, fed each tick |
 | Fixed Charges | 5 | the meter tariff's fixed charges |
 | Network | 10 | the aGate's network read every 10 minutes, the same as the Home Assistant diagnostic entities (#944) |
-| Generator | 6 | the gateway's last poll and its 60-second generator read; *installed* from **Settings → Setup** (#698) |
+| Generator | 6 | the gateway's last poll and its 60-second generator read; *installed* from **Settings → Gateways → System Setup** (#698) |
 | Smart Circuits | 13 | the gateway's last poll, and its 60-second metering read (#698) |
-| System Setup | 8 | **Settings → Setup**, derived from the aGate where possible |
-| V2L | 5 | the gateway's last poll and its 60-second metering read; *installed* from **Settings → Setup** (#698) |
+| System Setup | 8 | **Settings → Gateways → System Setup**, derived from the aGate where possible |
+| V2L | 5 | the gateway's last poll and its 60-second metering read; *installed* from **Settings → Gateways → System Setup** (#698) |
 | Tariff & Utility | 23 | the meter's utility and tariff, AEMO NEM, a Home Assistant price entity |
 | Weather & Solar | 7 | Open-Meteo, from the PV location |
 | *one per HA instance* | your exposed entities | Home Assistant |
@@ -360,7 +364,7 @@ From the gateway's poll, with no extra aGate reads (#698):
 - `generator.today_kwh`: the generator's energy today. `generator.power_w` stays under
   Gateway.
 - `v2l.enabled`: 1 when the V2L car switch is enabled on the aGate.
-- `generator.installed`, `v2l.installed`: 1 or 0 as **Settings → Setup** has them (read
+- `generator.installed`, `v2l.installed`: 1 or 0 as **Settings → Gateways → System Setup** has them (read
   from the aGate, or your choice).
 
 Every 60 seconds the poll also reads the smart-circuit and V2L meter and the generator, in
@@ -546,6 +550,8 @@ values are in UTC, and the picker's group says so: **Date & time (UTC: no site t
 | `date.season` | `summer` | yes | yes |
 | `site.tz` | `Australia/Sydney` | yes | yes |
 | `site.utc_offset` | `+11:00` (follows DST) | — | yes |
+
+![time.hhmm between 22:00 and 06:00: a between that runs past midnight (mock bridge)](../../images/scheduler/24-between-past-midnight-1280.png)
 
 - **Times compare as times.** `time.hhmm` with `<`, `<=`, `>=`, `>` or `between` takes
   `HH:MM` on the right: `time.hhmm between 17:00 and 21:00`. A `between` whose first time is

@@ -14,6 +14,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ### Changed
 
 - Docs tooling: `tools/docs_capture.py` takes the user-guide screenshots at 1280 and 390 px from a shot list (`docs/images/_shots.json`), masks serials, gateway ids, location, IPs, email, Tailscale hostnames and SSIDs in the API data before the page renders, and refuses to save a shot that still shows any of them (#980). How to run it: `docs/dev/docs-capture.md`
+- Docs: scheduler, HEMS and energy-and-costs pages refreshed for 0.5.70 (#980): the Scheduler's four views, Smart Dispatch tasks in priorities, exits and notifications, "sent, no reply; not resent", the Operating mode changed notification, moved Settings paths, and Smart Dispatch **Auto On** described as forcing the battery through the Scheduler; 21 screenshots retaken or added at 1280 and 390 px (shot list `docs/images/_shots-sched.json`)
 
 ## Releases
 

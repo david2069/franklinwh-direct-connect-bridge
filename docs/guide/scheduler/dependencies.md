@@ -47,9 +47,11 @@ Where to set each one:
 | Gateway poll | **Settings → Gateways** (host, enabled). A gateway whose last poll is older than three poll intervals (at least 90 s) is not evaluated at all. |
 | Modbus client (this bridge) | **Settings → Integrations → Modbus client**: on, with the aGate's Modbus TCP Server (aGate :502) reachable and answering SunSpec. |
 | Constants | **Settings → Automation → Automation Constants** |
-| Meter, utility, tariff | **Energy & costs** (meters, utilities, tariffs); see [Energy and costs](../energy-and-costs.md) |
-| NEM region, HA price entities, PV location | **Settings → Integrations** |
-| HA instance and exposed entities | **Settings → Integrations** (instance) and the **Home Assistant** tab (expose) |
+| Meter, utility, tariff | **Billing & Utilities → Plans & meters**; see [Energy and costs](../energy-and-costs.md) |
+| Price source, HA price entities, price events | **Billing & Utilities → Dynamic tariff** |
+| NEM region | the site's **Region** in **Billing & Utilities → Plans & meters** |
+| PV location | **Settings → Location & Prices → Location & Solar** |
+| HA instance and exposed entities | the **Home Assistant** tab: **Instances** (add one) and **Browse entities** (expose) |
 | Site timezone | **Settings → Setup → Where is this site?** |
 
 ### Actions

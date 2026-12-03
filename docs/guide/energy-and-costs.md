@@ -10,7 +10,7 @@ to trust them.
 
 ## What is stored, and for how long
 
-![Settings → Admin → Database storage](../images/energy-and-costs/01-what-is-stored.png)
+![Settings → Admin → Database storage](../images/energy-and-costs/01-what-is-stored-1280.png)
 
 | Store | Retention |
 |---|---|
@@ -41,7 +41,7 @@ counted, and each table's rows, size and time span.
 
 ### Choosing how long it is kept, or turning it off
 
-![Settings → Admin → Local history](../images/energy-and-costs/02-history-auto-off.png)
+![Settings → Admin → Local history](../images/energy-and-costs/02-history-auto-off-1280.png)
 
 Settings → Admin → **Local history** has the switch and **Keep for**: 90 days, 1 year
 (the default), 2 years or **Forever**. The card shows the database size now and how fast
@@ -66,7 +66,9 @@ store answer **503 "metrics store is disabled"**.
 
 ## Analytics
 
-![The Analytics tab](../images/energy-and-costs/03-analytics.png)
+![Analytics, Local, Day (5-min), yesterday](../images/energy-and-costs/03-analytics-1280.png)
+
+![Analytics on a phone](../images/energy-and-costs/03-analytics-390.png){ width="260" }
 
 Longer-horizon charts over the stored samples — power, battery, energy — with a
 selectable range. This is the bridge's own record, so it survives a gateway reboot and
@@ -142,7 +144,7 @@ the kWh totals. A period older than the
 stored history is shown empty. The chips
 under the chart (SoC, Grid, Solar, Battery, Home load, Generator for a day; Cloud's series for
 the kWh periods) show or hide each series;
-**Line | Area | Bars** at the top picks the style (SoC, on its own % axis, stays a line, and a
+**Chart ▾** at the top picks the style (SoC, on its own % axis, stays a line, and a
 value with nothing either side of it is drawn as a dot);
 until one is picked, a day draws lines and the kWh periods bars, as Cloud does. The SoC %
 axis shows only when a SoC line is drawn: Cloud has no SoC for Week, Month, Year and
@@ -234,16 +236,15 @@ than read as a total. **(inferred)** marks a value the cloud's field is only nam
 never checked. A generator that never ran is left out.
 
 Under the chart, a chip per series shows or hides it, and the chart rescales to what is
-shown. **Line | Area | Bars** at the top picks the style for any period but Lifetime, which is bars
+shown. **Chart ▾** at the top picks the style for any period but Lifetime, which is bars
 (a day starts as lines, the longer periods as bars). Hover, or tap on a phone, anywhere on the chart for every shown
 value at that time. Dates are shown in your browser's own format (5 Nov in
-Australia, Nov 5 in the US); times are 24-hour, on the site's clock. With Bars, the
-**stacked** button (at the end of the chips) draws one column per bar instead of one per
-value: where the energy came from (solar, battery, grid import) above zero, and where it
+Australia, Nov 5 in the US); times are 24-hour, on the site's clock. **Chart ▾ → Bars
+stacked** draws one column per bar instead of one per value: where the energy came from (solar, battery, grid import) above zero, and where it
 went (home, battery charge, grid export) below. Refresh **↻** is at
 the end of the line that says what is shown.
 
-Cloud needs your FranklinWH cloud account in **Settings**; without one, or for a mock
+Cloud needs your FranklinWH cloud account in **Settings → Integrations → FranklinWH Cloud API**; without one, or for a mock
 gateway, the panel says why it's empty. The bridge asks the cloud as little as it can: the
 current period is kept for 5 minutes and a finished one for 6 hours (**↻** asks again).
 The choice of Local or Cloud and the period are remembered in this browser.
@@ -296,7 +297,9 @@ and node in kWh) as CSV or JSON.
 
 ## Billing & Utilities
 
-![Billing & Utilities: the Summary with the setup steps](../images/energy-and-costs/05-energy-costs.png)
+![Billing & Utilities: the Summary with the setup steps](../images/energy-and-costs/05-energy-costs-1280.png)
+
+![The Summary on a phone](../images/energy-and-costs/05-energy-costs-390.png){ width="260" }
 
 The **Billing & Utilities** page (**Billing** in the menu; it was Energy Costs) is laid out as
 [OUTUS](https://github.com/david2069/outus) presents a bill: summary, then detail, then
@@ -341,7 +344,7 @@ which one.
   and **Feed-in credit** lines say how many kWh that was (for example
   `6.000 kWh with no price`). The fixed charges are always priced. The Summary's figures
   come from the same bill. With no site timezone set
-  (Settings → Setup), the page says that time-of-use windows and the period's days are in UTC.
+  (Settings → Setup → **Where is this site?**), the page says that time-of-use windows and the period's days are in UTC.
   The period's days, **Close period now** and the plan in force are worked out on the
   gateway's own clock (site time), the one schedules run on, not the bridge's.
 - **History.** **Bills**: each closed period's bill, worked out by hems when the period
@@ -740,17 +743,19 @@ forecast-to-now, where above 100 means ahead of schedule).
 
 ## Storage and backups
 
-![Settings → Admin: storage, export and backups](../images/energy-and-costs/09-storage-and-backups.png)
+![Settings → Admin: Database storage, Export power history and Backups](../images/energy-and-costs/09-storage-and-backups-1280.png)
 
-**Settings → Admin.**
+**Settings → Admin → Storage & Admin.**
 
-- **Storage** — how much the database is using.
+- **Database storage** — how much the database is using, per table.
 - **Vacuum** — reclaim space after a retention prune.
-- **Back up** — write a backup, list them, download one, delete one.
+- **Backups** — **Create backup** writes one (the newest 10 are kept); each is listed with
+  **Download**, **Restore** and a delete button.
 - **Restore** — replace the live database from a backup. It needs an explicit
   confirmation, because it is destructive. (`allow_writes` no longer blocks it; see
   [Control](control.md#1-allow_writes-no-longer-blocks-writes).)
-- **Export metrics** — a windowed export of raw samples.
+- **Export power history** — download the recent samples (24 h, 3 d, 7 d or 30 d) as
+  **CSV** or **JSON**.
 
 One caution from this project's own history: in a container deployment the data directory
 is a mount, and the database in it is the real one. Treat a restore as the destructive

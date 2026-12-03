@@ -6,10 +6,14 @@ The **Smart Dispatch** tab plans the next 24 hours of your battery, half hour by
 from your utility plan's prices, the solar forecast, your home's load forecast and the
 battery's charge. It shows what it would do now and why.
 
-**The tab itself never controls the battery.** Nothing it does writes to the aGate or the
-FranklinWH cloud. With **Create schedules** it adds the plan to the **Scheduler** as one-off
-tasks, and the Scheduler runs them (see [Draft schedules](#draft-schedules)). With
-[Auto](#auto) On, it does that every hour on its own.
+**It controls the battery through the Scheduler.** The tab writes nothing to the aGate or
+the FranklinWH cloud itself. With **Create schedules** it adds the plan to the **Scheduler**
+as one-off force tasks, and the Scheduler runs them (see [Draft schedules](#draft-schedules)).
+
+!!! warning "With Auto On, the battery is forced without a click"
+    With [Auto](#auto) **On**, Smart Dispatch creates and replaces those tasks every hour on
+    its own, and the Scheduler runs them: the battery is charged, discharged or held with no
+    review of each task. **Off** (the default) and **Shadow** create nothing.
 
 ## What it needs
 
@@ -163,8 +167,9 @@ its checks ends it:
 
 A price check allows 0.005/kWh either way, and is left out when the plan had no price. A
 notification goes when a task starts, with the plan's reason, and when it ends early, with
-which check no longer held: **Notifications → Triggers → Smart Dispatch task started /
-ended early** (on by default).
+which check no longer held: **Smart Dispatch task started /
+ended early** (on by default), under **Settings → Integrations → Notifications → Auto-notify
+triggers** (Scheduler group).
 
 - **Clashes with:** names your enabled schedules on this gateway that drive the battery
   (force, mode or reserve) in the same window.
@@ -221,7 +226,8 @@ self-consumption is the plan. Off grid, there are no grid actions.
 
 Limits of this phase:
 
-- Prices come from your tariff; live dynamic prices (Amber and the like) are not used yet.
+- A **Dynamic (live)** plan uses the source's price now and its forecast; past the end of
+  the forecast the last price is carried forward (see [Prices](#prices)).
 - Battery power is the **Max continuous power (kW) — fallback** constant in Settings.
 - An export charge's free allowance is ignored, so its penalty is counted on all export in
   its window.

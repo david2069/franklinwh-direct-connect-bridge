@@ -55,7 +55,7 @@ act more than once.
 
 ## The tick
 
-![The Scheduler tab's note that schedules run on the poll tick](../../images/scheduler/03-how-fast-tick-note.png)
+![The Scheduler tab's note that schedules run on the poll tick (mock bridge)](../../images/scheduler/03-how-fast-tick-note-1280.png)
 
 The scheduler is its own worker in the bridge, not the browser. It ticks every
 `scheduler_tick_s` seconds (default **15**, held between 5 and 60 so a one-minute window
@@ -142,3 +142,4 @@ evaluated by the same code. Release behaviour does not depend on the format: see
 | **Dispatch** | A force command a schedule (or the Battery Control widget) started, recorded until it is released. |
 | **Manual control** | A force from the Battery Control widget. A force from another tool (the Modbus Bridge, a VPP) is not seen. |
 | **Release** | Clearing the force setpoint so the gateway returns to its own mode. |
+| **Smart Dispatch task** | A one-off force schedule that [Smart Dispatch](../hems/smart-dispatch.md#create-schedules) created, named *Smart Dispatch: …* and marked with a **Smart Dispatch** badge. It runs like any other schedule. Edit it and it becomes yours. |
