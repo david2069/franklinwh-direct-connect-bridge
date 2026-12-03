@@ -54,7 +54,7 @@ def test_notify_fields_serve_entry_exit_and_both():
 def test_modal_uses_the_condition_pickers_catalogue_with_live_values():
     modal = HTML[HTML.index('data-testid="var-picker"'):]
     modal = modal[:modal.index("<!-- /var picker -->")]
-    assert 'x-for="it in pickerItems(varPick.q)"' in modal       # same list, groups, labels
+    assert 'x-for="it in pickerItems(varPick.q, \'message\')"' in modal   # same list; message values (#958)
     assert 'x-model="varPick.q"' in modal                         # search box
     assert "insertVar(it.id)" in modal
     assert "'%' + it.id + '%'" in modal                           # the code, shown small

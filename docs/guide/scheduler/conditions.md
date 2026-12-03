@@ -292,6 +292,7 @@ group **per Home Assistant instance**:
 | Gateway | 15 | the gateway's last poll |
 | Automation Constants | 4 | **Settings → Automation → Automation Constants** |
 | Bridge & health | 6 | the bridge, the gateway's poll, its open alerts and the daily health report (#944) |
+| Date & time | 13 | the site's clock, in the site time zone (#958) |
 | Demand / Tariff | 5 | the gateway's meter tariff, fed each tick |
 | Derived Battery | 10 | computed from the poll, the constants and a rate |
 | Energy | 5 | the gateway's meter tariff, fed each tick |
@@ -523,10 +524,42 @@ All of them work in conditions and messages. Example: `%alerts.open% alerts open
 message, or `gateway.last_poll_age_s < 120` so a schedule acts only on fresh data.
 <!-- @b SEN-944 ;; src: scheduler.py net_health_snapshot, NET_KEYS ;; tested: tests/test_net_health_values_944.py ;; write: no ;; b: net.* from the network read, None until read; net.on_4g_min from the AGATE_ON_4G fact; bridge/gateway/alerts/health values ;; test: — -->
 
-### Time
+### Date & time
 
-**Not in this bridge.** There are no `time.*` sensors. A trigger with calendar restrictions
-(days, months, dates) does that job; see [Triggers](triggers.md).
+The **Date & time** group (#958). Every value is on the **site time zone**: the one Billing
+uses (the meter's zone, else its site's, else the zone from setup), never the bridge host's.
+A bridge has one site time zone; all its gateways are taken to share it. With no zone set the
+values are in UTC, and the picker's group says so: **Date & time (UTC: no site time zone set)**.
+
+| Value | Example | Condition | Message |
+|---|---|---|---|
+| `time.hhmm` | `17:30` | yes | yes |
+| `time.hour` | `17` | yes | — |
+| `date.weekday` | `1` (Mon) … `7` (Sun) | yes | — |
+| `date.weekday_name` | `Mon` | yes | yes |
+| `date.day` | `3` | yes | yes |
+| `date.month` | `12` | yes | — |
+| `date.month_name` | `Dec` | — | yes |
+| `date.month_full` | `December` | — | yes |
+| `date.year` | `2026` | — | yes |
+| `date.iso` | `2026-12-03` | — | yes |
+| `date.season` | `summer` | yes | yes |
+| `site.tz` | `Australia/Sydney` | yes | yes |
+| `site.utc_offset` | `+11:00` (follows DST) | — | yes |
+
+- **Times compare as times.** `time.hhmm` with `<`, `<=`, `>=`, `>` or `between` takes
+  `HH:MM` on the right: `time.hhmm between 17:00 and 21:00`. A `between` whose first time is
+  later than the second runs past midnight: `between 22:00 and 06:00`.
+- **Weekday names** work with `in` / `not_in`: `date.weekday_name in Sat, Sun`. Numbers work
+  with ranges: `date.weekday in 1-5`.
+- **Season** is meteorological, by hemisphere from the site's latitude (south: Dec–Feb is
+  summer). Without a latitude it has no value. `tariff.season` (the plan's own season) is
+  separate.
+- A trigger's calendar restrictions (days, months, dates) still decide *when* a schedule
+  fires; see [Triggers](triggers.md). These values are for conditions and messages.
+- **Presence** needs no new value: an HA `person.*` entity, exposed on the Home Assistant
+  tab, is a condition (`home` reads `1`). With an **always** trigger the schedule fires when
+  it becomes true, e.g. "when someone gets home": `ha:<instance>:person.alex == 1`.
 
 ### Notes on some sensors
 

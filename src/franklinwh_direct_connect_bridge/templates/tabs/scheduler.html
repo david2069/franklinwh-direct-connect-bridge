@@ -1630,7 +1630,7 @@
         </div>
         <!-- pb-20 on a phone: the bottom tab bar sits over the foot of the sheet -->
         <div class="flex-1 overflow-y-auto overflow-x-hidden pt-1 pb-20 sm:pb-1" style="min-height:0">
-          <template x-for="it in pickerItems(varPick.q)" :key="it.key"><div>
+          <template x-for="it in pickerItems(varPick.q, 'message')" :key="it.key"><div>
             <div x-show="it.kind==='group'" class="px-4 pt-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wide" style="color:var(--text-faint)" x-text="it.name"></div>
             <button x-show="it.kind==='sensor'" type="button" data-testid="var-row"
                     class="w-full text-left px-4 py-2 hover:bg-white/5 flex items-start gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -1645,7 +1645,7 @@
                     style="color:var(--text-secondary);max-width:40%" x-text="varLive(it.id)"></span>
             </button>
           </div></template>
-          <div x-show="!pickerItems(varPick.q).length" class="px-4 py-2 text-xs" style="color:var(--text-faint)">No match.</div>
+          <div x-show="!pickerItems(varPick.q, 'message').length" class="px-4 py-2 text-xs" style="color:var(--text-faint)">No match.</div>
         </div>
       </div>
     </div>

@@ -106,6 +106,15 @@ def _coerce_number(v: Any) -> float | None:
         return None
 
 
+_CLOCK_RE = re.compile(r"^\s*(\d{1,2}):(\d{2})\s*$")
+
+
+def _clock(v: Any) -> float | None:
+    """Minutes since midnight for an ``HH:MM`` time (#958), else None."""
+    m = _CLOCK_RE.match(v) if isinstance(v, str) else None
+    return float(int(m.group(1)) * 60 + int(m.group(2))) if m else None
+
+
 def _eq(a: Any, b: Any) -> bool:
     """Equality that compares numerically when both sides are numbers, exactly
     for bools, and case-insensitively for names/enums otherwise."""
@@ -166,20 +175,27 @@ def _apply_op(op: str, live: Any, value: Any, value2: Any = None) -> bool:
         return _eq(live, value)
     if op == "!=":
         return not _eq(live, value)
+    # A time of day (time.hhmm, #958) compares as a time: both sides HH:MM.
+    num = _clock if _clock(live) is not None else _coerce_number
     if op in ("<", "<=", ">", ">="):
-        lv, rv = _coerce_number(live), _coerce_number(value)
+        lv, rv = num(live), num(value)
         if lv is None or rv is None:
             return False
         return {"<": lv < rv, "<=": lv <= rv, ">": lv > rv, ">=": lv >= rv}[op]
     if op == "between":
-        lv, rv, rv2 = _coerce_number(live), _coerce_number(value), _coerce_number(value2)
+        lv, rv, rv2 = num(live), num(value), num(value2)
         if lv is None or rv is None or rv2 is None:
             return False
+        if num is _clock and rv > rv2:               # 22:00–06:00 runs past midnight
+            return lv >= rv or lv <= rv2
         lo, hi = sorted((rv, rv2))
         return lo <= lv <= hi
     if op in ("in", "not_in"):
         lv = _coerce_number(live)
-        hit = lv is not None and any(lo <= lv <= hi for lo, hi in _as_ranges(value))
+        if lv is None and isinstance(live, str):     # a name, e.g. date.weekday_name (#958)
+            hit = live.strip().casefold() in _text_members(value)
+        else:
+            hit = lv is not None and any(lo <= lv <= hi for lo, hi in _as_ranges(value))
         return hit if op == "in" else not hit
     if op in ("matchlist", "not_matchlist"):
         hit = str(live).casefold() in _text_members(value)
@@ -1307,7 +1323,7 @@ def known_sensor_ids() -> set[str]:
                             EXPORT_CHARGE_SENSORS, FIXED_SENSORS, SYSTEM_SENSORS,
                             CONST_SENSORS, DERIVED_SENSORS, ASK_SENSORS,
                             CIRCUIT_SENSORS, GENERATOR_SENSORS, V2L_SENSORS,
-                            NET_SENSORS, HEALTH_SENSORS)
+                            NET_SENSORS, HEALTH_SENSORS, DATETIME_SENSORS)
             for i, _ in group}
 
 
@@ -1782,6 +1798,68 @@ def const_snapshot(store) -> dict[str, Any]:
         return constants.snapshot(store)
     except Exception:                                           # noqa: BLE001
         return {}
+
+
+#: Date and time on the site's clock (#958) — a "Date & time" group in both pickers. One
+#: site time zone per bridge: every gateway is taken to share it.
+DATETIME_SENSORS = [
+    ("time.hhmm", "Time (HH:MM)"),
+    ("time.hour", "Hour (0–23)"),
+    ("date.weekday", "Weekday (1 Mon … 7 Sun)"),
+    ("date.weekday_name", "Weekday name (Mon … Sun)"),
+    ("date.day", "Day of the month"),
+    ("date.month", "Month (1–12)"),
+    ("date.month_name", "Month name (Jan … Dec)"),
+    ("date.month_full", "Month name in full (January … December)"),
+    ("date.year", "Year"),
+    ("date.iso", "Date (YYYY-MM-DD)"),
+    ("date.season", "Season (by hemisphere)"),
+    ("site.tz", "Site time zone"),
+    ("site.utc_offset", "Site UTC offset (follows DST)"),
+]
+#: Where a date/time value is offered: only in conditions, or only in messages; the
+#: rest in both.
+DATETIME_USE = {
+    "time.hour": "condition", "date.weekday": "condition", "date.month": "condition",
+    "date.month_name": "message", "date.month_full": "message", "date.year": "message", "date.iso": "message",
+    "site.utc_offset": "message",
+}
+_SEASONS = ("winter", "spring", "summer", "autumn")       # meteorological, north
+
+
+def site_zone(store, gateway_id=None) -> ZoneInfo | None:
+    """The site time zone, as Billing resolves it (meter → site → setup); None if unset."""
+    try:
+        from . import billing_page
+        return billing_page._zone(store, {}, _meter_for_gateway(store, gateway_id) or {})
+    except Exception:                                           # noqa: BLE001
+        return None
+
+
+def datetime_snapshot(settings, store, gateway_id, now: dt.datetime) -> dict[str, Any]:
+    """time.* / date.* / site.* on the site's clock (UTC when no zone is set). The season
+    is meteorological, by hemisphere from the site's latitude; None without one."""
+    zone = site_zone(store, gateway_id)
+    local = now.astimezone(zone or dt.timezone.utc)
+    try:
+        from . import site_location
+        lat = site_location.values(settings, store,
+                                   site_location.site_of_gateway(store, gateway_id)).get("latitude")
+    except Exception:                                           # noqa: BLE001
+        lat = None
+    season = None
+    if lat is not None:
+        season = _SEASONS[(local.month % 12 // 3 + (2 if float(lat) < 0 else 0)) % 4]
+    off = int(local.utcoffset().total_seconds() // 60)
+    return {
+        "time.hhmm": local.strftime("%H:%M"), "time.hour": local.hour,
+        "date.weekday": local.isoweekday(), "date.weekday_name": local.strftime("%a"),
+        "date.day": local.day, "date.month": local.month, "date.month_name": local.strftime("%b"),
+        "date.month_full": local.strftime("%B"),
+        "date.year": local.year, "date.iso": local.date().isoformat(), "date.season": season,
+        "site.tz": zone.key if zone else "UTC",
+        "site.utc_offset": f"{'-' if off < 0 else '+'}{abs(off) // 60:02d}:{abs(off) % 60:02d}",
+    }
 
 
 def ratings_snapshot(host: str | None) -> dict[str, Any]:
@@ -3085,6 +3163,7 @@ def build_snapshot(settings, store, state: dict, *, host: str | None, gateway_id
         v = snapshot.get(src)
         snapshot[sid] = None if v is None else int(bool(v))
     snapshot.update(const_snapshot(store))   # const.* automation constants
+    snapshot.update(datetime_snapshot(settings, store, gateway_id, now))   # time.*/date.*, site clock (#958)
     # Modbus (SunSpec 702) target: an explicit modbus_host when the poller resolved one
     # (empty string = skip, e.g. a mock with no Modbus); else fall back to host.
     snapshot.update(ratings_snapshot(modbus_host if modbus_host is not None else host))   # ratings.* from Modbus 702 (cached)

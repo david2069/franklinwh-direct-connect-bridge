@@ -1571,12 +1571,13 @@ document.addEventListener('alpine:init', () => {
     /** Flat, filtered list for the styled sensor dropdown: interleaved group headers
      *  and sensors, matched against the filter text on label OR id. One x-for, so no
      *  nested-x-for fragility. */
-    pickerItems(q) {
+    pickerItems(q, use = 'condition') {
       const t = (q || '').trim().toLowerCase();
       const out = [];
       for (const g of this.sensorGroups) {
-        const ss = g.sensors.filter(x => !t
-          || (x.label || '').toLowerCase().includes(t) || (x.id || '').toLowerCase().includes(t));
+        // A value only for conditions or only for messages (date & time, #958).
+        const ss = g.sensors.filter(x => !(x.use && x.use !== use) && (!t
+          || (x.label || '').toLowerCase().includes(t) || (x.id || '').toLowerCase().includes(t)));
         if (!ss.length) continue;
         out.push({ kind: 'group', name: g.name, key: 'g:' + g.name });
         for (const x of ss) out.push({ kind: 'sensor', id: x.id, label: x.label, inactive: this.sensorInactive(x), key: 's:' + x.id });
