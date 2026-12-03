@@ -16,6 +16,7 @@ import time
 from . import alerts
 from . import client
 from . import constants
+from . import firmware_watch
 from . import providers
 from . import troubleshoot
 from .config import Settings, metrics_active
@@ -324,7 +325,6 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
     next_sweep = 0.0
     sweep_gap = SWEEP_GAP_MIN_S
     prev: dict | None = None
-    last_fw = fw
     inserts = 0
     fail_streak = 0   # consecutive failed polls (DEF-POLLER-STALL fix 1)
     starting_since: float | None = None   # first all-zero start-up frame of a run (#309)
@@ -740,14 +740,18 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                     fw_now = fwb2.get("IBG_VER")
                     if fw_now:
                         gw.firmware = fw_now
-                    if last_fw and fw_now and fw_now != last_fw:   # OTA-change detection
-                        log.warning("[%s] firmware changed: %s → %s", gw.id, last_fw, fw_now)
+                    # OTA-change detection, against the version kept per gateway, so an
+                    # update during a bridge restart is seen too.
+                    fw_before = (await asyncio.to_thread(firmware_watch.observe, store,
+                                                         gw.id, fw_now)
+                                 if fw_now and not getattr(gw, "is_mock", False) else None)
+                    if fw_before:
+                        log.warning("[%s] firmware changed: %s → %s", gw.id, fw_before, fw_now)
+                        fw_msg = firmware_watch.message(gw.label or gw.id, fw_before, fw_now)
                         await asyncio.to_thread(
-                            notifier.notify, "FranklinWH firmware updated",
-                            f"{gw.label or gw.id}: {last_fw} → {fw_now}. Behaviours can differ — re-verify writes "
-                            "and re-scan cmdTypes.")
-                    if fw_now:
-                        last_fw = fw_now
+                            notifier.notify, "FranklinWH firmware updated", fw_msg)
+                        await asyncio.to_thread(alerts.raise_event, store, gw.id,
+                                                "FIRMWARE_CHANGED", fw_msg)
                 elif not getattr(gw, "is_mock", False):            # re-discover on failure
                     # A /24 sweep is heavy on a struggling aGate and the Wi-Fi (#123). Sweep
                     # only when the gateway has really gone from its address: several failed
