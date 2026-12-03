@@ -16,6 +16,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 - Docs tooling: `tools/docs_capture.py` takes the user-guide screenshots at 1280 and 390 px from a shot list (`docs/images/_shots.json`), masks serials, gateway ids, location, IPs, email, Tailscale hostnames and SSIDs in the API data before the page renders, and refuses to save a shot that still shows any of them (#980). How to run it: `docs/dev/docs-capture.md`
 - Docs: core pages refreshed for 0.5.70 (#980): the guide index, use cases, quick install (PyPI, `fwh-dcb`, `setup`), tour, control, battery dispatch, generator, multi-gateway, security, health reports, phone access and the emulator page, with new screenshots at 1280 and 390 px
 
+### Fixed
+
+- Scheduler: a device write the library reports as "sent, no reply; not resent" (0.5.70) was retried when the lost reply wasn't a timeout, such as a reset connection, so it could reach the aGate twice. It is now recorded as **unknown** and not sent again, like a timed-out write
+
+- Control → Operating mode left out Smart Energy Dispatch (the app's Energy Optimiser) when the aGate lists it. It now shows there, and in Reserve SoC, with its reserve and the active tick, read-only: the bridge cannot switch to it or set its reserve. On the Dashboard, tapping it asked to switch to Self-Consumption and its reserve **Set** wrote the Self-Consumption reserve; both are now disabled for it
+
+- Mock gateways stopped after upgrading to 0.5.70 with "locked to aGate MOCK…, but … reported MOCKL…". The library's built-in emulator renamed its serials, and the serial lock (#381) treated that as a different aGate. A mock now re-locks to its emulator's new mock serial. A real gateway still stops on any serial change
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

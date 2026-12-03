@@ -70,3 +70,11 @@ def test_resilience_calls_the_hook_with_the_attempts():
            audit=lambda action, **kw: seen.append((action, kw)))
     (action, kw), = seen
     assert action == "force" and kw["attempts"] == 1 and kw["verdict"] == "ok"
+
+
+def test_a_write_the_library_reports_unconfirmed_is_unknown_and_sent_once(monkeypatch):
+    # franklinwh-direct-connect-api 0.9.0 WriteUnconfirmed: the cause need not be a timeout.
+    out, n = _outcome(monkeypatch, "mode -> tou: failed: WriteUnconfirmed: write 1726 sent, "
+                      "no reply ([Errno 54] Connection reset by peer); not resent. Whether it "
+                      "was applied is unknown: read it back.", kind="set_mode")
+    assert out.verdict is R.Verdict.UNKNOWN and n == 1

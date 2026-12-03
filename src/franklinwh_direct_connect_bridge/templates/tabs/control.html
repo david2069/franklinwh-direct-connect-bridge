@@ -7,6 +7,9 @@
        },
        isActive(name) {
          return $store.app.activeMode === name;
+       },
+       hasMode(name) {
+         return ($store.app.modes || []).some(x => x.name === name);
        }
      }">
 
@@ -92,6 +95,27 @@
         </svg>
       </button>
 
+      <!-- Smart Energy Dispatch: shown when the aGate lists it. Read-only: the bridge
+           switches only Time-of-Use, Self-Consumption and Emergency Backup. -->
+      <div x-show="hasMode('Smart Energy Dispatch')"
+           class="w-full flex items-center gap-4 p-4 rounded-xl border-2 text-left"
+           :class="isActive('Smart Energy Dispatch') ? 'border-emerald-500 bg-emerald-500/10' : 'border-[var(--border)]'">
+        <div class="w-10 h-10 flex-shrink-0 rounded-lg flex items-center justify-center"
+             style="background: rgba(245,158,11,0.2); color: #fbbf24;">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
+          </svg>
+        </div>
+        <div class="flex-1">
+          <div class="font-semibold text-sm text-slate-100">Smart Energy Dispatch</div>
+          <div class="text-xs text-slate-500">Energy Optimiser in the FranklinWH app. Switch to it there.</div>
+          <div class="text-xs font-semibold mt-0.5 text-amber-400">Reserve: <span x-text="reserveFor('Smart Energy Dispatch')"></span></div>
+        </div>
+        <svg x-show="isActive('Smart Energy Dispatch')" class="w-5 h-5 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+        </svg>
+      </div>
+
     </div>
 
     <!-- Reserve SoC, inside the Operating mode card (#928) (cloud-owned; editable only when a cloud provider is configured) -->
@@ -155,6 +179,12 @@
                      x-text="msg[row.alias]"></div>
               </div>
             </template>
+            <!-- Smart Energy Dispatch reserve: read-only, the bridge writes only Self / TOU -->
+            <div x-show="reservePct('Smart Energy Dispatch') !== ''" class="p-3 rounded-lg flex items-center justify-between gap-3" style="background:var(--surface-1)">
+              <div class="text-sm font-semibold text-amber-400">Smart Energy Dispatch</div>
+              <div class="text-sm text-slate-300"><span class="font-mono" x-text="reservePct('Smart Energy Dispatch') + '%'"></span>
+                <span class="text-[11px] text-slate-500">· set it in the FranklinWH app</span></div>
+            </div>
             <p class="text-[0.7rem] text-slate-500">Reserve is written via the FranklinWH cloud, then read back from the aGate (up to 10&nbsp;s). Emergency Backup is fixed at 100%.</p>
           </div>
         </template>
@@ -165,6 +195,7 @@
               <span>Self-Consumption: <span x-text="reservePct('Self-Consumption') + '%'"></span></span>
               <span>Time-of-Use: <span x-text="reservePct('Time-of-Use') + '%'"></span></span>
               <span>Emergency Backup: <span x-text="reservePct('Emergency Backup') + '%'"></span></span>
+              <span x-show="reservePct('Smart Energy Dispatch') !== ''">Smart Energy Dispatch: <span x-text="reservePct('Smart Energy Dispatch') + '%'"></span></span>
             </div>
             <p class="text-[0.7rem] text-slate-500">
               Reserve SoC is <strong>cloud-owned</strong> — the local API silently discards reserve writes, so it's read-only here.

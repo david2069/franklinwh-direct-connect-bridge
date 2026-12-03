@@ -42,6 +42,11 @@ with Advanced tools on), Off-grid. The sidebar's Control entry opens to each of 
   60 s), refuses it (with the reason) or the time runs out. The header shows the time so
   far against the maximum, for example "12 s of max 60 s". The **Operating mode changed**
   notification is on by default from 0.5.69, so your phone hears of a change made anywhere.
+- **Smart Energy Dispatch** — when the aGate lists it (the FranklinWH app calls it Energy
+  Optimiser), Control and the Dashboard show it with its reserve and, when active, the
+  tick. The bridge can switch only Time-of-Use, Self-Consumption and Emergency Backup, and
+  set only the Self-Consumption and Time-of-Use reserves, so switch to it and set its
+  reserve in the FranklinWH app.
 - **Smart circuits and the generator** — switching a circuit, saving its schedule, and
   saving a generator window, exercise run or start/stop SoC use the same dialog (#847). It
   waits for the aGate to read the value back (up to 60 s) and shows the result: *Done: the

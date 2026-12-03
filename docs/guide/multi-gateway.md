@@ -58,7 +58,7 @@ The bridge gives each gateway its own ID when the gateway is added. You never ty
 
 The first time a gateway's aGate reports its serial number, that serial is locked to the gateway. A serial belongs to one gateway only (#381). If a gateway later reports a different serial, or a serial another gateway already has, the bridge stops that gateway. It logs the reason and sends a **FranklinWH gateway stopped** notice. The gateway's readings are not recorded or published, and the API refuses requests for it with 409. Settings → Gateways shows the reason. Restarting the gateway checks it again.
 
-If an aGate is replaced, remove its gateway and add it again. A locked serial is never changed in place.
+If an aGate is replaced, remove its gateway and add it again. A locked serial is never changed in place, with one exception: a **mock** gateway re-locks when its built-in emulator reports a new mock serial (`MOCK…` to `MOCKL…` after franklinwh-direct-connect-api 0.8.0).
 
 ### The default gateway
 
