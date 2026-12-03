@@ -14,6 +14,7 @@ function settingsTab(opts = {}) {
     apowerSpecs: [], apowerModel: '', apowerCount: 1,
     haPriceOpts: [],   // {id:'ha:<inst>:<eid>', label:friendly, group:instance}
     haEventOpts: [],   // on/off HA entities for the price events (#582)
+    haPriceErr: '',    // #930: 'unreachable' when Home Assistant didn't answer
     haPriceNames: {},  // id -> friendly name for chosen entities that aren't exposed (#850)
     haPriceFound: {},  // filter text → matching HA sensors, exposed or not
     priceSrc: 'off',   // the price signal's source: off | nem | ha (#582)
@@ -256,8 +257,28 @@ function settingsTab(opts = {}) {
       { key: 'admin', label: 'Admin' },
     ],
     sub: (function () { try { return localStorage.getItem('fwh-settings-sub') || 'general'; } catch (e) { return 'general'; } })(),
+    // Integrations: one tab per card (#934). Remembered in this browser like the sub-tab.
+    intTabs: [
+      { key: 'modbus', label: 'Modbus client' },
+      { key: 'mqtt', label: 'MQTT' },
+      { key: 'notifications', label: 'Notifications' },
+      { key: 'cloud', label: 'FranklinWH Cloud API' },
+      { key: 'mapping', label: 'Mapping' },
+    ],
+    intTab: (function () { try { return localStorage.getItem('fwh-settings-int') || 'modbus'; } catch (e) { return 'modbus'; } })(),
+    setIntTab(k) {
+      if (!this.intTabs.some(t => t.key === k)) k = this.intTabs[0].key;
+      this.intTab = k;
+      try { localStorage.setItem('fwh-settings-int', k); } catch (e) { /**/ }
+    },
+    /** The Integrations tab that holds a card, for links that name only the card. */
+    intTabFor(card) {
+      return { 'settings-modbus-client': 'modbus', 'settings-mqtt': 'mqtt', 'settings-notifications': 'notifications',
+               'settings-cloud-api': 'cloud', 'settings-mapping': 'mapping' }[card] || '';
+    },
     setSub(k) {
       this.sub = k;
+      Alpine.store('app').settingsSub = k;          // the sidebar marks the open one (#926)
       if (k === 'billing' && !this.embedded) this.loadLoc();   // Location & Solar (#675)
       try { localStorage.setItem('fwh-settings-sub', k); } catch (e) { /**/ }
     },
@@ -1195,13 +1216,15 @@ function settingsTab(opts = {}) {
     async loadHaPriceOpts() {
       try {
         const d = await (await fetch('api/ha/entities?exposed=true&limit=1000')).json();
+        // #930: an instance that can't be reached reports an error: the names can't be fetched
+        this.haPriceErr = Object.keys(d.errors || {}).length ? 'unreachable' : '';
         const opt = e => ({ id: `ha:${e.instance_id}:${e.entity_id}`, label: e.name || e.entity_id, group: e.instance || 'HA' });
         this.haPriceOpts = (d.entities || [])
           .filter(e => ['sensor', 'number', 'input_number'].includes(e.domain)).map(opt);
         // On/off entities for the price events (#582): a spike sensor, a peak window.
         this.haEventOpts = (d.entities || [])
           .filter(e => ['binary_sensor', 'calendar', 'input_boolean', 'switch'].includes(e.domain)).map(opt);
-      } catch (e) { this.haPriceOpts = []; this.haEventOpts = []; }
+      } catch (e) { this.haPriceOpts = []; this.haEventOpts = []; this.haPriceErr = 'unreachable'; }
       this.resolveHaPriceNames();
     },
     /** #850: the friendly name of every chosen price entity that isn't in the exposed list,
@@ -1683,7 +1706,6 @@ function settingsTab(opts = {}) {
 
     /** Sign in with the typed credentials and store them only if that works (#248). */
     async saveCloud() {
-      if (this.cloudBlocked) return;
       this.cloudTesting = true; this.cloudResult = null;
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 45000);
