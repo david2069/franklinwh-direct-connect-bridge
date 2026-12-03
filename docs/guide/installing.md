@@ -95,7 +95,7 @@ say *Add-ons* and *Add-on Store*. Full text:
 
     ![Wizard: create a mock gateway](../images/installing/19-ha-wizard-mock.png)
 
-15. **FranklinWH app account**: optional. **Skip for now**.
+15. **FranklinWH app account**: optional. **Skip for now**. If you sign in here, **Show** displays the password so you can check it before **Check it works**: each wrong password counts toward FranklinWH's account lockout.
 
     ![Wizard: the optional FranklinWH account](../images/installing/20-ha-wizard-cloud.png)
 
