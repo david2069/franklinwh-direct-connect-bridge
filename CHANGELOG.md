@@ -17,6 +17,17 @@ Full notes for each release are on the [docs site](https://david2069.github.io/f
 
 ## 2026-12-04
 
+### [0.5.71](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.71.md)
+
+Changed 4 · Fixed 3
+
+- Scheduler
+- Control → Operating mode left out Smart Energy Dispatch (the app's Energy…
+- Mock gateways stopped after upgrading to 0.5.70 with "locked to aGate MOCK……
+- Docs
+- Docs
+- Docs tooling
+
 ### [0.5.70](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.70.md)
 
 Changed 1

@@ -1,0 +1,37 @@
+{
+  "_doc": "Shot list for area ha (#980): tools/docs_capture.py --shots docs/images/_shots-ha.json. Home Assistant pages and the add-on install were taken on the HAOS test VM (not with this tool).",
+  "shots": [
+    {
+      "name": "network-topology",
+      "bridge": "mock",
+      "path": "docs/images/readme/01-three-paths.png",
+      "viewports": [
+        1280
+      ],
+      "tab": "network",
+      "wait": 6
+    },
+    {
+      "name": "network-topology-phone",
+      "bridge": "mock",
+      "path": "docs/images/readme/01-three-paths-{w}.png",
+      "viewports": [
+        390
+      ],
+      "tab": "network",
+      "wait": 6
+    },
+    {
+      "name": "local-history",
+      "bridge": "real",
+      "path": "docs/images/home-assistant/02-local-history-auto.png",
+      "viewports": [
+        1280
+      ],
+      "tab": "settings",
+      "sub": "admin",
+      "wait": 4,
+      "clip": "div.card:has(#history-keep)"
+    }
+  ]
+}

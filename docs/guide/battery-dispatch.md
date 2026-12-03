@@ -7,9 +7,9 @@ exactly what to do, overriding the aGate's own operating mode until it is releas
 page is about using it well: which mode to leave the aGate in, how to time a force, how
 to tell one is running, and how to end it.
 
-The behaviour described here was read from the bridge's code on `main` (release 0.5.2)
-on 2026-10-17, unless it says otherwise. It was not exercised on a gateway for this
-page.
+The behaviour described here was first read from the bridge's code on `main` (release
+0.5.2) on 2026-10-17, and checked again against 0.5.70 on 2026-12-04, unless it says
+otherwise. It was not exercised on a gateway for this page.
 
 !!! danger "A force moves real power"
     A force charges from the grid or discharges into it at up to the battery's rated
@@ -35,6 +35,9 @@ This is the owner's recommendation for this bridge. The reasons, from the code:
 - The aGate's TOU schedule cannot be written locally. `GET /api/capabilities` lists it
   as cloud-only ("1407 accepts the write and discards it"; see the
   [guide index](index.md#the-one-thing-to-understand-first)).
+- If you do keep the aGate in Time-of-Use, **Scheduler → FranklinWH TOU** lists the
+  **clashes**: a Force schedule that runs in a TOU block wanting the battery to do something
+  else. See [Scheduler → FranklinWH TOU schedule](scheduler/index.md#franklinwh-tou-schedule).
 - When a force ends, the battery goes back to whatever the aGate's mode does. In
   Self-Consumption that is predictable. Releasing a force does not change or restore the
   operating mode: `battery_control` writes only the SunSpec power setpoint, and nothing
@@ -80,6 +83,7 @@ change it, and you should not need to.
 | From | How |
 |---|---|
 | **Control → Battery Control** | Pick **Force Charge**, **Force Discharge** or **Force Standby** from **Command**, with power (watts or percent of the rated rate), a duration and an optional target SoC. It asks for confirmation. |
+| **Smart Dispatch** | **Create schedules** turns the plan into one-off Force schedules; **Auto** **On** does it every hour. See [HEMS → Smart Dispatch](hems/smart-dispatch.md). |
 | **A schedule** | A `force` action. It starts when the window opens and the conditions hold. See [Scheduler → The force action in detail](scheduler/actions.md#battery-actions-force-charge-and-force-discharge). |
 | **The API** | `POST /api/battery/command`. Not confirm-gated; see [Control](control.md#which-gate-applies-to-what). |
 
@@ -122,7 +126,7 @@ There are four ways, and they are not quite the same.
 
 | Where | Label | What it does |
 |---|---|---|
-| **Top bar** | **Release** (red, pulsing) | Asks "Release force dispatch", then sends `Release` (`releaseBattery()` in `app.js` → `POST /api/battery/command`). Shown only while this bridge holds a force, and only if the **Release** item is switched on in the top-bar preferences. |
+| **Top bar** | **Release** (red, pulsing) | Asks "Release force dispatch", then sends `Release` (`releaseBattery()` in `app.js` → `POST /api/battery/command`). Shown only while this bridge holds a force, and only if the **Release** item is switched on under **Customise → Top bar** (it is by default). |
 | **Control → Battery Control** | **Command → Release** (or **Not Active**) | Sends `Release` at once, without asking, because releasing is the safe direction (`battery_control.js`). |
 | **Scheduler → a schedule card** | **Stop** | Shown while the schedule is active. Asks "Stop this schedule?", then `POST /api/schedules/{id}/stop`. Acts only if this schedule started a dispatch that is still running; then it releases, and marks the run stopped. The schedule stays enabled and does not fire again in the same window. |
 | **API only** | — | `POST /api/schedules/{id}/pause` releases and keeps the run, so `POST /api/schedules/{id}/resume` can re-enter it while the window is open. There is no Pause button in the UI. |
@@ -146,6 +150,9 @@ Things to know:
 - **A release is checked.** The bridge reads the setpoint back: *released*, *release
   sent; not confirmed* when the read fails, or an error when the aGate still reports the
   force on (#174).
+- **A write with no reply is sent once.** From 0.5.70, when the aGate doesn't answer a
+  write, the bridge doesn't resend it and says *sent, no reply; not resent*. Read the value
+  back (the **Active** row, or the top bar on its next poll) to see whether it applied.
 
 !!! note "Planned: an always-visible Release"
     A Release button that is always visible, as in the Modbus Bridge, is planned in
@@ -161,6 +168,7 @@ Things to know:
 | It reaches the target SoC | Charging stops at SoC ≥ target, discharging at SoC ≤ target, from the gateway's last poll. | `_watch()` |
 | A schedule's window closes, or its exit conditions become true | On the first tick after, the schedule releases the force if it still holds it. It sends nothing if it never fired, or if another schedule or Battery Control replaced its force. | `tick()` and `holds_dispatch()` in `scheduler.py` |
 | A newer force | The new command replaces the old one. | `battery_control` |
+| A Smart Dispatch task's basis no longer holds | The task ends early and releases the force: a Hold when solar is more than the home uses or the import price rises above the plan's, a grid charge when the import price rises, and so on (0.5.63). | [HEMS → Smart Dispatch](hems/smart-dispatch.md#each-task-checks-its-basis) |
 | Its schedule is deleted | The schedule's force is released, then the schedule is removed. | `api_schedule_delete()` in `app.py` |
 | The bridge shuts down cleanly | It stops the scheduler, waits up to 5 s for its last tick, then releases every force it holds, including one that tick started (#367). | `stop_then_release` in `scheduler_worker.py` |
 | The bridge restarts mid-force | `dispatch_interrupt_policy` decides. The default, `release`, releases the force if its window has ended and re-arms the auto-release if not. `notify` only sends you a notification. | `reconcile_interrupted()` in `battery_control.py`; see [Control](control.md#after-a-bridge-restart-mid-dispatch) |
@@ -176,7 +184,7 @@ mode changes (`RESTORABLE` in `scheduler.py`); a force auto-releases.
 
 ## Known issues
 
-Checked with `gh issue view` on 2026-11-23. All are open.
+Checked with `gh issue view` on 2026-12-04. All are open.
 
 - **#162:** the Scheduler has no **Release** action, no release policies, and no "hold
   instead of release". A force ends by its window, exit conditions, target SoC or

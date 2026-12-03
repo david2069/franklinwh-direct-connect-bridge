@@ -161,7 +161,8 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
         if gw.serial_locked and (gw.serial or "").upper() == reported.upper():
             return True
         store = get_store(settings)
-        outcome, detail = await asyncio.to_thread(store.lock_gateway_serial, gw.id, reported)
+        outcome, detail = await asyncio.to_thread(store.lock_gateway_serial, gw.id, reported,
+                                                  bool(gw.is_mock))
         if outcome in ("locked", "ok"):
             if outcome == "locked":
                 log.info("[%s] serial %s locked to this gateway", gw.id, detail)

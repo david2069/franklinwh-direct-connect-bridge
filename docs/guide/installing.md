@@ -12,8 +12,11 @@ Where this page and INSTALL.md disagree, INSTALL.md is the reference.
     **Settings → System → Backups → Back up now**. Keeping copies off the premises is
     covered in [Your phone, notifications and access from away](phone-and-remote-access.md#backups-off-the-premises).
 
-Every screenshot here was taken on 2026-10-16 with release 0.5.0 and **mock gateways
-only**: no aGate, no MQTT broker, no cloud account. Each install started from scratch.
+The screenshots use **mock gateways only**: no aGate and no cloud account. In the Home
+Assistant add-on section, steps 7 to 18 were taken on 2026-12-04 with release 0.5.70; steps
+1 to 6 show Home Assistant's own pages, taken on 2026-10-16 on the same Home Assistant
+version. The Docker and standalone screenshots were taken on 2026-10-16 with release 0.5.0;
+the setup wizard they show has changed since (see the add-on section for the current one).
 
 To try the bridge against an emulated aGate, with Modbus TCP and force dispatch, see
 [Testing with the Gateway Emulator](testing-with-the-emulator.md).
@@ -71,18 +74,25 @@ say *Add-ons* and *Add-on Store*. Full text:
 
 8. **Configuration**: with a real aGate, set `fwh_host` to its IP address. These screenshots
    use a mock gateway, so `fwh_host` was left empty and nothing else was changed.
+   `read_only` and `allow_writes` are kept for older setups and no longer block anything
+   ([DOCS.md](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/DOCS.md)).
 
     ![The add-on's Configuration tab with its defaults](../images/installing/13-ha-configuration.png)
 
-9. **Start**, then **Open Web UI**.
+9. **Start**, then **Open Web UI**. To open it from the sidebar too, turn on **Show in
+   sidebar**: it is off after a fresh install.
 
     ![The bridge running, with Open Web UI](../images/installing/14-ha-started.png)
 
-10. Read the disclaimer, tick it, and continue.
+10. Read the disclaimer, tick **I have read and agree to the above**, and select
+    **Agree & continue**. Inside Home Assistant there is no sign-in: Home Assistant has
+    already signed you in.
 
     ![The unofficial-software disclaimer](../images/installing/15-ha-disclaimer.png)
 
-11. The setup wizard opens. These screenshots take **Explore with a mock gateway**.
+11. **Set up the bridge** opens and asks what you would like to do: **Connect my
+    FranklinWH aGate**, **Explore with a mock gateway** or **I'll set it up myself**. These
+    screenshots take **Explore with a mock gateway**.
 
     ![Wizard: what would you like to do?](../images/installing/16-ha-wizard-intent.png)
 
@@ -90,11 +100,12 @@ say *Add-ons* and *Add-on Store*. Full text:
 
     ![Wizard: how much hardware is installed](../images/installing/17-ha-wizard-hardware.png)
 
-13. **Where is this site**: the timezone schedules run on.
+13. **Where is this site**: the timezone schedules run on. **Or type one** starts with
+    Home Assistant's timezone, and wins over the list.
 
     ![Wizard: the site's timezone](../images/installing/18-ha-wizard-timezone.png)
 
-14. **Create mock gateway**.
+14. **Create mock gateway**. The mock starts right away; the top bar shows it online.
 
     ![Wizard: create a mock gateway](../images/installing/19-ha-wizard-mock.png)
 
@@ -102,16 +113,26 @@ say *Add-ons* and *Add-on Store*. Full text:
 
     ![Wizard: the optional FranklinWH account](../images/installing/20-ha-wizard-cloud.png)
 
-16. **Confirm** what the gateway reports.
+16. Check what the gateway reports, answer what it can't tell (the aPower model and what
+    the battery backs up), then **Confirm all** and **Continue**. It stays in
+    **Settings → Setup** if you want to finish it later.
 
-    ![Wizard: what each gateway reports](../images/installing/21-ha-wizard-confirm.png)
+    ![Wizard: what each gateway reports, and what it can't tell](../images/installing/21-ha-wizard-confirm.png)
 
-17. **Publish to Home Assistant?** **No** here, because no MQTT broker is installed. It can be
-    turned on later from the MQTT tab. Then **Finish**.
+17. **Home Assistant**: inside Home Assistant the connection to it is set up for you, and so
+    is the MQTT broker once the Mosquitto broker app is installed. **Publish this gateway's
+    entities to Home Assistant?** is **Yes** by default; a mock gateway is never published,
+    so it makes no difference here. The four checks below it run again every 5 seconds
+    ([what each check means](ha-setup-and-notifications.md)). Then **Finish**.
 
-    ![Wizard: publishing left off](../images/installing/22-ha-wizard-publish-no.png)
+    ![Wizard: the Home Assistant step and its checks](../images/installing/22-ha-wizard-home-assistant.png)
 
-    ![Wizard: ready](../images/installing/23-ha-wizard-done.png)
+    The setup list follows: **Automatic**, **Mock** or **Custom**, then each part with
+    **Done** or **To do**. Select **Close**; the same list is in **Settings → Setup**.
+
+    ![The setup list after the wizard](../images/installing/23-ha-wizard-done.png)
+
+    ![Settings → Setup on a phone](../images/installing/25-ha-setup-390.png){ width="320" }
 
 18. The Dashboard, with the mock gateway live.
 
@@ -147,7 +168,11 @@ Taken on Debian 12 (arm64) with Docker Engine from Docker's own apt repository. 
 
     ![The override file and the container recreated](../images/installing/33-docker-override.png)
 
-4. Open `http://<host>:8101`. The disclaimer comes first.
+4. Open `http://<host>:8101`. The disclaimer comes first. On a current release, Security
+   is on from the first start: the bridge sends you to its HTTPS port (`https://<host>:8102`) to sign in, with the admin account
+   from `ADMIN_USERNAME` / `ADMIN_PASSWORD` or the one printed once in the startup banner
+   ([Security → The first admin](security.md#the-first-admin)). These 0.5.0 screenshots
+   predate that.
 
     ![First open: the disclaimer](../images/installing/34-docker-first-open.png)
 
@@ -187,16 +212,12 @@ text:
 2. Run `franklinwh-direct-connect-bridge run`. From 0.5.65 the short name `fwh-dcb` is the
    same command (`fwh-dcb run`, `fwh-dcb setup`).
 
-    !!! warning "Release 0.5.0: the documented commands do not start the web UI"
-        On 0.5.0 this step stops with `PermissionError: [Errno 13] Permission denied: '/data'`,
-        because the metrics database path defaults to `/data/metrics.db` outside a
-        container too. With that worked around, a non-editable `pip install ".[cloud]"`
-        leaves out the web UI's templates and scripts, and the page answers
-        `Internal Server Error`. Until this is fixed, the screenshots below used the
-        editable install from INSTALL.md's *Development* section,
-        `pip install -e ".[cloud]"`, and `METRICS_DB=./data/metrics.db`.
-
-    ![The run failing with PermissionError on /data](../images/installing/51-standalone-run-fails.png)
+    !!! note "Fixed since 0.5.0"
+        On 0.5.0 this step stopped with `PermissionError` on `/data`, and a non-editable
+        install left out the web UI's files. Both are fixed: a pip install keeps its data
+        in `./data` (#410), and `pip install` (from a clone or from PyPI) includes the web
+        UI. The screenshot below is from 0.5.0 and shows the editable install that was
+        the workaround then.
 
     ![The editable install and a successful run](../images/installing/52-standalone-editable-run.png)
 

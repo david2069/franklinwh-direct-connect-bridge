@@ -7,12 +7,12 @@ Find what you want to do, read the short how-to, then follow the links for the d
 | I want to… | Jump to |
 |---|---|
 | Get started | [developer](#im-a-developer) · [spare Mac](#i-have-a-spare-mac-laptop) · [Home Assistant OS](#i-use-home-assistant-os) · [try it first](#i-want-to-try-it-before-i-connect-my-agate) |
-| See what is happening | [any screen](#see-my-agate-in-a-browser-on-a-phone-or-on-a-tablet) · [system overview](#see-a-detailed-system-overview) · [network map](#see-a-detailed-network-map-and-troubleshoot) · [energy history](#see-my-energy-history) · [health checks](#get-health-checks-and-reminders) |
-| Control and automate | [battery dispatch](#schedule-battery-dispatch) · [EV charger on solar](#charge-my-car-only-when-solar-is-in-a-range) · [complex rules](#build-complex-rules-and-work-with-home-assistant) |
+| See what is happening | [any screen](#see-my-agate-in-a-browser-on-a-phone-or-on-a-tablet) · [system overview](#see-a-detailed-system-overview) · [network map](#see-a-detailed-network-map-and-troubleshoot) · [energy history](#see-my-energy-history) · [solar](#see-my-solar) · [health checks](#get-health-checks-and-reminders) |
+| Control and automate | [battery dispatch](#schedule-battery-dispatch) · [plan the battery from prices](#let-the-bridge-plan-my-battery-from-prices) · [EV charger on solar](#charge-my-car-only-when-solar-is-in-a-range) · [complex rules](#build-complex-rules-and-work-with-home-assistant) |
 | Be told | [events](#get-notified-about-events-on-my-agate) · [automated notifications](#get-automated-notifications) |
 | Make it mine | [customise the UI](#customise-the-ui-show-hide-or-move-things) |
 | Share and connect | [view-only users](#let-other-people-view-but-not-control) · [other apps](#connect-other-apps-without-learning-the-battery-quirks) |
-| Money | [costs and bill estimate](#track-my-energy-costs-and-estimated-bill) |
+| Money | [costs and bill estimate](#track-my-energy-costs-and-estimated-bill) · [prices](#see-todays-prices) |
 
 ---
 
@@ -55,7 +55,8 @@ broker on its own, so your aGate shows up as a device with sensors and controls.
 
 ### I want to try it before I connect my aGate
 
-Add a **mock gateway** under **Settings → Gateways → Add mock**. It is a simulated aGate
+Add a **mock gateway** under **Settings → Gateways**: open **Add a mock gateway (testing)**
+and press **Add mock**. With no gateway yet, the setup list's **Mock** entry does the same. It is a simulated aGate
 inside the Bridge, with solar, battery and load that follow the time of day, so you can try
 every screen and test a schedule without touching a real battery. Developers can also run
 the two-gateway demo described in the README.
@@ -68,18 +69,22 @@ the two-gateway demo described in the README.
 
 ### See my aGate in a browser, on a phone or on a tablet
 
-The web UI works on desktop, tablet and phone. On a phone, add it to your home screen so it
-opens like an app. To reach it away from home, use Home Assistant's remote access or a VPN.
+The web UI works on desktop, tablet and phone. On a Docker or standalone install, add it to
+your phone's home screen and it opens full screen, like an app. On the Home Assistant add-on,
+open it in the Home Assistant Companion app instead. To reach it away from home, use Home
+Assistant's remote access or a VPN.
 
 - [Tour of the UI](tour.md)
+- [Installing → On your phone or tablet's home screen](installing.md#on-your-phone-or-tablets-home-screen-docker-and-standalone)
 - [Your phone, notifications and access from away](phone-and-remote-access.md)
 
 ### See a detailed system overview
 
-Open **System view** from the top bar. It draws your site: grid, aGate, home, solar,
+Open **System view** from the top bar, or from **Dashboard ▸ System view** in the sidebar. It draws your site: grid, aGate, home, solar,
 batteries and circuits, with power flowing between them. Under **Options** you can add
 voltage and frequency, today's energy, the power on each wire, alarms, and solar forecast
-against actual.
+against actual. To open the Bridge on System view every time, set **Start page** under
+**Settings → General → Display**, or turn on **Start on System view** in its **Options**.
 
 - [Tour of the UI → System view](tour.md#the-top-bar)
 
@@ -106,10 +111,20 @@ export. With MQTT on, Home Assistant keeps its own history of the same sensors.
 - [History, costs and tariffs](energy-and-costs.md): what is stored and for how long,
   [Analytics](energy-and-costs.md#analytics)
 
+### See my solar
+
+The **Solar** tab has three sub-tabs: **Overview** (generating now, energy today, the solar
+forecast and, when you export, the **Solar export value today**), **Inputs** (each solar input) and **Relays & limits**.
+The tab is hidden when the gateway reports no solar, or System Setup says there is none.
+
+- [History, costs and tariffs](energy-and-costs.md)
+- [HEMS → Solar forecast](hems/solar-forecast.md)
+
 ### Get health checks and reminders
 
 Every morning the Bridge checks itself and rates the day green, amber or red, with the
-reason. Your phone is told only when it is amber or red. Every Monday it reports on each
+reason. **Health → Overview** shows the days as a timeline: click a day to open its report.
+Your phone is told only when it is amber or red. Every Monday it reports on each
 battery: state of health, round-trip efficiency and cycles. While the site is off-grid it can
 remind you at an interval you choose.
 
@@ -130,6 +145,19 @@ switched on.
 - [Battery dispatch: best practices](battery-dispatch.md)
 - [Scheduler](scheduler/index.md) and its [examples](scheduler/examples.md)
 - [Control and write safety](control.md)
+
+### Let the Bridge plan my battery from prices
+
+**Smart Dispatch** plans the next 24 hours of your battery from your plan's prices (or the
+live prices of a Dynamic tariff), the solar and load forecasts and the battery's charge, and
+shows what it would do now and why. **Create schedules** turns the plan into Scheduler
+schedules you can review. **Auto** runs it for you: **Shadow** only logs what it would create; **On** (offered after
+a week of Shadow) creates the schedules every hour, and they run without a review. It needs
+**Energy planning (HEMS)** set up, and its force schedules need the Modbus client (this
+bridge) switched on.
+
+- [HEMS → Smart Dispatch](hems/smart-dispatch.md)
+- [HEMS → Getting started](hems/getting-started.md)
 
 ### Charge my car only when solar is in a range
 
@@ -188,8 +216,14 @@ its own when something is wrong.
 
 Open the cog in the top bar and choose **Customise**. It has three tabs, for the top bar,
 the navigation bar and the Dashboard cards: tick to show or hide each one, and drag to move
-it. **Reset** puts a tab back to its defaults. The cog also has the theme and accent colour,
-and System view has its own **Customise diagram**.
+it. **Reset** puts a tab back to its defaults, and **Undo** takes back the last change. The
+cog also has the theme and accent colour, and System view has its own **Customise diagram**.
+In the sidebar, **Dashboard**, **Settings**, **Scheduler**, **Network**, **Solar** and
+**Control** have a **▸** that opens their parts one click away. **Settings → General →
+Display** has the **Start page** (Dashboard or System view).
+
+![Customise, on its Top bar tab (mock bridge)](../images/use-cases/01-customise-1280.png)
+![Customise on a phone (mock bridge)](../images/use-cases/01-customise-390.png){ width="260" }
 
 - [Tour of the UI → Customise](tour.md#customise)
 
@@ -201,9 +235,12 @@ and System view has its own **Customise diagram**.
 
 Turn on **Security** and add an account with the **viewer** role. A viewer sees everything
 and can change nothing: no battery, mode, schedule or setting writes. Home Assistant users in
-the read-only group get the viewer role in the sidebar panel automatically.
+the read-only group get the viewer role in the sidebar panel automatically. On a Docker or
+standalone install you can also make a **custom role** under **Settings → Admin → Security →
+Custom roles**: pick the tabs it may open and the actions it may take, for example a
+Dashboard-only account.
 
-- [Security → Roles](security.md#roles) and
+- [Security → Roles](security.md#roles), [Custom roles](security.md#custom-roles-standalone) and
   [Who gets in, and as what](security.md#who-gets-in-and-as-what)
 
 ### Connect other apps without learning the battery quirks
@@ -226,7 +263,18 @@ silently, and keeps its own watchdog and release on a battery force. Give each a
 Under **Billing & Utilities**, follow the setup steps: site, meter, plan and tariffs (you can
 import tariffs from FranklinWH). The Summary then shows this period's cost so far and the
 projection to the end of the period. Closed periods are kept as bills you can open and export.
-Analytics' **Explain** suggests what to change to lower the bill.
+Analytics' **Explain** suggests what to change to lower the bill. On a plan whose price
+follows the market (Amber and the like), choose a price source under **Billing & Utilities →
+Dynamic tariff** (a Home Assistant price entity) and give the plan the **Dynamic (live)**
+rate type.
 
 - [History, costs and tariffs → Billing & Utilities](energy-and-costs.md#billing-utilities)
   and [Tariffs](energy-and-costs.md#tariffs)
+
+### See today's prices
+
+The **Prices** tab shows the price now, today and tomorrow, with the cheapest and dearest
+times, from your billing plan, the FranklinWH TOU rates or a Dynamic tariff. The tab shows
+only once the Bridge knows a price.
+
+- [History, costs and tariffs](energy-and-costs.md)

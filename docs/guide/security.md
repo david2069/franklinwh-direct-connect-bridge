@@ -111,7 +111,7 @@ trusted networks and the certificate. Only an admin sees it. The steps:
 ### Turning Security off (new install)
 
 Turn the same switch off, or (Docker and pip) run `franklinwh-direct-connect-bridge setup`
-with the bridge stopped and answer `n`. Port 8101 then serves the web UI and REST API to every trusted
+(or the short `fwh-dcb setup`) with the bridge stopped and answer `n`. Port 8101 then serves the web UI and REST API to every trusted
 network without a login, as an upgraded install does. Accounts and tokens are kept, so
 turning it back on restores them.
 
@@ -169,8 +169,8 @@ The HTTPS port needs a bridge account.
   password, printed **once** in the startup banner (`docker logs`, or the terminal it
   runs in). It is never kept in the bridge's Logs tab, its stored log or a support bundle;
   a copy an older version stored is masked on upgrade.
-- **The setup command (Docker and pip):** `franklinwh-direct-connect-bridge setup`, run
-  with the bridge stopped, asks for the aGate's address, the ports, Security on or off and,
+- **The setup command (Docker and pip):** `franklinwh-direct-connect-bridge setup` (or the
+  short `fwh-dcb setup`), run with the bridge stopped, asks for the aGate's address, the ports, Security on or off and,
   optionally, the first admin's username and password (Enter = generate one, shown once;
   skip it and the first start makes `admin` and shows its password in the banner). The address
   and ports go into `bridge.env` in the data folder; the password goes only into the
@@ -197,13 +197,19 @@ shell):
 franklinwh-direct-connect-bridge reset-password <name>
 ```
 
+(`fwh-dcb reset-password <name>` is the same command.)
+
 It prints a new password once, and unlocks and enables the account. A name that doesn't
 exist yet is created as an admin.
 
 ### Signing in
 
 With Security on, the HTTPS port shows a sign-in page. Under the form it shows the
-bridge's version and links to the documentation, GitHub Discussions and Issues. A session lasts 30 days, or until
+bridge's version and links to the documentation, GitHub Discussions and Issues.
+
+![The sign-in page on the HTTPS port](../images/security/06-signin-page-1280.png)
+![The sign-in page on a phone](../images/security/06-signin-page-390.png){ width="260" }
+ A session lasts 30 days, or until
 you sign out: click your name in the top bar, then **Sign out** (or **Settings → Admin →
 Security → Sign out**).
 
@@ -243,7 +249,7 @@ view ticked. A custom role sets:
   Settings stay read-only for every custom role, and it gets no access to accounts,
   tokens, backups or exports.
 
-![Settings → Admin → Security → Custom roles, editing a "Dashboard only" role](../images/security/01-custom-roles.png)
+![Settings → Admin → Security → Custom roles, adding a "Dashboard only" role](../images/security/01-custom-roles-1280.png)
 
 ![Signed in with the "Dashboard only" role: only Dashboard and System view](../images/security/02-dashboard-only-account.png)
 

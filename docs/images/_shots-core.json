@@ -1,0 +1,594 @@
+{
+ "_doc": "Core area shots (#980). Run with tools/docs_capture.py --shots docs/images/_shots-core.json. 'actions' (click / eval / fill / scroll) need a wrapper that runs them after the view opens; the plain tool ignores them. daytime: true = take after 08:00 AEDT.",
+ "shots": [
+  {
+   "name": "control-tab",
+   "bridge": "real",
+   "path": "docs/images/control/01-control-tab-{w}.png",
+   "viewports": [
+    1280,
+    390
+   ],
+   "tab": "control",
+   "wait": 5
+  },
+  {
+   "name": "control-battery",
+   "bridge": "real",
+   "path": "docs/images/control/05-battery-force-two-paths-{w}.png",
+   "viewports": [
+    1280,
+    390
+   ],
+   "tab": "control",
+   "wait": 5,
+   "actions": [
+    {
+     "scrolltop": "#control-battery"
+    }
+   ]
+  },
+  {
+   "name": "control-offgrid",
+   "bridge": "real",
+   "path": "docs/images/control/12-control-offgrid-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "control",
+   "wait": 5,
+   "clip": "#control-offgrid"
+  },
+  {
+   "name": "modbus-client",
+   "bridge": "real",
+   "path": "docs/images/control/04-provider-availability-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "settings",
+   "sub": "integrations",
+   "int_tab": "modbus",
+   "wait": 4
+  },
+  {
+   "name": "battery-dispatch-setting",
+   "bridge": "real",
+   "path": "docs/images/control/08-after-restart-mid-dispatch-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "settings",
+   "sub": "automation",
+   "wait": 4,
+   "actions": [
+    {
+     "scrolltop": "a[href*='after-a-bridge']"
+    }
+   ]
+  },
+  {
+   "name": "grid",
+   "bridge": "real",
+   "path": "docs/images/control/09-grid-inverter-unverified-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "grid",
+   "wait": 5
+  },
+  {
+   "name": "health-connection",
+   "bridge": "real",
+   "path": "docs/images/control/10-read-only-default-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "health",
+   "wait": 5,
+   "actions": [
+    {
+     "scrolltop": "text=Round-trip latency"
+    }
+   ]
+  },
+  {
+   "name": "health-daily",
+   "bridge": "real",
+   "path": "docs/images/health/01-daily-report-{w}.png",
+   "viewports": [
+    1280,
+    390
+   ],
+   "tab": "health",
+   "wait": 5
+  },
+  {
+   "name": "health-weekly",
+   "bridge": "real",
+   "path": "docs/images/health/02-weekly-report-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "health",
+   "wait": 5,
+   "actions": [
+    {
+     "scrolltop": "[data-testid=health-weekly]"
+    }
+   ]
+  },
+  {
+   "name": "tour-settings-general",
+   "bridge": "real",
+   "path": "docs/images/tour/07-settings-by-sub-tab-{w}.png",
+   "viewports": [
+    1280,
+    390
+   ],
+   "tab": "settings",
+   "sub": "general",
+   "wait": 3
+  },
+  {
+   "name": "tour-mapping",
+   "bridge": "real",
+   "path": "docs/images/tour/08-integration-mapping-probe-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "settings",
+   "sub": "integrations",
+   "int_tab": "mapping",
+   "wait": 4
+  },
+  {
+   "name": "tour-logs",
+   "bridge": "mock",
+   "path": "docs/images/tour/10-logs-{w}.png",
+   "viewports": [
+    1280,
+    390
+   ],
+   "tab": "logs",
+   "wait": 5,
+   "actions": [
+    {
+     "fill": "input[placeholder^='Search messages']",
+     "value": "worker",
+     "wait": 3
+    }
+   ]
+  },
+  {
+   "name": "tour-customise-nav",
+   "bridge": "real",
+   "path": "docs/images/tour/03-getting-around-{w}.png",
+   "viewports": [
+    1280,
+    390
+   ],
+   "tab": "dashboard",
+   "wait": 3,
+   "actions": [
+    {
+     "eval": "() => { Alpine.store('app').openCustomise('nav'); }",
+     "wait": 2
+    }
+   ]
+  },
+  {
+   "name": "tour-terminal",
+   "bridge": "real",
+   "path": "docs/images/tour/06-terminal-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "settings",
+   "sub": "general",
+   "wait": 3,
+   "actions": [
+    {
+     "eval": "() => { const a = Alpine.store('app'); a.setAdvancedTools(true); a.toggleTerminal(); }",
+     "wait": 3
+    }
+   ]
+  },
+  {
+   "name": "sec-roles",
+   "bridge": "real",
+   "path": "docs/images/security/01-custom-roles-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "settings",
+   "sub": "admin",
+   "wait": 4,
+   "actions": [
+    {
+     "click": "[data-testid=role-add]"
+    },
+    {
+     "fill": "[data-testid=role-editor] input[maxlength='40']",
+     "value": "Dashboard only"
+    },
+    {
+     "click": "[data-testid=role-editor] label:has(span:text-is('System view')) input"
+    },
+    {
+     "scrolltop": "[data-testid=roles-section]"
+    }
+   ]
+  },
+  {
+   "name": "sec-signin",
+   "bridge": "real",
+   "path": "docs/images/security/06-signin-page-{w}.png",
+   "viewports": [
+    1280,
+    390
+   ],
+   "tab": "dashboard",
+   "wait": 1,
+   "actions": [
+    {
+     "signout_goto": "/signin",
+     "wait": 3
+    }
+   ]
+  },
+  {
+   "name": "tour-tabs",
+   "bridge": "real",
+   "daytime": true,
+   "path": "docs/images/tour/05-the-tabs-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "dashboard",
+   "wait": 5,
+   "_note": "daytime: Dashboard with solar; sidebar groups open"
+  },
+  {
+   "name": "tour-system-view",
+   "bridge": "real",
+   "daytime": true,
+   "path": "docs/images/tour/11-system-view-{w}.png",
+   "viewports": [
+    1280,
+    390
+   ],
+   "tab": "dashboard",
+   "wait": 5,
+   "_note": "daytime: System view with Options open"
+  },
+  {
+   "name": "tour-wizard-first",
+   "bridge": "mock",
+   "path": "docs/images/tour/01-first-run-wizard-{w}.png",
+   "viewports": [
+    1280,
+    390
+   ],
+   "tab": "dashboard",
+   "wait": 2,
+   "actions": [
+    {
+     "eval": "() => { window.dispatchEvent(new CustomEvent('fwh:open-setup-wizard')); }",
+     "wait": 3
+    },
+    {
+     "click": "text=Start again from the first steps",
+     "wait": 2
+    }
+   ]
+  },
+  {
+   "name": "tour-setup-list",
+   "bridge": "mock",
+   "path": "docs/images/tour/09-setup-list-{w}.png",
+   "viewports": [
+    1280,
+    390
+   ],
+   "tab": "dashboard",
+   "wait": 2,
+   "actions": [
+    {
+     "eval": "() => { window.dispatchEvent(new CustomEvent('fwh:open-setup-wizard')); }",
+     "wait": 3
+    }
+   ]
+  },
+  {
+   "name": "tour-topbar",
+   "bridge": "mock",
+   "path": "docs/images/tour/04-the-top-bar-{w}.png",
+   "viewports": [
+    1280,
+    390
+   ],
+   "tab": "dashboard",
+   "wait": 4,
+   "actions": [
+    {
+     "click": "button[title='Select gateway']",
+     "wait": 1
+    }
+   ]
+  },
+  {
+   "name": "control-confirm",
+   "bridge": "mock",
+   "path": "docs/images/control/03-confirm-gate-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "control",
+   "wait": 3,
+   "actions": [
+    {
+     "eval": "() => { Alpine.store('app').setMode('backup'); }",
+     "wait": 1
+    }
+   ]
+  },
+  {
+   "name": "control-result",
+   "bridge": "mock",
+   "path": "docs/images/control/11-command-dialog-result-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "control",
+   "wait": 3,
+   "actions": [
+    {
+     "eval": "() => { Alpine.store('app').setMode('self'); }",
+     "wait": 1
+    },
+    {
+     "eval": "() => { Alpine.store('app').confirmResolve(true); }",
+     "wait": 55
+    }
+   ]
+  },
+  {
+   "name": "control-audit",
+   "bridge": "mock",
+   "path": "docs/images/control/06-which-gate-applies-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "logs",
+   "wait": 2,
+   "actions": [
+    {
+     "eval": "() => { const a = Alpine.store('app'); a.logsView = 'audit'; a.loadControlLog(); }",
+     "wait": 3
+    }
+   ]
+  },
+  {
+   "name": "generator",
+   "bridge": "mock",
+   "path": "docs/images/generator/01-generator-tab-{w}.png",
+   "viewports": [
+    1280,
+    390
+   ],
+   "tab": "generator",
+   "wait": 4
+  },
+  {
+   "name": "mg-gateways",
+   "bridge": "mock",
+   "path": "docs/images/multi-gateway/01-registering-gateways-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "settings",
+   "sub": "gateways",
+   "wait": 4
+  },
+  {
+   "name": "mg-add-mock",
+   "bridge": "mock",
+   "path": "docs/images/multi-gateway/02-add-mock-gateway-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "settings",
+   "sub": "gateways",
+   "wait": 3,
+   "actions": [
+    {
+     "click": "text=+ Add Gateway"
+    },
+    {
+     "click": "summary:has-text('Add a mock gateway')"
+    },
+    {
+     "scrolltop": "summary:has-text('Add a mock gateway')"
+    }
+   ]
+  },
+  {
+   "name": "mg-selector",
+   "bridge": "mock",
+   "path": "docs/images/multi-gateway/03-default-gateway-{w}.png",
+   "viewports": [
+    1280,
+    390
+   ],
+   "tab": "dashboard",
+   "wait": 4,
+   "actions": [
+    {
+     "click": "button[title='Select gateway']",
+     "wait": 1
+    }
+   ]
+  },
+  {
+   "name": "mg-scoped",
+   "bridge": "mock",
+   "path": "docs/images/multi-gateway/04-scoped-per-gateway-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "dashboard",
+   "wait": 2,
+   "actions": [
+    {
+     "eval": "() => { Alpine.store('app').selectGateway('efe934496cab'); }",
+     "wait": 5
+    }
+   ]
+  },
+  {
+   "name": "mg-plans",
+   "bridge": "mock",
+   "path": "docs/images/multi-gateway/05-sites-meters-tariffs-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "energy_costs",
+   "wait": 2,
+   "actions": [
+    {
+     "eval": "() => { window.dispatchEvent(new CustomEvent('fwh-open-billing', {detail: {sub: 'plans'}})); }",
+     "wait": 3
+    }
+   ]
+  },
+  {
+   "name": "mg-schedule-gw",
+   "bridge": "mock",
+   "path": "docs/images/multi-gateway/06-schedules-across-gateways-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "scheduler",
+   "wait": 3,
+   "actions": [
+    {
+     "click": "button:text-is('Add schedule')",
+     "wait": 2
+    },
+    {
+     "scrolltop": "[data-testid=gateway-pick]"
+    }
+   ]
+  },
+  {
+   "name": "mg-discover",
+   "bridge": "mock",
+   "path": "docs/images/multi-gateway/07-discover-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "settings",
+   "sub": "gateways",
+   "wait": 3,
+   "actions": [
+    {
+     "click": "text=+ Add Gateway"
+    },
+    {
+     "fill": "input[placeholder='subnet (auto)']",
+     "value": "127.0.0.1"
+    },
+    {
+     "fill": "input[title^='Blank = the Direct Connect port']",
+     "value": "9020-9030"
+    }
+   ]
+  },
+  {
+   "name": "mg-all",
+   "bridge": "mock",
+   "path": "docs/images/multi-gateway/08-all-gateways-{w}.png",
+   "viewports": [
+    1280,
+    390
+   ],
+   "tab": "dashboard",
+   "wait": 4,
+   "actions": [
+    {
+     "eval": "() => { Alpine.store('app').openAllGateways(); }",
+     "wait": 4
+    }
+   ]
+  },
+  {
+   "name": "mg-timeline",
+   "bridge": "mock",
+   "path": "docs/images/multi-gateway/09-timeline-lanes-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "scheduler",
+   "wait": 2,
+   "actions": [
+    {
+     "eval": "() => { window.dispatchEvent(new CustomEvent('fwh-open-scheduler', {detail: {view: 'timeline'}})); }",
+     "wait": 4
+    },
+    {
+     "select": "[data-testid=timeline-gateway]",
+     "value": "*",
+     "wait": 4
+    }
+   ]
+  },
+  {
+   "name": "health-firmware",
+   "bridge": "mock",
+   "path": "docs/images/health/03-firmware-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "health",
+   "wait": 2,
+   "actions": [
+    {
+     "eval": "() => { Alpine.store('app').setAdvancedTools(true); }",
+     "wait": 1
+    },
+    {
+     "click": "[data-testid=health-subtabs] button:has-text('Firmware')",
+     "wait": 5
+    }
+   ]
+  },
+  {
+   "name": "index-three-paths",
+   "bridge": "mock",
+   "path": "docs/images/readme/01-three-paths-{w}.png",
+   "viewports": [
+    1280
+   ],
+   "tab": "network",
+   "wait": 6
+  },
+  {
+   "name": "use-cases-customise",
+   "bridge": "mock",
+   "path": "docs/images/use-cases/01-customise-{w}.png",
+   "viewports": [
+    1280,
+    390
+   ],
+   "tab": "dashboard",
+   "wait": 3,
+   "actions": [
+    {
+     "eval": "() => { Alpine.store('app').openCustomise('topbar'); }",
+     "wait": 2
+    }
+   ]
+  }
+ ]
+}

@@ -14,7 +14,7 @@ What happens when two schedules, or you and a schedule, want the same battery is
 
 ## How a run ends
 
-![End early when Battery SoC <= 20](../../images/scheduler/16-exit-conditions.png)
+![End early when Battery SoC <= Const: min discharge SoC, with Lookup (mock bridge)](../../images/scheduler/16-exit-conditions-1280.png)
 
 This bridge has no "run" that the engine owns. It tracks one thing per schedule and
 gateway: whether the schedule's **window** was open on the last tick. When the window
@@ -131,6 +131,11 @@ not list which condition rows were true or false.
 **Not in this bridge:** exit conditions tied to a running command. The Modbus Bridge checks
 exit conditions only while its entry owns a force command, and not for one-shot or HA-only
 entries. Here they apply to every schedule, as a second way to close its window.
+
+**Smart Dispatch tasks** carry exit conditions of their own, built from what the plan relied
+on: a price that moves past the plan's, or solar above the home load for a Hold. When one
+holds, the task ends early and releases the force, like any exit condition. The table is on
+[Smart Dispatch → Each task checks its basis](../hems/smart-dispatch.md#each-task-checks-its-basis).
 
 Typical exits: `battery.soc_pct <= const.min_discharge_soc` (with **Lookup**) for a
 discharge, `battery.soc_pct >= const.max_charge_soc` for a charge.

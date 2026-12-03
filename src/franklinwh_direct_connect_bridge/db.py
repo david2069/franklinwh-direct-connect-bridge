@@ -757,11 +757,15 @@ class MetricsStore:
                            "ON gateways(serial) WHERE serial != ''")
         self._conn.commit()
 
-    def lock_gateway_serial(self, gw_id: str, serial: str) -> tuple[str, str]:
+    def lock_gateway_serial(self, gw_id: str, serial: str, mock: bool = False) -> tuple[str, str]:
         """Lock ``serial`` to gateway ``gw_id`` the first time the aGate reports it (#381).
         Returns ``(outcome, detail)``: ``("locked"|"ok", serial)``; ``("mismatch", the
         serial it is locked to)``; ``("duplicate", the id of the gateway that has it)``;
-        or ``("unregistered", "")`` when ``gw_id`` has no roster row."""
+        or ``("unregistered", "")`` when ``gw_id`` has no roster row.
+
+        ``mock``: a mock gateway's aGate is the bridge's own emulator, so a change from one
+        emulator serial to another (both ``MOCK…``) re-locks instead of stopping it.
+        franklinwh-direct-connect-api 0.8.0 renamed them ``MOCK…`` → ``MOCKL…``."""
         serial = (serial or "").strip()
         with self._lock:
             row = self._conn.execute(
@@ -769,8 +773,11 @@ class MetricsStore:
             if row is None:
                 return ("unregistered", "")
             have = row[0] or ""
-            if have:
-                return ("ok", have) if have.upper() == serial.upper() else ("mismatch", have)
+            if have and have.upper() == serial.upper():
+                return ("ok", have)
+            if have and not (mock and have.upper().startswith("MOCK")
+                             and serial.upper().startswith("MOCK")):
+                return ("mismatch", have)
             other = self._conn.execute(
                 "SELECT id FROM gateways WHERE upper(serial)=upper(?) AND id!=?",
                 (serial, gw_id)).fetchone()
