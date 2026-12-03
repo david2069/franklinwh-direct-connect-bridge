@@ -33,6 +33,7 @@ Nothing needs enabling on the gateway for reads.
 | `poll_interval` | `30` | Seconds between reads. A schedule cannot react faster than this. |
 | `mqtt_enabled` | `true` | Publish the battery as Home Assistant entities. |
 | `mqtt_host` / `mqtt_port` / `mqtt_username` / `mqtt_password` | auto | **Leave blank.** Filled from the Mosquitto add-on via the Supervisor. Set them only for a broker the Supervisor does not know about. |
+| `mqtt_tls` / `mqtt_ca_certfile` / `mqtt_certfile` / `mqtt_keyfile` / `mqtt_tls_insecure` | off | MQTT over TLS, with an optional client certificate. File names are looked up in `/ssl`. See the user guide's *MQTT over TLS*. |
 | `log_level` | `info` | `debug` when reporting a problem. |
 | `read_only` | `true` | Kept for older setups; it does not block writes. Mode and off-grid changes ask you to confirm. |
 | `allow_writes` | `false` | Kept for older setups; it no longer blocks writes (since 0.5.2). Mode and off-grid changes ask you to confirm instead. |

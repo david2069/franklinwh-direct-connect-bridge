@@ -406,5 +406,7 @@ flowchart TD
 
 ## Later, not in #457
 
-- Client certificates (mTLS) mapped to a user.
+- Client certificates (mTLS) mapped to a user, for signing in to the bridge. The
+  bridge's own connection to an MQTT broker can already use TLS and a client
+  certificate: see [MQTT over TLS](home-assistant.md#mqtt-over-tls).
 - Other ways to sign in.

@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import time
 from typing import Any
+from .broker import apply_tls
 
 
 def _collect(settings, prefix: str, *, timeout: float, tag: str):
@@ -42,6 +43,7 @@ def _collect(settings, prefix: str, *, timeout: float, tag: str):
     client.on_connect = on_connect
     client.on_message = on_message
     try:
+        apply_tls(client, settings)
         client.connect(settings.mqtt_host, settings.mqtt_port)
     except Exception as e:  # noqa: BLE001
         return msgs, f"cannot reach broker {settings.mqtt_host}:{settings.mqtt_port} - {e}"
@@ -239,6 +241,7 @@ def purge_orphans(settings, live_nodes, *, timeout: float = 2.5,
     if settings.mqtt_username:
         client.username_pw_set(settings.mqtt_username, settings.mqtt_password)
     try:
+        apply_tls(client, settings)
         client.connect(settings.mqtt_host, settings.mqtt_port)
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": f"cannot reach broker — {e}"}
