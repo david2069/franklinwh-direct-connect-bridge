@@ -31,7 +31,8 @@ INGRESS_IP = "172.30.32.2"
 #: Always allowed, whatever the list: the Supervisor watchdog's health check.
 ALWAYS_PATHS = ("/api/live",)
 #: With Security on, open on the HTTPS port without signing in (plus /static/).
-OPEN_PATHS = ("/signin", "/api/auth/login", "/api/auth/me")
+OPEN_PATHS = ("/signin", "/api/auth/login", "/api/auth/me",
+              "/manifest.webmanifest", "/sw.js")   # the installed app (#888): no data
 
 _KIND_KEY = "security_install"
 _NETS_KEY = "security_trusted_networks"

@@ -69,7 +69,7 @@ def test_the_api_sets_reads_and_clears_it(c):
 
 
 def test_control_has_the_field_and_no_auto_for_the_unit():
-    html = (PKG / "templates/tabs/control.html").read_text()
+    html = (PKG / "templates/tabs/settings.html").read_text()
     assert 'data-testid="modbus-unit-id"' in html
     assert "$store.app.modbus.unit_id_set ? 'set' : 'default'" in html
     js = (PKG / "static/js/app.js").read_text()

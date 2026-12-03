@@ -2,7 +2,7 @@
 {% from "partials/device_multiselect.html" import device_multiselect %}
 <!-- ── Settings Tab (read-only) ───────────────────────────── -->
 <div class="space-y-6 max-w-5xl" x-data="settingsTab()"
-     @fwh-open-settings.window="if ($event.detail.site) locSite = $event.detail.site; setSub($event.detail.sub); setTimeout(() => { const el = document.getElementById($event.detail.card); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50)">
+     @fwh-open-settings.window="if ($event.detail.site) locSite = $event.detail.site; setSub($event.detail.sub); if ($event.detail.sub === 'integrations') setIntTab($event.detail.tab || intTabFor($event.detail.card) || intTabs[0].key); setTimeout(() => { const el = document.getElementById($event.detail.card); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50)">
 
   <!-- Settings sub-tabs -->
   <div class="flex flex-wrap gap-1.5">
@@ -868,26 +868,15 @@
       </p>
     </div>
     <div class="flex items-center justify-between text-sm">
-      <span class="text-slate-500">Show raw keys / cmdTypes
-        <span class="block text-[11px]" style="color:var(--text-faint)">The dim <span class="font-mono">name·1301</span> API-key tags on the dashboard. Also the top-bar <span class="font-mono">&lt;/&gt;</span> button.</span></span>
-      <button type="button" @click="$store.app.toggleRawKeys()" role="switch" :aria-checked="$store.app.showRawKeys"
-              class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0"
-              :class="$store.app.showRawKeys ? 'bg-emerald-500' : 'bg-slate-500/60'">
-        <span class="inline-block h-5 w-5 rounded-full bg-white shadow transition"
-              :class="$store.app.showRawKeys ? 'translate-x-5' : 'translate-x-0.5'"></span>
-      </button>
-    </div>
-    <div class="flex items-center justify-between text-sm">
-      <span class="text-slate-500">Advanced tools
-        <span class="block text-[11px]" style="color:var(--text-faint)">Shows the Terminal console and
-          Reboot gateway. Off by default — these issue raw commands to the aGate.</span></span>
-      <button type="button" @click="$store.app.setAdvancedTools(!$store.app.advancedTools)" role="switch"
-              :aria-checked="$store.app.advancedTools"
-              class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0"
-              :class="$store.app.advancedTools ? 'bg-emerald-500' : 'bg-slate-500/60'">
-        <span class="inline-block h-5 w-5 rounded-full bg-white shadow transition"
-              :class="$store.app.advancedTools ? 'translate-x-5' : 'translate-x-0.5'"></span>
-      </button>
+      <span class="text-slate-500">Start page
+        <span class="block text-[11px]" style="color:var(--text-faint)">What this browser opens on. Same as <span class="font-medium">Start on System view</span> in System view's Options; takes effect on the next load.</span></span>
+      <select class="form-control" style="width:auto" data-testid="start-page"
+              x-model="$store.app.startPage"
+              x-init="$nextTick(() => { $el.value = $store.app.startPage })"
+              @change="$store.app.setStartPage($store.app.startPage)">
+        <option value="dashboard">Dashboard</option>
+        <option value="systemview">System view</option>
+      </select>
     </div>
     <div class="flex items-center justify-between text-sm">
       <span class="text-slate-500">Accent colour</span>
@@ -910,7 +899,14 @@
   </div>
 
   </div>
-  <div x-show="sub==='integrations'" x-cloak class="space-y-6">
+  <!-- Integrations: one tab per card (#934) -->
+  <div x-show="sub==='integrations'" x-cloak class="flex flex-wrap gap-1.5" data-testid="int-tabs">
+    <template x-for="t in intTabs" :key="t.key">
+      <button type="button" class="chip" :class="intTab === t.key ? 'ok' : 'muted'"
+              :data-testid="'int-tab-' + t.key" @click="setIntTab(t.key)" x-text="t.label"></button>
+    </template>
+  </div>
+  <div x-show="sub==='integrations' && intTab==='mqtt'" x-cloak class="space-y-6" id="settings-mqtt">
   <!-- ══ MQTT ══ -->
   <div class="flex items-center gap-3">
     <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-500">MQTT <a :href="$store.app.guideUrl('home-assistant/#setting-up-the-broker')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a></span>
@@ -953,6 +949,37 @@
 
   </div>
   <div x-show="sub==='admin'" x-cloak class="space-y-6">
+  <!-- ══ Advanced tools (#932: moved here from General → Display; same settings, stored
+       in this browser as before) ══ -->
+  <div class="flex items-center gap-3">
+    <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Advanced tools</span>
+    <div class="flex-1 border-t border-white/[0.08]"></div>
+  </div>
+  <div class="card space-y-3" data-testid="admin-advanced">
+    <div class="flex items-center justify-between text-sm">
+      <span class="text-slate-500">Show raw keys / cmdTypes
+        <span class="block text-[11px]" style="color:var(--text-faint)">The dim <span class="font-mono">name·1301</span> API-key tags on the dashboard. Also the top-bar <span class="font-mono">&lt;/&gt;</span> button.</span></span>
+      <button type="button" @click="$store.app.toggleRawKeys()" role="switch" :aria-checked="$store.app.showRawKeys"
+              class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0"
+              :class="$store.app.showRawKeys ? 'bg-emerald-500' : 'bg-slate-500/60'">
+        <span class="inline-block h-5 w-5 rounded-full bg-white shadow transition"
+              :class="$store.app.showRawKeys ? 'translate-x-5' : 'translate-x-0.5'"></span>
+      </button>
+    </div>
+    <div class="flex items-center justify-between text-sm">
+      <span class="text-slate-500">Advanced tools
+        <span class="block text-[11px]" style="color:var(--text-faint)">Shows the Device tab, Health → Firmware,
+          the Terminal console and Reboot gateway. Off by default — these issue raw commands to the aGate.</span></span>
+      <button type="button" @click="$store.app.setAdvancedTools(!$store.app.advancedTools)" role="switch"
+              :aria-checked="$store.app.advancedTools"
+              class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0"
+              :class="$store.app.advancedTools ? 'bg-emerald-500' : 'bg-slate-500/60'">
+        <span class="inline-block h-5 w-5 rounded-full bg-white shadow transition"
+              :class="$store.app.advancedTools ? 'translate-x-5' : 'translate-x-0.5'"></span>
+      </button>
+    </div>
+  </div>
+
   <!-- ══ Help & documentation ══ -->
   <div class="flex items-center gap-3">
     <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Help &amp; documentation</span>
@@ -1443,7 +1470,7 @@
   </div>
 
   </div>
-  <div x-show="sub==='integrations'" x-cloak class="space-y-6">
+  <div x-show="sub==='integrations' && intTab==='notifications'" x-cloak class="space-y-6" id="settings-notifications">
   <!-- ══ Notifications ══ -->
   <div class="flex items-center gap-3">
     <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Notifications</span>
@@ -2009,12 +2036,113 @@
 
   </div>
   <div x-show="sub==='integrations'" x-cloak class="space-y-6">
+  <!-- ══ Modbus client (this bridge) ══ moved here from Control (#928): it's setup, not control -->
+  <div id="settings-modbus-client" x-show="intTab==='modbus'" class="card" style="padding:0;overflow:hidden" x-init="$store.app.loadModbus()">
+    <div class="px-5 py-3 border-b border-white/[0.06]">
+      <div class="card-label" style="margin-bottom:0">Modbus client (this bridge) <a :href="$store.app.guideUrl('control/#battery-force-two-paths-and-which-one-you-are-on')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a></div>
+    </div>
+    <div class="p-5">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <div class="text-sm" style="color:var(--text-primary)">This bridge connects to the aGate's Modbus TCP Server</div>
+          <div class="text-xs text-slate-500">
+            Powers battery ratings (max charge/discharge) and force dispatch. Off → this bridge
+            falls back to the max-power constant and cannot force-dispatch.
+          </div>
+          <!-- Two different things get called "Modbus enable": this flag, and the aGate's own
+               SunSpec listener (cmdType 1205 sunsMdEn). Say which one this is, because the
+               "Port 502 reachable" badge below makes it read like a gateway setting. -->
+          <div class="text-[11px] mt-1" style="color:var(--text-faint)">
+            Affects <span class="font-medium">this bridge only</span>. It does not change what
+            the gateway listens for — other clients (the Modbus Bridge, Energipay, the app)
+            are unaffected. The aGate's own SunSpec listener is
+            <span class="font-mono">sunsMdEn</span>, shown on the Dashboard.
+          </div>
+        </div>
+        <button type="button" @click="$store.app.toggleModbus()" role="switch"
+                :aria-checked="$store.app.modbus.enabled"
+                class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0"
+                :class="$store.app.modbus.enabled ? 'bg-emerald-500' : 'bg-slate-600'">
+          <span class="inline-block h-5 w-5 rounded-full bg-white transition"
+                :class="$store.app.modbus.enabled ? 'translate-x-5' : 'translate-x-0.5'"></span>
+        </button>
+      </div>
+      <div class="flex items-center gap-2 mt-3 text-xs flex-wrap">
+        <!-- Reachability of the GATEWAY's port at the Modbus client's last REAL connection
+             (#221): nothing probes :502 to show it. With the client off, a mock, or no
+             connection yet it reads "not probed" — NOT a claim that the port is shut. -->
+        <span class="chip"
+              :class="$store.app.summary.modbus_502 === true ? 'ok' : ($store.app.summary.modbus_502 === false ? 'error' : 'muted')"
+              :title="$store.app.summary.modbus_502 == null ? 'Not measured: the Modbus client of this bridge is off, this is a mock gateway, or it has not connected yet. The bridge does not probe the Modbus TCP Server of the aGate (:' + $store.app.ports.modbus + ') to show this; it reports its last real connection (a force, release, ratings read or Test). This is not a statement about the gateway — its own SunSpec Modbus setting is on the SunSpec Modbus card.' : 'The gateway\'s port ' + $store.app.ports.modbus + ' at the Modbus client\'s last real connection' + ($store.app.summary.modbus_502_at ? ' (' + new Date($store.app.summary.modbus_502_at * 1000).toLocaleString() + (($store.app.summary.modbus_502_source) ? ', ' + $store.app.summary.modbus_502_source : '') + ')' : '') + '. Not probed on a timer (#221).'"
+              x-text="$store.app.summary.modbus_502 === true ? 'Modbus TCP Server reachable' : ($store.app.summary.modbus_502 === false ? 'Modbus TCP Server not reachable' : 'Modbus TCP Server not probed')"></span>
+        <span class="text-slate-500" x-show="!$store.app.modbus.enabled && $store.app.modbus.reason"
+              x-text="$store.app.modbus.reason"></span>
+      </div>
+
+      <!-- Connection target: resolved host:port + unit, with an optional override -->
+      <div class="mt-4 pt-4 border-t border-white/[0.06] space-y-3">
+        <div class="flex items-baseline justify-between gap-2">
+          <span class="text-xs font-semibold" style="color:var(--text-secondary)">Connection</span>
+          <span class="text-[11px]" style="color:var(--text-faint)">
+            target
+            <span class="font-mono" style="color:var(--text-primary)"
+                  x-text="($store.app.modbus.resolved_host || '—') + ':' + $store.app.modbus.resolved_port"></span>
+            · <span x-text="$store.app.modbus.auto ? 'auto (from gateway)' : 'override'"></span>
+            · unit <span class="font-mono" x-text="$store.app.modbus.unit_id ?? '—'"></span>
+            <span x-text="'(' + ($store.app.modbus.unit_id_set ? 'set' : 'default') + ')'"></span>
+          </span>
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          <label class="col-span-2 text-[11px] text-slate-500">Host override
+            <input type="text" class="form-control form-control-sm w-full mt-1 font-mono"
+                   x-model="$store.app.modbus.host_override"
+                   :placeholder="$store.app.modbus.resolved_host || 'auto from gateway'"
+                   @keydown.enter="$store.app.saveModbusOverride()"></label>
+          <label class="text-[11px] text-slate-500">Port
+            <input type="number" min="1" max="65535" class="form-control form-control-sm w-full mt-1 font-mono"
+                   x-model="$store.app.modbus.port_override" :placeholder="$store.app.ports.modbus"
+                   @keydown.enter="$store.app.saveModbusOverride()"></label>
+          <!-- #937: this gateway's Modbus unit id; blank = the default, 2 -->
+          <label class="text-[11px] text-slate-500" title="The aGate's Modbus unit (slave) id, 1–247. Blank = 2, the FranklinWH default.">Unit id
+            <input type="number" min="1" max="247" data-testid="modbus-unit-id"
+                   class="form-control form-control-sm w-full mt-1 font-mono"
+                   x-model="$store.app.modbus.unit_id_input" placeholder="2"
+                   @keydown.enter="$store.app.saveModbusOverride()"></label>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" class="btn btn-secondary btn-sm" @click="$store.app.saveModbusOverride()">Save</button>
+          <button type="button" class="btn btn-secondary btn-sm"
+                  @click="$store.app.modbus.host_override=''; $store.app.modbus.port_override=null; $store.app.saveModbusOverride()"
+                  x-show="!$store.app.modbus.auto">Clear (auto)</button>
+          <button type="button" class="btn btn-primary btn-sm" @click="$store.app.testModbus()"
+                  :disabled="$store.app.modbusTesting">
+            <span x-show="!$store.app.modbusTesting">Test</span>
+            <span x-show="$store.app.modbusTesting">Testing…</span>
+          </button>
+          <template x-if="$store.app.modbusTest">
+            <span class="text-[11px]" :style="$store.app.modbusTest.ok ? 'color:var(--ok,#10b981)' : 'color:var(--danger,#ef4444)'">
+              <span x-show="$store.app.modbusTest.ok"
+                    x-text="'reachable at ' + $store.app.modbusTest.target + ' · ' + ($store.app.modbusTest.max_charge_w||'?') + '/' + ($store.app.modbusTest.max_discharge_w||'?') + ' W'"></span>
+              <span x-show="!$store.app.modbusTest.ok"
+                    x-text="'unreachable — ' + ($store.app.modbusTest.target || '') + ' · ' + ($store.app.modbusTest.reason || '')"></span>
+            </span>
+          </template>
+        </div>
+        <p class="text-[11px]" style="color:var(--text-faint)">
+          Leave the host blank to use each gateway's own IP (the usual case — the aGate's
+          Modbus TCP Server is on the same IP). Set it only when the <strong>default gateway's</strong>
+          Modbus TCP Server is reachable at a different host/port; other gateways always use their own.
+        </p>
+      </div>
+    </div>
+  </div>
+
   <!-- ══ Cloud API ══════════════════════════════════════════════
        Credentials for the writes the local protocol cannot do — reserve SoC, TOU
        schedules, force charge/discharge. Probed, not assumed: the gateway accepts
        and discards all three locally. Without valid credentials those features are
        disabled rather than offered and failing. -->
-  <div class="card p-4 space-y-3" id="settings-cloud-api">
+  <div class="card p-4 space-y-3" id="settings-cloud-api" x-show="intTab==='cloud'">
     <div class="flex items-center justify-between">
       <div class="card-label" style="margin-bottom:0">FranklinWH Cloud API</div>
       <span class="chip" :class="cloudOk ? 'ok' : 'muted'"
@@ -2104,13 +2232,15 @@
       </div>
     </div>
 
+  </div>
+
   <!-- ══ Integration → Mapping ══════════════════════════════════════
-       Where each value comes from, with a live Probe. Lives under Integrations
-       because that is what it configures; it is not a separate concern. -->
+       Where each value comes from, with a live Probe. Its own Integrations tab (#934):
+       it covers every protocol, not only the FranklinWH Cloud API. -->
   <!-- ── Integration → Mapping ──────────────────────────────────────────────── -->
   <!-- Loads when Settings shows Integrations (#841): there is no top-level tab for it. -->
-  <div x-data="integrationsTab()" class="space-y-4"
-       x-effect="if (sub === 'integrations' && !protocols.length && !loading && !error) load()">
+  <div x-data="integrationsTab()" class="space-y-4" id="settings-mapping" x-show="intTab==='mapping'"
+       x-effect="if (sub === 'integrations' && intTab === 'mapping' && !protocols.length && !loading && !error) load()">
 
     <div class="flex items-center justify-between gap-3 flex-wrap">
       <div>
@@ -2229,8 +2359,6 @@
       can be checked rather than assumed. SunSpec note: this aGate's map starts at offset <span class="font-mono">0</span>,
       not <span class="font-mono">40000</span> — a 4xxxx address must be converted first.
     </p>
-  </div>
-
   </div>
 
   <!-- Everything editable here auto-saves on change (persisted across restarts). -->

@@ -250,7 +250,7 @@ graceful shutdown and the start-up reconcile all act on the gateway the force wa
 **Battery Control** (Control tab) and the top bar's **Release** act on the gateway shown
 in the top bar (#349); `/api/battery/command` requires `?gateway=` (#379).
 
-The Modbus client's **host override** (Control → Modbus client) applies only to the
+The Modbus client's **host override** (Settings → Integrations → Modbus client) applies only to the
 **default gateway**. Every other gateway connects to its own IP (#354). `FWH_MODBUS_HOST`
 is no longer read: each gateway's Modbus client connects to that gateway's own host (#379).
 

@@ -164,7 +164,7 @@ called `notify.mobile_app_<device>`. That is the usual choice, and the only one 
 shows buttons. Step by step, and how to reach it away from home: [Your phone,
 notifications and access from away](phone-and-remote-access.md).
 
-1. Open **Settings → Integrations**, and scroll to **Notifications → Companion Devices**.
+1. Open **Settings → Integrations → Notifications** (the **Notifications** tab), then **Companion Devices**.
 2. Press **+ Add device**. It is disabled until you have an instance ("Add an HA
    instance first").
 3. Fill in an **Alias**, such as "Phone".
@@ -353,6 +353,8 @@ What raises one today:
 |---|---|---|---|---|
 | `GATEWAY_UNREACHABLE` | condition | critical | Polls of the aGate have failed for 5 minutes | Polls have succeeded for 2 minutes |
 | `AGATE_ON_4G` | condition | warning | The aGate answers locally, but reaches the internet over 4G (its own report, or the FranklinWH cloud's), for 5 minutes. The message names the aGate and points to Network | It is back on Wi-Fi or Ethernet for 2 minutes, or the LAN is down (that is `GATEWAY_UNREACHABLE`) |
+| `AGATE_STILL_ON_4G` | condition | warning | Still on 4G after the gateway's threshold (Network → Link history, default 30 min). The message says whether Wi-Fi or Ethernet is available and the Wi-Fi signal. Not on a site set as 4G only | It leaves 4G for 2 minutes |
+| `AGATE_4G_DOWN` | condition | critical | On a site set as **This site uses 4G only**, its 4G isn't active for 5 minutes | 4G is active for 2 minutes |
 | `LIVE_DATA_MISSING` | condition | critical | No live power reading for 2 minutes | Readings for 1 minute |
 | `MQTT_DOWN` | condition | warning | The MQTT broker has been disconnected for 5 minutes, on a gateway that publishes | Connected for 2 minutes |
 | `HA_UNREACHABLE` | condition | warning | Home Assistant has failed to take an alert notification for 5 minutes | One goes through and 2 minutes pass |

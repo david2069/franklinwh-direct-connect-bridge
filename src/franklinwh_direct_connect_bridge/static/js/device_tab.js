@@ -252,6 +252,10 @@ function deviceTab() {
 
     /** Honour a request from elsewhere in the UI (e.g. Health's firmware card). */
     watchDeviceReadRequest() {
+      // Readings open expanded every time the tab is entered (owner 2026-12-02, #932);
+      // Collapse all still works while you're on it.
+      this.expandAllNav();
+      this.$watch('$store.app.activeTab', (t) => { if (t === 'device') this.expandAllNav(); });
       // Readings and console replies belong to the gateway they were read from (#352).
       clearOnGatewaySwitch(this, 'device', () => {
         this.results = {}; this.sentFrames = {}; this.rawOpen = {}; this.conResult = null;

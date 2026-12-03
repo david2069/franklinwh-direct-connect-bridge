@@ -1322,7 +1322,8 @@ def known_sensor_ids() -> set[str]:
                             DEMAND_SENSORS, ENERGY_SENSORS, BONUS_SENSORS,
                             EXPORT_CHARGE_SENSORS, FIXED_SENSORS, SYSTEM_SENSORS,
                             CONST_SENSORS, DERIVED_SENSORS, ASK_SENSORS,
-                            CIRCUIT_SENSORS, GENERATOR_SENSORS, V2L_SENSORS, DATETIME_SENSORS)
+                            CIRCUIT_SENSORS, GENERATOR_SENSORS, V2L_SENSORS,
+                            NET_SENSORS, HEALTH_SENSORS, DATETIME_SENSORS)
             for i, _ in group}
 
 
@@ -1519,6 +1520,10 @@ def snapshot_from_state(state: dict, power: dict | None = None,
         "status.programme_id": st.get("programme_id"),
         "bridge.latency_ms": st.get("latency_ms"),
     }
+    # The aGate's network (#944): the same read as the HA diagnostic entities, every
+    # NET_EVERY_S; None until it has been read (never for a mock).
+    for sid, key in NET_KEYS:
+        snap[sid] = st.get(key)
     # grid.connected is derived from the off-grid state, not from grid power: 0 W is a
     # normal reading on grid, and `grid_w != 0` read it as disconnected (#206). No
     # off-grid reading is no reading (None), never a guess.
@@ -1703,6 +1708,78 @@ SOLAR_SENSORS = [
     ("solar_forecast.tomorrow_kwh", "Solar forecast: tomorrow (kWh)"),
     ("solar.today_kwh", "Solar generated today, actual (kWh)"),
 ]
+
+#: The aGate's network (#944), from the poller's network read (every 10 min): the same
+#: values as the Home Assistant diagnostic entities. A separate "Network" group.
+NET_KEYS = [
+    ("net.in_use", "net_in_use"), ("net.cloud_via", "net_cloud_via"),
+    ("net.wifi", "net_if_wifi"), ("net.4g", "net_if_4g"),
+    ("net.eth0", "net_if_eth0"), ("net.eth1", "net_if_eth1"),
+    ("net.wifi_signal", "net_wifi_signal"), ("net.4g_signal", "net_4g_signal"),
+    ("net.cloud", "net_cloud"),
+]
+NET_SENSORS = [
+    ("net.in_use", "Network: link in use (Wi-Fi, Ethernet, 4G; read every 10 min)"),
+    ("net.cloud_via", "Network: link to the FranklinWH cloud (read every 10 min)"),
+    ("net.wifi", "Network: Wi-Fi (Active, Available, Off, Down; read every 10 min)"),
+    ("net.4g", "Network: 4G (Active, Available, Off, Down; read every 10 min)"),
+    ("net.eth0", "Network: Ethernet 0 (Active, Available, Off, Down; read every 10 min)"),
+    ("net.eth1", "Network: Ethernet 1 (Active, Available, Off, Down; read every 10 min)"),
+    ("net.wifi_signal", "Network: Wi-Fi signal (%; read every 10 min)"),
+    ("net.4g_signal", "Network: 4G signal (read every 10 min)"),
+    ("net.cloud", "Network: FranklinWH cloud (Connected, Not connected; read every 10 min)"),
+    ("net.on_4g_min", "Network: minutes on 4G so far (0 when not on 4G)"),
+]
+
+#: The bridge, the gateway link and alerts (#944). A separate "Bridge & health" group.
+HEALTH_SENSORS = [
+    ("bridge.uptime_min", "Bridge: minutes since it started (every poll)"),
+    ("gateway.online", "Gateway: answers polls (1/0; every poll)"),
+    ("gateway.last_poll_age_s", "Gateway: seconds since the last good poll (every poll)"),
+    ("alerts.open", "Alerts: open for this gateway (every poll)"),
+    ("alerts.critical", "Alerts: open critical alerts for this gateway (every poll)"),
+    ("health.status", "Health: the latest daily health report (ok, warning, critical)"),
+]
+
+#: Health report level → the value ``health.status`` reads.
+_HEALTH_LEVEL = {"green": "ok", "amber": "warning", "red": "critical"}
+
+
+def net_health_snapshot(store, gateway_id: str | None, now_ts: float,
+                        net_read: bool) -> dict[str, Any]:
+    """``net.on_4g_min`` and the ``bridge.* gateway.* alerts.* health.*`` values (#944).
+    Never raises: a value it can't work out is None, which a condition reads as no value."""
+    out: dict[str, Any] = {k: None for k, _ in HEALTH_SENSORS}
+    out["net.on_4g_min"] = None
+    try:
+        from . import troubleshoot
+        since = troubleshoot.on_4g_since(gateway_id or "")
+        if since is not None:
+            out["net.on_4g_min"] = max(0, int((now_ts - since) // 60))
+        elif net_read:
+            out["net.on_4g_min"] = 0
+    except Exception:  # noqa: BLE001
+        pass
+    out["bridge.uptime_min"] = max(0, int((time.time() - _state.STARTED_AT) // 60))
+    gw = _state.get_gateway(gateway_id) if gateway_id else None
+    if gw is not None:
+        out["gateway.online"] = {"up": 1, "down": 0}.get(getattr(gw, "link_state", ""))
+        ts = getattr(gw, "state_ts", 0.0) or 0.0
+        out["gateway.last_poll_age_s"] = max(0, int(now_ts - ts)) if ts else None
+    if store is not None:
+        try:
+            rows = store.alerts(open_only=True, gateway_id=gateway_id or "", limit=500)
+            out["alerts.open"] = len(rows)
+            out["alerts.critical"] = sum(1 for r in rows if r.get("severity") == "critical")
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            rep = store.latest_health_report("daily")
+            out["health.status"] = _HEALTH_LEVEL.get((rep or {}).get("level"))
+        except Exception:  # noqa: BLE001
+            pass
+    return out
+
 
 #: User-defined automation constants (SoC parameters) — a separate "Automation
 #: Constants" group in the picker. Values live in the metrics store (see constants.py).
@@ -3053,6 +3130,8 @@ def build_snapshot(settings, store, state: dict, *, host: str | None, gateway_id
     snapshot.update(device_snapshot(getattr(_gw, "last_summary", None),
                                     getattr(_gw, "device_extras", None)))   # circuits, V2L, generator (#698)
     snapshot["grid.offgrid_min"] = offgrid_min(state, now.timestamp())   # on the tick's clock
+    snapshot.update(net_health_snapshot(store, gateway_id, now.timestamp(),
+                                        (state or {}).get("net_in_use") is not None))   # #944
     snapshot.update(ha_snapshot(store))     # exposed HA entities are conditions too
     snapshot.update(solar_snapshot(settings, store, gateway_id, tick=tick,
                                    now_ts=now.timestamp()))   # weather + solar forecast, the site's

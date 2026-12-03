@@ -118,7 +118,7 @@ function powerColour(watts, type) {
  *  tests/test_guide_links.py checks each one against the Markdown source. */
 const GUIDE_PAGES = {
   dashboard: 'tour/#the-tabs', battery: 'battery-dispatch/',
-  analytics: 'energy-and-costs/#analytics', energy_costs: 'energy-and-costs/#billing-utilities',
+  analytics: 'energy-and-costs/#analytics', energy_costs: 'energy-and-costs/#billing-utilities', prices: 'energy-and-costs/#prices-tab',
   smart_dispatch: 'hems/smart-dispatch/',
   solar: 'energy-and-costs/#solar-forecast', scheduler: 'scheduler/',
   circuits: 'tour/#the-tabs', generator: 'generator/', health: 'tour/#the-tabs',
@@ -187,6 +187,7 @@ document.addEventListener('alpine:init', () => {
       { key: 'analytics', title: 'Analytics', icon: '<path d="M3 3v18h18"/><path d="M7 14l3-4 3 3 4-6"/>' },
       { key: 'energy_costs', title: 'Billing', icon: '<circle cx="12" cy="12" r="9"/><path d="M14.8 9.5a2.5 2.5 0 0 0-2.3-1.5c-1.4 0-2.5.9-2.5 2s1.1 2 2.5 2 2.5.9 2.5 2-1.1 2-2.5 2a2.5 2.5 0 0 1-2.3-1.5M12 6.5v11"/>' },
       { key: 'smart_dispatch', title: 'Dispatch', icon: '<path d="M3 17l5-5 4 4 8-8"/><path d="M14 8h6v6"/>' },
+      { key: 'prices', title: 'Prices', icon: '<path d="M3 20h18"/><path d="M4 16h4v-5h4v3h4V7h4"/>' },
       { key: 'solar', title: 'Solar', icon: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' },
       { key: 'scheduler', title: 'Schedule', icon: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>' },
       { key: 'circuits', title: 'Circuits', icon: '<path d="M9 2v6"/><path d="M15 2v6"/><path d="M6 8h12v4a6 6 0 0 1-12 0z"/><path d="M12 18v4"/>' },
@@ -310,9 +311,12 @@ document.addEventListener('alpine:init', () => {
     //: Every tab, except Solar when there is none (owner, 2026-11-13): the gateway's API
     //  reports no AC PV ports and no remote solar, or System Setup says none (DC is set
     //  there). Never on a guess (#238): unknown keeps it.
+    //  Prices only when prices are known: billing plan, FranklinWH TOU rates or Dynamic tariff (#893, #916).
     get navAvailable() {
-      return this.solarInstalled === false ? this._navTabsAll.filter(t => t.key !== 'solar')
-                                            : this._navTabsAll;
+      // Device is an advanced tool (owner 2026-12-02, #932): only with Advanced tools on.
+      const drop = k => (k === 'solar' && this.solarInstalled === false) || (k === 'prices' && !this.priceSource)
+        || (k === 'device' && !this.advancedTools);
+      return this._navTabsAll.filter(t => !drop(t.key));
     },
     //: The available tabs this account's role may open (a custom role's tabs; all otherwise).
     get navPermitted() {
@@ -350,6 +354,17 @@ document.addEventListener('alpine:init', () => {
         this.solarInstalled = r.ok ? ((await r.json()).solar_installed ?? null) : null;
       } catch (e) { this.solarInstalled = null; }
       if (this.solarInstalled === false && this.activeTab === 'solar') this.setActiveTab('dashboard');
+    },
+
+    //: 'billing' / 'fwh_tou' / 'dynamic', or null: no prices, no Prices tab (#893, #916).
+    priceSource: null,
+    async _loadPriceSource() {
+      try {
+        const r = await fetch('api/prices/source' + this.gwQuery('?'));
+        // billing / fwh_tou / dynamic, or null: no prices anywhere (#916)
+        this.priceSource = r.ok ? ((await r.json()).basis || null) : null;
+      } catch (e) { return; }                       // unreachable: keep what it was
+      if (!this.priceSource && this.activeTab === 'prices') this.setActiveTab('dashboard');
     },
 
     navPrefs: [],
@@ -434,7 +449,7 @@ document.addEventListener('alpine:init', () => {
       circuits: 'Smart Circuits', generator: 'Generator', solar: 'Solar',
       ha: 'Home Assistant', scheduler: 'Scheduler',
       device: 'Device', logs: 'Logs', analytics: 'Analytics', energy_costs: 'Billing & Utilities',
-      smart_dispatch: 'Smart Dispatch',
+      smart_dispatch: 'Smart Dispatch', prices: 'Prices',
       network: 'Network', grid: 'Grid & Inverter',
     },
     get tabTitle() {
@@ -462,10 +477,14 @@ document.addEventListener('alpine:init', () => {
     setAdvancedTools(on) {
       this.advancedTools = !!on;
       if (!this.advancedTools) this.terminalOpen = false;   // never leave it open behind the gate
+      // The Device tab goes with it (#932): never leave it open behind the gate either.
+      if (!this.advancedTools && this.activeTab === 'device') this.setActiveTab('dashboard');
       try { localStorage.setItem('fwh-local-advanced', this.advancedTools ? '1' : '0'); } catch (e) { /**/ }
     },
     _loadAdvancedTools() {
       try { this.advancedTools = localStorage.getItem('fwh-local-advanced') === '1'; } catch (e) { /**/ }
+      // A Device tab remembered from before, with Advanced tools now off: start on the Dashboard.
+      if (!this.advancedTools && this.activeTab === 'device') this.setActiveTab('dashboard');
     },
     // Nav layout override: 'auto' = by width (< 768 = bottom bar; tablets/desktop = sidebar),
     // 'sidebar' / 'bottom' force one regardless of width. Persisted per-browser.
@@ -958,6 +977,7 @@ document.addEventListener('alpine:init', () => {
     // ── Lifecycle ──────────────────────────────────────────
     init() {
       document.documentElement.setAttribute('data-theme', this.theme);
+      this._openNavGroup(this.activeTab);   // the page it opens on shows its parts (#926)
       this._loadDisclaimer();   // first-connection legal-disclaimer modal (once per browser)
       if (this.accent) this.setAccent(this.accent);   // restore custom accent
       // A live polling UI WILL hit transient network failures (a bridge restart, flaky aGate
@@ -991,6 +1011,7 @@ document.addEventListener('alpine:init', () => {
       this.loadGateways();
       this._loadGeneratorInstalled();
       this._loadSolarInstalled();
+      this._loadPriceSource();
       this.poll();
       this._dashStartedAt = Date.now();
       this._interval = setInterval(() => this._dashTick(), 10000);
@@ -1505,7 +1526,7 @@ document.addEventListener('alpine:init', () => {
     //  the subsystem is configured/enabled/reachable, else a hint on how to enable it.
     capState(kind) {
       if (kind === 'modbus') {
-        if (!this.modbusEnabled) return { ok: false, hint: 'Enable the Modbus path on the Control tab' };
+        if (!this.modbusEnabled) return { ok: false, hint: 'Switch the Modbus client on in Settings → Integrations' };
         if (!this.modbusReachable) return { ok: false, hint: 'The Modbus TCP Server is not reachable on this gateway' };
         return { ok: true, hint: 'Uses the Modbus TCP Server (SunSpec) path' };
       }
@@ -1804,18 +1825,89 @@ document.addEventListener('alpine:init', () => {
     toggleTheme() { this.setTheme(this.theme === 'dark' ? 'light' : 'dark') },
 
     //: Scheduler's sub-view ('schedules' | 'timeline' | 'history' | 'tou'), kept here so the
-    //  sidebar can mark FranklinWH TOU as the open page.
+    //  sidebar can mark the open one.
     schedulerView: 'schedules',
+    //: Network's sub-tab (#943), kept here for the same reason; network_tab sets it.
+    networkView: 'overview',
+    //: Settings' sub-tab, kept here for the same reason (#926); settings_tab sets it.
+    settingsSub: (function () { try { return localStorage.getItem('fwh-settings-sub') || 'general'; } catch (e) { return 'general'; } })(),
     //: Sidebar → FranklinWH TOU (#421): Scheduler, opened on its FranklinWH TOU view.
     openTou() {
       this.setActiveTab('scheduler');
       window.dispatchEvent(new CustomEvent('fwh-open-tou'));
     },
 
+    // ── Sidebar groups (#926, owner 2026-12-02) ─────────────────────────────
+    //: A tab's parts, one click each from the sidebar. Settings' list is its subTabs
+    //  (settings_tab.js; a test keeps them the same); Control's are its cards' ids.
+    navChildren: {
+      dashboard: [{ id: 'systemview', label: 'System view' }],
+      settings: [{ id: 'setup', label: 'Setup' }, { id: 'general', label: 'General' },
+                 { id: 'gateways', label: 'Gateways' }, { id: 'automation', label: 'Automation' },
+                 { id: 'sites', label: 'Billing & Utilities' }, { id: 'billing', label: 'Location & Prices' },
+                 { id: 'integrations', label: 'Integrations' }, { id: 'admin', label: 'Admin' }],
+      scheduler: [{ id: 'schedules', label: 'Schedules' }, { id: 'timeline', label: 'Timeline' },
+                  { id: 'history', label: 'History' }, { id: 'tou', label: 'FranklinWH TOU' }],
+      network: [{ id: 'overview', label: 'Overview' }, { id: 'interfaces', label: 'Interfaces' },
+                { id: 'cloud', label: 'Cloud' }],
+      control: [{ id: 'control-mode', label: 'Operating mode' }, { id: 'control-reserve', label: 'Reserve SoC' },
+                { id: 'control-battery', label: 'Battery Control' }, { id: 'control-gateway', label: 'Gateway' },
+                { id: 'control-offgrid', label: 'Off-grid' }],
+    },
+    //: The groups the user has opened, remembered in this browser.
+    navOpen: (function () { try { return JSON.parse(localStorage.getItem('fwh-nav-open') || '[]'); } catch (e) { return []; } })(),
+    navGroupKids(key) {
+      // Gateway (Reboot) is an advanced tool: its card and its link show only with Advanced tools on (#928).
+      return (this.navChildren[key] || []).filter(c => (c.id !== 'systemview' || this.tabAllowed('systemview'))
+        && (c.id !== 'control-gateway' || this.advancedTools));
+    },
+    navGroupOpen(key) { return this.navOpen.includes(key); },
+    toggleNavGroup(key) {
+      this.navOpen = this.navGroupOpen(key) ? this.navOpen.filter(k => k !== key) : [...this.navOpen, key];
+      try { localStorage.setItem('fwh-nav-open', JSON.stringify(this.navOpen)); } catch (e) { /* private mode */ }
+    },
+    //: The group of the page being opened opens by itself; closing it again is the user's.
+    _openNavGroup(key) { if (this.navGroupKids(key).length && !this.navGroupOpen(key)) this.toggleNavGroup(key); },
+    navChildActive(group, c) {
+      if (this.activeTab !== group) return false;
+      if (group === 'settings') return this.settingsSub === c.id;
+      if (group === 'scheduler') return this.schedulerView === c.id;
+      if (group === 'network') return this.networkView === c.id;
+      return false;
+    },
+    openNavChild(group, c) {
+      if (group === 'dashboard') { if (window.FWHSystemView) FWHSystemView.open(); return; }
+      this.setActiveTab(group);
+      if (group === 'settings') {
+        setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-settings', { detail: { sub: c.id } })), 50);
+      } else if (group === 'scheduler') {
+        window.dispatchEvent(new CustomEvent('fwh-open-scheduler', { detail: { view: c.id } }));
+      } else if (group === 'network') {
+        window.dispatchEvent(new CustomEvent('fwh-open-network', { detail: { view: c.id } }));
+      } else if (group === 'control') {
+        setTimeout(() => { const el = document.getElementById(c.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+      }
+    },
+
+    //: Start page (#926): Dashboard, or System view over it. One preference with the
+    //  overlay's own "Start on System view" (franklinwh-system-view reads this key when it
+    //  mounts), so either place changes it; it takes effect on the next load.
+    startPage: (function () { try { return localStorage.getItem('fwh-system-view:start') === '1' ? 'systemview' : 'dashboard'; } catch (e) { return 'dashboard'; } })(),
+    setStartPage(v) {
+      this.startPage = v === 'systemview' ? 'systemview' : 'dashboard';
+      try {
+        if (this.startPage === 'systemview') localStorage.setItem('fwh-system-view:start', '1');
+        else localStorage.removeItem('fwh-system-view:start');
+      } catch (e) { /* private mode */ }
+    },
+
     setActiveTab(name) {
       if (!this.tabAllowed(name)) return;
+      this._openNavGroup(name);
       const leaving = this.activeTab === 'dashboard' && name !== 'dashboard';
       const entering = this.activeTab !== 'dashboard' && name === 'dashboard';
+      // the price source is set on Billing & Utilities (or Settings): the Prices tab follows
+      if (['energy_costs', 'settings'].includes(this.activeTab) && name !== this.activeTab) this._loadPriceSource();
       this.activeTab = name;
       this.moreOpen = false;
       localStorage.setItem('fwh-tab', name);
