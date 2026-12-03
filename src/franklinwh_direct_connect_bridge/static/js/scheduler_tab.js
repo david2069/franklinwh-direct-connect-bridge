@@ -885,7 +885,14 @@ document.addEventListener('alpine:init', () => {
 
     /** Human "next fire" from the server-computed epoch, on the schedule's gateway clock
      *  (it was in this browser's zone, #161). */
+    /** A one-off whose date has passed (#920): still enabled, nothing left to fire. Shown
+     *  as Done; its enable state is left as it is. */
+    isDone(s) {
+      const once = s.trigger_type === 'once' || (s.start_date && s.start_date === s.end_date);
+      return !!(s.enabled && once && s.end_date && !s.next_fire && !s.active_now);
+    },
     nextFireLabel(s) {
+      if (this.isDone(s)) return 'done';
       if (!s.enabled) return 'disabled';
       const ts = s.next_fire;
       if (!ts) return '—';
@@ -1250,12 +1257,19 @@ document.addEventListener('alpine:init', () => {
       const dur = s.duration_min ? ` for ${s.duration_min} min` : '';
       return `${rec}${at}${dur}`;
     },
+    /** A force's power in the unit it was saved in (#921): pct as is, kw as is, w → kW. */
+    _powerPhrase(a) {
+      if (a.power === '' || a.power == null) return null;
+      const n = Number(a.power);
+      if (a.unit === 'pct') return `${n}% power`;
+      const kw = a.unit === 'kw' ? n : n / 1000;
+      return `${Number(kw.toFixed(2))} kW`;
+    },
     _actionPhrase(s) {
       const a = s.action || {}; const out = [];
       if (a.kind === 'force') {
         const dir = a.direction || 'discharge';
-        const pw = (a.power === '' || a.power == null) ? null
-          : (a.unit === 'pct' ? `${a.power}% power` : `${(Number(a.power) / 1000)} kW`);
+        const pw = this._powerPhrase(a);
         let t = `force ${dir}` + (pw ? ` at ${pw}` : '');
         if (a.target_soc !== '' && a.target_soc != null) t += ` until SoC reaches ${a.target_soc}%`;
         out.push(t);

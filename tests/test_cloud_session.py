@@ -179,20 +179,46 @@ def _reject_with(monkeypatch, msg):
     monkeypatch.setattr(_Auth, "get_token", _no)
 
 
-def test_a_rejection_holds_every_later_login_whatever_is_typed(monkeypatch):
+def test_a_rejection_holds_background_logins_but_not_a_typed_password(monkeypatch):
+    """#922 (owner 2026-12-02): the hold stops the bridge's own sign-ins with the stored
+    password. A password the user types and submits is always tried, and FranklinWH's
+    reply (with its chances left) is shown as it is."""
     from franklinwh_direct_connect_bridge import providers
     _reject_with(monkeypatch, "Incorrect password, you still have 2 chances to enter.")
     v = cs.verify_credentials("David@example.com", "pw")
     assert v["ok"] is False and v["held"] is True
     assert "Incorrect password, you still have 2 chances to enter." in v["detail"]  # verbatim
+    assert "Settings" not in v["detail"]               # no detour to clear a hold
     sent = _Auth.logins
-    # The 2026-10-21 bypass: change the email's case, add a serial, change the password.
-    for email, pw, gw in [("david@example.com", "pw", None), ("david@example.com", "pw2", "SN1")]:
-        v = cs.verify_credentials(email, pw, gw)
-        assert v["ok"] is False and v["held"] is True and "on hold" in v["detail"]
-    with pytest.raises(providers.CloudLoginHeld):
+    _reject_with(monkeypatch, "Incorrect password, you still have 1 chances to enter.")
+    v = cs.verify_credentials("david@example.com", "pw2", "SN1")
+    assert _Auth.logins == sent + 1, "a typed password must be tried"
+    assert "1 chances" in v["detail"]
+    sent = _Auth.logins
+    with pytest.raises(providers.CloudLoginHeld):       # the background poller stays held
         cs._read_sync("david@example.com", "pw", "SN1")
-    assert _Auth.logins == sent, "a login was sent while the hold was on"
+    assert _Auth.logins == sent, "a background login was sent while the hold was on"
+
+
+def test_a_typed_password_that_works_lifts_the_hold(monkeypatch):
+    from franklinwh_direct_connect_bridge import providers
+    good = _Auth.get_token
+    _reject_with(monkeypatch, "Incorrect password, you still have 2 chances to enter.")
+    cs.verify_credentials("a@example.com", "pw")
+    assert providers.cloud_hold()["active"] is True
+    monkeypatch.setattr(_Auth, "get_token", good)
+    assert cs.verify_credentials("a@example.com", "right")["ok"] is True
+    assert providers.cloud_hold()["active"] is False
+
+
+def test_settings_save_and_test_works_while_held():
+    import pathlib
+    root = pathlib.Path(cs.__file__).parent
+    html = (root / "templates/tabs/settings.html").read_text()
+    js = (root / "static/js/settings_tab.js").read_text()
+    btn = html[html.index('@click="saveCloud()"'):html.index("x-text=\"cloudTesting ? 'Signing in…'")]
+    assert "cloudBlocked" not in btn
+    assert "if (this.cloudBlocked) return;" not in js[js.index("async saveCloud()"):]
 
 
 def test_saving_new_credentials_does_not_clear_the_hold(monkeypatch):

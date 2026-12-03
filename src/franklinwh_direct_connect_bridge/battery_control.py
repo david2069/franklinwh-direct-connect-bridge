@@ -25,6 +25,29 @@ def default_port() -> int:
     except Exception:  # noqa: BLE001 - settings unreadable: the documented default
         return MODBUS_PORT
 UNIT_ID = 2  # FranklinWH default (per the library)
+#: Each gateway's own Modbus unit id (#937), set on the Control tab; any other gateway
+#: uses UNIT_ID. gateway id -> unit id (1–247).
+_UNITS: dict[str, int] = {}
+
+
+def set_unit_ids(units: dict) -> None:
+    """Replace the per-gateway unit ids (from the ``modbus_unit_ids`` config)."""
+    _UNITS.clear()
+    _UNITS.update({str(k): int(v) for k, v in (units or {}).items() if 1 <= int(v) <= 247})
+
+
+def unit_ids() -> dict:
+    return dict(_UNITS)
+
+
+def unit_id_for(host: str | None) -> int:
+    """The unit id for the gateway at ``host`` (its own, or UNIT_ID)."""
+    from . import state
+    want = _host_part(host or "")
+    for g in state.gateways():
+        if g.id in _UNITS and want in {_host_part(h) for h in (g.active_host, g.configured_host) if h}:
+            return _UNITS[g.id]
+    return UNIT_ID
 
 # In-memory record of the forces WE started, one per aGate (#194), keyed by host part, so
 # the bridge owns each one's watchdog and Release, independent of any per-request Modbus
@@ -566,7 +589,7 @@ def _connect(host: str):
     eff_host, eff_port = effective_target(host)
     # persistent=False (#895): franklinwh-modbus 0.14 holds one session open by default;
     # the bridge connects per call so the aGate's Modbus TCP Server stays free for others.
-    c = FranklinWHController(eff_host, port=eff_port, unit_id=UNIT_ID, persistent=False)
+    c = FranklinWHController(eff_host, port=eff_port, unit_id=unit_id_for(host), persistent=False)
     _no_connect_writes(c)
     try:
         ok = c.connect()

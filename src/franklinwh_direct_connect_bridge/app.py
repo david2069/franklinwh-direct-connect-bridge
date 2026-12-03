@@ -82,8 +82,8 @@ from . import mockgw
 from .publish import entities
 from .state import GatewayState, get_gateway, gateways as get_gateways
 
-#: Bridge process start — for the Network tab's uptime. Module import ≈ process start.
-_STARTED_AT = time.time()
+#: Bridge process start — for the Network tab's uptime (one clock with the scheduler's).
+from .state import STARTED_AT as _STARTED_AT  # noqa: E402
 
 # Named ranges → span in seconds (Power History chart windows). Aligned with the FranklinWH
 # Modbus Bridge range menu (Live/30m/1h/2h/4h/6h/8h/12h/18h/24h/3d/5d/7d/30d).
@@ -266,10 +266,17 @@ class DisclaimerAckReq(BaseModel):
     client_id: str | None = None
 
 
+class FourGReq(BaseModel):
+    """A gateway's 4G settings (#944)."""
+    only: bool | None = None                              # the site has no other uplink
+    after_min: int | None = Field(None, ge=5, le=1440)    # still-on-4G alert threshold
+
+
 class ModbusToggleReq(BaseModel):
     enabled: bool | None = None
     host_override: str | None = None   # blank = auto-derive from the gateway
     port_override: int | None = None
+    unit_id: int | None = Field(None, ge=0, le=247)   # this gateway's; 0 = the default (#937)
 
 
 class RestoreReq(BaseModel):
@@ -1202,8 +1209,17 @@ def create_app() -> FastAPI:
                 from . import battery_control as _bc
                 _bc.set_enabled(_modbus_client_enabled(_mstore))
                 try:
+                    from . import troubleshoot as _ts
+                    _ts.set_4g_settings(_json.loads(_mstore.get_config("agate_4g", "{}") or "{}"))
+                except Exception:  # noqa: BLE001
+                    pass
+                try:
                     _bc.set_host_override(_mstore.get_config("modbus_host_override", "") or "",
                                           int(_mstore.get_config("modbus_port_override", "0") or 0))
+                except Exception:  # noqa: BLE001
+                    pass
+                try:
+                    _bc.set_unit_ids(_json.loads(_mstore.get_config("modbus_unit_ids", "{}") or "{}"))
                 except Exception:  # noqa: BLE001
                     pass
         except Exception:  # noqa: BLE001 — never block startup on a config read
@@ -1650,6 +1666,15 @@ def create_app() -> FastAPI:
             return JSONResponse({"detail": f"Your role ({user['role']}) can't do this."},
                                 status_code=403)
         return await call_next(request)
+
+    # JSON says charset=utf-8 (#918): Safari decoded a bare application/json as Latin-1 and
+    # showed "â†’" for "→". Registered after _security, so it wraps that one's refusals too.
+    @app.middleware("http")
+    async def _json_utf8(request: Request, call_next):
+        response = await call_next(request)
+        if response.headers.get("content-type") == "application/json":
+            response.headers["content-type"] = "application/json; charset=utf-8"
+        return response
 
     # The System view overlay's page files (#428), from the shared package.
     import franklinwh_system_view as _sv
@@ -2552,6 +2577,11 @@ def create_app() -> FastAPI:
             port=req.port, is_default=(current is None), enabled=(req.enabled or current is None),
             is_mock=req.is_mock, mock_seed=seed, mock_units=req.mock_units,
             publish_ha=publish_ha, description=req.description)
+        # A real gateway wins over a mock (#924): adding one while a mock is the default
+        # makes it the default, so the bridge doesn't stay on the mock.
+        if not req.is_mock and current is not None and current.get("is_mock"):
+            row = st.update_gateway(gid, is_default=True)
+            log.info("default gateway: '%s' (was the mock '%s')", row["label"], current["label"])
         state.set_default(st.ensure_one_default())
         if current is None:     # the first gateway: it takes what ran on "no gateway" (#379)
             _log_adopted(st.adopt_default_data(gid), gid)
@@ -4872,6 +4902,10 @@ def create_app() -> FastAPI:
              for i, l in scheduler.SENSORS]
             + [{"id": i, "label": l, "group": "Weather & Solar"}
                for i, l in scheduler.SOLAR_SENSORS]
+            + [{"id": i, "label": l, "group": "Network"}
+               for i, l in scheduler.NET_SENSORS]
+            + [{"id": i, "label": l, "group": "Bridge & health"}
+               for i, l in scheduler.HEALTH_SENSORS]
             + [{"id": i, "label": l, "group": "Tariff & Utility"}
                for i, l in scheduler.TARIFF_SENSORS]
             + [{"id": i, "label": l, "group": "Tariff & Utility"}
@@ -6354,6 +6388,39 @@ def create_app() -> FastAPI:
         live_ping.release_run(_gw_or_404(gateway).id, run)
         return {"ok": True}
 
+    def _four_g_view(gateway: str) -> dict:
+        from . import troubleshoot
+        gw = state.get_gateway(gateway) if gateway else state.default_gateway()
+        net = (gw.last_state or {}) if gw else {}
+        return {**troubleshoot.four_g_settings(gateway),
+                "suggest_only": troubleshoot.suggest_4g_only(net),
+                "on_4g_since": troubleshoot.on_4g_since(gateway)}
+
+    @app.get("/api/network/4g")
+    def api_network_4g(gateway: str = Depends(_gateway_q)):
+        """The gateway's 4G settings (#944): ``only`` (a 4G-only site: no 4G alerts, 4G
+        down is critical), ``after_min`` (the still-on-4G alert's threshold), whether the
+        last network read looks like a 4G-only site (a suggestion to confirm), and when the
+        current run on 4G began. No device read."""
+        return _four_g_view(gateway)
+
+    @app.put("/api/network/4g")
+    def api_network_4g_put(req: FourGReq, gateway: str = Depends(_gateway_q)):
+        from . import troubleshoot
+        _guard_writes()
+        store = db.get_store(get_settings())
+        cfg = {k: dict(v) for k, v in troubleshoot._FOUR_G.items()}
+        mine = cfg.setdefault(gateway, {})
+        if req.only is not None:
+            mine["only"] = bool(req.only)
+        if req.after_min is not None:
+            mine["after_min"] = int(req.after_min)
+        troubleshoot.set_4g_settings(cfg)
+        if store is not None:
+            store.set_config("agate_4g", _json.dumps(cfg))
+        _audit("agate_4g", gateway=gateway, detail=_json.dumps(mine), result="saved", ok=True)
+        return _four_g_view(gateway)
+
     @app.get("/api/network/dropouts")
     def api_network_dropouts(gateway: str = Depends(_gateway_q), hours: int = Query(24, ge=1, le=168)):
         """Drop-outs of the aGate's Local API (:9000) in the last ``hours`` (#730), from the
@@ -6912,7 +6979,8 @@ def create_app() -> FastAPI:
         ov = battery_control.host_override()
         return {"enabled": battery_control.is_enabled(), "available": ok, "reason": why,
                 "resolved_host": eff_host or None, "resolved_port": eff_port,
-                "unit_id": battery_control.UNIT_ID,
+                "unit_id": battery_control.unit_id_for(base),
+                "unit_id_set": gateway in battery_control.unit_ids(),
                 "host_override": ov["host"] or "", "port_override": ov["port"],
                 "auto": not ov["host"]}
 
@@ -6940,14 +7008,28 @@ def create_app() -> FastAPI:
                 store.set_config("modbus_port_override", str(port_ov or ""))
             _audit("modbus_host_override", detail=f"host={host_ov!r} port={port_ov or 502}",
                    result="set" if host_ov else "cleared", ok=True)
+        if req.unit_id is not None and gateway:
+            units = battery_control.unit_ids()
+            if req.unit_id:
+                units[gateway] = req.unit_id
+            else:
+                units.pop(gateway, None)            # 0: back to the default
+            battery_control.set_unit_ids(units)
+            if store is not None:
+                store.set_config("modbus_unit_ids", _json.dumps(units))
+            _audit("modbus_unit_id", gateway=gateway,
+                   detail=f"unit={req.unit_id or battery_control.UNIT_ID}",
+                   result="set" if req.unit_id else "default", ok=True)
         if req.enabled is not None or req.host_override is not None \
-                or req.port_override is not None:
+                or req.port_override is not None or req.unit_id is not None:
             _avail_invalidate()
         ov = battery_control.host_override()
         base = _modbus_host(gateway)
         eff_host, eff_port = battery_control.effective_target(base)
         return {"enabled": battery_control.is_enabled(),
                 "resolved_host": eff_host or None, "resolved_port": eff_port,
+                "unit_id": battery_control.unit_id_for(base),
+                "unit_id_set": gateway in battery_control.unit_ids(),
                 "host_override": ov["host"] or "", "port_override": ov["port"],
                 "auto": not ov["host"]}
 

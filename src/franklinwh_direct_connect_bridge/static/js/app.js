@@ -118,7 +118,7 @@ function powerColour(watts, type) {
  *  tests/test_guide_links.py checks each one against the Markdown source. */
 const GUIDE_PAGES = {
   dashboard: 'tour/#the-tabs', battery: 'battery-dispatch/',
-  analytics: 'energy-and-costs/#analytics', energy_costs: 'energy-and-costs/#billing-utilities',
+  analytics: 'energy-and-costs/#analytics', energy_costs: 'energy-and-costs/#billing-utilities', prices: 'energy-and-costs/#prices-tab',
   smart_dispatch: 'hems/smart-dispatch/',
   solar: 'energy-and-costs/#solar-forecast', scheduler: 'scheduler/',
   circuits: 'tour/#the-tabs', generator: 'generator/', health: 'tour/#the-tabs',
@@ -187,6 +187,7 @@ document.addEventListener('alpine:init', () => {
       { key: 'analytics', title: 'Analytics', icon: '<path d="M3 3v18h18"/><path d="M7 14l3-4 3 3 4-6"/>' },
       { key: 'energy_costs', title: 'Billing', icon: '<circle cx="12" cy="12" r="9"/><path d="M14.8 9.5a2.5 2.5 0 0 0-2.3-1.5c-1.4 0-2.5.9-2.5 2s1.1 2 2.5 2 2.5.9 2.5 2-1.1 2-2.5 2a2.5 2.5 0 0 1-2.3-1.5M12 6.5v11"/>' },
       { key: 'smart_dispatch', title: 'Dispatch', icon: '<path d="M3 17l5-5 4 4 8-8"/><path d="M14 8h6v6"/>' },
+      { key: 'prices', title: 'Prices', icon: '<path d="M3 20h18"/><path d="M4 16h4v-5h4v3h4V7h4"/>' },
       { key: 'solar', title: 'Solar', icon: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' },
       { key: 'scheduler', title: 'Schedule', icon: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>' },
       { key: 'circuits', title: 'Circuits', icon: '<path d="M9 2v6"/><path d="M15 2v6"/><path d="M6 8h12v4a6 6 0 0 1-12 0z"/><path d="M12 18v4"/>' },
@@ -310,9 +311,11 @@ document.addEventListener('alpine:init', () => {
     //: Every tab, except Solar when there is none (owner, 2026-11-13): the gateway's API
     //  reports no AC PV ports and no remote solar, or System Setup says none (DC is set
     //  there). Never on a guess (#238): unknown keeps it.
+    //  Prices only when prices are known: billing plan, FranklinWH TOU rates or Dynamic tariff (#893, #916).
     get navAvailable() {
       // Device is an advanced tool (owner 2026-12-02, #932): only with Advanced tools on.
-      const drop = k => (k === 'solar' && this.solarInstalled === false) || (k === 'device' && !this.advancedTools);
+      const drop = k => (k === 'solar' && this.solarInstalled === false) || (k === 'prices' && !this.priceSource)
+        || (k === 'device' && !this.advancedTools);
       return this._navTabsAll.filter(t => !drop(t.key));
     },
     //: The available tabs this account's role may open (a custom role's tabs; all otherwise).
@@ -351,6 +354,17 @@ document.addEventListener('alpine:init', () => {
         this.solarInstalled = r.ok ? ((await r.json()).solar_installed ?? null) : null;
       } catch (e) { this.solarInstalled = null; }
       if (this.solarInstalled === false && this.activeTab === 'solar') this.setActiveTab('dashboard');
+    },
+
+    //: 'billing' / 'fwh_tou' / 'dynamic', or null: no prices, no Prices tab (#893, #916).
+    priceSource: null,
+    async _loadPriceSource() {
+      try {
+        const r = await fetch('api/prices/source' + this.gwQuery('?'));
+        // billing / fwh_tou / dynamic, or null: no prices anywhere (#916)
+        this.priceSource = r.ok ? ((await r.json()).basis || null) : null;
+      } catch (e) { return; }                       // unreachable: keep what it was
+      if (!this.priceSource && this.activeTab === 'prices') this.setActiveTab('dashboard');
     },
 
     navPrefs: [],
@@ -435,7 +449,7 @@ document.addEventListener('alpine:init', () => {
       circuits: 'Smart Circuits', generator: 'Generator', solar: 'Solar',
       ha: 'Home Assistant', scheduler: 'Scheduler',
       device: 'Device', logs: 'Logs', analytics: 'Analytics', energy_costs: 'Billing & Utilities',
-      smart_dispatch: 'Smart Dispatch',
+      smart_dispatch: 'Smart Dispatch', prices: 'Prices',
       network: 'Network', grid: 'Grid & Inverter',
     },
     get tabTitle() {
@@ -845,7 +859,7 @@ document.addEventListener('alpine:init', () => {
       checks: {              // per-component probe results for the modal
         web:    { label: 'Bridge API',   state: 'ok', detail: '' },
         poller: { label: 'Device poller', state: 'ok', detail: '' },
-        agate:  { label: 'aGate :' + window.FWH_BOOT.ports.dc,  state: 'ok', detail: '' },
+        agate:  { label: 'aGate · Direct Connect',  state: 'ok', detail: '' },
       },
     },
     _retryTimer: null,
@@ -997,6 +1011,7 @@ document.addEventListener('alpine:init', () => {
       this.loadGateways();
       this._loadGeneratorInstalled();
       this._loadSolarInstalled();
+      this._loadPriceSource();
       this.poll();
       this._dashStartedAt = Date.now();
       this._interval = setInterval(() => this._dashTick(), 10000);
@@ -1043,6 +1058,7 @@ document.addEventListener('alpine:init', () => {
         if (!r.ok) return;
         const list = await r.json();
         const hadNone = !this.gateways.length;
+        const known = new Set(this.gateways.map(g => g.id));
         this.gateways = Array.isArray(list) ? list : [];
         // The active gateway: the default (listed first) when the page opens (#383), and
         // again whenever the active one is removed, disabled, offline or stopped for its
@@ -1051,7 +1067,12 @@ document.addEventListener('alpine:init', () => {
         const pick = this.gateways.find(g => g.is_default && g.enabled !== false)
                   || this.gateways.find(g => g.enabled !== false) || this.gateways[0];
         const prev = this.selectedGateway;
-        const next = usable(this.gateways.find(g => g.id === prev)) ? prev : ((pick && pick.id) || '');
+        let next = usable(this.gateways.find(g => g.id === prev)) ? prev : ((pick && pick.id) || '');
+        // A real gateway wins over a mock (#924): when one appears while the page is on a
+        // mock, move to it.
+        const onMock = (this.gateways.find(g => g.id === next) || {}).is_mock;
+        const newReal = !hadNone && this.gateways.find(g => !known.has(g.id) && !g.is_mock && usable(g));
+        if (onMock && newReal) next = newReal.id;
         this.selectedGateway = next;
         // Selecting a gateway is not just setting a variable — it has to REFETCH. This
         // assignment used to be the whole of it, so when the first gateway appeared (a
@@ -1164,6 +1185,15 @@ document.addEventListener('alpine:init', () => {
       if (!g) return '';
       return (g.model && g.model !== 'aGate') ? g.model : (g.model || '');
     },
+    /** "retailer" where the site is in Australia or New Zealand, else "utility" (#930,
+     *  owner 2026-12-02): from the gateway model's country or the site's zone. */
+    get retailerWord() {
+      const zone = this.siteTzLabel || '';
+      const anz = ['AU', 'NZ'].includes(this.gwModelCountry)
+        || zone.startsWith('Australia/') || zone.includes('Auckland') || zone.includes('Chatham');
+      return anz ? 'retailer' : 'utility';
+    },
+    get RetailerWord() { const w = this.retailerWord; return w[0].toUpperCase() + w.slice(1); },
     get gwModelCountry() {
       const g = this.gateways.find(x => x.id === this.selectedGateway) || this.gateways[0];
       return (g && g.model_country) || '';
@@ -1260,7 +1290,7 @@ document.addEventListener('alpine:init', () => {
       // The bridge answered, so distinguish "bridge up, device down" from a full outage.
       const deviceOk = summary && summary.ok === true;
       this.conn.checks.agate = {
-        label: 'aGate :' + this.ports.dc,
+        label: 'aGate · Direct Connect',
         state: deviceOk ? 'ok' : 'fail',
         detail: deviceOk ? `${summary.latency_ms ?? '?'} ms`
                          : (summary && summary.error) || 'not responding',
@@ -1310,7 +1340,7 @@ document.addEventListener('alpine:init', () => {
       // The bridge itself is unreachable, so nothing behind it can be assessed.
       this.conn.checks.web = { label: 'Bridge API', state: 'fail', detail: this.conn.lastError };
       this.conn.checks.poller = { label: 'Device poller', state: 'unknown', detail: 'waiting…' };
-      this.conn.checks.agate = { label: 'aGate :' + this.ports.dc, state: 'unknown', detail: 'waiting…' };
+      this.conn.checks.agate = { label: 'aGate · Direct Connect', state: 'unknown', detail: 'waiting…' };
       this._scheduleRetry();
     },
 
@@ -1497,8 +1527,8 @@ document.addEventListener('alpine:init', () => {
     capState(kind) {
       if (kind === 'modbus') {
         if (!this.modbusEnabled) return { ok: false, hint: 'Switch the Modbus client on in Settings → Integrations' };
-        if (!this.modbusReachable) return { ok: false, hint: `Modbus port ${this.ports.modbus} is not reachable on this gateway` };
-        return { ok: true, hint: `Uses the Modbus (SunSpec ${this.ports.modbus}) path` };
+        if (!this.modbusReachable) return { ok: false, hint: 'The Modbus TCP Server is not reachable on this gateway' };
+        return { ok: true, hint: 'Uses the Modbus TCP Server (SunSpec) path' };
       }
       if (!this.cloudConfigured) return { ok: false, hint: 'Add FranklinWH Cloud credentials in Settings' };
       if (!this.cloudAvailable) return { ok: false, hint: 'FranklinWH Cloud sign-in is unavailable (check credentials)' };
@@ -1876,6 +1906,8 @@ document.addEventListener('alpine:init', () => {
       this._openNavGroup(name);
       const leaving = this.activeTab === 'dashboard' && name !== 'dashboard';
       const entering = this.activeTab !== 'dashboard' && name === 'dashboard';
+      // the price source is set on Billing & Utilities (or Settings): the Prices tab follows
+      if (['energy_costs', 'settings'].includes(this.activeTab) && name !== this.activeTab) this._loadPriceSource();
       this.activeTab = name;
       this.moreOpen = false;
       localStorage.setItem('fwh-tab', name);
@@ -2001,7 +2033,7 @@ document.addEventListener('alpine:init', () => {
 
     // ── Modbus master switch ─────────────────────────────────────────────────
     modbus: { enabled: true, available: true, reason: '', resolved_host: null, resolved_port: window.FWH_BOOT.ports.modbus,
-             unit_id: null, host_override: '', port_override: null, auto: true },
+             unit_id: null, unit_id_set: false, unit_id_input: '', host_override: '', port_override: null, auto: true },
     modbusTest: null, modbusTesting: false,
     async loadModbus() {
       try {
@@ -2009,7 +2041,8 @@ document.addEventListener('alpine:init', () => {
         const d = await (await fetch('api/modbus' + this.gwQuery())).json();
         this.modbus = { enabled: !!d.enabled, available: !!d.available, reason: d.reason || '',
                         resolved_host: d.resolved_host || null, resolved_port: d.resolved_port || this.ports.modbus,
-                        unit_id: d.unit_id, host_override: d.host_override || '',
+                        unit_id: d.unit_id, unit_id_set: !!d.unit_id_set,
+                        unit_id_input: d.unit_id_set ? d.unit_id : '', host_override: d.host_override || '',
                         port_override: d.port_override || null, auto: !!d.auto };
         this.ports.modbus = this.modbus.resolved_port;
       } catch (e) { /* leave defaults */ }
@@ -2034,12 +2067,15 @@ document.addEventListener('alpine:init', () => {
         const r = await fetch('api/modbus' + this.gwQuery(), {
           method: 'PUT', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ host_override: this.modbus.host_override || '',
-                                 port_override: Number(this.modbus.port_override) || 0 }),
+                                 port_override: Number(this.modbus.port_override) || 0,
+                                 // #937: this gateway's unit id; blank or 0 = the default
+                                 unit_id: Number(this.modbus.unit_id_input) || 0 }),
         });
         const d = await r.json();
         Object.assign(this.modbus, {
           resolved_host: d.resolved_host || null, resolved_port: d.resolved_port || this.ports.modbus,
           host_override: d.host_override || '', port_override: d.port_override || null,
+          unit_id: d.unit_id, unit_id_set: !!d.unit_id_set, unit_id_input: d.unit_id_set ? d.unit_id : '',
           auto: !!d.auto });
         this.ports.modbus = this.modbus.resolved_port;
         this.modbusTest = null;

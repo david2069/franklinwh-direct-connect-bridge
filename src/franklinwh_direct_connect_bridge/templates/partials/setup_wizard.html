@@ -213,10 +213,20 @@
                 <label class="text-xs">Email
                   <input type="email" autocomplete="off" class="form-control form-control-sm block mt-1"
                          style="width:13rem" x-model="cloud.email"></label>
+                <!-- A masked text input, not type=password: see the FranklinWH Cloud API
+                     password in Settings (Safari autofill counts toward the lockout). -->
                 <label class="text-xs">Password
-                  <input type="password" autocomplete="new-password"
-                         class="form-control form-control-sm block mt-1"
-                         style="width:11rem" x-model="cloud.password"></label>
+                  <span class="flex items-center gap-1 mt-1">
+                    <input type="text" autocomplete="off" data-1p-ignore data-lpignore="true"
+                           data-form-type="other" spellcheck="false" autocapitalize="off" autocorrect="off"
+                           :style="'width:11rem' + (cloud.show ? '' : ';-webkit-text-security:disc;text-security:disc')"
+                           class="form-control form-control-sm block" x-model="cloud.password">
+                    <button type="button" class="btn btn-secondary btn-sm shrink-0"
+                            @click="cloud.show = !cloud.show"
+                            :title="cloud.show ? 'Hide password' : 'Show password'"
+                            :aria-label="cloud.show ? 'Hide password' : 'Show password'"
+                            x-text="cloud.show ? 'Hide' : 'Show'"></button>
+                  </span></label>
                 <button class="btn btn-secondary btn-sm" :disabled="busy || !cloud.email || !cloud.password"
                         @click="testCloud()">Check it works</button>
               </div>
@@ -367,7 +377,7 @@
                   <span class="font-semibold" x-text="mb.enabled ? 'On' : 'Off'"></span>
                   <span style="color:var(--text-faint)" x-show="mb.resolved">· connects to
                     <span class="font-mono" x-text="mb.resolved"></span></span></div>
-                <div data-testid="wizard-modbus-server-state">Modbus TCP Server (aGate :<span x-text="$store.app.ports.modbus"></span>):
+                <div data-testid="wizard-modbus-server-state">Modbus TCP Server:
                   <span class="font-semibold"
                         x-text="mb.server === 1 ? 'On' : mb.server === 0 ? 'Off' : 'Unknown until Test'"></span>
                   <span style="color:var(--text-faint)" x-show="mb.server !== null">· the aGate's

@@ -8,7 +8,12 @@ order. There is no implicit gateway: every caller names the one it means (#379).
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
+
+#: Bridge process start (module import ≈ process start): the Network tab's uptime and the
+#: scheduler's ``bridge.uptime_min`` (#944).
+STARTED_AT = time.time()
 
 
 @dataclass
