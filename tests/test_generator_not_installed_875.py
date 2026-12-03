@@ -1,8 +1,8 @@
 """#875: generator writes on a site with no generator answer 409, not 500.
 
 franklinwh-direct-connect-api 0.7.0 raises ``AccessoryNotInstalled`` before sending
-anything while ``genEn`` is not 1. The fake client here raises it, so neither the
-library release nor an aGate is needed.
+anything while ``genEn`` is not 1. The fake client here raises the library's own exception
+(#970), so no aGate is needed.
 """
 import pytest
 from fastapi.testclient import TestClient
@@ -12,7 +12,8 @@ from franklinwh_direct_connect_bridge.app import create_app
 
 GW = "gw-gen875"
 G = f"?gateway={GW}"
-MSG = "generator is not installed (genEn=0); nothing was sent"
+ERR = c.AccessoryNotInstalled("generator", "genEn", 0)
+MSG = str(ERR)
 
 
 @pytest.fixture(autouse=True)
@@ -21,7 +22,7 @@ def _gateway(monkeypatch):
     monkeypatch.setattr(c, "writes_enabled", lambda s: True)
 
     def raise_(*a, **kw):
-        raise c.AccessoryNotInstalled(MSG)
+        raise ERR
     for name in ("set_generator_window", "set_generator_exercise", "set_generator_soc"):
         monkeypatch.setattr(c, name, raise_)
     yield
