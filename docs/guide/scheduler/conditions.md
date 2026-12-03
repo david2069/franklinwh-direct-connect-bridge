@@ -291,7 +291,7 @@ group **per Home Assistant instance**:
 |---|---|---|
 | Gateway | 15 | the gateway's last poll |
 | Automation Constants | 4 | **Settings → Automation → Automation Constants** |
-| Date & time | 12 | the site's clock, in the site time zone (#958) |
+| Date & time | 13 | the site's clock, in the site time zone (#958) |
 | Demand / Tariff | 5 | the gateway's meter tariff, fed each tick |
 | Derived Battery | 10 | computed from the poll, the constants and a rate |
 | Energy | 5 | the gateway's meter tariff, fed each tick |
@@ -502,6 +502,7 @@ values are in UTC, and the picker's group says so: **Date & time (UTC: no site t
 | `date.day` | `3` | yes | yes |
 | `date.month` | `12` | yes | — |
 | `date.month_name` | `Dec` | — | yes |
+| `date.month_full` | `December` | — | yes |
 | `date.year` | `2026` | — | yes |
 | `date.iso` | `2026-12-03` | — | yes |
 | `date.season` | `summer` | yes | yes |

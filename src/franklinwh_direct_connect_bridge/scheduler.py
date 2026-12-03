@@ -1733,6 +1733,7 @@ DATETIME_SENSORS = [
     ("date.day", "Day of the month"),
     ("date.month", "Month (1–12)"),
     ("date.month_name", "Month name (Jan … Dec)"),
+    ("date.month_full", "Month name in full (January … December)"),
     ("date.year", "Year"),
     ("date.iso", "Date (YYYY-MM-DD)"),
     ("date.season", "Season (by hemisphere)"),
@@ -1743,7 +1744,7 @@ DATETIME_SENSORS = [
 #: rest in both.
 DATETIME_USE = {
     "time.hour": "condition", "date.weekday": "condition", "date.month": "condition",
-    "date.month_name": "message", "date.year": "message", "date.iso": "message",
+    "date.month_name": "message", "date.month_full": "message", "date.year": "message", "date.iso": "message",
     "site.utc_offset": "message",
 }
 _SEASONS = ("winter", "spring", "summer", "autumn")       # meteorological, north
@@ -1777,6 +1778,7 @@ def datetime_snapshot(settings, store, gateway_id, now: dt.datetime) -> dict[str
         "time.hhmm": local.strftime("%H:%M"), "time.hour": local.hour,
         "date.weekday": local.isoweekday(), "date.weekday_name": local.strftime("%a"),
         "date.day": local.day, "date.month": local.month, "date.month_name": local.strftime("%b"),
+        "date.month_full": local.strftime("%B"),
         "date.year": local.year, "date.iso": local.date().isoformat(), "date.season": season,
         "site.tz": zone.key if zone else "UTC",
         "site.utc_offset": f"{'-' if off < 0 else '+'}{abs(off) // 60:02d}:{abs(off) % 60:02d}",

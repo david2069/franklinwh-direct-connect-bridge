@@ -28,7 +28,7 @@ def test_values_are_on_the_site_clock_not_the_hosts(tmp_path):
     assert s["time.hhmm"] == "17:30" and s["time.hour"] == 17
     assert (s["date.weekday"], s["date.weekday_name"]) == (4, "Thu")
     assert (s["date.day"], s["date.month"], s["date.month_name"], s["date.year"]) == (3, 12, "Dec", 2026)
-    assert s["date.iso"] == "2026-12-03"
+    assert s["date.iso"] == "2026-12-03" and s["date.month_full"] == "December"
     assert s["site.tz"] == "Australia/Sydney" and s["site.utc_offset"] == "+11:00"
 
 
@@ -95,11 +95,11 @@ def test_messages_read_them():
 def test_the_pickers_offer_them_where_they_apply():
     ids = scheduler.known_sensor_ids()
     for sid in ("time.hhmm", "time.hour", "date.weekday", "date.weekday_name", "date.day",
-                "date.month", "date.month_name", "date.year", "date.iso", "date.season",
+                "date.month", "date.month_name", "date.month_full", "date.year", "date.iso", "date.season",
                 "site.tz", "site.utc_offset"):
         assert sid in ids
     use = scheduler.DATETIME_USE
-    assert use["time.hour"] == "condition" and use["date.month_name"] == "message"
+    assert use["time.hour"] == "condition" and use["date.month_name"] == "message" == use["date.month_full"]
     assert "time.hhmm" not in use                         # both
     js = (PKG / "static/js/scheduler_tab.js").read_text()
     assert "x.use && x.use !== use" in js
