@@ -928,13 +928,55 @@ def _window_len(w: dict) -> int:
     return (e - s) if e > s else (e + 24 * 60 - s)
 
 
-def import_entries(bundle_type: str | None, entries: list, devices: list | None = None) -> list:
+def _ha_instance_ids_in(entry: dict) -> set:
+    """The HA instance ids an entry names: its service calls and ``ha:<id>:…`` sensors."""
+    ids = {h.get("instance_id") for h in entry.get("ha_actions") or []
+           if isinstance(h, dict) and h.get("ha_kind") == "service" and h.get("instance_id")}
+    for sid in _sensor_ids_in(entry.get("conditions")) + _sensor_ids_in(entry.get("exit_conditions")):
+        if sid.startswith("ha:") and sid.count(":") >= 2:
+            ids.add(sid.split(":")[1])
+    return ids
+
+
+def _rebind_conditions(nodes, old: str, new: str) -> list:
+    out = []
+    for n in nodes or []:
+        if isinstance(n, dict) and "conditions" in n:
+            out.append({**n, "conditions": _rebind_conditions(n["conditions"], old, new)})
+        elif isinstance(n, dict) and str(n.get("sensor") or "").startswith(f"ha:{old}:"):
+            out.append({**n, "sensor": f"ha:{new}:" + n["sensor"][len(f"ha:{old}:"):]})
+        else:
+            out.append(n)
+    return out
+
+
+def _rebind_ha_instance(entry: dict, instances: list | None) -> dict:
+    """Another bridge's HA instance id that this bridge doesn't have (the Modbus Bridge says
+    ``local``) → this bridge's HA instance, when it has exactly one. With none or several
+    the id is kept and :func:`validate_import` warns."""
+    if not instances or len(instances) != 1:
+        return entry
+    ours = instances[0]
+    for old in _ha_instance_ids_in(entry) - {ours}:
+        entry = {**entry,
+                 "conditions": _rebind_conditions(entry.get("conditions"), old, ours),
+                 "exit_conditions": _rebind_conditions(entry.get("exit_conditions"), old, ours),
+                 "ha_actions": [{**h, "instance_id": ours}
+                                if isinstance(h, dict) and h.get("instance_id") == old else h
+                                for h in entry.get("ha_actions") or []]}
+    return entry
+
+
+def import_entries(bundle_type: str | None, entries: list, devices: list | None = None,
+                   instances: list | None = None) -> list:
     """Normalise a bundle's entries to OUR schema. Our own type (or none) passes through;
     the Modbus/other ``franklinwh-automations`` type is mapped field-by-field. Returns the
     entries ready for :func:`validate_import` / create."""
     if bundle_type == IMPORT_TYPE_AUTOMATIONS:
-        return [_map_automation_entry(e, devices) for e in (entries or []) if isinstance(e, dict)]
-    return list(entries or [])
+        out = [_map_automation_entry(e, devices) for e in (entries or []) if isinstance(e, dict)]
+    else:
+        out = list(entries or [])
+    return [_rebind_ha_instance(e, instances) if isinstance(e, dict) else e for e in out]
 
 
 # ── reverse: OUR schema → the Modbus bridge's franklinwh-automations bundle ────
@@ -1374,7 +1416,7 @@ def _sensor_ids_in(nodes: Any) -> list[str]:
 
 
 def validate_import(entry: dict, *, gateway_ids: set, device_ids: set,
-                    exposed_ha: set | None = None) -> dict:
+                    exposed_ha: set | None = None, instance_ids: set | None = None) -> dict:
     """Check one imported entry. Returns ``{name, ok, errors, warnings}`` — never
     raises, so a whole bundle is reported at once rather than failing on the first
     bad row."""
@@ -1411,6 +1453,11 @@ def validate_import(entry: dict, *, gateway_ids: set, device_ids: set,
         did = ha.get("device_id")
         if did and did not in device_ids:
             warnings.append(f"notify device '{did}' not found — set it after import")
+    if instance_ids is not None:
+        for iid in sorted(_ha_instance_ids_in(entry) - set(instance_ids)):
+            warnings.append(f"HA instance '{iid}' not found — its service calls are skipped "
+                            f"and its HA conditions read as missing; choose the instance "
+                            f"after import")
     send_to = entry_ask(entry).get("send_to") or {}
     for did in (send_to.get("ids") or []) if send_to.get("type") == "device" else []:
         if did not in device_ids:
