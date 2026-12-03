@@ -19,6 +19,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 - Scheduler: a device write the library reports as "sent, no reply; not resent" (0.5.70) was retried when the lost reply wasn't a timeout, such as a reset connection, so it could reach the aGate twice. It is now recorded as **unknown** and not sent again, like a timed-out write
 
+- Control → Operating mode left out Smart Energy Dispatch (the app's Energy Optimiser) when the aGate lists it. It now shows there, and in Reserve SoC, with its reserve and the active tick, read-only: the bridge cannot switch to it or set its reserve. On the Dashboard, tapping it asked to switch to Self-Consumption and its reserve **Set** wrote the Self-Consumption reserve; both are now disabled for it
+
 - Mock gateways stopped after upgrading to 0.5.70 with "locked to aGate MOCK…, but … reported MOCKL…". The library's built-in emulator renamed its serials, and the serial lock (#381) treated that as a different aGate. A mock now re-locks to its emulator's new mock serial. A real gateway still stops on any serial change
 
 ## Releases
