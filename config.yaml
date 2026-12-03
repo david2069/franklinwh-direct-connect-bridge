@@ -73,6 +73,11 @@ schema:
   mqtt_port: int?
   mqtt_username: str?
   mqtt_password: str?
+  mqtt_tls: bool?
+  mqtt_ca_certfile: str?
+  mqtt_certfile: str?
+  mqtt_keyfile: str?
+  mqtt_tls_insecure: bool?
   log_level: "list(trace|debug|info|notice|warning|error|fatal)"
   read_only: bool
   allow_writes: bool?

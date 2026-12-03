@@ -115,6 +115,7 @@ extra_css:
 nav:
   - Home: index.md
   - At a glance: overview/index.md
+  - Bridge and FranklinWH app: overview/compare-app.md
   - User guide:
       - guide/index.md
       - guide/use-cases.md

@@ -44,8 +44,11 @@ def _on(st, *keys, **extra):
 
 
 # ── the triggers ────────────────────────────────────────────────────────────────
-def test_three_new_triggers_off_by_default():
-    for k in ("mode_change", "agate_on_4g", "off_grid_reminder"):
+def test_mode_change_on_by_default_the_other_two_off():
+    # Owner 2026-12-03: an operating mode change is worth knowing by default (the app's
+    # Energy Optimiser switched modes unseen); 4G and the off-grid reminder stay off (#763).
+    assert ne.DEFAULT_TRIGGERS["mode_change"]["enabled"] is True
+    for k in ("agate_on_4g", "off_grid_reminder"):
         assert ne.DEFAULT_TRIGGERS[k]["enabled"] is False, k
     assert ne.DEFAULT_TRIGGERS["off_grid_reminder"]["interval_min"] == 15
     assert ne.TRIGGER["agate_on_wifi"] == "agate_on_4g"
@@ -66,7 +69,10 @@ def test_mode_change_from_the_summary(st):
     cur = {"ok": True, "power": {"mode": "Time-of-Use"}}
     assert ("mode_change", {"from": "Self-Consumption", "to": "Time-of-Use"}) in ne.evaluate(cur, prev, cfg)
     # not when it's off, unchanged, or a side unknown
-    assert not [e for e in ne.evaluate(cur, prev, ne.config(None)) if e[0] == "mode_change"]
+    assert ("mode_change", {"from": "Self-Consumption", "to": "Time-of-Use"}) in \
+        ne.evaluate(cur, prev, ne.config(None))                  # on by default (2026-12-03)
+    ne.set_config(st, {"triggers": {"mode_change": {"enabled": False}}})
+    assert not [e for e in ne.evaluate(cur, prev, ne.config(st)) if e[0] == "mode_change"]
     assert not [e for e in ne.evaluate(cur, cur, cfg) if e[0] == "mode_change"]
     unknown = {"ok": False, "power": {}}
     assert not [e for e in ne.evaluate(cur, unknown, cfg) if e[0] == "mode_change"]

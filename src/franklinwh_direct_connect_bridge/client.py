@@ -151,6 +151,30 @@ def call(s: Settings, cmd: int, data_area: dict | None = None,
         return c.call(cmd, data_area)
 
 
+#: der_comms (1205) is the installer's SunSpec Modbus / IEEE 2030.5 switch: it rarely
+#: changes, so summary() reads it at most every DER_COMMS_EVERY_S per gateway, and again
+#: after a reconnect or the bridge's own change (owner 2026-12-04; api#73: a 1205 read went
+#: unanswered just before an aGate dropped).
+DER_COMMS_EVERY_S = 600
+_der_cache: dict[str, tuple[float, dict]] = {}
+_der_now = time.monotonic
+
+
+def _der_cached(host: str) -> dict | None:
+    hit = _der_cache.get(host)
+    if hit and _der_now() - hit[0] < DER_COMMS_EVERY_S:
+        return hit[1]
+    return None
+
+
+def forget_der_comms(host: str | None = None) -> None:
+    """Read der_comms afresh on the next summary: for ``host``, or for every gateway."""
+    if host is None:
+        _der_cache.clear()
+    else:
+        _der_cache.pop(host, None)
+
+
 def set_der_comms(s: Settings, sunspec_modbus: bool | None = None,
                   ieee2030_5: bool | None = None,
                   host: str | None = None) -> dict[str, Any]:
@@ -159,7 +183,10 @@ def set_der_comms(s: Settings, sunspec_modbus: bool | None = None,
     the library's SEP2 ``enable`` field."""
     with _client(s, host) as c:
         c.login()
-        return c.set_der_comms(sunspec_modbus=sunspec_modbus, sep2=ieee2030_5)
+        try:
+            return c.set_der_comms(sunspec_modbus=sunspec_modbus, sep2=ieee2030_5)
+        finally:
+            forget_der_comms(host)
 
 
 def reboot(s: Settings, host: str | None = None) -> dict[str, Any]:
@@ -1287,11 +1314,16 @@ def summary(s: Settings, host: str | None = None, *, mock: bool = False,
             if active:
                 out["power"]["mode"] = active["name"]
                 out["power"]["tariff"] = active["tariff"]
-            try:
-                d = c.der_comms()
-                out["der_comms"] = {"sunsMdEn": d.get("sunsMdEn"), "sep2": d.get("enable")}
-            except (OSError, TransportError, TimeoutError):
-                pass
+            dc = _der_cached(host)
+            if dc is None:
+                try:
+                    d = c.der_comms()
+                    dc = {"sunsMdEn": d.get("sunsMdEn"), "sep2": d.get("enable")}
+                    _der_cache[host] = (_der_now(), dc)
+                except (OSError, TransportError, TimeoutError):
+                    dc = None
+            if dc is not None:
+                out["der_comms"] = dict(dc)
             # Smart-circuit on/off state (1409), in the SAME session, for the Home Assistant
             # switches, which had no state source and always read "unknown" (C1,
             # docs/MQTT_CONTROLS_PLAN.md). Same reading the Smart Circuits tab uses

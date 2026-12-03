@@ -142,3 +142,12 @@ def _drop_dead_pollers():
         if w.name.startswith("poller:") and w._task is not None and w._task.done():
             workers.registry.unregister(w.name)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _fresh_der_comms_cache():
+    """summary() keeps der_comms (1205) per host for 10 minutes; no test inherits another's."""
+    from franklinwh_direct_connect_bridge import client
+    client.forget_der_comms()
+    yield
+    client.forget_der_comms()

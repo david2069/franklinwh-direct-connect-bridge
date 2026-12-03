@@ -11,17 +11,29 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- MQTT: **TLS to the broker** (#995). Turn it on with `mqtt_tls` and the broker's TLS port. The bridge checks the broker's certificate against the system's CAs or your own (`mqtt_ca_certfile`). It can present a client certificate for mutual TLS (`mqtt_certfile`, `mqtt_keyfile`). `mqtt_tls_insecure` skips the check. On the add-on, file names are looked up in `/ssl`, and TLS turns on when Mosquitto reports it. Every connection the bridge makes to the broker uses it, and Settings → Integrations → MQTT shows it
+- Docs: **The Bridge and the FranklinWH app**, a side-by-side comparison (access, modes, planning and automation, notifications and health, integrations and security), including the app's Energy Optimiser (Smart Energy Dispatch) and what the Bridge does with it today
+
+### Changed
+
+- Notifications: **Operating mode changed** is on by default (it was off). An install that already saved its notification settings keeps its choice. It names the mode as the aGate does, e.g. Self-Consumption → Smart Energy Dispatch
+- `franklinwh-direct-connect-api` 0.6.2 → 0.7.0, under the library update policy ([#970](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/970)). Saving a generator window, exercise run or SoC thresholds while the generator is not installed is now refused by the library before anything is sent; the bridge answers 409 with the library's reason, as documented since #875. The library's removed `franklinwh_local` / `LocalClient` names were already unused (#839). Nothing else changes for users
+
+### Fixed
+
+- Network: the Topology diagram showed **Ethernet · available** when the aGate had Ethernet switched on but no cable link and no address (#997). The link pills now use the same rule as the Interfaces table and the Home Assistant `net_if_*` entities. Available means switched on with a link or an address (4G: switched on). A switched-on link with neither now reads **down**, in the pills, the legend and the Interfaces table, where it used to read "off"
+- The aGate's DER-comms switches (1205: SunSpec Modbus, IEEE 2030.5) were read on every poll for the Dashboard's *IEEE 2030.5/CSIP* line, though they rarely change. They are now read at most every 10 minutes per gateway, and again after a reconnect or a change made from the bridge: about 95 % fewer 1205 requests to the aGate. On V12R02B65D00 a 1205 read once went unanswered just before the aGate dropped off the network (franklinwh-direct-connect-api#73; cause not established)
+- aGate firmware updates went unnoticed when they happened while the bridge was stopped or restarting (e.g. V12R02B60D00 → V12R02B65D00): the last version was kept in memory only. It is now kept per gateway, and a change raises a critical **FIRMWARE_CHANGED** alert (the alert dialog until acknowledged, Alerts, Home Assistant) as well as the push notification it already sent
+- Scheduler → **Import**: an HA instance id this bridge doesn't have (the Modbus Bridge exports `local`) made the imported HA actions skip and `ha:` conditions read as missing, without a warning. With one HA instance here the import now uses it; with several it warns
+- Scheduler → **Import** of a Modbus Bridge export: an entry with time windows and no trigger came in as a daily 18:00 run for 90 minutes (a 20:00–22:03 discharge would have run at 18:00), a one-off on a date came in as daily, `every_seconds` was ignored, and its HA actions were refused as notifications with no device. They now keep their windows, date and interval; a service on an HA entity becomes a service call, and a notify service finds the notify device with that service. Imported entries are still created disabled
+- Network: **FranklinWH cloud (AWS IoT)** could read *not connected* while the aGate's cloud link worked. It came from the aGate's 1114 status report, which read 0 while its interface report (1118) read 1 and the app showed the cloud working (read on the reference aGate, V12R02B65D00). The status now follows 1118 only, and is *unknown* when 1118 sent nothing. The page also names the aGate it shows ([#981](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/981))
+- User guide: pages that still sent you to **Control → Modbus client** now say **Settings → Integrations → Modbus client**, where 0.5.67 moved it; **HA Instances** and **Companion Devices** are under **Settings → Integrations → Notifications**
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
-
-## 2026-12-04
-
-### [0.5.68](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.68.md)
-
-Changed 1
-
-- `franklinwh-direct-connect-api` 0.6.2 → 0.7.0, under the library update policy…
 
 ## 2026-12-03
 
