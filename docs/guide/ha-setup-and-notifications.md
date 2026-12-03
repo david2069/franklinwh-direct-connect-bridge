@@ -51,7 +51,7 @@ takes effect at once, for sending and for taps; no restart is needed.
 
 | Install | Steps |
 |---|---|
-| Home Assistant add-on | Install the Companion app on your phone. In the bridge: **Settings → Integrations → Companion Devices → + Add device**, pick your phone, **Save**, then **Test with buttons**. |
+| Home Assistant add-on | Install the Companion app on your phone. In the bridge: **Settings → Integrations → Notifications → Companion Devices → + Add device**, pick your phone, **Save**, then **Test with buttons**. |
 | Docker or pip | Create a long-lived access token in Home Assistant. In the bridge: **Home Assistant** tab → **Instances** → **Add instance** (name, URL, token), tick **Default**, **Save**. Then add your phone as for the add-on. |
 
 ```mermaid
@@ -101,7 +101,7 @@ another Home Assistant.
 1. In Home Assistant, open your profile, then **Security → Long-lived access tokens →
    Create token**. Copy it.
 2. In the bridge, open the **Home Assistant** tab → **Instances** → **Add instance**.
-   (**Settings → Integrations → HA Instances** lists them too; its **Manage in Home
+   (**Settings → Integrations → Notifications → HA Instances** lists them too; its **Manage in Home
    Assistant** button opens this tab, where they are added, edited, disabled and removed,
    #845. The setup list's **Connect to Home Assistant** opens it as well.)
 3. Fill in **Name**, **Base URL** (for example `http://192.0.2.20:8123`) and
@@ -119,7 +119,7 @@ The token is **write-only**. The bridge never sends it back to the browser: the 
 shows **Token set** or **No token — reads will fail**, and an edit form shows the token
 field as unchanged. It is stored in the bridge's database in plain text.
 
-![Settings → Integrations → HA Instances: the list, with Manage in Home Assistant](../images/ha-setup-and-notifications/01-ha-instances.png)
+![Settings → Integrations → Notifications → HA Instances: the list, with Manage in Home Assistant](../images/ha-setup-and-notifications/01-ha-instances.png)
 
 ---
 
