@@ -1574,7 +1574,8 @@ document.addEventListener('alpine:init', () => {
       const n = (name || '').toLowerCase();
       if (n.includes('time') || n.includes('tou')) return 'tou';
       if (n.includes('backup') || n.includes('emergency')) return 'backup';
-      return 'self';
+      if (n.includes('self')) return 'self';
+      return null;                                      // e.g. Smart Energy Dispatch: not settable here
     },
     get battery() {
       return this.summary.battery || {};
