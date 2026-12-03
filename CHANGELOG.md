@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Changed
+
+- Dependencies: **franklinwh-direct-connect-api 0.10.0** (was 0.7.0; this also brings in 0.8.0 and 0.9.0). A write to the aGate that gets no reply is no longer resent. It reports "sent, no reply; not resent", and you read the value back to see whether it applied. Before, it could reach the aGate up to three times. An aGate error frame now shows as an error instead of being read as data. The built-in mock aGate's serials now start `MOCKL`/`MFHPL`. 0.10.0 adds the network commands used by Wi-Fi reconnect
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
