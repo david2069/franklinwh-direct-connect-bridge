@@ -311,8 +311,9 @@ document.addEventListener('alpine:init', () => {
     //  reports no AC PV ports and no remote solar, or System Setup says none (DC is set
     //  there). Never on a guess (#238): unknown keeps it.
     get navAvailable() {
-      return this.solarInstalled === false ? this._navTabsAll.filter(t => t.key !== 'solar')
-                                            : this._navTabsAll;
+      // Device is an advanced tool (owner 2026-12-02, #932): only with Advanced tools on.
+      const drop = k => (k === 'solar' && this.solarInstalled === false) || (k === 'device' && !this.advancedTools);
+      return this._navTabsAll.filter(t => !drop(t.key));
     },
     //: The available tabs this account's role may open (a custom role's tabs; all otherwise).
     get navPermitted() {
@@ -462,10 +463,14 @@ document.addEventListener('alpine:init', () => {
     setAdvancedTools(on) {
       this.advancedTools = !!on;
       if (!this.advancedTools) this.terminalOpen = false;   // never leave it open behind the gate
+      // The Device tab goes with it (#932): never leave it open behind the gate either.
+      if (!this.advancedTools && this.activeTab === 'device') this.setActiveTab('dashboard');
       try { localStorage.setItem('fwh-local-advanced', this.advancedTools ? '1' : '0'); } catch (e) { /**/ }
     },
     _loadAdvancedTools() {
       try { this.advancedTools = localStorage.getItem('fwh-local-advanced') === '1'; } catch (e) { /**/ }
+      // A Device tab remembered from before, with Advanced tools now off: start on the Dashboard.
+      if (!this.advancedTools && this.activeTab === 'device') this.setActiveTab('dashboard');
     },
     // Nav layout override: 'auto' = by width (< 768 = bottom bar; tablets/desktop = sidebar),
     // 'sidebar' / 'bottom' force one regardless of width. Persisted per-browser.

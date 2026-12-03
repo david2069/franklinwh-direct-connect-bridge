@@ -22,7 +22,8 @@ def test_nav_never_filters_the_generator_tab():
     line = _body(APP_JS, "get navAvailable()")
     # Only Solar is ever dropped, and only when known absent (owner, 2026-11-13).
     assert "generator" not in line, line
-    assert "filter(t => t.key !== 'solar')" in line and line.count("filter(") == 1, line
+    # Device only goes with Advanced tools off (#932); never the generator.
+    assert "k === 'solar' && this.solarInstalled === false" in line and line.count("filter(") == 1, line
 
 
 def test_the_tab_is_not_bounced_back_to_the_dashboard():
