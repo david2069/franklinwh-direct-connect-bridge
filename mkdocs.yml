@@ -108,6 +108,10 @@ markdown_extensions:
   - toc:
       permalink: true
 
+# The Home Assistant showcase's hero diagram; every rule is scoped to that page's classes.
+extra_css:
+  - stylesheets/ha-showcase.css
+
 nav:
   - Home: index.md
   - At a glance: overview/index.md
@@ -116,6 +120,7 @@ nav:
       - guide/use-cases.md
       - guide/quick-install.md
       - guide/installing.md
+      - guide/testing-with-the-emulator.md
       - guide/tour.md
       - guide/control.md
       - guide/battery-dispatch.md
@@ -133,6 +138,8 @@ nav:
           - guide/scheduler/restarts-and-clock.md
           - guide/scheduler/dependencies.md
           - guide/scheduler/examples.md
+          - guide/scheduler/tou-dispatch-reference.md
+      - guide/ha-showcase.md
       - guide/home-assistant.md
       - guide/ha-setup-and-notifications.md
       - guide/phone-and-remote-access.md
@@ -193,6 +200,8 @@ nav:
       - VALUE_SOURCES_DESIGN.md
       - WHAT_THE_ENGINE_IS.md
   - Changelog:
+      - 0.5.66: changelog/0.5.66.md
+      - 0.5.65: changelog/0.5.65.md
       - 0.5.64: changelog/0.5.64.md
       - 0.5.63: changelog/0.5.63.md
       - 0.5.62: changelog/0.5.62.md

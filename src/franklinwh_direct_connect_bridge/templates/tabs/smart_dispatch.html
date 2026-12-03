@@ -1,4 +1,4 @@
-{% from "partials/prices_card.html" import prices_card %}
+{% from "partials/plan_card.html" import plan_card %}
 <div x-data="smartDispatchTab()" class="space-y-4 max-w-5xl">
 
   <!-- Smart Dispatch (#612 §7, hems.dispatch): the plan and the action
@@ -19,13 +19,16 @@
     <template x-for="m in (v ? v.missing : [])" :key="m.key">
       <div class="flex items-center gap-3 text-sm">
         <span style="color:var(--text-secondary)" x-text="m.todo"></span>
-        <button x-show="m.tab" class="btn btn-secondary btn-sm" @click="$store.app.activeTab = m.tab">Open</button>
+        <button x-show="m.tab" class="btn btn-secondary btn-sm" @click="$store.app.activeTab = m.tab; if (m.sub) setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-billing', { detail: { sub: m.sub } })), 50)">Open</button>
       </div>
     </template>
   </div>
 
-  <!-- Prices now and the forecast, from the Dynamic tariff source (#870) -->
-  {{ prices_card('smart_dispatch') }}
+  <!-- Your plan (#912, owner 2026-12-02): this gateway's meter's plan and its prices; a Dynamic
+       (live) plan's prices now and forecast (#870) inside it -->
+  <template x-if="v">
+    {{ plan_card('smart_dispatch', 'v.plan_card', empty=True) }}
+  </template>
 
   <!-- What the plan is using (owner 2026-11-25): each input, how complete it is, and where to
        change it. Re-run HEMS setup opens the wizard at its Usage step. -->
@@ -171,7 +174,7 @@
             <td class="pr-2" x-text="s.past ? '—' : Math.round(s.soc_pct) + '%'"></td>
             <td class="pr-2" x-show="showActuals" x-text="s.actual && s.actual.battery_kw != null ? s.actual.battery_kw.toFixed(1) : '—'"></td>
             <td class="pr-2" x-show="showActuals" x-text="s.actual && s.actual.soc_pct != null ? Math.round(s.actual.soc_pct) + '%' : '—'"></td>
-            <td class="pr-2 whitespace-nowrap" x-text="s.past ? '' : bandLabel(s.band) + (s.demand_rate > 0 ? ' · demand' : '')"></td>
+            <td class="pr-2 whitespace-nowrap" x-text="s.past ? '' : (s.band ? bandLabel(s.band) : priceKindLabel(s.price_kind)) + (s.demand_rate > 0 ? ' · demand' : '')"></td>
             <td class="pr-2" x-text="s.past ? '' : s.import_price.toFixed(2)"></td>
             <td class="pr-2" x-text="s.past ? '' : s.export_price.toFixed(2)"></td>
             <td style="color:var(--text-secondary)" x-text="s.past ? '' : s.reason"></td>

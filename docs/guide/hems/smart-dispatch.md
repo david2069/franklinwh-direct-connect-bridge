@@ -16,6 +16,7 @@ tasks, and the Scheduler runs them (see [Draft schedules](#draft-schedules)). Wi
 | Needed | Where to set it |
 |---|---|
 | Your utility plan (tariff) | **Billing & Utilities → Plans & meters** |
+| A price source (a **Dynamic (live)** plan only) | **Billing & Utilities → Dynamic tariff** |
 | Battery capacity | **Settings → Gateways → System setup** (aPower model), or your constants |
 | A first reading from the gateway | Automatic |
 | Solar forecast (optional) | **Settings → Location & Prices → Location & Solar** (location and solar size) |
@@ -26,12 +27,25 @@ there.
 
 ### Prices
 
-The **Prices** card (#870) shows the live price source's buy and sell price now and the
-forecast's low and high, the same card as on
-[Billing & Utilities → Summary](../energy-and-costs.md#billing-utilities). The plan itself is
-still priced from your utility plan's rates; pricing a **Dynamic (live)** plan from the
-forecast waits for the hems library
-([hems#7](https://github.com/david2069/hems/issues/7)).
+The **Your plan** card (#912) shows the plan in force for this gateway's meter: its name,
+retailer and rate type. **More** opens that type's details: today's Time-of-Use bands with the
+current one marked, the flat rate, or, for a **Dynamic (live)** plan, the **Prices** (#870), the
+live price source's buy and sell price now and the forecast's low and high. It's the same card
+as on [Billing & Utilities → Summary](../energy-and-costs.md#billing-utilities). With no plan
+for the meter, it says so and links to Billing & Utilities.
+
+The plan is priced from your utility plan's rates. A **Dynamic (live)** plan is priced from
+the price source on **Billing & Utilities → Dynamic tariff** (#870):
+
+- the buy and sell price now, for the current half hour;
+- then the forecast's intervals (Amber's **General** and **Feed-in** forecast sensors);
+- past the end of the forecast, the last price carried forward (an estimate).
+
+AusNEM gives the price now only, so it is carried forward for the whole plan. A source with
+no sell price uses the buy price for export, as billing does. The steps table's **Tariff**
+column says where each step's price came from: **Now**, **Forecast** or **Estimate**, and
+the assumptions say how many of the 48 steps the forecast covers. With no price source chosen,
+**Needed for a plan** asks for one.
 
 ### Plan inputs
 
@@ -157,7 +171,7 @@ ended early** (on by default).
 - **The gateway is in Time-of-Use:** outside the tasks' windows, its schedule in the
   FranklinWH app still charges and discharges.
 - **Force charge and discharge need the Modbus client:** shown when this bridge's Modbus
-  client is off (**Control → Modbus client**).
+  client is off (**Settings → Integrations → Modbus client**).
 
 ### Create schedules
 

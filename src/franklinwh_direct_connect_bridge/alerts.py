@@ -51,6 +51,15 @@ CATALOGUE: dict[str, dict] = {
     "AGATE_ON_4G": {"kind": CONDITION, "severity": WARNING,
                     "open_s": 300, "resolve_s": 120,
                     "title": "aGate is using 4G — Wi-Fi is on standby"},
+    # Still on 4G past the gateway's threshold (#944, default 30 min; 4G-only sites never).
+    # The threshold is applied when the fact is published, so it opens at once.
+    "AGATE_STILL_ON_4G": {"kind": CONDITION, "severity": WARNING,
+                          "open_s": 0, "resolve_s": 120,
+                          "title": "aGate still on 4G"},
+    # A site set as "4G only" (#944): its one path to the internet is down.
+    "AGATE_4G_DOWN": {"kind": CONDITION, "severity": CRITICAL,
+                      "open_s": 300, "resolve_s": 120,
+                      "title": "4G is down on a 4G-only aGate"},
     "LIVE_DATA_MISSING": {"kind": CONDITION, "severity": CRITICAL,
                           "open_s": 120, "resolve_s": 60,
                           "title": "Live data missing"},

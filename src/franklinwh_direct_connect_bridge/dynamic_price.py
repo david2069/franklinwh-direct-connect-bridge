@@ -202,7 +202,9 @@ def _epoch(v) -> int | None:
 def forecast_intervals(st: dict | None, now: float, hours: int = 24) -> list[dict]:
     """A forecast sensor's ``forecasts`` attribute (Amber: ``start_time``, ``end_time``,
     ``per_kwh``) as ``[{start, end, c_kwh}]`` from now for ``hours``, in the sensor's unit
-    scaled as its price is ($/kWh -> c/kWh). [] when it has none."""
+    scaled as its price is ($/kWh -> c/kWh). An interval the source gives them for also has
+    ``renewables`` (%) and ``lo`` / ``hi``, the predicted range (Amber's ``range_min`` /
+    ``range_max``, #893). [] when it has none."""
     from .scheduler import _ha_price_to_c_kwh
     attrs = (st or {}).get("attributes") or {}
     out = []
@@ -213,8 +215,17 @@ def forecast_intervals(st: dict | None, now: float, hours: int = 24) -> list[dic
         if start is None or end is None or end <= now or start >= now + hours * 3600:
             continue
         c = _ha_price_to_c_kwh({"state": f.get("per_kwh"), "attributes": attrs})
-        if c is not None:
-            out.append({"start": start, "end": end, "c_kwh": round(c, 2)})
+        if c is None:
+            continue
+        iv = {"start": start, "end": end, "c_kwh": round(c, 2)}
+        if isinstance(f.get("renewables"), (int, float)):
+            iv["renewables"] = f["renewables"]
+        for k, key in (("lo", "range_min"), ("hi", "range_max")):
+            v = _ha_price_to_c_kwh({"state": f.get(key), "attributes": attrs}) \
+                if f.get(key) is not None else None
+            if v is not None:
+                iv[k] = round(v, 2)
+        out.append(iv)
     return sorted(out, key=lambda i: i["start"])
 
 
@@ -228,9 +239,11 @@ def forecast_stats(intervals: list[dict]) -> dict | None:
             "high": {"c_kwh": hi["c_kwh"], "start": hi["start"]}}
 
 
-def summary(settings, store, now: float) -> dict[str, Any]:
-    """The Dynamic tariff source's prices now and its forecast (#870), under the retailer's
-    names. AusNEM has the spot price only; a source without a value leaves it None."""
+def summary(settings, store, now: float, hours: int = 24,
+            states: dict | None = None) -> dict[str, Any]:
+    """The Dynamic tariff source's prices now and its forecast for ``hours`` (#870), under
+    the retailer's names. AusNEM has the spot price only; a source without a value leaves it
+    None. ``states`` are the entities already read, when the caller has them."""
     from .scheduler import _ha_price_to_c_kwh, shared_dynamic_provider, site_nem_region
     src = shared_dynamic_provider(settings)
     names = {"buy": (getattr(settings, "price_buy_name", "") or "").strip() or "Buy",
@@ -251,7 +264,7 @@ def summary(settings, store, now: float) -> dict[str, Any]:
             "tariff_price_entity", "tariff_feedin_entity", "tariff_price_forecast_entity",
             "tariff_feedin_forecast_entity", "tariff_price_descriptor_entity",
             "tariff_feedin_descriptor_entity", "tariff_renewables_entity")}
-        got = _states(store, [i for i in ids.values() if i])
+        got = states if states is not None else _states(store, [i for i in ids.values() if i])
         g = lambda k: got.get(ids[k]) if ids[k] else None       # noqa: E731
         for side, ent in (("buy", "tariff_price_entity"), ("sell", "tariff_feedin_entity")):
             if g(ent) is not None:
@@ -263,8 +276,241 @@ def summary(settings, store, now: float) -> dict[str, Any]:
                 cur[f"{side}_descriptor"] = _value("text", g(ent))
         if g("tariff_renewables_entity") is not None:
             cur["renewables_pct"] = _value("pct", g("tariff_renewables_entity"))
-        fc["buy"] = forecast_intervals(g("tariff_price_forecast_entity"), now)
-        fc["sell"] = forecast_intervals(g("tariff_feedin_forecast_entity"), now)
+        fc["buy"] = forecast_intervals(g("tariff_price_forecast_entity"), now, hours)
+        fc["sell"] = forecast_intervals(g("tariff_feedin_forecast_entity"), now, hours)
     return {"source": src["source"] if src else None, "names": names, "now": cur,
             "forecast": fc, "has_forecast": bool(fc["buy"] or fc["sell"]),
             "stats": {"buy": forecast_stats(fc["buy"]), "sell": forecast_stats(fc["sell"])}}
+
+
+# ── The Prices tab (#893): today and tomorrow, as the Solar Forecast card ──────────────────
+
+def _recorded(store, meter_id: str | None, start: int, now: float) -> list[dict]:
+    """The meter's recorded prices (#910) from ``start`` to now as ``[{start, end, buy,
+    sell}]`` in c/kWh; a time no price was seen is left out."""
+    from .price_series import GAP_S
+    if store is None or not meter_id:
+        return []
+    try:
+        rows = store.price_rows(meter_id, start, int(now))
+    except Exception:                                           # noqa: BLE001
+        return []
+    out = []
+    for r, nxt in zip(rows, rows[1:] + [None]):
+        end = min(nxt["start"] if nxt else int(now), r["until"] + GAP_S, int(now))
+        a = max(r["start"], start)
+        if end > a:
+            c = lambda v: None if v is None else round(v * 100, 2)   # noqa: E731
+            out.append({"start": a, "end": end, "buy": c(r["import"]), "sell": c(r["export"])})
+    return out
+
+
+def _side_stats(segs: list[dict], side: str) -> dict | None:
+    """Time-weighted average, the low and high (each with when) and how long the price is
+    below zero, over the segments that have a ``side`` price; None when none has."""
+    have = [s for s in segs if s.get(side) is not None and s["end"] > s["start"]]
+    if not have:
+        return None
+    dur = sum(s["end"] - s["start"] for s in have)
+    lo = min(have, key=lambda s: (s[side], s["start"]))
+    hi = max(have, key=lambda s: (s[side], -s["start"]))
+    return {"avg": round(sum(s[side] * (s["end"] - s["start"]) for s in have) / dur, 2),
+            "low": {"c_kwh": lo[side], "start": lo["start"]},
+            "high": {"c_kwh": hi[side], "start": hi["start"]},
+            "negative_s": sum(s["end"] - s["start"] for s in have if s[side] < 0)}
+
+
+def _clip(segs: list[dict], start: int, end: int) -> list[dict]:
+    return [{**s, "start": max(s["start"], start), "end": min(s["end"], end)}
+            for s in segs if s["end"] > start and s["start"] < end]
+
+
+# ── Where the Prices tab's prices come from (owner 2026-12-03, #916) ─────────────────────
+#: The first that has prices: the bridge's own billing plan, else the FranklinWH TOU
+#: schedule's rates (the cloud copy, no cloud read), else the Dynamic tariff source.
+SLOT_S = 1800
+
+
+def _c_kwh(v) -> float | None:
+    return None if v is None else round(float(v) * 100, 2)
+
+
+def _plan_rate(tariff: dict, tz):
+    """``ts -> (buy, sell)`` in c/kWh from a static billing plan's rate model."""
+    import datetime as dt
+    from . import rate_model
+    pr = tariff.get("pricing") or {}
+
+    def at(ts):
+        r = rate_model.resolve(pr.get("seasons"), dt.datetime.fromtimestamp(ts, tz),
+                               default_rate=pr.get("default_rate"))
+        return _c_kwh(r.get("buy")), _c_kwh(r.get("sell"))
+    return at
+
+
+def _tou_rate(copy: dict, now: float, tz):
+    """``ts -> (buy, sell)`` in c/kWh from the FranklinWH TOU copy's blocks today and
+    tomorrow (the cloud gives no unit; the copy assumes local currency per kWh)."""
+    import datetime as dt
+    from . import cloud_tou
+    runs = cloud_tou._runs(copy["schedule"], dt.datetime.fromtimestamp(now, tz), days=2)
+
+    def at(ts):
+        t = dt.datetime.fromtimestamp(ts, tz)
+        b = next((r for r in runs if r["_s"] <= t < r["_e"]), None)
+        return (_c_kwh(b.get("buy")), _c_kwh(b.get("sell"))) if b else (None, None)
+    return at
+
+
+def basis(settings, store, meter: dict | None, gateway_id: str | None, now: float, tz):
+    """``(kind, rate_at)``: ``billing`` with a static plan in force, ``dynamic`` with a
+    Dynamic plan (or no plan and no TOU rates) and a Dynamic tariff source, ``fwh_tou``
+    with no plan and a FranklinWH TOU copy that has rates; ``(None, None)`` when none."""
+    import datetime as dt
+    from . import tariff_plans
+    from .scheduler import shared_dynamic_provider
+    src = shared_dynamic_provider(settings)
+    try:
+        tar = tariff_plans.tariff_for(store, meter, dt.datetime.fromtimestamp(now, tz).date())
+    except Exception:                                           # noqa: BLE001
+        tar = None
+    pr = (tar or {}).get("pricing")
+    if isinstance(pr, dict) and pr.get("kind") == "dynamic":
+        return ("dynamic", None)
+    if isinstance(pr, dict) and any(_plan_rate(tar, tz)(now)):
+        return ("billing", _plan_rate(tar, tz))
+    try:
+        from . import cloud_tou
+        copy = cloud_tou.latest(store, gateway_id) if store is not None and gateway_id else None
+    except Exception:                                           # noqa: BLE001
+        copy = None
+    if copy:
+        at = _tou_rate(copy, now, tz)
+        if any(v is not None for t in range(int(now), int(now) + 86400, SLOT_S) for v in at(t)):
+            return ("fwh_tou", at)
+    return ("dynamic", None) if src else (None, None)
+
+
+def _static_intervals(rate_at, start: int, end: int) -> list[dict]:
+    """[start, end) priced every ``SLOT_S`` by ``rate_at``, equal neighbours merged."""
+    out: list[dict] = []
+    for t in range(start, end, SLOT_S):
+        buy, sell = rate_at(t)
+        if buy is None and sell is None:
+            continue
+        e = min(t + SLOT_S, end)
+        if out and out[-1]["end"] == t and (out[-1]["buy"], out[-1]["sell"]) == (buy, sell):
+            out[-1]["end"] = e
+        else:
+            out.append({"start": t, "end": e, "buy": buy, "sell": sell})
+    return out
+
+
+def days(settings, store, now: float, tz, meter_id: str | None = None,
+         basis: tuple | None = None) -> dict[str, Any]:
+    """Today and tomorrow in ``tz`` (#893): the prices now, the forecast from now for 48 h
+    as ``intervals`` (buy, sell, the buy price's predicted range, renewables), today's
+    ``actual`` prices recorded for ``meter_id``, and per day the buy and sell stats over
+    what is known (recorded, then forecast) with ``forecast_to``. A day without a forecast
+    has no stats: nothing is guessed.
+
+    ``basis`` (from ``basis()``, #916) is where the prices come from: a billing plan or the
+    FranklinWH TOU rates price both whole days from their rate model, with nothing
+    recorded or forecast; without it, the Dynamic tariff source as above."""
+    import datetime as dt
+    from .scheduler import shared_dynamic_provider
+    src = shared_dynamic_provider(settings)
+    ids = {a["setting"]: (getattr(settings, a["setting"], "") or "").strip() for a in ATTRIBUTES}
+    got = _states(store, [i for i in ids.values() if i]) if src and src["source"] == "ha" else {}
+    s = summary(settings, store, now, hours=48, states=got if src else None)
+    for key, setting in (("price_spike", "price_spike_entity"),
+                         ("demand_window", "demand_window_entity")):
+        st = got.get(ids[setting]) if ids[setting] else None
+        s["now"][key] = None if st is None or st.get("state") in (None, "", "unknown", "unavailable") \
+            else st.get("state") == "on"
+    d0 = dt.datetime.fromtimestamp(now, tz).date()
+    bounds = [int(dt.datetime.combine(d0 + dt.timedelta(days=i), dt.time(), tz).timestamp())
+              for i in range(3)]
+    fb = {i["start"]: i for i in s["forecast"]["buy"]}
+    fs = {i["start"]: i for i in s["forecast"]["sell"]}
+    intervals = []
+    for t in sorted(set(fb) | set(fs)):
+        b, se = fb.get(t), fs.get(t)
+        iv = {"start": max(t, int(now)), "end": (b or se)["end"], "buy": (b or {}).get("c_kwh"),
+              "sell": (se or {}).get("c_kwh")}
+        for k in ("lo", "hi"):
+            if b and k in b:
+                iv[k] = b[k]
+        ren = (b or {}).get("renewables", (se or {}).get("renewables"))
+        if ren is not None:
+            iv["renewables"] = ren
+        if iv["start"] < min(iv["end"], bounds[2]):
+            intervals.append(iv)
+    actual = _recorded(store, meter_id, bounds[0], now)
+    kind, rate_at = basis if basis else (("dynamic" if src else None), None)
+    if rate_at is not None:              # a billing plan or the FranklinWH TOU rates (#916)
+        intervals, actual = _static_intervals(rate_at, bounds[0], bounds[2]), []
+        b, se = rate_at(now)
+        s["now"] = {**dict.fromkeys(s["now"]), "buy_c_kwh": b, "sell_c_kwh": se}
+    out_days = []
+    for i in range(2):
+        a, e = bounds[i], bounds[i + 1]
+        fc = _clip(intervals, a, e)
+        segs = _clip(actual, a, e) + fc
+        so_far = _clip(actual, a, e)
+        fto = max((x["end"] for x in fc), default=None)
+        out_days.append({
+            "date": d0.isoformat() if i == 0 else (d0 + dt.timedelta(days=1)).isoformat(),
+            "start": a, "end": e, "buy": _side_stats(segs, "buy"), "sell": _side_stats(segs, "sell"),
+            "forecast_to": fto, "complete": fto is not None and fto >= e,
+            "actual": ({"from": so_far[0]["start"], "to": so_far[-1]["end"],
+                        "buy_avg": (_side_stats(so_far, "buy") or {}).get("avg"),
+                        "sell_avg": (_side_stats(so_far, "sell") or {}).get("avg")}
+                       if so_far else None)})
+    entities = []
+    labels = {a["setting"]: a["label"] for a in ATTRIBUTES}
+    for setting, sid in ids.items():
+        st = got.get(sid) if sid and rate_at is None else None
+        if st is not None:
+            entities.append({"label": labels[setting], "entity": sid.split(":", 2)[-1],
+                             "name": (st.get("attributes") or {}).get("friendly_name"),
+                             "state": st.get("state"),
+                             "unit": (st.get("attributes") or {}).get("unit_of_measurement"),
+                             "last_changed": st.get("last_changed")})
+    has_fc = bool(src and src["source"] == "ha" and (ids["tariff_price_forecast_entity"]
+                                                     or ids["tariff_feedin_forecast_entity"]))
+    has_fc = has_fc or rate_at is not None
+    return {"source": s["source"], "basis": kind, "names": s["names"], "now": s["now"],
+            "timezone": getattr(tz, "key", str(tz)), "days": out_days, "intervals": intervals,
+            "actual": actual, "has_forecast_source": has_fc, "entities": entities}
+
+
+def price_book(settings, store, now: float):
+    """The Dynamic tariff source's prices as a hems ``PriceBook`` for Smart Dispatch (#870
+    part 2), in $/kWh: the price now (``actual``) from the start of this half hour (Smart
+    Dispatch's step) until the next forecast interval, then the
+    forecast's intervals (``forecast``); past them hems carries the last price forward as
+    ``estimate``. A sell price the source lacks is the buy price, as billing does. None
+    without a source or a price now."""
+    from hems.prices import PriceBook
+    s = summary(settings, store, now)
+    buy = s["now"]["buy_c_kwh"]
+    if s["source"] is None or buy is None:
+        return None
+    sell = s["now"]["sell_c_kwh"]
+    sell = buy if sell is None else sell
+    start = int(now) // 1800 * 1800
+    fb = {i["start"]: i for i in s["forecast"]["buy"] if i["start"] > start}
+    fs = {i["start"]: i for i in s["forecast"]["sell"] if i["start"] > start}
+    starts = sorted(set(fb) | set(fs))
+    ivs = [{"start": start, "duration_s": (starts[0] if starts else start + 1800) - start,
+            "import": round(buy / 100, 6), "export": round(sell / 100, 6), "kind": "actual"}]
+    for t in starts:
+        b, se = fb.get(t), fs.get(t)
+        buy = b["c_kwh"] if b else buy
+        sell = se["c_kwh"] if se else sell
+        ivs.append({"start": t, "duration_s": (b or se)["end"] - t, "import": round(buy / 100, 6),
+                    "export": round(sell / 100, 6), "kind": "forecast"})
+    book = PriceBook(s["source"])
+    book.add(ivs)
+    return book

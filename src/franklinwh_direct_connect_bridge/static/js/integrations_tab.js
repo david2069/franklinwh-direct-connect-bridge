@@ -19,11 +19,6 @@ function integrationsTab() {
     saving: false,
     error: '',
 
-    async init() {
-      this.$watch('$store.app.activeTab', (t) => { if (t === 'integrations' && !this.protocols.length) this.load(); });
-      if (this.$store.app.activeTab === 'integrations') this.load();
-    },
-
     async load() {
       this.loading = true; this.error = '';
       try {

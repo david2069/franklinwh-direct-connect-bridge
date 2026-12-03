@@ -71,6 +71,7 @@
   <script src="static/js/settings_tab.js?v={{ cache_bust }}"></script>
   <script src="static/js/health_tab.js?v={{ cache_bust }}"></script>
   <script src="static/js/ha_tab.js?v={{ cache_bust }}"></script>
+  <script src="static/js/palette.js?v={{ cache_bust }}"></script>
   <script src="static/js/scheduler_tab.js?v={{ cache_bust }}"></script>
   <script src="static/js/fwh_calendar.js?v={{ cache_bust }}"></script>
   <script src="static/js/analytics_tab.js?v={{ cache_bust }}"></script>
@@ -83,12 +84,14 @@
   <script src="static/js/circuits_tab.js?v={{ cache_bust }}"></script>
   <script src="static/js/generator_tab.js?v={{ cache_bust }}"></script>
   <script src="static/js/solar_tab.js?v={{ cache_bust }}"></script>
+  <script src="static/js/prices_tab.js?v={{ cache_bust }}"></script>
   <script src="static/js/battery_tab.js?v={{ cache_bust }}"></script>
   <script src="static/js/device_tab.js?v={{ cache_bust }}"></script>
   <script src="static/js/sankey.js?v={{ cache_bust }}"></script>
   <script src="static/js/energy_flow_card.js?v={{ cache_bust }}"></script>
   <script src="static/js/solar_forecast_card.js?v={{ cache_bust }}"></script>
   <script src="static/js/prices_card.js?v={{ cache_bust }}"></script>
+  <script src="static/js/plan_card.js?v={{ cache_bust }}"></script>
   <script src="static/js/logs_tab.js?v={{ cache_bust }}"></script>
   <script src="static/js/terminal.js?v={{ cache_bust }}"></script>
 
@@ -173,6 +176,10 @@
 
         <div x-show="$store.app.activeTab === 'circuits'" x-cloak>
           {% include "tabs/circuits.html" %}
+        </div>
+
+        <div x-show="$store.app.activeTab === 'prices'" x-cloak>
+          {% include "tabs/prices.html" %}
         </div>
 
         <div x-show="$store.app.activeTab === 'solar'" x-cloak>

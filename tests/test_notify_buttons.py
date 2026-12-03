@@ -102,7 +102,7 @@ def test_release_tap_runs_the_bridges_release_on_that_host(running, sent, store,
     monkeypatch.setattr(bc, "execute", lambda cmd, **kw: calls.append((cmd, kw)) or
                         {"ok": True, "result": "released"})
     assert notify_buttons.ask_release(store, "192.0.2.10", "Force running", "Release it?")
-    assert sent[-1]["verbs"] == ["RELEASE", "NO"] and sent[-1]["title"] == "Force running"
+    assert sent[-1]["verbs"] == ["RELEASE", "NO"] and sent[-1]["title"] == "FWH Direct Bridge · Force running"
     assert sent[-1]["targets"] == ["mobile_app_phone"]
     rid = sent[-1]["request_id"]
     assert running.tap("RELEASE", rid).status == "accepted"

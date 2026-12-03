@@ -14,6 +14,7 @@ function settingsTab(opts = {}) {
     apowerSpecs: [], apowerModel: '', apowerCount: 1,
     haPriceOpts: [],   // {id:'ha:<inst>:<eid>', label:friendly, group:instance}
     haEventOpts: [],   // on/off HA entities for the price events (#582)
+    haPriceErr: '',    // #930: 'unreachable' when Home Assistant didn't answer
     haPriceNames: {},  // id -> friendly name for chosen entities that aren't exposed (#850)
     haPriceFound: {},  // filter text → matching HA sensors, exposed or not
     priceSrc: 'off',   // the price signal's source: off | nem | ha (#582)
@@ -70,10 +71,9 @@ function settingsTab(opts = {}) {
       loaded: false, master: false, busy: false,
       instances: [], devices: [],
       accounts: [],                    // sign-in accounts a device can belong to (#763)
+      masterMsg: null,                 // the Push notifications switch's result (#842)
       addDev: null, addDevMsg: null,   // {kind: danger|warn|ok, text}: shown in the dialog
-      instMsg: null,                   // the add-instance panel's result (#293)
       targets: null, discovered: [], pickerOpen: false, pickerSearch: '',
-      addInst: null,
       testDlg: null,                   // the Send test target picker (#281)
       bc: null,
       rt: {},                          // device id -> {kind, text}: the test-with-buttons round trip
@@ -257,8 +257,28 @@ function settingsTab(opts = {}) {
       { key: 'admin', label: 'Admin' },
     ],
     sub: (function () { try { return localStorage.getItem('fwh-settings-sub') || 'general'; } catch (e) { return 'general'; } })(),
+    // Integrations: one tab per card (#934). Remembered in this browser like the sub-tab.
+    intTabs: [
+      { key: 'modbus', label: 'Modbus client' },
+      { key: 'mqtt', label: 'MQTT' },
+      { key: 'notifications', label: 'Notifications' },
+      { key: 'cloud', label: 'FranklinWH Cloud API' },
+      { key: 'mapping', label: 'Mapping' },
+    ],
+    intTab: (function () { try { return localStorage.getItem('fwh-settings-int') || 'modbus'; } catch (e) { return 'modbus'; } })(),
+    setIntTab(k) {
+      if (!this.intTabs.some(t => t.key === k)) k = this.intTabs[0].key;
+      this.intTab = k;
+      try { localStorage.setItem('fwh-settings-int', k); } catch (e) { /**/ }
+    },
+    /** The Integrations tab that holds a card, for links that name only the card. */
+    intTabFor(card) {
+      return { 'settings-modbus-client': 'modbus', 'settings-mqtt': 'mqtt', 'settings-notifications': 'notifications',
+               'settings-cloud-api': 'cloud', 'settings-mapping': 'mapping' }[card] || '';
+    },
     setSub(k) {
       this.sub = k;
+      Alpine.store('app').settingsSub = k;          // the sidebar marks the open one (#926)
       if (k === 'billing' && !this.embedded) this.loadLoc();   // Location & Solar (#675)
       try { localStorage.setItem('fwh-settings-sub', k); } catch (e) { /**/ }
     },
@@ -685,7 +705,7 @@ function settingsTab(opts = {}) {
     sysFields() {
       const s = this.systemSetup || {};
       return { solar_type: s.solar_type, solar_kwp: Number(s.solar_kwp) || 0,
-        generator_input: !!s.generator_input, grid_forming: !!s.grid_forming,
+        generator_input: !!s.generator_input, v2l: !!s.v2l, grid_forming: !!s.grid_forming,
         whole_home_backup: !!s.whole_home_backup, load_shedding: !!s.load_shedding,
         non_backup_loads: !!s.non_backup_loads, battery_label: s.battery_label || '' };
     },
@@ -1196,13 +1216,15 @@ function settingsTab(opts = {}) {
     async loadHaPriceOpts() {
       try {
         const d = await (await fetch('api/ha/entities?exposed=true&limit=1000')).json();
+        // #930: an instance that can't be reached reports an error: the names can't be fetched
+        this.haPriceErr = Object.keys(d.errors || {}).length ? 'unreachable' : '';
         const opt = e => ({ id: `ha:${e.instance_id}:${e.entity_id}`, label: e.name || e.entity_id, group: e.instance || 'HA' });
         this.haPriceOpts = (d.entities || [])
           .filter(e => ['sensor', 'number', 'input_number'].includes(e.domain)).map(opt);
         // On/off entities for the price events (#582): a spike sensor, a peak window.
         this.haEventOpts = (d.entities || [])
           .filter(e => ['binary_sensor', 'calendar', 'input_boolean', 'switch'].includes(e.domain)).map(opt);
-      } catch (e) { this.haPriceOpts = []; this.haEventOpts = []; }
+      } catch (e) { this.haPriceOpts = []; this.haEventOpts = []; this.haPriceErr = 'unreachable'; }
       this.resolveHaPriceNames();
     },
     /** #850: the friendly name of every chosen price entity that isn't in the exposed list,
@@ -1684,7 +1706,6 @@ function settingsTab(opts = {}) {
 
     /** Sign in with the typed credentials and store them only if that works (#248). */
     async saveCloud() {
-      if (this.cloudBlocked) return;
       this.cloudTesting = true; this.cloudResult = null;
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 45000);
@@ -1870,6 +1891,15 @@ function settingsTab(opts = {}) {
         if (this.priceSrc !== 'ha' || this.form.tariff_price_entity)
           this.priceSrc = this.form.tariff_price_entity ? 'ha' : (this.form.nem_region ? 'nem' : 'off');
       } catch (e) { /* optional */ }
+    },
+    logLevelMsg: null,
+    async saveLogLevel() {
+      try {
+        const r = await fetch('api/settings', { method: 'PUT',
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ log_level: this.form.log_level }) });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+        this.logLevelMsg = { kind: 'ok', text: 'Log level set to ' + this.form.log_level + '.' };
+      } catch (e) { this.logLevelMsg = { kind: 'danger', text: 'Not changed: ' + e.message }; }
     },
     async saveOne(patch) {
       try {
@@ -2070,6 +2100,7 @@ function settingsTab(opts = {}) {
         this.notif.loaded = true;
       } catch (e) { Alpine.store('app').toast('Load notifications failed: ' + e.message, 'error'); }
     },
+    // The result shows in the card and stays (#842); the change is in the Audit trail.
     async toggleMaster() {
       const next = !this.notif.master;
       this.notif.master = next; this.form.ha_notify = next;
@@ -2077,8 +2108,11 @@ function settingsTab(opts = {}) {
         const r = await fetch('api/settings', { method: 'PUT',
           headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ha_notify: next }) });
         if (!r.ok) throw new Error('HTTP ' + r.status);
-        Alpine.store('app').toast('Push notifications ' + (next ? 'enabled' : 'disabled'), 'success');
-      } catch (e) { this.notif.master = !next; this.form.ha_notify = !next; Alpine.store('app').toast('Failed: ' + e.message, 'error'); }
+        this.notif.masterMsg = { kind: 'ok', text: 'Push notifications turned ' + (next ? 'on.' : 'off.') };
+      } catch (e) {
+        this.notif.master = !next; this.form.ha_notify = !next;
+        this.notif.masterMsg = { kind: 'danger', text: 'Not changed: ' + e.message };
+      }
     },
     async toggleDevice(dev) {
       try {
@@ -2187,22 +2221,6 @@ function settingsTab(opts = {}) {
       this.notif.pickerOpen = false;
     },
 
-    //: Turn an instance off WITHOUT deleting it. Its devices stop being offered and stop
-    //: receiving — suppression, not removal, so the aliases and the history survive a
-    //: holiday, a moved server, or a token that needs replacing.
-    async toggleInstance(inst) {
-      try {
-        const r = await fetch('api/ha/instances/' + inst.id, {
-          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enabled: !inst.enabled }),
-        });
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        await this.loadNotify();
-        Alpine.store('app').toast(
-          `${inst.name} ${inst.enabled ? 'disabled — its devices are suppressed' : 'enabled'}`,
-          'success');
-      } catch (e) { Alpine.store('app').toast('Could not change it: ' + e.message, 'error'); }
-    },
     addDevSay(kind, text) { this.notif.addDevMsg = { kind, text }; },
     async testNewDevice() {
       const f = this.notif.addDev;
@@ -2228,24 +2246,6 @@ function settingsTab(opts = {}) {
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (r.ok) { this.notif.addDev = null; await this.loadNotify(); Alpine.store('app').toast(editing ? 'Device updated' : 'Device added', 'success'); }
       else { const j = await r.json().catch(() => ({})); this.addDevSay('danger', 'Not saved: ' + (j.detail || 'HTTP ' + r.status)); }
-    },
-    openAddInstance() { this.notif.instMsg = null; this.notif.addInst = { name: '', base_url: '', token: '', is_default: this.notif.instances.length === 0 }; },
-    async saveInstance() {
-      const f = this.notif.addInst;
-      // Results show in the panel, not a toast behind it (#293).
-      this.notif.instMsg = null;
-      if (!f.name || !f.base_url) { this.notif.instMsg = { kind: 'warn', text: 'Name and URL are required' }; return; }
-      const r = await fetch('api/ha/instances', { method: 'POST',
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f) });
-      if (r.ok) { this.notif.addInst = null; await this.loadNotify(); Alpine.store('app').toast('Instance added', 'success'); }
-      else { const j = await r.json().catch(() => ({})); this.notif.instMsg = { kind: 'danger', text: 'Failed: ' + (j.detail || r.status) }; }
-    },
-    async deleteInstance(inst) {
-      if (!await this.$store.app.confirmDialog(
-            'Remove instance "' + inst.name + '"? Devices using it will stop working.',
-            { title: 'Remove this Home Assistant?', danger: true })) return;
-      await fetch('api/ha/instances/' + inst.id, { method: 'DELETE' });
-      await this.loadNotify();
     },
     openBroadcast() { this.notif.bc = { title: 'FranklinWH', message: '', sending: false, msg: null }; },
     async sendBroadcast() {

@@ -15,6 +15,9 @@ Where this page and INSTALL.md disagree, INSTALL.md is the reference.
 Every screenshot here was taken on 2026-10-16 with release 0.5.0 and **mock gateways
 only**: no aGate, no MQTT broker, no cloud account. Each install started from scratch.
 
+To try the bridge against an emulated aGate, with Modbus TCP and force dispatch, see
+[Testing with the Gateway Emulator](testing-with-the-emulator.md).
+
 ---
 
 ## Home Assistant add-on
@@ -95,7 +98,7 @@ say *Add-ons* and *Add-on Store*. Full text:
 
     ![Wizard: create a mock gateway](../images/installing/19-ha-wizard-mock.png)
 
-15. **FranklinWH app account**: optional. **Skip for now**.
+15. **FranklinWH app account**: optional. **Skip for now**. If you sign in here, **Show** displays the password so you can check it before **Check it works**: each wrong password counts toward FranklinWH's account lockout.
 
     ![Wizard: the optional FranklinWH account](../images/installing/20-ha-wizard-cloud.png)
 
@@ -181,7 +184,8 @@ text:
 
     ![python3 -m venv and pip install](../images/installing/50-standalone-venv-install.png)
 
-2. Run `franklinwh-direct-connect-bridge run`.
+2. Run `franklinwh-direct-connect-bridge run`. From 0.5.65 the short name `fwh-dcb` is the
+   same command (`fwh-dcb run`, `fwh-dcb setup`).
 
     !!! warning "Release 0.5.0: the documented commands do not start the web UI"
         On 0.5.0 this step stops with `PermissionError: [Errno 13] Permission denied: '/data'`,

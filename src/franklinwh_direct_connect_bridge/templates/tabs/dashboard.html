@@ -584,9 +584,9 @@
       <div class="mt-1">
         <span class="chip ok" x-show="$store.app.modbusEnabled">On</span>
         <span class="chip muted" x-show="!$store.app.modbusEnabled"
-              title="This bridge's Modbus client is off (Control → Modbus client). It says nothing about the aGate's own Modbus TCP Server setting.">Off</span>
+              title="This bridge's Modbus client is off (Settings → Integrations → Modbus client). It says nothing about the aGate's own Modbus TCP Server setting.">Off</span>
       </div>
-      <div class="metric-sub">aGate :<span x-text="$store.app.ports.modbus"></span>:
+      <div class="metric-sub">Modbus TCP Server:
         <span x-show="$store.app.summary.modbus_502 === true">Up</span>
         <span x-show="$store.app.summary.modbus_502 === false">Down</span>
         <span x-show="$store.app.summary.modbus_502 == null"

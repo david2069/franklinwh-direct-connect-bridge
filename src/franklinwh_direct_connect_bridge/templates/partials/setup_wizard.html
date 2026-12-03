@@ -213,10 +213,20 @@
                 <label class="text-xs">Email
                   <input type="email" autocomplete="off" class="form-control form-control-sm block mt-1"
                          style="width:13rem" x-model="cloud.email"></label>
+                <!-- A masked text input, not type=password: see the FranklinWH Cloud API
+                     password in Settings (Safari autofill counts toward the lockout). -->
                 <label class="text-xs">Password
-                  <input type="password" autocomplete="new-password"
-                         class="form-control form-control-sm block mt-1"
-                         style="width:11rem" x-model="cloud.password"></label>
+                  <span class="flex items-center gap-1 mt-1">
+                    <input type="text" autocomplete="off" data-1p-ignore data-lpignore="true"
+                           data-form-type="other" spellcheck="false" autocapitalize="off" autocorrect="off"
+                           :style="'width:11rem' + (cloud.show ? '' : ';-webkit-text-security:disc;text-security:disc')"
+                           class="form-control form-control-sm block" x-model="cloud.password">
+                    <button type="button" class="btn btn-secondary btn-sm shrink-0"
+                            @click="cloud.show = !cloud.show"
+                            :title="cloud.show ? 'Hide password' : 'Show password'"
+                            :aria-label="cloud.show ? 'Hide password' : 'Show password'"
+                            x-text="cloud.show ? 'Hide' : 'Show'"></button>
+                  </span></label>
                 <button class="btn btn-secondary btn-sm" :disabled="busy || !cloud.email || !cloud.password"
                         @click="testCloud()">Check it works</button>
               </div>
@@ -360,13 +370,23 @@
                 work against each other: skip this unless the other one's writes are off.</p>
               <p>This bridge's Modbus client reads battery ratings and sends force dispatch
                 through the Modbus TCP Server of the active gateway: an aGate or an emulator.</p>
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="text-xs">Modbus client</span>
-                <button class="btn btn-sm" :class="mb.enabled ? 'btn-primary' : 'btn-secondary'"
-                        :disabled="mb.busy" @click="saveModbus({ enabled: !mb.enabled })"
-                        x-text="mb.enabled ? 'On' : 'Off'"></button>
-                <span class="text-xs" style="color:var(--text-faint)" x-show="mb.resolved">
-                  Connects to <span class="font-mono" x-text="mb.resolved"></span></span>
+              <!-- The state as words, the switch as its own button (#843): reading the state
+                   must not change it. -->
+              <div class="space-y-1 text-xs">
+                <div data-testid="wizard-modbus-client-state">Modbus client (this bridge):
+                  <span class="font-semibold" x-text="mb.enabled ? 'On' : 'Off'"></span>
+                  <span style="color:var(--text-faint)" x-show="mb.resolved">· connects to
+                    <span class="font-mono" x-text="mb.resolved"></span></span></div>
+                <div data-testid="wizard-modbus-server-state">Modbus TCP Server:
+                  <span class="font-semibold"
+                        x-text="mb.server === 1 ? 'On' : mb.server === 0 ? 'Off' : 'Unknown until Test'"></span>
+                  <span style="color:var(--text-faint)" x-show="mb.server !== null">· the aGate's
+                    SunSpec Modbus setting</span></div>
+              </div>
+              <div>
+                <button class="btn btn-secondary btn-sm" :disabled="mb.busy"
+                        @click="saveModbus({ enabled: !mb.enabled })"
+                        x-text="mb.enabled ? 'Turn off' : 'Turn on'"></button>
               </div>
               <div class="flex flex-wrap items-end gap-2">
                 <label class="text-xs">Address
@@ -380,7 +400,7 @@
                         @click="testModbus()">Test</button>
               </div>
               <p class="text-xs" style="color:var(--text-faint)">Leave the address blank to use the
-                active gateway's. Test connects to the Modbus TCP Server now. Also on the Control tab.</p>
+                active gateway's. Test connects to the Modbus TCP Server now. Also in Settings → Integrations.</p>
               <p x-show="mb.msg" class="text-xs" :style="mb.ok ? { color: '#86efac' } : { color: '#fca5a5' }"
                  x-text="mb.msg"></p>
               <p x-show="mb.test" class="text-xs" :style="mb.test && mb.test.ok ? { color: '#86efac' } : { color: '#fca5a5' }"

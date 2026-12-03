@@ -29,7 +29,17 @@ _notifier: Notifier | None = None
 #: The running Notifier's own database connection, closed by :func:`stop`.
 _conn: sqlite3.Connection | None = None
 _loop: asyncio.AbstractEventLoop | None = None
-_templates = Templates()
+class _Branded(Templates):
+    """Every push title under the bridge's name (``notify.brand``), whatever the event,
+    a user's own override or a title they wrote (schedule Notify, Broadcast)."""
+
+    def render(self, key: str, **values) -> tuple[str, str]:
+        from .notify import brand
+        title, message = super().render(key, **values)
+        return brand(title), message
+
+
+_templates = _Branded()
 _handlers: dict = {}
 
 #: How long a worker thread waits for a send on the Notifier's loop.

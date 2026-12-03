@@ -125,28 +125,24 @@ document.addEventListener('alpine:init', () => {
       finally { this.loading = false; }
     },
 
+    // The switch and the schedule go through the command dialog (#847): it waits for the
+    // aGate's read-back, shows it and stays open, with Try again.
     async toggle(c) {
       if (this.busy[c.id]) return;
       this.busy = { ...this.busy, [c.id]: true };
+      const app = this.$store.app, gwq = app.gwQuery(), on = !c.on;
       try {
-        const r = await fetch(`api/circuits/${c.id}/power` + this.$store.app.gwQuery(), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ on: !c.on }),
+        await app.trackCommand({
+          title: `${c.name} ${on ? 'on' : 'off'} — ${app.selectedGatewayLabel}`,
+          waitLabel: `aGate reads ${c.name} ${on ? 'on' : 'off'}`,
+          send: (signal) => fetch(`api/circuits/${c.id}/power` + gwq, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ on }), signal,
+          }),
+          doneText: `${c.name} ${on ? 'on' : 'off'}`,
+          limitS: 60,
         });
-        const out = await r.json();
-        if (!r.ok) throw new Error(out.detail || r.statusText);
-        // `ok` is the device's own read-back, not the HTTP status — a 200 with
-        // ok:false means the write was accepted but the mode did not flip.
-        if (out.ok) {
-          this.$store.app.toast(`${c.name} ${!c.on ? 'on' : 'off'}`, 'success');
-        } else {
-          this.$store.app.toast(
-            `${c.name}: write sent but read-back did not confirm`, 'warning');
-        }
         await this.load();
-      } catch (e) {
-        this.$store.app.toast(`Toggle failed: ${e.message}`, 'error');
       } finally {
         const b = { ...this.busy }; delete b[c.id]; this.busy = b;
       }
@@ -176,24 +172,20 @@ document.addEventListener('alpine:init', () => {
     async saveSchedule() {
       if (this.saving) return;
       this.saving = true; this.editMsg = null;
+      const app = this.$store.app, gwq = app.gwQuery(), e = this.edit;
+      this.closeEditor();
       try {
-        const r = await fetch(`api/circuits/${this.edit.id}/schedule` + this.$store.app.gwQuery(), {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ windows: this.edit.windows }),
+        await app.trackCommand({
+          title: `${e.name} schedule — ${app.selectedGatewayLabel}`,
+          waitLabel: 'aGate reads back the schedule',
+          send: (signal) => fetch(`api/circuits/${e.id}/schedule` + gwq, {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ windows: e.windows }), signal,
+          }),
+          doneText: 'Schedule saved',
+          limitS: 60,
         });
-        const out = await r.json();
-        if (!r.ok) throw new Error(out.detail || r.statusText);
-        // Confirmed: close, then say so. Not confirmed: stay open and say so (#293).
-        if (out.confirmed) {
-          this.closeEditor();
-          this.$store.app.toast('Schedule saved', 'success');
-        } else {
-          this.editMsg = { kind: 'warn', text: 'Write sent but read-back did not confirm' };
-        }
         await this.load();
-      } catch (e) {
-        this.editMsg = { kind: 'danger', text: `Save failed: ${e.message}` };
       } finally { this.saving = false; }
     },
 

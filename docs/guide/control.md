@@ -12,17 +12,25 @@ availability.
 
 ![The Control tab: Operating Mode and Off-grid](../images/control/01-control-tab.png)
 
-One page per gateway, scoped to whichever gateway the top-bar selector names.
+One page per gateway, scoped to whichever gateway the top-bar selector names. The cards
+are in this order (#928): Operating Mode with Reserve SoC, Battery Control, Gateway (only
+with Advanced tools on), Off-grid. The sidebar's Control entry opens to each of them.
 
+- **Operating Mode** — Self-Consumption, Time-of-Use, Emergency Backup. Tap a card, then
+  confirm.
+- **Reserve SoC** — inside the Operating Mode card: the per-mode reserve floor.
+  Cloud-owned: editable only when cloud credentials have been *validated*, not merely
+  entered.
 - **Battery Control** — Force Charge / Force Discharge / Force Standby / Release. Power
   is given either in **watts** or as a **percentage** of the rated rate (one segmented
   toggle; the two are mutually exclusive and last-set-wins). A **duration** (`hh:mm:ss`;
-  zero means "until released") and an optional **Target SoC**. Choosing a Force command
-  asks for confirmation first, because it moves the real battery.
-- **Operating Mode** — Self-Consumption, Time-of-Use, Emergency Backup. Tap a card, then
-  confirm.
-- **Reserve SoC** — the per-mode reserve floor. Cloud-owned: editable only when cloud
-  credentials have been *validated*, not merely entered.
+  zero means "until released") and an optional **Target SoC**. Each of the three is one
+  row: its slider, its value and its presets side by side. Choosing a Force command asks
+  for confirmation first, because it moves the real battery. When the Modbus client (this
+  bridge) isn't ready, the card's **Set up** link opens its settings in **Settings →
+  Integrations**.
+- **Gateway** — **Reboot gateway**. An advanced tool: the card shows only when **Advanced
+  tools** is on.
 - **Off-grid** — island the gateway or reconnect it. **Reconnect SoC**: an off-grid you
   request returns to the grid when the battery reaches it (default 5%); it is not a floor the
   battery holds, and an outage does not use it. While the aGate switches (it can take over a
@@ -32,7 +40,12 @@ One page per gateway, scoped to whichever gateway the top-bar selector names.
   you to confirm, then the dialog stays open until the aGate reports the new mode (up to
   60 s), refuses it (with the reason) or the time runs out. The header shows the time so
   far against the maximum, for example "12 s of max 60 s".
-- **Try again** — after a refusal or a timeout, the mode and off-grid dialogs offer **Try
+- **Smart circuits and the generator** — switching a circuit, saving its schedule, and
+  saving a generator window, exercise run or start/stop SoC use the same dialog (#847). It
+  waits for the aGate to read the value back (up to 60 s) and shows the result: *Done: the
+  aGate reads back the new value*, *Sent, but the aGate still reads back the old value*, or
+  the refusal. It stays open until you close it.
+- **Try again** — after a refusal or a timeout, these dialogs offer **Try
   again**, which sends the command once more. The bridge never re-sends a command on its
   own: while it waits it only reads the aGate back.
 - **Reserve SoC** — the reserve is written through the FranklinWH cloud. It counts as set
@@ -62,6 +75,11 @@ bridge-host time), and once as a line in **Logs → Bridge log**, so there is a 
 when the action came from the scheduler rather than from you. That includes switching the
 aGate Modbus TCP Server (:502) on or off (`der_comms`) and an operating-mode change from the
 Home Assistant select (`set_mode`, source `ha`) (#130).
+
+A change in Settings is recorded too (`settings_change`), one row per setting: **Push
+notifications** and **Log level** show old → new (e.g. *Log level: info → warning*), as does
+`allow_writes` when it is set through the REST API; the Home Assistant token shows only
+*changed*, never its value (#842).
 
 When the bridge stops, the Audit trail records whether the scheduler stopped
 (`scheduler_stop`: *stopped*, or *still running after 5 s; its action in flight was not
@@ -160,8 +178,8 @@ The Modbus client carries its own watchdog: it enforces the duration *and* the t
 poll), and releases when a newer command replaces it. What happens to a dispatch that a
 restart interrupted is a separate setting; see below.
 
-**The Modbus client starts off on a new install.** Turn it on under **Control → Modbus
-client (this bridge)**. Until then Battery Control and the Scheduler say why force is
+**The Modbus client starts off on a new install.** Turn it on under **Settings → Integrations →
+Modbus client (this bridge)**. Until then Battery Control and the Scheduler say why force is
 unavailable (*"This bridge's Modbus client is off"*) rather than hiding it. Switching it
 off affects this bridge only: the aGate's Modbus TCP Server, and other clients of it, are
 unaffected. An install that already had gateways before 0.5.9 keeps it on.

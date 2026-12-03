@@ -207,7 +207,7 @@ Notifications → Auto-notify triggers** (Scheduler group). See
 <!-- @b OUT-18 ;; src: scheduler.py (SCHEDULE_FAILED), notify_engine.py (schedule_failed, schedule_missed) ;; unclear ;; write: no ;; b: A failed run raises SCHEDULE_FAILED with the Run failed push; a missed run sends Run missed ;; test: — -->
 
 **Direct Connect only.** After a restart that interrupted a scheduled force, the boot
-reconcile notifies your enabled notification devices ("FranklinWH — scheduled dispatch
+reconcile notifies your enabled notification devices ("FWH Direct Bridge · Scheduled dispatch
 …") when the policy is *notify*. See [Restarts and the clock](restarts-and-clock.md).
 
 ## Run now and Stop

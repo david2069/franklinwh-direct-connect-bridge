@@ -33,8 +33,8 @@ def test_enabled_from_store(tmp_path):
 
 def test_build_state_adds_run_and_battery_status():
     st = entities.build_state({"p_fhp": -1500, "run_status": 2}, {})
-    assert st["battery_status"] == "charging" and st["run_status"] == 2
-    assert entities.build_state({"p_fhp": 800}, {})["battery_status"] == "discharging"
+    assert st["battery_status"] == "Charging" and st["run_status"] == 2
+    assert entities.build_state({"p_fhp": 800}, {})["battery_status"] == "Discharging"
 
 
 def test_api_entities_and_groups(tmp_path, monkeypatch):

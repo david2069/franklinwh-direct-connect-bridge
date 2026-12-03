@@ -52,14 +52,14 @@ takes effect at once, for sending and for taps; no restart is needed.
 | Install | Steps |
 |---|---|
 | Home Assistant add-on | Install the Companion app on your phone. In the bridge: **Settings → Integrations → Companion Devices → + Add device**, pick your phone, **Save**, then **Test with buttons**. |
-| Docker or pip | Create a long-lived access token in Home Assistant. In the bridge: **Settings → Integrations → HA Instances → + Add instance** (name, URL, token), tick **Default instance**, **Save**. Then add your phone as for the add-on. |
+| Docker or pip | Create a long-lived access token in Home Assistant. In the bridge: **Home Assistant** tab → **Instances** → **Add instance** (name, URL, token), tick **Default**, **Save**. Then add your phone as for the add-on. |
 
 ```mermaid
 flowchart TD
     A{"How is the bridge installed?"}
     A -->|"Home Assistant add-on"| B["'Home Assistant (this add-on)' is added for you"]
     A -->|"Docker or pip"| C["Create a long-lived token in Home Assistant"]
-    C --> D["Settings → Integrations → HA Instances → + Add instance, Default"]
+    C --> D["Home Assistant tab → Instances → Add instance, Default"]
     B --> E["Install the Companion app on the phone, allow notifications"]
     D --> E
     E --> F["Companion Devices → + Add device → Discover → notify.mobile_app_my_phone"]
@@ -100,8 +100,10 @@ another Home Assistant.
 
 1. In Home Assistant, open your profile, then **Security → Long-lived access tokens →
    Create token**. Copy it.
-2. In the bridge, open **Settings → Integrations → HA Instances → + Add instance** (the
-   **Home Assistant** tab → **Instances** has the same list).
+2. In the bridge, open the **Home Assistant** tab → **Instances** → **Add instance**.
+   (**Settings → Integrations → HA Instances** lists them too; its **Manage in Home
+   Assistant** button opens this tab, where they are added, edited, disabled and removed,
+   #845. The setup list's **Connect to Home Assistant** opens it as well.)
 3. Fill in **Name**, **Base URL** (for example `http://192.0.2.20:8123`) and
    **Long-lived token**. Tick **Default instance** if this is your main Home Assistant,
    and leave it enabled.
@@ -110,14 +112,14 @@ another Home Assistant.
 
 ![The add-instance form: Name, URL (http://192.0.2.20:8123), Long-lived token and Default instance](../images/ha-setup-and-notifications/02-add-instance.png)
 
-**Disable** on an instance keeps it, and its devices, but sends nothing through it and
-stops listening on it.
+**Disable** on an instance (Home Assistant tab) keeps it, and its devices, but sends
+nothing through it and stops listening on it.
 
 The token is **write-only**. The bridge never sends it back to the browser: the list
 shows **Token set** or **No token — reads will fail**, and an edit form shows the token
 field as unchanged. It is stored in the bridge's database in plain text.
 
-![Settings → Integrations → HA Instances: one instance, default, token set](../images/ha-setup-and-notifications/01-ha-instances.png)
+![Settings → Integrations → HA Instances: the list, with Manage in Home Assistant](../images/ha-setup-and-notifications/01-ha-instances.png)
 
 ---
 
@@ -162,7 +164,7 @@ called `notify.mobile_app_<device>`. That is the usual choice, and the only one 
 shows buttons. Step by step, and how to reach it away from home: [Your phone,
 notifications and access from away](phone-and-remote-access.md).
 
-1. Open **Settings → Integrations**, and scroll to **Notifications → Companion Devices**.
+1. Open **Settings → Integrations → Notifications** (the **Notifications** tab), then **Companion Devices**.
 2. Press **+ Add device**. It is disabled until you have an instance ("Add an HA
    instance first").
 3. Fill in an **Alias**, such as "Phone".
@@ -253,6 +255,10 @@ available on a schedule's step yet, and there is no Send to a single user.
 
 ### Push to your notification devices
 
+Every notification's title starts with **FWH Direct Bridge**, so you can tell it from
+the Modbus Bridge's, and so does a title you write yourself (a schedule's **Notify**,
+**Broadcast**).
+
 Set these under **Settings → Integrations → Notifications → Auto-notify triggers**. Each
 has a switch and a **Send to**; the two SoC triggers also have a threshold, and the
 off-grid reminder an interval in minutes.
@@ -261,11 +267,11 @@ off-grid reminder an interval in minutes.
 |---|---|---|---|
 | aGate offline / online | on | The gateway stops or starts answering polls. A poll the aGate refuses (its login or power-flow read answers `result 1`) counts as not answering, and the log gives the reason. | "aGate is UNREACHABLE [gateway] — check network / WiFi / power." / "aGate is reachable again [gateway]." |
 | Off-grid started / ended | on | The off-grid flag changes. The message says why, in the top bar's words: **user requested** (someone asked for off-grid) or **grid outage** (no request was made); **reason unknown** when that wasn't read. It also gives the SoC, stored kWh, home load and solar, and how long the battery will last at the **current** usage: SoC × **Battery capacity** (Automation constants) ÷ (home − solar − generator). An off-grid you requested runs only to the **Reconnect SoC**, when the aGate returns to the grid, so its time is to that. The FranklinWH app estimates from historical usage instead. Without a Battery capacity there is no estimate; when solar covers the home it says so. | "Gateway went OFF-GRID [gateway] (grid outage) — running on battery: SoC 80%, stored 10.9 kWh, home 2.0 kW — about 5 h 26 min left at current usage." / "Gateway is back ON-GRID [gateway]." |
-| Battery dispatch (VPP / force) started / ended | on | A dispatch is found active at start-up, one starts (from a VPP programme, the app, the Modbus Bridge, or a force from this bridge), or one ends. The message names the source and gives the site's power; "ended" says how long it ran when its start was seen (#173). | "FranklinWH — VPP dispatch active at startup" / "FranklinWH — battery dispatch started (VPP)" / "FranklinWH — battery dispatch ended" |
+| Battery dispatch (VPP / force) started / ended | on | A dispatch is found active at start-up, one starts (from a VPP programme, the app, the Modbus Bridge, or a force from this bridge), or one ends. The message names the source and gives the site's power; "ended" says how long it ran when its start was seen (#173). | "FWH Direct Bridge · VPP dispatch active at startup" / "FWH Direct Bridge · Battery dispatch started (VPP)" / "FWH Direct Bridge · Battery dispatch ended" |
 | Battery SoC drops below | off, 20 % | SoC crosses the threshold downward. | "Battery SoC dropped below 20% [gateway] (now N%)." |
 | Battery SoC reaches | off, 100 % | SoC crosses the threshold upward. | "Battery SoC reached 100% [gateway] (now N%)." |
 | Bridge started / restarted / stopped | on | The bridge starts or stops. A start after a clean stop is a **restart**: it says how long the bridge was down and, after an update, the version it came from. A start with no clean stop before it (first run, or a crash or power cut) is **started**. | "Bridge started (v0.5.36)." / "Bridge restarted (v0.5.36, updated from 0.5.35) after 1 min 35 s down." / "Bridge stopping (v0.5.36) — no polling or notifications until it starts again." |
-| Daily health report amber or red | on | The 07:00 [health report](health-report.md) is amber or red. | "FranklinWH bridge: health amber" and the reasons. |
+| Daily health report amber or red | on | The 07:00 [health report](health-report.md) is amber or red. | "FWH Direct Bridge · Health amber" and the reasons. |
 | Today's solar won't fill the battery | on | While solar is still forecast today, the solar left won't take the battery to 100 % ([Solar forecast](energy-and-costs.md#solar-forecast)). Once a day per gateway. | "Today's solar won't fill the battery [Home]: about 3.5 kWh left, and it needs 10.9 kWh to reach 100% (now 20%)." |
 
 | Operating mode changed | off | The operating mode read from the aGate changes, between two readings that both name a mode. Button: **Turn off**. | "Operating mode changed [gateway]: Self-Consumption → Time-of-Use." |
@@ -300,11 +306,12 @@ are on", "No device chosen" or "Push notifications are off".
 
 Also sent to every enabled device: after a restart that interrupted a **scheduled
 dispatch**, when the restart policy is **notify** (the default is **release**), a message
-titled "FranklinWH — scheduled dispatch …". See
+titled "FWH Direct Bridge · Scheduled dispatch …". See
 [Control → After a bridge restart mid-dispatch](control.md#after-a-bridge-restart-mid-dispatch).
 
-**Recent notifications**, on the same page, lists each delivery; deliveries are kept for
-30 days.
+**Recent notifications**, on the same page, shows the latest deliveries in a short list
+that scrolls; **All in Logs** opens **Logs → Notifications** with every delivery, newest
+first (#845). Deliveries are kept for 30 days.
 
 ![Recent notifications: time, message, and the device each one went to](../images/ha-setup-and-notifications/08-recent-notifications.png)
 
@@ -317,11 +324,11 @@ add-on's Supervisor or, outside the add-on, to the `HA_URL` and `HA_TOKEN` setti
 
 | Event | Title | Message |
 |---|---|---|
-| The aGate stops or starts answering | FranklinWH aGate | "aGate is UNREACHABLE (check network / WiFi / power)." / "aGate is reachable again." |
-| The Modbus TCP Server (aGate :502) stops or starts answering this bridge's probe | FranklinWH Modbus | "Modbus :502 is DOWN." / "Modbus :502 is back up." |
-| Cloud credentials become invalid or locked | FranklinWH cloud credentials rejected | — |
-| The firmware version changes | FranklinWH firmware updated | old → new |
-| The aGate is found again at a new address | FranklinWH aGate moved | "<gateway name> re-discovered on the LAN at <address>." Only an aGate with this gateway's own serial is adopted, never one another gateway uses. |
+| The aGate stops or starts answering | FWH Direct Bridge · aGate | "aGate is UNREACHABLE (check network / WiFi / power)." / "aGate is reachable again." |
+| The Modbus TCP Server (aGate :502) stops or starts answering this bridge's probe | FWH Direct Bridge · Modbus | "Modbus :502 is DOWN." / "Modbus :502 is back up." |
+| Cloud credentials become invalid or locked | FWH Direct Bridge · Cloud credentials rejected | — |
+| The firmware version changes | FWH Direct Bridge · Firmware updated | old → new |
+| The aGate is found again at a new address | FWH Direct Bridge · aGate moved | "<gateway name> re-discovered on the LAN at <address>." Only an aGate with this gateway's own serial is adopted, never one another gateway uses. |
 
 There is no per-event switch for these.
 
@@ -345,7 +352,9 @@ What raises one today:
 | Code | Kind | Severity | Raised when | Clears when |
 |---|---|---|---|---|
 | `GATEWAY_UNREACHABLE` | condition | critical | Polls of the aGate have failed for 5 minutes | Polls have succeeded for 2 minutes |
-| `AGATE_ON_4G` | condition | warning | The aGate answers on your LAN, but its internet goes over 4G (its own report, or the FranklinWH cloud's), for 5 minutes | It is back on Wi-Fi or Ethernet for 2 minutes, or the LAN is down (that is `GATEWAY_UNREACHABLE`) |
+| `AGATE_ON_4G` | condition | warning | The aGate answers locally, but reaches the internet over 4G (its own report, or the FranklinWH cloud's), for 5 minutes. The message names the aGate and points to Network | It is back on Wi-Fi or Ethernet for 2 minutes, or the LAN is down (that is `GATEWAY_UNREACHABLE`) |
+| `AGATE_STILL_ON_4G` | condition | warning | Still on 4G after the gateway's threshold (Network → Link history, default 30 min). The message says whether Wi-Fi or Ethernet is available and the Wi-Fi signal. Not on a site set as 4G only | It leaves 4G for 2 minutes |
+| `AGATE_4G_DOWN` | condition | critical | On a site set as **This site uses 4G only**, its 4G isn't active for 5 minutes | 4G is active for 2 minutes |
 | `LIVE_DATA_MISSING` | condition | critical | No live power reading for 2 minutes | Readings for 1 minute |
 | `MQTT_DOWN` | condition | warning | The MQTT broker has been disconnected for 5 minutes, on a gateway that publishes | Connected for 2 minutes |
 | `HA_UNREACHABLE` | condition | warning | Home Assistant has failed to take an alert notification for 5 minutes | One goes through and 2 minutes pass |
@@ -364,7 +373,7 @@ It shows what happened, when (in the site's time), what it means and what to do.
 device is in a different time zone from the site, alert and Troubleshoot times carry the
 site's zone, for example "12:29 pm UTC+11" (the aGate reports an offset, so that is usually
 how it is named); in the same zone they show no label. Tick
-**I understand** for each alert, then **OK**. Escape and clicking outside do not close it.
+**I understand** for each alert, then **OK**. Escape and clicking outside do not close it. Until every box is ticked, the line next to **OK** says how many are left ("1 left to tick: show"); clicking it scrolls to the first one, which may be out of view.
 An alert raised while no browser was open, by a schedule for example, is shown on the next
 visit, and a condition that came and went shows as "09:54–13:27, resolved". While an
 acknowledged condition is still active, a bar stays under the top bar, naming the gateway

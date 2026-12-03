@@ -50,6 +50,10 @@
           <div class="flex gap-2 pt-1">
             <button class="btn btn-secondary btn-sm" :disabled="!canWrite"
                     @click="editInstance(i)">Edit</button>
+            <!-- Disable, not delete: suppresses its devices and keeps the aliases and the
+                 delivery history for when it comes back. -->
+            <button class="btn btn-secondary btn-sm" :disabled="!canWrite"
+                    @click="toggleEnabled(i)" x-text="i.enabled ? 'Disable' : 'Enable'"></button>
             <button class="btn btn-secondary btn-sm" :disabled="!canWrite"
                     @click="removeInstance(i)">Remove</button>
           </div>

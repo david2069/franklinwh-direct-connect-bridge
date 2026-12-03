@@ -67,10 +67,15 @@ def configured(payload: dict) -> bool:
 
 
 def installed(payload: dict) -> bool:
-    """Enabled OR showing hardware evidence. NOT a hardware fact: the local protocol cannot
-    say what is wired up, and the official app shows the generator settings regardless.
-    Never use this to hide the generator from the user (#238). Kept for API compatibility."""
-    return enabled(payload) or configured(payload)
+    """Turned on (``genEn`` 1) or producing power (``genpowerGen``). A model or rating
+    left behind with ``genEn`` 0 is not a generator (#838: "Test" / 33 on a site without
+    one); only firmware that sends no ``genEn`` falls back to them. NOT a hardware fact:
+    System Setup's answer decides, and the generator is never hidden on this (#238)."""
+    if payload.get("genpowerGen"):
+        return True
+    if "genEn" in payload:
+        return enabled(payload)
+    return configured(payload)
 
 
 def _window(payload: dict, n: int) -> dict[str, Any]:
