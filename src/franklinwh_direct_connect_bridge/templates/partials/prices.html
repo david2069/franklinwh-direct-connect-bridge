@@ -48,14 +48,14 @@
           <span>spot now <span class="font-semibold" :style="nemSpot.spot.price_c_kwh < 0 ? 'color:#34d399' : 'color:var(--text-primary)'" x-text="nemSpot.spot.price_c_kwh + ' c/kWh'"></span> · <span x-text="nemSpot.spot.settlement"></span></span>
         </template>
         <template x-if="!(nemSpot && nemSpot.spot)"><span>fetching AEMO spot…</span></template>
-        <span class="block">The wholesale price, not a retailer's: for trying things out.</span>
+        <span class="block">The wholesale price, not <span x-text="'a ' + $store.app.retailerWord + '\'s'"></span>: for trying things out.</span>
       </span>
       <!-- The retailer's own names for buy and sell (#870), e.g. Amber General / Feed-in. -->
       <div x-show="priceSrc !== 'off'" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <label class="text-xs text-slate-500 block">Your retailer's name for the buy (import) price
+        <label class="text-xs text-slate-500 block"><span x-text="'Your ' + $store.app.retailerWord + '\'s name for the buy (import) price'"></span>
           <input type="text" maxlength="32" class="form-control form-control-sm w-full mt-1" data-testid="price-buy-name"
                  placeholder="Buy" x-model="form.price_buy_name" @change="saveOne({ price_buy_name: form.price_buy_name })"></label>
-        <label class="text-xs text-slate-500 block">Your retailer's name for the sell (export) price
+        <label class="text-xs text-slate-500 block"><span x-text="'Your ' + $store.app.retailerWord + '\'s name for the sell (export) price'"></span>
           <input type="text" maxlength="32" class="form-control form-control-sm w-full mt-1" data-testid="price-sell-name"
                  placeholder="Sell" x-model="form.price_sell_name" @change="saveOne({ price_sell_name: form.price_sell_name })"></label>
       </div>
@@ -110,10 +110,13 @@
         <span> · <span x-text="priceSellName()"></span> <span class="font-semibold" x-text="nemSpot.ha.sell_c_kwh + ' c/kWh'"></span></span>
       </template>
     </div>
+    <!-- #930: without Home Assistant the friendly names can't be fetched; say so -->
+    <p x-show="haPriceErr" class="text-[11px]" style="color:var(--warn, #f59e0b)" data-testid="ha-price-unreachable">
+      Home Assistant isn't reachable, so only entity ids are shown.</p>
     <p class="text-[11px]" style="color:var(--text-faint)">
       Only <span class="font-medium">exposed</span> HA entities appear here (expose them under HA → Browse entities).
       Units auto-detect: a <span class="font-mono">$/kWh</span> entity is scaled to cents; <span class="font-mono">c/kWh</span> is used as-is.
-      Works with Amber, Amber&nbsp;Express, ConEd, Localvolts — any retailer that publishes a price sensor.
+      Works with Amber, Amber&nbsp;Express, ConEd, Localvolts — any <span x-text="$store.app.retailerWord"></span> that publishes a price sensor.
     </p>
       </div>
     </div>

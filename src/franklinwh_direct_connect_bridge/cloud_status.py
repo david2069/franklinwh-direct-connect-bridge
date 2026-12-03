@@ -165,10 +165,9 @@ def verify_credentials(email: str, password: str, gateway: str | None = None) ->
                           "so cloud features are unavailable regardless of credentials."}
     want = gateway.strip() if gateway else None
 
-    try:
-        providers.guard_login(email, "credential check")
-    except providers.CloudLoginHeld as e:
-        return {"ok": False, "held": True, "detail": str(e)}
+    # No guard_login here (#922, owner 2026-12-02): this is a password the user typed and
+    # submitted, so it is always tried. The account hold stops only the bridge's own
+    # sign-ins with the stored password; a typed one that works lifts it.
 
     async def _run():
         global LOGINS
@@ -180,6 +179,8 @@ def verify_credentials(email: str, password: str, gateway: str | None = None) ->
             providers.note_login_result(email, "credential check", e)
             raise _LoginFailed(e) from e
         providers.note_login_result(email, "credential check", None)
+        if providers.cloud_hold()["active"]:
+            providers.clear_cloud_hold("a sign-in that worked")
         _AUTH.clear()
         _AUTH[(email, password)] = auth              # the poller reuses this login
         # The library chooses the aGate: the typed serial if the account has it, or the
@@ -196,8 +197,8 @@ def verify_credentials(email: str, password: str, gateway: str | None = None) ->
         msg = str(e) or type(e).__name__
         held = providers.cloud_hold()["active"]
         return {"ok": False, "rejected": providers._is_auth_rejection(e), "held": held,
-                "detail": f"FranklinWH: {msg}" + (" — cloud sign-in is now on hold; check "
-                          "the password in the FranklinWH app before clearing it." if held else "")}
+                "detail": f"FranklinWH: {msg}" + (" The bridge won't sign in on its own "
+                          "until a password you enter works." if held else "")}
     except GatewaySelectionError as e:
         return {"ok": False, "gateways": list(getattr(e, "serials", []) or []), "gateway": None,
                 "detail": f"Signed in. {e}"}
