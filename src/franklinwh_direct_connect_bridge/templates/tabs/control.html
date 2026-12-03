@@ -475,11 +475,12 @@
             target
             <span class="font-mono" style="color:var(--text-primary)"
                   x-text="($store.app.modbus.resolved_host || '—') + ':' + $store.app.modbus.resolved_port"></span>
-            · unit <span class="font-mono" x-text="$store.app.modbus.unit_id ?? '—'"></span>
             · <span x-text="$store.app.modbus.auto ? 'auto (from gateway)' : 'override'"></span>
+            · unit <span class="font-mono" x-text="$store.app.modbus.unit_id ?? '—'"></span>
+            <span x-text="'(' + ($store.app.modbus.unit_id_set ? 'set' : 'default') + ')'"></span>
           </span>
         </div>
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-4 gap-2">
           <label class="col-span-2 text-[11px] text-slate-500">Host override
             <input type="text" class="form-control form-control-sm w-full mt-1 font-mono"
                    x-model="$store.app.modbus.host_override"
@@ -488,6 +489,12 @@
           <label class="text-[11px] text-slate-500">Port
             <input type="number" min="1" max="65535" class="form-control form-control-sm w-full mt-1 font-mono"
                    x-model="$store.app.modbus.port_override" :placeholder="$store.app.ports.modbus"
+                   @keydown.enter="$store.app.saveModbusOverride()"></label>
+          <!-- #937: this gateway's Modbus unit id; blank = the default, 2 -->
+          <label class="text-[11px] text-slate-500" title="The aGate's Modbus unit (slave) id, 1–247. Blank = 2, the FranklinWH default.">Unit id
+            <input type="number" min="1" max="247" data-testid="modbus-unit-id"
+                   class="form-control form-control-sm w-full mt-1 font-mono"
+                   x-model="$store.app.modbus.unit_id_input" placeholder="2"
                    @keydown.enter="$store.app.saveModbusOverride()"></label>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
