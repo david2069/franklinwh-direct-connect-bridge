@@ -93,7 +93,8 @@ is open (#191). <!-- @b ACT-13 ;; src: scheduler.py:1826-1830, battery_control.p
 ### What is written
 
 1. The bridge connects to the Modbus TCP Server (aGate :502) through the Modbus client (this
-   bridge), unit id 2, and reads the 702 ratings.
+   bridge), with that gateway's unit id (2 unless set under Control → Modbus client →
+   **Unit id**), and reads the 702 ratings.
 2. It sends one `BatteryCommand` with the signed power (charge positive, discharge negative,
    standby 0) through the `franklinwh-modbus` library, which writes the WSet setpoint
    (SunSpec model 704). Which registers the library writes is the library's; it is not

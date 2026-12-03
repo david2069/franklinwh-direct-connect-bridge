@@ -27,6 +27,19 @@ log = logging.getLogger(__name__)
 LABELS = {"wifi": "Wi-Fi", "eth0": "Ethernet", "eth1": "Ethernet", "4g": "4G"}
 
 
+def gateway_name(gateway_id: str) -> str:
+    """The gateway as the user knows it (#361)."""
+    from .actionable import gateway_name as _name
+    return _name(gateway_id)
+
+
+def on_4g_detail(gateway_id: str) -> str:
+    """AGATE_ON_4G in plain words (owner 2026-12-02), the same whichever source saw it."""
+    return (f"The aGate {gateway_name(gateway_id)} answers locally, and reaches the internet "
+            "over 4G for now. Allow some time for it to reconnect over its usual Wi-Fi or "
+            "Ethernet. See Network in the sidebar for troubleshooting.")
+
+
 def note_local_network(gateway_id: str, lan_ok: bool, net_state: dict | None,
                        now: float | None = None) -> None:
     """The poller's local network read: on 4G while the poll answers is the warning.
@@ -36,10 +49,7 @@ def note_local_network(gateway_id: str, lan_ok: bool, net_state: dict | None,
     if lan_ok and via is None:
         return                       # not read this cycle: the last fact stands
     alerts.set_condition(gateway_id, "AGATE_ON_4G", bool(lan_ok and via == "4G"), now=now,
-                         detail="The aGate answers on your LAN, but its internet goes over "
-                                "4G (its own report, 1118); Wi-Fi is on standby. If it "
-                                "should be on Wi-Fi, check the router, or reconnect it to "
-                                "Wi-Fi.")
+                         detail=on_4g_detail(gateway_id))
 
 
 def fresh(last_ok_ts, poll_interval_s: float, now: float | None = None) -> bool:
@@ -149,9 +159,7 @@ def note_cloud_verdict(gateway_id: str, v: dict, cloud: dict) -> None:
     the cloud actually answered."""
     if cloud.get("reachable"):
         alerts.set_condition(gateway_id, "AGATE_ON_4G", v["code"] == "on_4g",
-                             detail="The aGate answers on your LAN, but the FranklinWH cloud "
-                                    "says its internet goes over 4G. Its Wi-Fi has no route "
-                                    "out — check the router, or reconnect it to Wi-Fi.")
+                             detail=on_4g_detail(gateway_id))
 
 
 def health(check: dict, lan: dict, poll_interval_s: float, now: float | None = None,
@@ -164,9 +172,10 @@ def health(check: dict, lan: dict, poll_interval_s: float, now: float | None = N
     return [
         {"key": "lan", "label": "LAN reachability (ping)", "ok": bool(check.get("ping")),
          "detail": "answers ping" if check.get("ping") else "no ping reply"},
-        {"key": "local_api", "label": f"Local API (:{port})", "ok": bool(check.get("local_api")),
+        # The protocol's name, not its port (#936); the port is in the detail.
+        {"key": "local_api", "label": "Direct Connect", "ok": bool(check.get("local_api")),
          "detail": (f"signed in, {check['latency_ms']} ms" if check.get("local_api")
-                    else f"no answer on :{port} — {check.get('error') or 'unreachable'}")},
+                    else f"no answer on port {port} — {check.get('error') or 'unreachable'}")},
         {"key": "cloud_link", "label": "Cloud link (aGate's own report)",
          "ok": None if aws is None else aws == 1,
          "detail": ("not read — the local API didn't answer" if aws is None
