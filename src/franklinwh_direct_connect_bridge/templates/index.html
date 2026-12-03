@@ -7,6 +7,16 @@
   <!-- Inline SVG favicon (green lightning bolt) — silences the browser's /favicon.ico 404 -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%2310b981'/%3E%3Cpath d='M13 3L6 13h4l-1 8 7-10h-4z' fill='white'/%3E%3C/svg%3E">
   <base href="{{ base_path }}/">
+  {%- if pwa %}
+  <!-- Installed app (#888): pip, container and standalone only, never the HA add-on. -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="static/icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#10b981">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Direct Connect">
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+  {%- endif %}
   <link rel="stylesheet" href="static/css/design-system.css?v={{ cache_bust }}">
   <link rel="stylesheet" href="system-view/system-view.css?v={{ cache_bust }}">
   <link rel="stylesheet" href="cloud-analytics/cloud-analytics.css?v={{ cache_bust }}">

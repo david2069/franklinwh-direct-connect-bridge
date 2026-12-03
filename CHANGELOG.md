@@ -13,6 +13,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Added
 
+- Docker and standalone: the bridge can be added to a phone or tablet's home screen and opens full screen, with its own icon; when the bridge can't be reached it says so. Nothing is cached, so values are never stale. Not on the Home Assistant add-on, where the Companion app is the phone app ([#888](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/888))
 - **Prices** tab: the prices now, and Today and Tomorrow cards with a 48-hour chart laid out like the Solar forecast ([#893](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/893)). The prices come from the first source that has them, and the tab names it: your billing plan (Billing & Utilities), else the FranklinWH TOU schedule's rates, else the Dynamic tariff source. The tab shows whenever one of them has prices
 - **"aGate still on 4G" alert, and 4G-only sites** ([#944](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/944)). The FranklinWH app keeps no history of the aGate's retries, so there was no way to tell whether it was still trying Wi-Fi.
   - A new warning fires when the aGate stays on 4G past a threshold. The threshold defaults to 30 min and is set per gateway in Network → Link history. The message says whether Wi-Fi or Ethernet is available, and the Wi-Fi signal.
