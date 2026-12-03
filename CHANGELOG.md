@@ -19,7 +19,6 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ### Changed
 
 - Notifications: **Operating mode changed** is on by default (it was off). An install that already saved its notification settings keeps its choice. It names the mode as the aGate does, e.g. Self-Consumption → Smart Energy Dispatch
-- `franklinwh-direct-connect-api` 0.6.2 → 0.7.0, under the library update policy ([#970](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/970)). Saving a generator window, exercise run or SoC thresholds while the generator is not installed is now refused by the library before anything is sent; the bridge answers 409 with the library's reason, as documented since #875. The library's removed `franklinwh_local` / `LocalClient` names were already unused (#839). Nothing else changes for users
 
 ### Fixed
 
@@ -34,6 +33,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
+
+## 2026-12-04
+
+### [0.5.68](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.68.md)
+
+Changed 1
+
+- `franklinwh-direct-connect-api` 0.6.2 → 0.7.0, under the library update policy…
 
 ## 2026-12-03
 
