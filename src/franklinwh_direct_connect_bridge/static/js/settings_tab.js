@@ -258,6 +258,7 @@ function settingsTab(opts = {}) {
     sub: (function () { try { return localStorage.getItem('fwh-settings-sub') || 'general'; } catch (e) { return 'general'; } })(),
     setSub(k) {
       this.sub = k;
+      Alpine.store('app').settingsSub = k;          // the sidebar marks the open one (#926)
       if (k === 'billing' && !this.embedded) this.loadLoc();   // Location & Solar (#675)
       try { localStorage.setItem('fwh-settings-sub', k); } catch (e) { /**/ }
     },

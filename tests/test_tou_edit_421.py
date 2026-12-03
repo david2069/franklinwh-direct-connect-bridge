@@ -169,7 +169,9 @@ def test_the_sidebar_opens_the_tou_editor_in_one_click():
     side = (PKG / "templates/partials/sidebar.html").read_text()
     js = (PKG / "static/js/scheduler_tab.js").read_text()
     app = (PKG / "static/js/app.js").read_text()
-    assert 'data-testid="nav-tou"' in side and "openTou()" in side
+    # #926 made it one child of the Scheduler group in the sidebar.
+    assert "fwh-open-scheduler" in app and "{ id: 'tou', label: 'FranklinWH TOU' }" in app
+    assert "openNavChild(" in side
     assert "openTou()" in app and "fwh-open-tou" in app
     assert "fwh-open-tou" in js and "schedulerView" in js
 

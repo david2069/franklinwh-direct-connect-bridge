@@ -163,6 +163,20 @@ You can change all of this:
   hoisted to second place in the sidebar (in the bottom bar it floats, because bar slots
   are scarce). A tab you hide is still reachable under **More**.
 - Clicking the logo collapses the sidebar to an icon rail with hover labels.
+- **Groups in the sidebar.** Dashboard, Settings, Scheduler and Control have a ▸ that
+  opens their parts, each one click away:
+    - **Dashboard**: System view.
+    - **Settings**: Setup, General, Gateways, Automation, Billing & Utilities, Location &
+      Prices, Integrations, Admin.
+    - **Scheduler**: Schedules, Timeline, History, FranklinWH TOU.
+    - **Control**: Operating mode, Reserve SoC, Off-grid, Gateway (jumps to that card).
+
+  The page you open opens its own group; ▾ closes it again. Open groups are remembered in
+  this browser. With the sidebar collapsed, hovering a group lists its parts. The bottom
+  bar on a phone is unchanged.
+- **Settings → General → Start page**: `Dashboard`, or `System view` over it. It is the
+  same preference as **Start on System view** in System view's Options, and takes effect
+  the next time the page loads.
 
 Preferences are stored in your browser (`localStorage`), so they are per-device and not
 shared between phone and desktop.
@@ -206,7 +220,7 @@ reordered, from **Topbar cog → Customise → Top bar** (Centre indicators / Ri
 | **Signed-in user** | Who is signed in. Click it for the role and **Sign out**. Shown only when someone is signed in: Security on, or Home Assistant's sidebar (which shows the HA user, without Sign out). |
 | **Refresh · theme · cog** | Re-poll, light/dark, and the cog: theme, accent and **Customise**. |
 
-**System view** (its top-bar button, or System view in the sidebar) opens a picture of the
+**System view** (its top-bar button, System view in the sidebar, or Dashboard ▸ System view) opens a picture of the
 site over the page: grid, aGate,
 home, solar, batteries and circuits, with the power flowing between them. **Options** is a
 drop-down over the diagram (zoom, Customise diagram, the switches below and Start on System

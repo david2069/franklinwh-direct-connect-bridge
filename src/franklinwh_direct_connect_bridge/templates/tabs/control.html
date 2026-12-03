@@ -219,7 +219,7 @@
   </div>
 
   <!-- Operating Mode -->
-  <div class="card" style="padding:0;overflow:hidden">
+  <div id="control-mode" class="card" style="padding:0;overflow:hidden">
     <div class="px-5 py-3 border-b border-white/[0.06]">
       <div class="card-label" style="margin-bottom:0">Operating Mode</div>
     </div>
@@ -296,7 +296,7 @@
   </div>
 
   <!-- Reserve SoC (cloud-owned; editable only when a cloud provider is configured) -->
-  <div class="card" style="padding:0;overflow:hidden"
+  <div id="control-reserve" class="card" style="padding:0;overflow:hidden"
        x-data="{
          reservePct(name) { const m = ($store.app.modes || []).find(x => x.name === name); return m && m.reserved_soc != null ? m.reserved_soc : ''; },
          edit: {}, status: {}, msg: {},
@@ -377,7 +377,7 @@
   </div>
 
   <!-- Off-grid -->
-  <div class="card" style="padding:0;overflow:hidden">
+  <div id="control-offgrid" class="card" style="padding:0;overflow:hidden">
     <div class="px-5 py-3 border-b border-white/[0.06] flex items-center justify-between gap-2">
       <div class="card-label" style="margin-bottom:0">Off-grid</div>
       <!-- Prominent current grid state (mirrors the top-nav badge). -->
@@ -519,7 +519,7 @@
   </div>
 
   <!-- Gateway -->
-  <div class="card" style="padding:0;overflow:hidden">
+  <div id="control-gateway" class="card" style="padding:0;overflow:hidden">
     <div class="px-5 py-3 border-b border-white/[0.06]">
       <div class="card-label" style="margin-bottom:0">Gateway</div>
     </div>

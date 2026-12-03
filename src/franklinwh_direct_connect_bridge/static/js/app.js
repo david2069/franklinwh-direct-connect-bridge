@@ -958,6 +958,7 @@ document.addEventListener('alpine:init', () => {
     // ── Lifecycle ──────────────────────────────────────────
     init() {
       document.documentElement.setAttribute('data-theme', this.theme);
+      this._openNavGroup(this.activeTab);   // the page it opens on shows its parts (#926)
       this._loadDisclaimer();   // first-connection legal-disclaimer modal (once per browser)
       if (this.accent) this.setAccent(this.accent);   // restore custom accent
       // A live polling UI WILL hit transient network failures (a bridge restart, flaky aGate
@@ -1789,16 +1790,75 @@ document.addEventListener('alpine:init', () => {
     toggleTheme() { this.setTheme(this.theme === 'dark' ? 'light' : 'dark') },
 
     //: Scheduler's sub-view ('schedules' | 'timeline' | 'history' | 'tou'), kept here so the
-    //  sidebar can mark FranklinWH TOU as the open page.
+    //  sidebar can mark the open one.
     schedulerView: 'schedules',
+    //: Settings' sub-tab, kept here for the same reason (#926); settings_tab sets it.
+    settingsSub: (function () { try { return localStorage.getItem('fwh-settings-sub') || 'general'; } catch (e) { return 'general'; } })(),
     //: Sidebar → FranklinWH TOU (#421): Scheduler, opened on its FranklinWH TOU view.
     openTou() {
       this.setActiveTab('scheduler');
       window.dispatchEvent(new CustomEvent('fwh-open-tou'));
     },
 
+    // ── Sidebar groups (#926, owner 2026-12-02) ─────────────────────────────
+    //: A tab's parts, one click each from the sidebar. Settings' list is its subTabs
+    //  (settings_tab.js; a test keeps them the same); Control's are its cards' ids.
+    navChildren: {
+      dashboard: [{ id: 'systemview', label: 'System view' }],
+      settings: [{ id: 'setup', label: 'Setup' }, { id: 'general', label: 'General' },
+                 { id: 'gateways', label: 'Gateways' }, { id: 'automation', label: 'Automation' },
+                 { id: 'sites', label: 'Billing & Utilities' }, { id: 'billing', label: 'Location & Prices' },
+                 { id: 'integrations', label: 'Integrations' }, { id: 'admin', label: 'Admin' }],
+      scheduler: [{ id: 'schedules', label: 'Schedules' }, { id: 'timeline', label: 'Timeline' },
+                  { id: 'history', label: 'History' }, { id: 'tou', label: 'FranklinWH TOU' }],
+      control: [{ id: 'control-mode', label: 'Operating mode' }, { id: 'control-reserve', label: 'Reserve SoC' },
+                { id: 'control-offgrid', label: 'Off-grid' }, { id: 'control-gateway', label: 'Gateway' }],
+    },
+    //: The groups the user has opened, remembered in this browser.
+    navOpen: (function () { try { return JSON.parse(localStorage.getItem('fwh-nav-open') || '[]'); } catch (e) { return []; } })(),
+    navGroupKids(key) {
+      return (this.navChildren[key] || []).filter(c => c.id !== 'systemview' || this.tabAllowed('systemview'));
+    },
+    navGroupOpen(key) { return this.navOpen.includes(key); },
+    toggleNavGroup(key) {
+      this.navOpen = this.navGroupOpen(key) ? this.navOpen.filter(k => k !== key) : [...this.navOpen, key];
+      try { localStorage.setItem('fwh-nav-open', JSON.stringify(this.navOpen)); } catch (e) { /* private mode */ }
+    },
+    //: The group of the page being opened opens by itself; closing it again is the user's.
+    _openNavGroup(key) { if (this.navGroupKids(key).length && !this.navGroupOpen(key)) this.toggleNavGroup(key); },
+    navChildActive(group, c) {
+      if (this.activeTab !== group) return false;
+      if (group === 'settings') return this.settingsSub === c.id;
+      if (group === 'scheduler') return this.schedulerView === c.id;
+      return false;
+    },
+    openNavChild(group, c) {
+      if (group === 'dashboard') { if (window.FWHSystemView) FWHSystemView.open(); return; }
+      this.setActiveTab(group);
+      if (group === 'settings') {
+        setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-settings', { detail: { sub: c.id } })), 50);
+      } else if (group === 'scheduler') {
+        window.dispatchEvent(new CustomEvent('fwh-open-scheduler', { detail: { view: c.id } }));
+      } else if (group === 'control') {
+        setTimeout(() => { const el = document.getElementById(c.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+      }
+    },
+
+    //: Start page (#926): Dashboard, or System view over it. One preference with the
+    //  overlay's own "Start on System view" (franklinwh-system-view reads this key when it
+    //  mounts), so either place changes it; it takes effect on the next load.
+    startPage: (function () { try { return localStorage.getItem('fwh-system-view:start') === '1' ? 'systemview' : 'dashboard'; } catch (e) { return 'dashboard'; } })(),
+    setStartPage(v) {
+      this.startPage = v === 'systemview' ? 'systemview' : 'dashboard';
+      try {
+        if (this.startPage === 'systemview') localStorage.setItem('fwh-system-view:start', '1');
+        else localStorage.removeItem('fwh-system-view:start');
+      } catch (e) { /* private mode */ }
+    },
+
     setActiveTab(name) {
       if (!this.tabAllowed(name)) return;
+      this._openNavGroup(name);
       const leaving = this.activeTab === 'dashboard' && name !== 'dashboard';
       const entering = this.activeTab !== 'dashboard' && name === 'dashboard';
       this.activeTab = name;

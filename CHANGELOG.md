@@ -24,6 +24,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 - Prices card: with no retailer names set, the labels read "BUY · BUY" and "SELL · SELL"; they now read "Buy" and "Sell". Price descriptors and tariff band names show in Sentence case ("Very low", "Shoulder"), not as raw values (`very_low`) ([#912](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/912))
 
+- **Sidebar groups** ([#926](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/926)). Dashboard, Settings, Scheduler and Control open into their parts, each one click away: Dashboard ▸ System view; Settings ▸ its eight sub-tabs; Scheduler ▸ Schedules, Timeline, History, FranklinWH TOU; Control ▸ Operating mode, Reserve SoC, Off-grid, Gateway. The page you open opens its group, open groups are remembered in the browser, and a collapsed sidebar lists a group's parts on hover. The bottom bar on phones is unchanged.
+- **Settings → General → Start page** ([#926](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/926)): Dashboard or System view. The same preference as System view's **Start on System view**.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
