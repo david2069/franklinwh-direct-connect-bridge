@@ -15,6 +15,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 - `franklinwh-direct-connect-api` 0.6.2 → 0.7.0, under the library update policy ([#970](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/970)). Saving a generator window, exercise run or SoC thresholds while the generator is not installed is now refused by the library before anything is sent; the bridge answers 409 with the library's reason, as documented since #875. The library's removed `franklinwh_local` / `LocalClient` names were already unused (#839). Nothing else changes for users
 
+### Fixed
+
+- User guide: pages that still sent you to **Control → Modbus client** now say **Settings → Integrations → Modbus client**, where 0.5.67 moved it; **HA Instances** and **Companion Devices** are under **Settings → Integrations → Notifications**
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
