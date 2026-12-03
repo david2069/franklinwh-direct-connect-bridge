@@ -317,7 +317,7 @@ function analyticsTab() {
     /** Settings → Integrations, scrolled to the FranklinWH Cloud API card. */
     openCloudSettings() {
       Alpine.store('app').setActiveTab('settings');
-      window.dispatchEvent(new CustomEvent('fwh-open-settings', { detail: { sub: 'integrations', card: 'settings-cloud-api' } }));
+      window.dispatchEvent(new CustomEvent('fwh-open-settings', { detail: { sub: 'integrations', tab: 'cloud', card: 'settings-cloud-api' } }));
     },
 
     /** The shared cloud panel, mounted once; it reads the gateway picked in the top bar. */

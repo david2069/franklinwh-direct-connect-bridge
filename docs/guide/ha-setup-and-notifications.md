@@ -164,7 +164,7 @@ called `notify.mobile_app_<device>`. That is the usual choice, and the only one 
 shows buttons. Step by step, and how to reach it away from home: [Your phone,
 notifications and access from away](phone-and-remote-access.md).
 
-1. Open **Settings → Integrations**, and scroll to **Notifications → Companion Devices**.
+1. Open **Settings → Integrations → Notifications** (the **Notifications** tab), then **Companion Devices**.
 2. Press **+ Add device**. It is disabled until you have an instance ("Add an HA
    instance first").
 3. Fill in an **Alias**, such as "Phone".
