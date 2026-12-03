@@ -103,13 +103,18 @@ def browser(run: pathlib.Path, user: str, pw: str, check) -> None:
         check("browser pass", False, "Playwright is not installed in this Python")
         return
     console, failed = [], []
+    # Chrome's own message when the service worker (#888) is fetched over the bridge's
+    # self-signed certificate: it never registers one from an untrusted certificate. The
+    # bridge catches the failure; the install guide says to trust the certificate first.
+    SW_UNTRUSTED_CERT = "An SSL certificate error occurred when fetching the script."
     with sync_playwright() as p:
         b = p.chromium.launch(channel="chrome", headless=True)
         for name, w, h, mobile in (("desktop", 1440, 900, False), ("iphone", 390, 844, True)):
             ctx = b.new_context(viewport={"width": w, "height": h}, is_mobile=mobile,
                                 has_touch=mobile, ignore_https_errors=True)
             pg = ctx.new_page()
-            pg.on("console", lambda m: console.append(f"[{name}] {m.text}") if m.type == "error" else None)
+            pg.on("console", lambda m: console.append(f"[{name}] {m.text}")
+                  if m.type == "error" and m.text != SW_UNTRUSTED_CERT else None)
             pg.on("pageerror", lambda e: console.append(f"[{name}] {e}"))
             pg.on("response", lambda r: failed.append(f"{r.status} {r.url}")
                   if r.status >= 400 and not r.url.endswith("/api/gateways/0") else None)
