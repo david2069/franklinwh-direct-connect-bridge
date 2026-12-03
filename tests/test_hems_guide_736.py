@@ -51,7 +51,9 @@ def test_every_hems_page_exists_and_is_in_the_nav():
 
 def test_the_overview_says_what_hems_does_not_do_yet():
     text = (HEMS / "index.md").read_text()
-    assert "never writes to the aGate" in text
+    # #980: Auto On forces the battery through the Scheduler, so the page no longer says
+    # HEMS never writes; it says the forecasts, wear figures, load checks and plan only read.
+    assert "none of them writes to the aGate" in text
     assert "#612" in text and "planner" in text.lower()
     assert "Planning is only as accurate as your answers." in text
 

@@ -177,11 +177,12 @@ def _run(s, host: str, gateway_id: str, ssid: str, password: str | None, scan: d
 
 
 def start(s, host: str, gateway_id: str, ssid: str, password: str | None = None,
-          on_done=None) -> bool:
+          on_done=None, scan: dict | None = None) -> bool:
     """Start one attempt: the saved network (``password`` None) or a chosen one, which
-    needs a scan first. False while another attempt runs for this gateway."""
-    sc = last_scan(gateway_id) if password is not None else None
-    scan_used = sc["scan"] if sc else None
+    needs a scan first. ``scan``: the scan to check against (an automatic try's own,
+    #999 Phase 2). False while another attempt runs for this gateway."""
+    sc = last_scan(gateway_id) if password is not None and scan is None else None
+    scan_used = scan if scan is not None else (sc["scan"] if sc else None)
     return troubleshoot.start(
         gateway_id, lambda: _run(s, host, gateway_id, ssid, password, scan_used),
         on_done=on_done, route="lan")

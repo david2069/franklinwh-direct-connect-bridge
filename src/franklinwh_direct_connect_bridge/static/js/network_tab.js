@@ -563,6 +563,7 @@ function networkTab() {
         const r = await this.$store.app.fetchTimeout('api/network/wifi' + this.$store.app.gwQuery(), 30000);
         const d = await r.json().catch(() => ({}));
         this.wifi = r.ok ? d : { error: d.detail || r.statusText };
+        this.loadAuto();
       } catch (e) {
         this.wifi = { error: fetchErrorText(e, 'api/network/wifi') };
       } finally { this.wifiLoading = false; }
@@ -617,6 +618,43 @@ function networkTab() {
     },
     wifiScanTime(ts) {
       return ts ? this.$store.app._fmtSiteTime(ts, { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+    },
+    // ── Reconnect automatically (#999 Phase 2) ─────────────────────────────
+    auto: null, autoSaving: false, autoMsg: '',
+    async loadAuto() {
+      try {
+        const r = await fetch('api/network/wifi/auto' + this.$store.app.gwQuery());
+        if (r.ok) this.auto = await r.json();
+      } catch (e) { /* the card waits for the next load */ }
+    },
+    async _autoWrite(url, opts) {
+      this.autoSaving = true; this.autoMsg = '';
+      try {
+        const r = await fetch(url + this.$store.app.gwQuery(), opts);
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.detail || r.statusText);
+        this.auto = d;
+      } catch (e) { this.autoMsg = 'Not saved: ' + e.message; } finally { this.autoSaving = false; }
+    },
+    setAuto(on) {
+      this._autoWrite('api/network/wifi/auto', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                                                 body: JSON.stringify({ enabled: on }) });
+    },
+    resumeAuto() { this._autoWrite('api/network/wifi/auto/resume', { method: 'POST' }); },
+    autoWhen(ts) {
+      if (!ts) return '';
+      const sameDay = new Date(ts * 1000).toDateString() === new Date().toDateString();
+      return sameDay ? this.wifiScanTime(ts)
+        : new Date(ts * 1000).toLocaleDateString('en-GB', { weekday: 'short' });
+    },
+    autoNext() {
+      const a = this.auto || {};
+      const count = ' (' + Math.min(a.tries_today + 1, a.max_per_day) + ' of ' + a.max_per_day + ' today)';
+      if (a.state === 'trying') return 'Trying now';
+      if (a.state === 'limit') return a.text;
+      if (a.state === 'waiting') return 'When still on 4G';
+      if (!a.next_ts || a.next_ts * 1000 <= Date.now()) return 'Now' + count;
+      return this.wifiScanTime(a.next_ts) + count;
     },
     reconnectWifi() {
       const w = this.wifi || {};

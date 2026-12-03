@@ -399,6 +399,59 @@
         </template>
       </div>
 
+      <!-- Reconnect automatically (#999 Phase 2): back-off 30 min → 1 h → 2 h → 4 h, 4 a day -->
+      <div class="card space-y-2 text-sm" x-show="view === 'wifi' && auto" data-testid="wifi-auto">
+        <template x-if="auto">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="font-semibold" style="color:var(--text-primary)">Reconnect automatically</div>
+                <div class="text-xs" style="color:var(--text-secondary)"
+                     x-text="'When still on 4G after ' + auto.after_min + ' min'"></div>
+              </div>
+              <button type="button" role="switch" :aria-checked="auto.enabled" data-testid="wifi-auto-switch"
+                      x-show="auto.state !== 'four_g_only'"
+                      :disabled="!(wifi && wifi.admin) || autoSaving" @click="setAuto(!auto.enabled)"
+                      :title="wifi && wifi.admin ? '' : 'Admins only'"
+                      class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0 disabled:opacity-60"
+                      :class="auto.enabled ? 'bg-emerald-500' : 'bg-slate-600'">
+                <span class="inline-block h-5 w-5 rounded-full bg-white transition" :class="auto.enabled ? 'translate-x-5' : 'translate-x-0.5'"></span>
+              </button>
+            </div>
+            <!-- Why it doesn't run, or the pause and its reason -->
+            <div x-show="auto.state === 'four_g_only'" class="text-xs" style="color:var(--text-secondary)" data-testid="wifi-auto-4g-only">
+              <span x-text="auto.text"></span>.
+              <button type="button" class="underline" @click="setView('interfaces')">Change "This site uses 4G only"</button>
+            </div>
+            <div x-show="auto.state === 'no_saved'" class="text-xs" style="color:var(--text-secondary)" x-text="auto.text"></div>
+            <div x-show="auto.state === 'paused' || auto.state === 'not_today'" class="rounded-lg border px-3 py-2 space-y-2"
+                 style="border-color:rgba(251,191,36,.45)" data-testid="wifi-auto-paused">
+              <div class="flex items-start gap-2">
+                <span class="chip warn shrink-0" x-text="auto.state === 'paused' ? 'Paused' : 'Not today'"></span>
+                <span class="text-xs" style="color:var(--text-primary)" x-text="auto.text"></span>
+              </div>
+              <button class="btn btn-secondary btn-sm w-full justify-center disabled:opacity-40" x-show="wifi && wifi.admin"
+                      :disabled="autoSaving" @click="resumeAuto()" data-testid="wifi-auto-resume">Resume automatic tries</button>
+            </div>
+            <div class="flex items-center justify-between gap-3"
+                 x-show="auto.enabled && ['waiting', 'scheduled', 'trying', 'limit'].includes(auto.state)">
+              <span style="color:var(--text-secondary)">Next try</span>
+              <span class="text-xs text-right" x-text="autoNext()"></span>
+            </div>
+            <div x-show="autoMsg" class="text-xs" style="color:var(--danger)" x-text="autoMsg"></div>
+            <div x-show="auto.history && auto.history.length" class="pt-1">
+              <div class="text-[10px] font-semibold uppercase tracking-wide mb-1" style="color:var(--text-faint)">Recent</div>
+              <template x-for="h in (auto.history || []).slice(0, 6)" :key="h.ts + h.text">
+                <div class="grid gap-2 text-xs py-0.5" style="grid-template-columns:3.2rem 1fr">
+                  <span class="font-mono" style="color:var(--text-faint)" x-text="autoWhen(h.ts)"></span>
+                  <span style="color:var(--text-secondary)" x-text="h.text"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+      </div>
+
       <!-- Status (#943): the connectivity chain and the bridge's own reachability in one
            compact card, the same rows the Connectivity and Reachability cards had. -->
       <div class="card" x-show="view === 'overview'" data-testid="net-status">

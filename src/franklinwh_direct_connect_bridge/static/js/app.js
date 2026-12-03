@@ -2115,6 +2115,7 @@ document.addEventListener('alpine:init', () => {
         reboot_gateway: 'Reboot gateway', set_mode: 'Set operating mode',
         modbus_toggle: 'Modbus toggle', set_reserve: 'Set reserve SoC',
         wifi_reconnect: 'Reconnect aGate to Wi-Fi', wifi_choose: 'Choose aGate Wi-Fi network',
+        wifi_auto: 'Automatic Wi-Fi try', wifi_auto_setting: 'Reconnect automatically', wifi_auto_resume: 'Resume automatic Wi-Fi tries',
       })[a] || a;
     },
     fmtTime(ts) {                                   // control audit trail — HOST zone (system of record)
