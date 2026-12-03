@@ -1,0 +1,22 @@
+{
+  "_doc": "Shot list for tools/docs_capture.py (see docs/dev/docs-capture.md). {w} in a path is the viewport width. bridge: real = read-only bridge on the real aGate; mock = mock-only bridge (writes, dialog results, Network).",
+  "shots": [
+    {
+      "name": "dashboard",
+      "bridge": "real",
+      "path": "docs/images/user-guide/01-dashboard-{w}.png",
+      "viewports": [1280, 390],
+      "tab": "dashboard",
+      "wait": 5
+    },
+    {
+      "name": "settings-general",
+      "bridge": "real",
+      "path": "docs/images/tour/07-settings-general-{w}.png",
+      "viewports": [1280],
+      "tab": "settings",
+      "sub": "general",
+      "wait": 3
+    }
+  ]
+}
