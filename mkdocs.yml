@@ -201,6 +201,7 @@ nav:
       - VALUE_SOURCES_DESIGN.md
       - WHAT_THE_ENGINE_IS.md
   - Changelog:
+      - 0.5.71: changelog/0.5.71.md
       - 0.5.70: changelog/0.5.70.md
       - 0.5.69: changelog/0.5.69.md
       - 0.5.68: changelog/0.5.68.md
