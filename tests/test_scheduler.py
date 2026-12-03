@@ -877,10 +877,11 @@ def test_import_maps_modbus_automations_bundle(tmp_path, monkeypatch):
     assert mapped["ha_actions"][0]["entity_id"] == "switch.pv"
     assert mapped["gateway_id"] == ""      # "default" → bound to the gateway imported into (#379)
 
-    # The mapped HA action has no ha_kind, so this engine would run it as a notify with no
-    # device and skip it. Since #202 the import says so instead of saving it.
+    # Their HA action (a service on an entity) is our service call, domain from the entity.
+    h = mapped["ha_actions"][0]
+    assert (h["ha_kind"], h["domain"], h["service"]) == ("service", "switch", "turn_on")
     rep = c.post("/api/schedules/import?dry_run=true&gateway=g1", json=bundle).json()["entries"][0]
-    assert rep["ok"] is False and any("HA action 1" in e for e in rep["errors"])
+    assert rep["ok"] is True, rep["errors"]
 
     # end-to-end without it: dry-run importable, then create disabled
     bundle["entries"][0]["ha_actions"] = []

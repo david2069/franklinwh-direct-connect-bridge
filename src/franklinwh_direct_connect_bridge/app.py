@@ -5253,9 +5253,10 @@ def create_app() -> FastAPI:
                         f"'{scheduler.IMPORT_TYPE_AUTOMATIONS}' (the Modbus bridge)."))
         # Normalise a foreign bundle (Modbus 'franklinwh-automations') to our schema; our
         # own bundle passes through unchanged.
-        entries = [scheduler.normalize_spec(e)              # one notify path (#576)
-                   for e in scheduler.import_entries(req.type, req.entries)]
         st = _ha_store()
+        entries = [scheduler.normalize_spec(e)              # one notify path (#576)
+                   for e in scheduler.import_entries(req.type, req.entries,
+                                                     devices=st.notify_devices())]
         gw_ids = {g.id for g in get_gateways()}
         dev_ids = {d["id"] for d in st.notify_devices()}
         exposed = st.ha_exposed_ids()

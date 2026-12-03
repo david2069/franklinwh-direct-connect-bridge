@@ -857,11 +857,34 @@ _AUTOMATION_TRIGGER = {
 }
 
 
-def _map_automation_entry(e: dict) -> dict:
+def _map_automation_ha(h: dict, devices: list) -> dict:
+    """A foreign HA action → our row. Theirs: ``kind`` entity (a service on an entity) or
+    notify (an HA notify service, e.g. ``mobile_app_phone``). Ours: ``ha_kind`` service with
+    a domain, or notify with one of this bridge's notify devices, found by its service."""
+    when = h.get("when") or "fire"
+    if (h.get("kind") or "").lower() == "notify":
+        svc = str(h.get("service") or "").strip()
+        dev = next((d["id"] for d in devices or [] if d.get("service") == svc), None)
+        return {"ha_kind": "notify", "device_id": dev or svc, "title": h.get("title") or "",
+                "message": h.get("message") or "", "when": when}
+    ent = str(h.get("entity_id") or "").strip()
+    return {"ha_kind": "service", "instance_id": h.get("instance_id") or "",
+            "domain": h.get("domain") or ent.split(".")[0], "service": h.get("service") or "",
+            "entity_id": ent, "data": h.get("data") or {}, "when": when}
+
+
+def _map_automation_entry(e: dict, devices: list | None = None) -> dict:
     """One ``franklinwh-automations`` entry → our portable schedule schema."""
     spec = e.get("trigger_spec") or {}
-    tt = _AUTOMATION_TRIGGER.get((e.get("trigger_kind") or "daily").lower(), "daily")
     when = e.get("when_spec") or {}
+    wins = [w for w in when.get("windows") or [] if isinstance(w, dict)]
+    kind = (e.get("trigger_kind") or "").lower()
+    if when.get("date"):            # a one-off on that date, at its (first) window
+        kind = "once"
+    elif not kind:                  # no trigger: the windows are the schedule
+        kind = "window" if wins else "daily"
+    tt = _AUTOMATION_TRIGGER.get(kind, "daily")
+    every_s = spec.get("every_seconds")
     ec = e.get("entry_conditions") or {}
     xc = e.get("exit_conditions") or None
     dur_s = e.get("duration_s")
@@ -871,11 +894,13 @@ def _map_automation_entry(e: dict) -> dict:
         "enabled": bool(e.get("enabled")),
         "action": _map_automation_action(e.get("action"), e.get("params")),
         "trigger_type": tt,
-        "fire_at": spec.get("time_of_day") or "18:00",
-        "interval_min": spec.get("minutes") or spec.get("interval_min") or 30,
+        "fire_at": spec.get("time_of_day") or (wins[0].get("start") if wins else None) or "18:00",
+        "interval_min": (spec.get("minutes") or spec.get("interval_min")
+                         or (max(1, round(every_s / 60)) if isinstance(every_s, (int, float)) else 30)),
         "cron": spec.get("cron") or "0 3 * * *",
         "anchor": spec.get("anchor") or "",
-        "duration_min": int(round(dur_s / 60)) if isinstance(dur_s, (int, float)) else 90,
+        "duration_min": (int(round(dur_s / 60)) if isinstance(dur_s, (int, float))
+                         else _window_len(wins[0]) if tt == "once" and wins else 90),
         "match": str(ec.get("match", "all")).lower(),
         "conditions": _map_conditions(ec.get("conditions")),
         "exit_match": str((xc or {}).get("match", "all")).lower(),
@@ -887,18 +912,28 @@ def _map_automation_entry(e: dict) -> dict:
         "conflict": e.get("conflict") or "override",
         # gateway: a foreign "default"/gateway target → our default gateway ("")
         "gateway_id": "" if (e.get("target_type") != "gateway" or tgt in (None, "default")) else tgt,
-        # HA actions share the {instance_id, entity_id, service, data, when} shape already.
-        "ha_actions": [h for h in (e.get("ha_actions") or []) if isinstance(h, dict)],
+        "ha_actions": [_map_automation_ha(h, devices) for h in (e.get("ha_actions") or [])
+                       if isinstance(h, dict)],
+        "start_date": when.get("date") or e.get("start_date"),
+        "end_date": when.get("date") or e.get("end_date"),
     }
     return out
 
 
-def import_entries(bundle_type: str | None, entries: list) -> list:
+def _window_len(w: dict) -> int:
+    """Minutes from a window's start to its end (past midnight wraps)."""
+    s, e = _minutes(w.get("start", "")), _minutes(w.get("end", ""))
+    if s is None or e is None:
+        return 90
+    return (e - s) if e > s else (e + 24 * 60 - s)
+
+
+def import_entries(bundle_type: str | None, entries: list, devices: list | None = None) -> list:
     """Normalise a bundle's entries to OUR schema. Our own type (or none) passes through;
     the Modbus/other ``franklinwh-automations`` type is mapped field-by-field. Returns the
     entries ready for :func:`validate_import` / create."""
     if bundle_type == IMPORT_TYPE_AUTOMATIONS:
-        return [_map_automation_entry(e) for e in (entries or []) if isinstance(e, dict)]
+        return [_map_automation_entry(e, devices) for e in (entries or []) if isinstance(e, dict)]
     return list(entries or [])
 
 
