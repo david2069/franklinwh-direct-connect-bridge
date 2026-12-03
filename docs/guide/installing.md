@@ -15,9 +15,15 @@ Where this page and INSTALL.md disagree, INSTALL.md is the reference.
 Every screenshot here was taken on 2026-10-16 with release 0.5.0 and **mock gateways
 only**: no aGate, no MQTT broker, no cloud account. Each install started from scratch.
 
+To try the bridge against an emulated aGate, with Modbus TCP and force dispatch, see
+[Testing with the Gateway Emulator](testing-with-the-emulator.md).
+
 ---
 
 ## Home Assistant add-on
+
+On a phone, use the Home Assistant Companion app; the add-on is not installed on a home
+screen by itself ([why](#on-your-phone-or-tablets-home-screen-docker-and-standalone)).
 
 Taken on Home Assistant OS 18.3 (generic-aarch64) in a virtual machine. Home Assistant
 2026.10 calls add-ons **Apps**, so the menus read *Apps* and *App store*; earlier versions
@@ -207,3 +213,27 @@ text:
 5. The Dashboard, with the mock gateway live.
 
     ![The standalone Dashboard, with the mock live](../images/installing/56-standalone-dashboard-mock.png)
+
+---
+
+## On your phone or tablet's home screen (Docker and standalone)
+
+On a Docker or standalone install, the bridge can be added to a phone or tablet's home
+screen and opens full screen, like an app (#888). **Not on the Home Assistant add-on**:
+there, use the [Home Assistant Companion app](phone-and-remote-access.md), which also
+brings the bridge's notifications. The add-on never offers the bridge as an installed app,
+on any of its ports.
+
+1. Open the bridge on its **HTTPS** port (`https://<host>:8102`) and sign in. A phone needs
+   to trust the certificate first, unless you use your own: see
+   [Trusting the self-signed certificate on a phone](security.md#trusting-the-self-signed-certificate-on-a-phone).
+2. Add it to the home screen:
+    - **iPhone and iPad (Safari):** the **Share** button → **Add to Home Screen** → **Add**.
+    - **Android (Chrome):** the **⋮** menu → **Install app** (or **Add to Home screen**) →
+      **Install**.
+3. Open **Direct Connect** from the home screen.
+
+The installed app is the same bridge, live: nothing is kept on the phone. When the phone
+can't reach the bridge (away from home without a VPN, or the bridge is stopped), it shows
+**The bridge can't be reached** with **Try again**. Updates arrive with the bridge's own:
+there is nothing to update on the phone.

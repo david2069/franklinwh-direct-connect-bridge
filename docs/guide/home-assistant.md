@@ -1,6 +1,7 @@
 # Home Assistant and MQTT
 
-[Back to the guide index](index.md)
+[Back to the guide index](index.md) · [Home Assistant showcase](ha-showcase.md): everything
+the bridge does with Home Assistant, on one page
 
 The bridge publishes your aGate to Home Assistant over **MQTT discovery**, so the gateway
 arrives as a native HA device with sensors and a few controls. There is no custom

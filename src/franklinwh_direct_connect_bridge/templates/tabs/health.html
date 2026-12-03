@@ -1,9 +1,19 @@
 <!-- ── Health Tab ─────────────────────────────────────────── -->
 <div x-data="healthTab" class="space-y-6 max-w-2xl">
 
+  <!-- Sub-tabs (#931): Overview (reports, connection, link) and Firmware (the tree).
+       Firmware only with Advanced tools on (owner 2026-12-02); off, Health is Overview only. -->
+  <div x-show="$store.app.advancedTools" class="flex flex-wrap gap-1.5" data-testid="health-subtabs">
+    <template x-for="t in [['overview','Overview'],['firmware','Firmware']]" :key="t[0]">
+      <button class="px-3 py-1.5 rounded-lg text-xs font-medium transition"
+              :class="sub === t[0] ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'"
+              @click="sub = t[0]" x-text="t[1]"></button>
+    </template>
+  </div>
+
   <!-- Daily report (owner 2026-11-15): the 07:00 bridge-health report, its colour and why.
        Bridge-wide, not per gateway. Read-only; Run now only builds and keeps one. -->
-  <div class="card" style="padding:0;overflow:hidden" x-data="healthReport('daily')" data-testid="health-report">
+  <div x-show="view === 'overview'" class="card" style="padding:0;overflow:hidden" x-data="healthReport('daily')" data-testid="health-report">
     <div class="px-5 py-3 flex items-center justify-between gap-3" style="border-bottom:1px solid var(--border)">
       <div class="card-label" style="margin-bottom:0">Daily report</div>
       <div class="flex items-center gap-2">
@@ -13,6 +23,20 @@
         </label>
         <button class="btn-secondary text-xs" @click="runNow()" :disabled="busy"
                 data-testid="health-report-run" x-text="busy ? 'Working…' : 'Run now'"></button>
+      </div>
+    </div>
+    <!-- #968: the timeline, oldest left; a cell opens its report -->
+    <div class="px-5 pt-3" x-show="tl.length" data-testid="health-timeline-daily">
+      <div class="text-xs font-semibold uppercase tracking-wider mb-1" style="color:var(--text-secondary)">Last 30 days</div>
+      <div class="flex gap-0.5">
+        <template x-for="c in tl" :key="c.period">
+          <button type="button" class="flex-1 rounded-sm" style="height:14px;min-width:0"
+                  :style="{ background: cellColor(c.level), cursor: c.id ? 'pointer' : 'default' }"
+                  :title="cellTitle(c)" :aria-label="cellTitle(c)" @click="openCell(c)"></button>
+        </template>
+      </div>
+      <div class="flex justify-between text-[10px] mt-1" style="color:var(--text-secondary)">
+        <span x-text="tl.length ? tl[0].period : ''"></span><span x-text="tl.length ? tl[tl.length - 1].period : ''"></span>
       </div>
     </div>
     <div class="px-5 py-3 text-xs" x-show="err" :style="{color: 'var(--danger)'}" x-text="err"></div>
@@ -27,6 +51,16 @@
             <div class="font-medium" style="overflow-wrap:anywhere" x-text="cur.headline"></div>
             <div class="text-xs mt-1" style="color:var(--text-secondary)" x-text="when(cur.ts)"></div>
           </div>
+        </div>
+        <!-- #968: a failing check that is likely the network links to the Network tab -->
+        <div x-show="(cur.network || []).length" data-testid="health-network">
+          <template x-for="n in (cur.network || [])" :key="n.gateway">
+            <div class="flex items-center justify-between gap-3 text-xs py-1">
+              <span style="overflow-wrap:anywhere" x-text="`Likely a network problem, ${n.name}: ${n.why}`"></span>
+              <button type="button" class="btn-secondary text-xs" style="flex-shrink:0"
+                      data-testid="health-open-network" @click="openNetwork(n.gateway)">Network</button>
+            </div>
+          </template>
         </div>
         <div x-show="r.reasons.length > 1">
           <div class="text-xs font-semibold uppercase tracking-wider mb-1" style="color:var(--text-secondary)">Why</div>
@@ -89,7 +123,7 @@
 
   <!-- Weekly battery report (owner 2026-11-15, phase 2): per gateway, from the daily
        snapshot. Monday 07:00; Run now makes last week's at once (kept, not sent). -->
-  <div class="card" style="padding:0;overflow:hidden" x-data="healthReport('weekly')" data-testid="health-weekly">
+  <div x-show="view === 'overview'" class="card" style="padding:0;overflow:hidden" x-data="healthReport('weekly')" data-testid="health-weekly">
     <div class="px-5 py-3 flex items-center justify-between gap-3" style="border-bottom:1px solid var(--border)">
       <div class="card-label" style="margin-bottom:0">Weekly battery report</div>
       <div class="flex items-center gap-2">
@@ -99,6 +133,20 @@
         </label>
         <button class="btn-secondary text-xs" @click="runNow()" :disabled="busy"
                 data-testid="health-weekly-run" x-text="busy ? 'Working…' : 'Run now'"></button>
+      </div>
+    </div>
+    <!-- #968: the timeline, oldest left; a cell opens its report -->
+    <div class="px-5 pt-3" x-show="tl.length" data-testid="health-timeline-weekly">
+      <div class="text-xs font-semibold uppercase tracking-wider mb-1" style="color:var(--text-secondary)">Last 12 weeks, from the daily reports</div>
+      <div class="flex gap-0.5">
+        <template x-for="c in tl" :key="c.period">
+          <button type="button" class="flex-1 rounded-sm" style="height:14px;min-width:0"
+                  :style="{ background: cellColor(c.level), cursor: c.id ? 'pointer' : 'default' }"
+                  :title="cellTitle(c)" :aria-label="cellTitle(c)" @click="openCell(c)"></button>
+        </template>
+      </div>
+      <div class="flex justify-between text-[10px] mt-1" style="color:var(--text-secondary)">
+        <span x-text="tl.length ? tl[0].period : ''"></span><span x-text="tl.length ? tl[tl.length - 1].period : ''"></span>
       </div>
     </div>
     <div class="px-5 py-3 text-xs" x-show="err" :style="{color: 'var(--danger)'}" x-text="err"></div>
@@ -155,7 +203,7 @@
   </div>
 
   <!-- Connection -->
-  <div class="card" style="padding:0;overflow:hidden">
+  <div x-show="view === 'overview'" class="card" style="padding:0;overflow:hidden">
     <div class="px-5 py-3 border-b border-white/[0.06]">
       <div class="card-label" style="margin-bottom:0">Connection</div>
     </div>
@@ -171,7 +219,7 @@
         </tr>
         <tr><td class="text-slate-500">Round-trip latency</td><td class="font-mono text-right"><span x-text="fmt.ms($store.app.summary.latency_ms)"></span> ms</td></tr>
         <tr>
-          <td class="text-slate-500">aGate Modbus TCP Server :<span x-text="$store.app.ports.modbus"></span></td>
+          <td class="text-slate-500">Modbus TCP Server</td>
           <td class="text-right">
             <span class="chip ok" x-show="$store.app.summary.modbus_502 === true">Up</span>
             <span class="chip error" x-show="$store.app.summary.modbus_502 === false">Down</span>
@@ -187,67 +235,104 @@
     </table>
   </div>
 
-  <!-- Firmware — the DETAIL view. Health already spelled the tags out in plain
-       words, so the full per-component and per-battery data lives here rather
-       than sending the reader to the Device tab's raw codes. -->
-  <div class="card" style="padding:0;overflow:hidden">
-    <div class="px-5 py-3 border-b border-white/[0.06] flex items-center justify-between gap-3">
+  <!-- Firmware — the DETAIL view, its own sub-tab (#931): a tree, aGate ▸ aPower 1…n.
+       Health already spelled the tags out in plain words, so the full per-component and
+       per-battery data lives here rather than the Device tab's raw codes. -->
+  <div x-show="view === 'firmware'" x-cloak class="card" style="padding:0;overflow:hidden" data-testid="fw-tree">
+    <div class="px-5 py-3 border-b border-white/[0.06] flex items-center justify-between gap-3 flex-wrap">
       <div class="card-label" style="margin-bottom:0">Firmware</div>
-      <button @click="load()" class="chip muted" style="font-size:.65rem"
-              :disabled="loading" x-text="loading ? 'Reading…' : 'Refresh'">Refresh</button>
+      <div class="flex items-center gap-2">
+        <button @click="exportFw('csv')" class="chip muted" style="font-size:.65rem" :disabled="!fw"
+                data-testid="fw-export-csv">CSV</button>
+        <button @click="exportFw('json')" class="chip muted" style="font-size:.65rem" :disabled="!fw"
+                data-testid="fw-export-json">JSON</button>
+        <button @click="load()" class="chip muted" style="font-size:.65rem"
+                :disabled="loading" x-text="loading ? 'Reading…' : 'Refresh'">Refresh</button>
+      </div>
     </div>
 
     <div x-show="error" x-cloak class="px-5 py-3 text-xs" style="color:#fca5a5" x-text="error"></div>
 
-    <table class="data-table" x-show="fw">
-      <tbody>
-        <template x-for="[k, v] in gatewayRows" :key="k">
-          <tr>
-            <td class="text-slate-500">
-              <span x-text="label(k)"></span>
-              <span class="font-mono text-[10px] opacity-50 ml-1" x-text="k"></span>
-            </td>
-            <td class="font-mono text-right break-all" x-text="value(v)"></td>
-          </tr>
-        </template>
-      </tbody>
-    </table>
-
-    <div x-show="fw && serialRows.length" class="px-5 pt-3 pb-1 text-xs uppercase tracking-wide"
-         style="color:var(--text-secondary)">Serials</div>
-    <table class="data-table" x-show="fw && serialRows.length">
-      <tbody>
-        <template x-for="[k, v] in serialRows" :key="k">
-          <tr>
-            <td class="text-slate-500">
-              <span x-text="label(k)"></span>
-              <span class="font-mono text-[10px] opacity-50 ml-1" x-text="k"></span>
-            </td>
-            <td class="font-mono text-right break-all" x-text="value(v)"></td>
-          </tr>
-        </template>
-      </tbody>
-    </table>
-
-    <template x-for="dev in batteries" :key="dev.id">
-      <div>
-        <div class="px-5 pt-3 pb-1 text-xs uppercase tracking-wide"
-             style="color:var(--text-secondary)"
-             x-text="`aPower ${dev.id}`"></div>
-        <div x-show="dev.error" class="px-5 pb-2 text-xs" style="color:#fca5a5" x-text="dev.error"></div>
-        <table class="data-table" x-show="!dev.error">
+    <!-- aGate: the login manifest's own values, then its serials. -->
+    <div x-show="fw" data-testid="fw-agate">
+      <button type="button" @click="toggle('agate')"
+              class="w-full px-5 pt-3 pb-1 text-left text-xs uppercase tracking-wide flex items-center gap-2"
+              style="color:var(--text-secondary)">
+        <svg class="w-3.5 h-3.5 shrink-0 transition-transform" :class="isOpen('agate') ? 'rotate-90' : ''" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg><span>aGate</span>
+      </button>
+      <div x-show="isOpen('agate')">
+        <table class="data-table">
           <tbody>
-            <template x-for="[k, v] in deviceRows(dev)" :key="k">
+            <template x-for="r in tree.agate.concat(tree.serials)" :key="r.key">
               <tr>
-                <td class="text-slate-500">
-                  <span x-text="label(k)"></span>
-                  <span class="font-mono text-[10px] opacity-50 ml-1" x-text="k"></span>
+                <td class="text-slate-500 pl-8">
+                  <span x-text="r.label"></span>
+                  <span class="font-mono text-[10px] opacity-50 ml-1" x-text="r.key"></span>
                 </td>
-                <td class="font-mono text-right break-all" x-text="value(v)"></td>
+                <td class="font-mono text-right break-all" x-text="value(r.value)"></td>
               </tr>
             </template>
           </tbody>
         </table>
+
+        <!-- Lists in the manifest. Not attributed to an aPower: nothing establishes that
+             entry i is aPower i (the DC API library, 2026-12-02). -->
+        <div x-show="tree.lists.length" data-testid="fw-lists">
+          <button type="button" @click="toggle('lists')"
+                  class="w-full px-5 pl-8 pt-3 pb-1 text-left text-xs uppercase tracking-wide flex items-center gap-2"
+                  style="color:var(--text-secondary)">
+            <svg class="w-3.5 h-3.5 shrink-0 transition-transform" :class="isOpen('lists') ? 'rotate-90' : ''" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg><span>Reported lists</span>
+            <span class="normal-case tracking-normal opacity-70" x-text="'(' + tree.lists.length + ')'"></span>
+          </button>
+          <div x-show="isOpen('lists')">
+            <p class="px-5 pl-8 pb-1 text-[11px]" style="color:var(--text-faint)">The aGate reports
+              these as lists, one entry each. The order isn't confirmed to match the aPowers, so
+              they're shown here as reported; each aPower's own values are below it.</p>
+            <table class="data-table">
+              <tbody>
+                <template x-for="r in tree.lists" :key="r.key">
+                  <tr>
+                    <td class="text-slate-500 pl-12">
+                      <span x-text="r.label"></span>
+                      <span class="font-mono text-[10px] opacity-50 ml-1" x-text="r.key"></span>
+                    </td>
+                    <td class="font-mono text-right break-all" x-text="value(r.value)"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Each aPower: what 1833 returns for its device id. -->
+    <template x-for="dev in tree.units" :key="dev.id">
+      <div data-testid="fw-apower">
+        <button type="button" @click="toggle('u' + dev.id)"
+                class="w-full px-5 pt-3 pb-1 text-left text-xs flex items-baseline gap-2 min-w-0"
+                style="color:var(--text-secondary)">
+          <svg class="w-3.5 h-3.5 shrink-0 transition-transform" :class="isOpen('u' + dev.id) ? 'rotate-90' : ''" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+          <span class="uppercase tracking-wide shrink-0" x-text="`aPower ${dev.id}`"></span>
+          <span x-show="!isOpen('u' + dev.id)" class="font-mono text-[11px] truncate"
+                style="color:var(--text-faint)" x-text="unitSummary(dev)"></span>
+        </button>
+        <div x-show="isOpen('u' + dev.id)">
+          <div x-show="dev.error" class="px-5 pl-8 pb-2 text-xs" style="color:#fca5a5" x-text="dev.error"></div>
+          <table class="data-table" x-show="!dev.error">
+            <tbody>
+              <template x-for="r in dev.rows" :key="r.key">
+                <tr>
+                  <td class="text-slate-500 pl-8">
+                    <span x-text="r.label"></span>
+                    <span class="font-mono text-[10px] opacity-50 ml-1" x-text="r.key"></span>
+                  </td>
+                  <td class="font-mono text-right break-all" x-text="value(r.value)"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
       </div>
     </template>
 
@@ -257,7 +342,7 @@
 
   <!-- Link & load (#123): reachability, this bridge's connections to the aGate, and the
        bridge's own resource use. Read-only; never opens the aGate Modbus TCP Server :502. -->
-  <div class="card" style="padding:0;overflow:hidden"
+  <div x-show="view === 'overview'" class="card" style="padding:0;overflow:hidden"
        x-data="{ d: null, busy: false, err: '',
                  async load() { this.busy = true; this.err = '';
                    try { const r = await fetch('api/diagnostics/link' + $store.app.gwQuery('?'));
@@ -276,10 +361,10 @@
             <div class="font-medium" x-text="g.label + (g.is_mock ? ' (mock — not probed)' : '')"></div>
             <div x-show="!g.is_mock" class="grid grid-cols-2 gap-x-4 text-xs mt-1" style="color:var(--text-secondary)">
               <span>Ping</span><span x-text="g.ping ? (g.ping_ms + ' ms') : 'no reply'"></span>
-              <span>Connect :<span x-text="$store.app.ports.dc"></span></span><span x-text="g.dc_9000 ? (g.dc_9000_connect_ms + ' ms') : 'refused / timed out'"></span>
-              <span>This bridge's connections :<span x-text="$store.app.ports.dc"></span></span>
+              <span>Direct Connect: connect</span><span x-text="g.dc_9000 ? (g.dc_9000_connect_ms + ' ms') : 'refused / timed out'"></span>
+              <span>This bridge's Direct Connect connections</span>
               <span x-text="g.connections ? g.connections.dc_9000 : 'n/a (not in a container)'"></span>
-              <span>… to the aGate Modbus TCP Server :<span x-text="$store.app.ports.modbus"></span></span>
+              <span>… to the Modbus TCP Server</span>
               <span x-text="g.connections ? g.connections.modbus_tcp_server_502 : 'n/a'"></span>
             </div>
           </div>

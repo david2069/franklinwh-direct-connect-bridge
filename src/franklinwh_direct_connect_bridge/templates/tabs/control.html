@@ -199,7 +199,7 @@
                         'no_sunspec':'NO SUNSPEC','ready':'READY'})[state] || 'UNAVAILABLE'"></span>
         <span x-text="({
           not_configured: 'Battery dispatch is not set up on this bridge.',
-          unreachable:    'The aGate did not answer on Modbus TCP '+ $store.app.ports.modbus + '.',
+          unreachable:    'The aGate\'s Modbus TCP Server did not answer.',
           no_sunspec:     'Modbus answered, but SunSpec did not — so a dispatch would not land.',
         })[state] || 'Force charge/discharge/standby drive the aGate over Modbus (WSet).'"></span>
       </div>

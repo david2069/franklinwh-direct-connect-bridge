@@ -106,6 +106,15 @@ def _coerce_number(v: Any) -> float | None:
         return None
 
 
+_CLOCK_RE = re.compile(r"^\s*(\d{1,2}):(\d{2})\s*$")
+
+
+def _clock(v: Any) -> float | None:
+    """Minutes since midnight for an ``HH:MM`` time (#958), else None."""
+    m = _CLOCK_RE.match(v) if isinstance(v, str) else None
+    return float(int(m.group(1)) * 60 + int(m.group(2))) if m else None
+
+
 def _eq(a: Any, b: Any) -> bool:
     """Equality that compares numerically when both sides are numbers, exactly
     for bools, and case-insensitively for names/enums otherwise."""
@@ -166,20 +175,27 @@ def _apply_op(op: str, live: Any, value: Any, value2: Any = None) -> bool:
         return _eq(live, value)
     if op == "!=":
         return not _eq(live, value)
+    # A time of day (time.hhmm, #958) compares as a time: both sides HH:MM.
+    num = _clock if _clock(live) is not None else _coerce_number
     if op in ("<", "<=", ">", ">="):
-        lv, rv = _coerce_number(live), _coerce_number(value)
+        lv, rv = num(live), num(value)
         if lv is None or rv is None:
             return False
         return {"<": lv < rv, "<=": lv <= rv, ">": lv > rv, ">=": lv >= rv}[op]
     if op == "between":
-        lv, rv, rv2 = _coerce_number(live), _coerce_number(value), _coerce_number(value2)
+        lv, rv, rv2 = num(live), num(value), num(value2)
         if lv is None or rv is None or rv2 is None:
             return False
+        if num is _clock and rv > rv2:               # 22:00–06:00 runs past midnight
+            return lv >= rv or lv <= rv2
         lo, hi = sorted((rv, rv2))
         return lo <= lv <= hi
     if op in ("in", "not_in"):
         lv = _coerce_number(live)
-        hit = lv is not None and any(lo <= lv <= hi for lo, hi in _as_ranges(value))
+        if lv is None and isinstance(live, str):     # a name, e.g. date.weekday_name (#958)
+            hit = live.strip().casefold() in _text_members(value)
+        else:
+            hit = lv is not None and any(lo <= lv <= hi for lo, hi in _as_ranges(value))
         return hit if op == "in" else not hit
     if op in ("matchlist", "not_matchlist"):
         hit = str(live).casefold() in _text_members(value)
@@ -1306,7 +1322,8 @@ def known_sensor_ids() -> set[str]:
                             DEMAND_SENSORS, ENERGY_SENSORS, BONUS_SENSORS,
                             EXPORT_CHARGE_SENSORS, FIXED_SENSORS, SYSTEM_SENSORS,
                             CONST_SENSORS, DERIVED_SENSORS, ASK_SENSORS,
-                            CIRCUIT_SENSORS, GENERATOR_SENSORS, V2L_SENSORS)
+                            CIRCUIT_SENSORS, GENERATOR_SENSORS, V2L_SENSORS,
+                            NET_SENSORS, HEALTH_SENSORS, DATETIME_SENSORS)
             for i, _ in group}
 
 
@@ -1503,6 +1520,10 @@ def snapshot_from_state(state: dict, power: dict | None = None,
         "status.programme_id": st.get("programme_id"),
         "bridge.latency_ms": st.get("latency_ms"),
     }
+    # The aGate's network (#944): the same read as the HA diagnostic entities, every
+    # NET_EVERY_S; None until it has been read (never for a mock).
+    for sid, key in NET_KEYS:
+        snap[sid] = st.get(key)
     # grid.connected is derived from the off-grid state, not from grid power: 0 W is a
     # normal reading on grid, and `grid_w != 0` read it as disconnected (#206). No
     # off-grid reading is no reading (None), never a guess.
@@ -1688,6 +1709,78 @@ SOLAR_SENSORS = [
     ("solar.today_kwh", "Solar generated today, actual (kWh)"),
 ]
 
+#: The aGate's network (#944), from the poller's network read (every 10 min): the same
+#: values as the Home Assistant diagnostic entities. A separate "Network" group.
+NET_KEYS = [
+    ("net.in_use", "net_in_use"), ("net.cloud_via", "net_cloud_via"),
+    ("net.wifi", "net_if_wifi"), ("net.4g", "net_if_4g"),
+    ("net.eth0", "net_if_eth0"), ("net.eth1", "net_if_eth1"),
+    ("net.wifi_signal", "net_wifi_signal"), ("net.4g_signal", "net_4g_signal"),
+    ("net.cloud", "net_cloud"),
+]
+NET_SENSORS = [
+    ("net.in_use", "Network: link in use (Wi-Fi, Ethernet, 4G; read every 10 min)"),
+    ("net.cloud_via", "Network: link to the FranklinWH cloud (read every 10 min)"),
+    ("net.wifi", "Network: Wi-Fi (Active, Available, Off, Down; read every 10 min)"),
+    ("net.4g", "Network: 4G (Active, Available, Off, Down; read every 10 min)"),
+    ("net.eth0", "Network: Ethernet 0 (Active, Available, Off, Down; read every 10 min)"),
+    ("net.eth1", "Network: Ethernet 1 (Active, Available, Off, Down; read every 10 min)"),
+    ("net.wifi_signal", "Network: Wi-Fi signal (%; read every 10 min)"),
+    ("net.4g_signal", "Network: 4G signal (read every 10 min)"),
+    ("net.cloud", "Network: FranklinWH cloud (Connected, Not connected; read every 10 min)"),
+    ("net.on_4g_min", "Network: minutes on 4G so far (0 when not on 4G)"),
+]
+
+#: The bridge, the gateway link and alerts (#944). A separate "Bridge & health" group.
+HEALTH_SENSORS = [
+    ("bridge.uptime_min", "Bridge: minutes since it started (every poll)"),
+    ("gateway.online", "Gateway: answers polls (1/0; every poll)"),
+    ("gateway.last_poll_age_s", "Gateway: seconds since the last good poll (every poll)"),
+    ("alerts.open", "Alerts: open for this gateway (every poll)"),
+    ("alerts.critical", "Alerts: open critical alerts for this gateway (every poll)"),
+    ("health.status", "Health: the latest daily health report (ok, warning, critical)"),
+]
+
+#: Health report level → the value ``health.status`` reads.
+_HEALTH_LEVEL = {"green": "ok", "amber": "warning", "red": "critical"}
+
+
+def net_health_snapshot(store, gateway_id: str | None, now_ts: float,
+                        net_read: bool) -> dict[str, Any]:
+    """``net.on_4g_min`` and the ``bridge.* gateway.* alerts.* health.*`` values (#944).
+    Never raises: a value it can't work out is None, which a condition reads as no value."""
+    out: dict[str, Any] = {k: None for k, _ in HEALTH_SENSORS}
+    out["net.on_4g_min"] = None
+    try:
+        from . import troubleshoot
+        since = troubleshoot.on_4g_since(gateway_id or "")
+        if since is not None:
+            out["net.on_4g_min"] = max(0, int((now_ts - since) // 60))
+        elif net_read:
+            out["net.on_4g_min"] = 0
+    except Exception:  # noqa: BLE001
+        pass
+    out["bridge.uptime_min"] = max(0, int((time.time() - _state.STARTED_AT) // 60))
+    gw = _state.get_gateway(gateway_id) if gateway_id else None
+    if gw is not None:
+        out["gateway.online"] = {"up": 1, "down": 0}.get(getattr(gw, "link_state", ""))
+        ts = getattr(gw, "state_ts", 0.0) or 0.0
+        out["gateway.last_poll_age_s"] = max(0, int(now_ts - ts)) if ts else None
+    if store is not None:
+        try:
+            rows = store.alerts(open_only=True, gateway_id=gateway_id or "", limit=500)
+            out["alerts.open"] = len(rows)
+            out["alerts.critical"] = sum(1 for r in rows if r.get("severity") == "critical")
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            rep = store.latest_health_report("daily")
+            out["health.status"] = _HEALTH_LEVEL.get((rep or {}).get("level"))
+        except Exception:  # noqa: BLE001
+            pass
+    return out
+
+
 #: User-defined automation constants (SoC parameters) — a separate "Automation
 #: Constants" group in the picker. Values live in the metrics store (see constants.py).
 CONST_SENSORS = [
@@ -1705,6 +1798,68 @@ def const_snapshot(store) -> dict[str, Any]:
         return constants.snapshot(store)
     except Exception:                                           # noqa: BLE001
         return {}
+
+
+#: Date and time on the site's clock (#958) — a "Date & time" group in both pickers. One
+#: site time zone per bridge: every gateway is taken to share it.
+DATETIME_SENSORS = [
+    ("time.hhmm", "Time (HH:MM)"),
+    ("time.hour", "Hour (0–23)"),
+    ("date.weekday", "Weekday (1 Mon … 7 Sun)"),
+    ("date.weekday_name", "Weekday name (Mon … Sun)"),
+    ("date.day", "Day of the month"),
+    ("date.month", "Month (1–12)"),
+    ("date.month_name", "Month name (Jan … Dec)"),
+    ("date.month_full", "Month name in full (January … December)"),
+    ("date.year", "Year"),
+    ("date.iso", "Date (YYYY-MM-DD)"),
+    ("date.season", "Season (by hemisphere)"),
+    ("site.tz", "Site time zone"),
+    ("site.utc_offset", "Site UTC offset (follows DST)"),
+]
+#: Where a date/time value is offered: only in conditions, or only in messages; the
+#: rest in both.
+DATETIME_USE = {
+    "time.hour": "condition", "date.weekday": "condition", "date.month": "condition",
+    "date.month_name": "message", "date.month_full": "message", "date.year": "message", "date.iso": "message",
+    "site.utc_offset": "message",
+}
+_SEASONS = ("winter", "spring", "summer", "autumn")       # meteorological, north
+
+
+def site_zone(store, gateway_id=None) -> ZoneInfo | None:
+    """The site time zone, as Billing resolves it (meter → site → setup); None if unset."""
+    try:
+        from . import billing_page
+        return billing_page._zone(store, {}, _meter_for_gateway(store, gateway_id) or {})
+    except Exception:                                           # noqa: BLE001
+        return None
+
+
+def datetime_snapshot(settings, store, gateway_id, now: dt.datetime) -> dict[str, Any]:
+    """time.* / date.* / site.* on the site's clock (UTC when no zone is set). The season
+    is meteorological, by hemisphere from the site's latitude; None without one."""
+    zone = site_zone(store, gateway_id)
+    local = now.astimezone(zone or dt.timezone.utc)
+    try:
+        from . import site_location
+        lat = site_location.values(settings, store,
+                                   site_location.site_of_gateway(store, gateway_id)).get("latitude")
+    except Exception:                                           # noqa: BLE001
+        lat = None
+    season = None
+    if lat is not None:
+        season = _SEASONS[(local.month % 12 // 3 + (2 if float(lat) < 0 else 0)) % 4]
+    off = int(local.utcoffset().total_seconds() // 60)
+    return {
+        "time.hhmm": local.strftime("%H:%M"), "time.hour": local.hour,
+        "date.weekday": local.isoweekday(), "date.weekday_name": local.strftime("%a"),
+        "date.day": local.day, "date.month": local.month, "date.month_name": local.strftime("%b"),
+        "date.month_full": local.strftime("%B"),
+        "date.year": local.year, "date.iso": local.date().isoformat(), "date.season": season,
+        "site.tz": zone.key if zone else "UTC",
+        "site.utc_offset": f"{'-' if off < 0 else '+'}{abs(off) // 60:02d}:{abs(off) % 60:02d}",
+    }
 
 
 def ratings_snapshot(host: str | None) -> dict[str, Any]:
@@ -2975,6 +3130,8 @@ def build_snapshot(settings, store, state: dict, *, host: str | None, gateway_id
     snapshot.update(device_snapshot(getattr(_gw, "last_summary", None),
                                     getattr(_gw, "device_extras", None)))   # circuits, V2L, generator (#698)
     snapshot["grid.offgrid_min"] = offgrid_min(state, now.timestamp())   # on the tick's clock
+    snapshot.update(net_health_snapshot(store, gateway_id, now.timestamp(),
+                                        (state or {}).get("net_in_use") is not None))   # #944
     snapshot.update(ha_snapshot(store))     # exposed HA entities are conditions too
     snapshot.update(solar_snapshot(settings, store, gateway_id, tick=tick,
                                    now_ts=now.timestamp()))   # weather + solar forecast, the site's
@@ -3006,6 +3163,7 @@ def build_snapshot(settings, store, state: dict, *, host: str | None, gateway_id
         v = snapshot.get(src)
         snapshot[sid] = None if v is None else int(bool(v))
     snapshot.update(const_snapshot(store))   # const.* automation constants
+    snapshot.update(datetime_snapshot(settings, store, gateway_id, now))   # time.*/date.*, site clock (#958)
     # Modbus (SunSpec 702) target: an explicit modbus_host when the poller resolved one
     # (empty string = skip, e.g. a mock with no Modbus); else fall back to host.
     snapshot.update(ratings_snapshot(modbus_host if modbus_host is not None else host))   # ratings.* from Modbus 702 (cached)

@@ -377,7 +377,7 @@
                   <span class="font-semibold" x-text="mb.enabled ? 'On' : 'Off'"></span>
                   <span style="color:var(--text-faint)" x-show="mb.resolved">· connects to
                     <span class="font-mono" x-text="mb.resolved"></span></span></div>
-                <div data-testid="wizard-modbus-server-state">Modbus TCP Server (aGate :<span x-text="$store.app.ports.modbus"></span>):
+                <div data-testid="wizard-modbus-server-state">Modbus TCP Server:
                   <span class="font-semibold"
                         x-text="mb.server === 1 ? 'On' : mb.server === 0 ? 'Off' : 'Unknown until Test'"></span>
                   <span style="color:var(--text-faint)" x-show="mb.server !== null">· the aGate's

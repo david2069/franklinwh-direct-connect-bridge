@@ -72,6 +72,17 @@ document.addEventListener('alpine:init', () => {
       return this.pending.length > 0 && this.pending.every(a => this.understood[a.id]);
     },
 
+    /** How many "I understand" boxes are still unticked (#919): shown next to OK. */
+    get leftToTick() {
+      return this.pending.filter(a => !this.understood[a.id]).length;
+    },
+    /** Scroll to the first alert still unticked, which may be out of view (#919). */
+    showFirstUnticked() {
+      const a = this.pending.find(x => !this.understood[x.id]);
+      const el = a && document.getElementById('alert-' + a.id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    },
+
     async ackPending() {
       if (!this.allUnderstood || this.busy) return;
       await this._ack(this.pending.map(a => a.id));
@@ -210,6 +221,14 @@ document.addEventListener('alpine:init', () => {
         means: 'The aGate still answers on your network, but its internet goes over 4G, with Wi-Fi on standby (the aGate does not say why). It may not return to Wi-Fi by itself.',
         todo: 'Check the router, then reconnect it to Wi-Fi from Troubleshoot or the FranklinWH app.',
         tab: 'troubleshoot', link: 'Troubleshoot' },
+      AGATE_STILL_ON_4G: {
+        means: 'The aGate has stayed on 4G longer than its threshold (#944). The FranklinWH app keeps no retry history, so this is the sign it is not coming back by itself.',
+        todo: 'Reconnect it to Wi-Fi in the FranklinWH app. A site with only 4G: turn on "This site uses 4G only" in Network.',
+        tab: 'network', link: 'Open Network' },
+      AGATE_4G_DOWN: {
+        means: 'This aGate is set as 4G only, and its 4G is not active: it has no way to the internet or the FranklinWH cloud.',
+        todo: 'Check the SIM and the 4G signal in the FranklinWH app.',
+        tab: 'network', link: 'Open Network' },
       LIVE_DATA_MISSING: {
         means: 'No live readings have arrived from the aGate. Values on the Dashboard and in Home Assistant are stale.',
         todo: 'The Logs show why each read failed. The bridge keeps retrying.',
