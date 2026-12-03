@@ -13,6 +13,12 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Changed
 
+- **Network in three sub-tabs, with clearer Topology** ([#943](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/943), [#941](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/941)). **Overview** (Topology and one **Status** card), **Interfaces** (interfaces, latency test, link history) and **Cloud** (AWS IoT, CloudFront edge); also under **Network** in the sidebar. The Connectivity and Reachability cards are now that one Status card, with the same rows. In Topology:
+  - Links are named by protocol, not port, and coloured by state: green connected, red set up but not connected, orange connection lost, grey and dashed not configured or not measured.
+  - The bridge's box reads **Direct Connect Bridge (this integration)** and shows its real web UI port (it always said 8101).
+  - MQTT, Home Assistant and the Cloud API say **[Not configured]** when they aren't set up.
+  - The "published" count shows only while MQTT is connected (it could show "75 published" with MQTT off).
+  - Home Assistant has one arrow per direction (notifications and service calls; button taps), labelled for the add-on (via the Supervisor) or standalone (over the network).
 - **Settings → Integrations has one tab per card** ([#934](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/934)): **Modbus client**, **MQTT**, **Notifications**, **FranklinWH Cloud API** and **Mapping**. **Mapping** (Protocols and Field mappings) has its own tab, instead of sitting inside the FranklinWH Cloud API card, because it covers every protocol. The last tab is remembered in this browser. Links from other pages open the right tab, for example Control → Battery Control → **Set up** opens **Modbus client**. Every setting and where it's stored is unchanged.
 
 - **The Device tab is an advanced tool** ([#932](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/932)). It shows in the sidebar, the bottom bar and More only with **Advanced tools** on (off by default). Turning Advanced tools off while on Device returns to the Dashboard, and a remembered Device tab opens the Dashboard instead. Its **Readings** groups now open expanded each time you open the tab.

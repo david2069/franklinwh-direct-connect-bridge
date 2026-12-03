@@ -6083,6 +6083,10 @@ def create_app() -> FastAPI:
         _pub_n = getattr(gw, "published_entities", None)
         if _pub_n is not None:
             ha_exposed = _pub_n
+        _mqtt_on = bool(s.mqtt_enabled)
+        _mqtt_up = bool(getattr(gw, "mqtt_connected", False))
+        if not (_mqtt_on and _mqtt_up):
+            ha_exposed = None     # nothing is being published now: no stale count (#941)
         nb["topology"] = {
             # aGate ← LAN → Bridge ← browser/MQTT ; aGate → AWS IoT ; account → FleetView cloud
             "agate": {"ip": host_ip, "link": _active_link(nb.get("connectivity")),
@@ -6093,7 +6097,7 @@ def create_app() -> FastAPI:
                                 "modbus_502_state": reach.get("modbus_502_state"),
                                 "modbus_502_at": reach.get("modbus_502_at")},
                       "latency_ms": reach.get("latency_ms")},
-            "bridge": {"ip": _bridge_ip_toward(host_ip), "http_port": 8101,
+            "bridge": {"ip": _bridge_ip_toward(host_ip), "http_port": s.http_port,
                        "uptime_s": round(time.time() - _STARTED_AT, 1),
                        "mqtt_connected": bool(getattr(gw, "mqtt_connected", False))},
             "browser": {"ip": request.client.host if request.client else None},
@@ -6107,6 +6111,7 @@ def create_app() -> FastAPI:
             # Home Assistant sees the aGate two ways: MQTT discovery (broker → HA) and a direct
             # REST link (bridge → HA) for actionable notifications + service calls.
             "home_assistant": {
+                "install": "addon" if environment.IS_HA_ADDON else "standalone",
                 "configured": bool(ha_rows),
                 "count": len(ha_rows),
                 "via_mqtt": bool(s.mqtt_enabled),
@@ -6117,8 +6122,53 @@ def create_app() -> FastAPI:
                                "has_token": bool(r.get("has_token"))}
                               for r in ha_rows if r.get("enabled")],
             },
+            "links": _topology_links(gateway, s, reach,
+                                     (nb.get("interfaces") or {}).get("awsStatus"), _ls, ha_rows,
+                                     _mqtt_on, _mqtt_up, _pub_n),
         }
         return nb
+
+    def _topology_links(gateway, s, reach, aws_status, link_state, ha_rows,
+                        mqtt_on, mqtt_up, published):
+        """Each Topology link's state (#941): ``up`` connected, ``down`` set up but not
+        connected, ``lost`` connected earlier and not now, ``off`` not set up, ``unknown``
+        not measured. The diagram colours them; nothing here touches a device."""
+        dc_up = bool(reach.get("sendmqtt_9000"))
+        dc = "up" if dc_up else ("lost" if (link_state or {}).get("last_ok_ts") else "down")
+        mb = {"up": "up", "down": "down", "unknown": "unknown"}.get(reach.get("modbus_502_state"), "off")
+        mqtt = "off" if not mqtt_on else ("up" if mqtt_up else ("lost" if published is not None else "down"))
+        try:
+            from . import providers as _prov
+            auth = _prov.cloud_auth_status().get("state")
+            held = _prov.cloud_hold().get("active")
+        except Exception:  # noqa: BLE001 — never fail the diagram
+            auth, held = None, False
+        if not s.fwh_cloud_email:
+            cloud = "off"
+        elif held or auth in ("invalid", "locked"):
+            cloud = "down"
+        else:
+            cloud = "up" if auth == "valid" else "unknown"
+        enabled = [r for r in ha_rows if r.get("enabled")]
+        if not enabled:
+            ha = "off"
+        else:
+            from . import actionable
+            n = actionable.notifier()
+            try:
+                st = n.listener_status() if n is not None else None
+            except Exception:  # noqa: BLE001
+                st = None
+            if st is None:
+                ha = "unknown"
+            else:
+                ha = "up" if any((st.get(r["id"]) or {}).get("connected") for r in enabled) else "down"
+        # The aGate's own report; a field it didn't send is not evidence of a down link (#302).
+        aws = "unknown" if aws_status is None else ("up" if aws_status == 1 else "down")
+        return {"aws_iot": aws, "cloud_api": cloud,
+                "direct_connect": dc, "modbus": mb, "web_ui": "up", "mqtt": mqtt,
+                "ha_rest": ha, "ha_taps": ha,
+                "ha_discovery": "off" if not mqtt_on else (mqtt if enabled else "off")}
 
     def _latest_cf_pop():
         """The most-recent CloudFront PoP the bridge's cloud calls hit, or None."""

@@ -1797,6 +1797,8 @@ document.addEventListener('alpine:init', () => {
     //: Scheduler's sub-view ('schedules' | 'timeline' | 'history' | 'tou'), kept here so the
     //  sidebar can mark the open one.
     schedulerView: 'schedules',
+    //: Network's sub-tab (#943), kept here for the same reason; network_tab sets it.
+    networkView: 'overview',
     //: Settings' sub-tab, kept here for the same reason (#926); settings_tab sets it.
     settingsSub: (function () { try { return localStorage.getItem('fwh-settings-sub') || 'general'; } catch (e) { return 'general'; } })(),
     //: Sidebar → FranklinWH TOU (#421): Scheduler, opened on its FranklinWH TOU view.
@@ -1816,6 +1818,8 @@ document.addEventListener('alpine:init', () => {
                  { id: 'integrations', label: 'Integrations' }, { id: 'admin', label: 'Admin' }],
       scheduler: [{ id: 'schedules', label: 'Schedules' }, { id: 'timeline', label: 'Timeline' },
                   { id: 'history', label: 'History' }, { id: 'tou', label: 'FranklinWH TOU' }],
+      network: [{ id: 'overview', label: 'Overview' }, { id: 'interfaces', label: 'Interfaces' },
+                { id: 'cloud', label: 'Cloud' }],
       control: [{ id: 'control-mode', label: 'Operating mode' }, { id: 'control-reserve', label: 'Reserve SoC' },
                 { id: 'control-battery', label: 'Battery Control' }, { id: 'control-gateway', label: 'Gateway' },
                 { id: 'control-offgrid', label: 'Off-grid' }],
@@ -1838,6 +1842,7 @@ document.addEventListener('alpine:init', () => {
       if (this.activeTab !== group) return false;
       if (group === 'settings') return this.settingsSub === c.id;
       if (group === 'scheduler') return this.schedulerView === c.id;
+      if (group === 'network') return this.networkView === c.id;
       return false;
     },
     openNavChild(group, c) {
@@ -1847,6 +1852,8 @@ document.addEventListener('alpine:init', () => {
         setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-settings', { detail: { sub: c.id } })), 50);
       } else if (group === 'scheduler') {
         window.dispatchEvent(new CustomEvent('fwh-open-scheduler', { detail: { view: c.id } }));
+      } else if (group === 'network') {
+        window.dispatchEvent(new CustomEvent('fwh-open-network', { detail: { view: c.id } }));
       } else if (group === 'control') {
         setTimeout(() => { const el = document.getElementById(c.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
       }
