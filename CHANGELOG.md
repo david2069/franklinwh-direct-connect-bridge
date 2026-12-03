@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- Docs: **The Bridge and the FranklinWH app**, a side-by-side comparison (access, modes, planning and automation, notifications and health, integrations and security), including the app's Energy Optimiser (Smart Energy Dispatch) and what the Bridge does with it today
+
 ### Changed
 
 - Notifications: **Operating mode changed** is on by default (it was off). An install that already saved its notification settings keeps its choice. It names the mode as the aGate does, e.g. Self-Consumption → Smart Energy Dispatch
