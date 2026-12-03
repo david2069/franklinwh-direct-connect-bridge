@@ -397,7 +397,7 @@ def _lib():
 
 
 #: User master switch for the Modbus client (this bridge) — ratings AND force dispatch.
-#: Toggled from the Control tab (persisted as the ``modbus_enabled`` config); applied at
+#: Toggled from Settings → Integrations → Modbus client (persisted as the ``modbus_enabled`` config); applied at
 #: startup. Default OFF (#88): a new install opts in; an existing one keeps its setting
 #: (app._modbus_client_enabled). When off, ``available()`` reports disabled and every
 #: caller falls back (ratings → user constant; dispatch → 503).
@@ -415,7 +415,7 @@ def is_enabled() -> bool:
 
 def available() -> tuple[bool, str]:
     if not _ENABLED:
-        return False, "This bridge's Modbus client is off (Control → Modbus client); the aGate's Modbus TCP Server is not affected"
+        return False, "This bridge's Modbus client is off (Settings → Integrations → Modbus client); the aGate's Modbus TCP Server is not affected"
     try:
         _lib()
     except Exception as e:                                       # noqa: BLE001
@@ -594,8 +594,8 @@ def _connect(host: str):
 STATES = ("not_configured", "unreachable", "no_sunspec", "ready")
 
 CAPABILITY_HINTS = {
-    "not_configured": "Set the gateway host, and switch the Modbus client on in Control "
-                      "settings.",
+    "not_configured": "Set the gateway host, and switch the Modbus client on in Settings "
+                      "→ Integrations.",
     "unreachable": "Nothing answered on the Modbus TCP Server port. Check the address, the gateway, and "
                    "anything filtering the port.",
     "no_sunspec": "The port answered but SunSpec did not. Turn on SunSpec Modbus on the "
@@ -748,7 +748,7 @@ def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
             held = current(host).get("active")
             if held not in (None, "Not Active"):
                 why = (f"{why}. The {held} this bridge started is still active on the aGate: "
-                       "switch the Modbus client on in Control → Modbus client, then Release.")
+                       "switch the Modbus client on in Settings → Integrations → Modbus client, then Release.")
             return {"ok": False, "result": why, "state": "not_configured"}
         if is_mock_target(host):
             return {"ok": False, "result": MOCK_REASON, "state": "not_configured"}

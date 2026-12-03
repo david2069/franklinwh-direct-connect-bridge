@@ -390,7 +390,7 @@
                         @click="testModbus()">Test</button>
               </div>
               <p class="text-xs" style="color:var(--text-faint)">Leave the address blank to use the
-                active gateway's. Test connects to the Modbus TCP Server now. Also on the Control tab.</p>
+                active gateway's. Test connects to the Modbus TCP Server now. Also in Settings → Integrations.</p>
               <p x-show="mb.msg" class="text-xs" :style="mb.ok ? { color: '#86efac' } : { color: '#fca5a5' }"
                  x-text="mb.msg"></p>
               <p x-show="mb.test" class="text-xs" :style="mb.test && mb.test.ok ? { color: '#86efac' } : { color: '#fca5a5' }"

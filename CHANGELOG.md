@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Changed
+
+- **Control re-organised (#928).** Operating Mode comes first, with Reserve SoC inside it. Battery Control is next and more compact: power, duration and target SoC are one row each, with the presets beside the slider. The Gateway card (Reboot) shows only when Advanced tools is on, instead of an empty card with a hint. Off-grid is last. The **Modbus client (this bridge)** settings move to **Settings → Integrations**, because they're setup rather than control; Battery Control links there with **Set up**. The sidebar's Control entry follows the new order and adds Battery Control. Messages that said *Control → Modbus client* now say *Settings → Integrations → Modbus client*.
+
 ### Added
 
 - Scheduler → FranklinWH TOU: **edit the TOU schedule** (admins, with writes on), through franklinwh-cloud:

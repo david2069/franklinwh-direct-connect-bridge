@@ -9225,7 +9225,7 @@ def create_app() -> FastAPI:
 
     def _ui_ports() -> dict:
         """Direct Connect port (``fwh_port``) and the Modbus TCP Server port of the default
-        gateway (the Control tab's override, else ``modbus_port``)."""
+        gateway (the Modbus client card's override in Settings → Integrations, else ``modbus_port``)."""
         from . import battery_control
         gw = state.default_gateway()
         host = (gw.active_host or gw.configured_host) if gw else ""

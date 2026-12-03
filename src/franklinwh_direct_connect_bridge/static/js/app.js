@@ -1491,7 +1491,7 @@ document.addEventListener('alpine:init', () => {
     //  the subsystem is configured/enabled/reachable, else a hint on how to enable it.
     capState(kind) {
       if (kind === 'modbus') {
-        if (!this.modbusEnabled) return { ok: false, hint: 'Enable the Modbus path on the Control tab' };
+        if (!this.modbusEnabled) return { ok: false, hint: 'Switch the Modbus client on in Settings → Integrations' };
         if (!this.modbusReachable) return { ok: false, hint: `Modbus port ${this.ports.modbus} is not reachable on this gateway` };
         return { ok: true, hint: `Uses the Modbus (SunSpec ${this.ports.modbus}) path` };
       }
@@ -1812,12 +1812,15 @@ document.addEventListener('alpine:init', () => {
       scheduler: [{ id: 'schedules', label: 'Schedules' }, { id: 'timeline', label: 'Timeline' },
                   { id: 'history', label: 'History' }, { id: 'tou', label: 'FranklinWH TOU' }],
       control: [{ id: 'control-mode', label: 'Operating mode' }, { id: 'control-reserve', label: 'Reserve SoC' },
-                { id: 'control-offgrid', label: 'Off-grid' }, { id: 'control-gateway', label: 'Gateway' }],
+                { id: 'control-battery', label: 'Battery Control' }, { id: 'control-gateway', label: 'Gateway' },
+                { id: 'control-offgrid', label: 'Off-grid' }],
     },
     //: The groups the user has opened, remembered in this browser.
     navOpen: (function () { try { return JSON.parse(localStorage.getItem('fwh-nav-open') || '[]'); } catch (e) { return []; } })(),
     navGroupKids(key) {
-      return (this.navChildren[key] || []).filter(c => c.id !== 'systemview' || this.tabAllowed('systemview'));
+      // Gateway (Reboot) is an advanced tool: its card and its link show only with Advanced tools on (#928).
+      return (this.navChildren[key] || []).filter(c => (c.id !== 'systemview' || this.tabAllowed('systemview'))
+        && (c.id !== 'control-gateway' || this.advancedTools));
     },
     navGroupOpen(key) { return this.navOpen.includes(key); },
     toggleNavGroup(key) {

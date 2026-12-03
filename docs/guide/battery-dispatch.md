@@ -62,8 +62,8 @@ end.
 
 **The Modbus client (this bridge) must be on.** Force commands go from the Modbus client
 (this bridge) to the Modbus TCP Server (aGate :502). The client is **off on a new
-install** (from 0.5.9); turn it on under **Control → Modbus client (this bridge)**. While it is off, the Battery Control card is
-disabled and shows why: "This bridge's Modbus client is off (Control → Modbus client);
+install** (from 0.5.9); turn it on under **Settings → Integrations → Modbus client (this bridge)**. While it is off, the Battery Control card is
+disabled and shows why: "This bridge's Modbus client is off (Settings → Integrations → Modbus client);
 the aGate's Modbus TCP Server is not affected" (`battery_control.available()`).
 
 Before each force the bridge checks that it can actually read the aGate over SunSpec
@@ -142,7 +142,7 @@ Things to know:
   started a dispatch, but the release it sends is the same one.
 - **A release needs the Modbus client (this bridge) on.** If you switch the client off
   while a force is running, the release is refused: the message says the force is still
-  active and to switch the Modbus client on in **Control → Modbus client**, then Release.
+  active and to switch the Modbus client on in **Settings → Integrations → Modbus client**, then Release.
 - **A release is checked.** The bridge reads the setpoint back: *released*, *release
   sent; not confirmed* when the read fails, or an error when the aGate still reports the
   force on (#174).

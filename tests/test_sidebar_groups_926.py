@@ -27,10 +27,11 @@ def test_scheduler_and_control_and_dashboard_children():
     assert _children("scheduler") == [("schedules", "Schedules"), ("timeline", "Timeline"),
                                       ("history", "History"), ("tou", "FranklinWH TOU")]
     assert _children("control") == [("control-mode", "Operating mode"), ("control-reserve", "Reserve SoC"),
-                                    ("control-offgrid", "Off-grid"), ("control-gateway", "Gateway")]
+                                    ("control-battery", "Battery Control"), ("control-gateway", "Gateway"),
+                                    ("control-offgrid", "Off-grid")]      # #928's order
     assert _children("dashboard") == [("systemview", "System view")]
     ctl = (PKG / "templates/tabs/control.html").read_text()
-    for sid in ("control-mode", "control-reserve", "control-offgrid", "control-gateway"):
+    for sid in ("control-mode", "control-reserve", "control-battery", "control-gateway", "control-offgrid"):
         assert f'id="{sid}"' in ctl, sid
 
 
