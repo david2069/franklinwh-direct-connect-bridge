@@ -270,6 +270,7 @@ class ModbusToggleReq(BaseModel):
     enabled: bool | None = None
     host_override: str | None = None   # blank = auto-derive from the gateway
     port_override: int | None = None
+    unit_id: int | None = Field(None, ge=0, le=247)   # this gateway's; 0 = the default (#937)
 
 
 class RestoreReq(BaseModel):
@@ -1206,6 +1207,10 @@ def create_app() -> FastAPI:
                                           int(_mstore.get_config("modbus_port_override", "0") or 0))
                 except Exception:  # noqa: BLE001
                     pass
+                try:
+                    _bc.set_unit_ids(_json.loads(_mstore.get_config("modbus_unit_ids", "{}") or "{}"))
+                except Exception:  # noqa: BLE001
+                    pass
         except Exception:  # noqa: BLE001 — never block startup on a config read
             pass
         # Build the gateway registry. DB-backed roster when the metrics store is
@@ -1650,6 +1655,15 @@ def create_app() -> FastAPI:
             return JSONResponse({"detail": f"Your role ({user['role']}) can't do this."},
                                 status_code=403)
         return await call_next(request)
+
+    # JSON says charset=utf-8 (#918): Safari decoded a bare application/json as Latin-1 and
+    # showed "â†’" for "→". Registered after _security, so it wraps that one's refusals too.
+    @app.middleware("http")
+    async def _json_utf8(request: Request, call_next):
+        response = await call_next(request)
+        if response.headers.get("content-type") == "application/json":
+            response.headers["content-type"] = "application/json; charset=utf-8"
+        return response
 
     # The System view overlay's page files (#428), from the shared package.
     import franklinwh_system_view as _sv
@@ -2552,6 +2566,11 @@ def create_app() -> FastAPI:
             port=req.port, is_default=(current is None), enabled=(req.enabled or current is None),
             is_mock=req.is_mock, mock_seed=seed, mock_units=req.mock_units,
             publish_ha=publish_ha, description=req.description)
+        # A real gateway wins over a mock (#924): adding one while a mock is the default
+        # makes it the default, so the bridge doesn't stay on the mock.
+        if not req.is_mock and current is not None and current.get("is_mock"):
+            row = st.update_gateway(gid, is_default=True)
+            log.info("default gateway: '%s' (was the mock '%s')", row["label"], current["label"])
         state.set_default(st.ensure_one_default())
         if current is None:     # the first gateway: it takes what ran on "no gateway" (#379)
             _log_adopted(st.adopt_default_data(gid), gid)
@@ -6868,7 +6887,8 @@ def create_app() -> FastAPI:
         ov = battery_control.host_override()
         return {"enabled": battery_control.is_enabled(), "available": ok, "reason": why,
                 "resolved_host": eff_host or None, "resolved_port": eff_port,
-                "unit_id": battery_control.UNIT_ID,
+                "unit_id": battery_control.unit_id_for(base),
+                "unit_id_set": gateway in battery_control.unit_ids(),
                 "host_override": ov["host"] or "", "port_override": ov["port"],
                 "auto": not ov["host"]}
 
@@ -6896,14 +6916,28 @@ def create_app() -> FastAPI:
                 store.set_config("modbus_port_override", str(port_ov or ""))
             _audit("modbus_host_override", detail=f"host={host_ov!r} port={port_ov or 502}",
                    result="set" if host_ov else "cleared", ok=True)
+        if req.unit_id is not None and gateway:
+            units = battery_control.unit_ids()
+            if req.unit_id:
+                units[gateway] = req.unit_id
+            else:
+                units.pop(gateway, None)            # 0: back to the default
+            battery_control.set_unit_ids(units)
+            if store is not None:
+                store.set_config("modbus_unit_ids", _json.dumps(units))
+            _audit("modbus_unit_id", gateway=gateway,
+                   detail=f"unit={req.unit_id or battery_control.UNIT_ID}",
+                   result="set" if req.unit_id else "default", ok=True)
         if req.enabled is not None or req.host_override is not None \
-                or req.port_override is not None:
+                or req.port_override is not None or req.unit_id is not None:
             _avail_invalidate()
         ov = battery_control.host_override()
         base = _modbus_host(gateway)
         eff_host, eff_port = battery_control.effective_target(base)
         return {"enabled": battery_control.is_enabled(),
                 "resolved_host": eff_host or None, "resolved_port": eff_port,
+                "unit_id": battery_control.unit_id_for(base),
+                "unit_id_set": gateway in battery_control.unit_ids(),
                 "host_override": ov["host"] or "", "port_override": ov["port"],
                 "auto": not ov["host"]}
 

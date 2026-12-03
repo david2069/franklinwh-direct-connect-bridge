@@ -535,6 +535,11 @@ integration** lists what it found by name too.
   **General** and **Feed-in**, label the prices wherever they show; empty shows Buy and
   Sell. **Fill from the same integration** proposes them for Amber Electric and **Use
   these** saves them, unless you have set your own.
+
+  The labels say **retailer** when the site is in Australia or New Zealand (the gateway's
+  model country, or the site's time zone) and **utility** elsewhere; Plans & meters does the
+  same. If Home Assistant can't be reached, the entity pickers say so and show entity ids
+  only, because the friendly names come from Home Assistant.
 - **More from the price source** — the other dynamic-pricing attributes, each a scheduler
   sensor, from a Home Assistant entity:
 
@@ -584,7 +589,7 @@ control. It is optional and off until you switch it on. The full description is 
 
 ![Settings → Location & Prices → Location & Solar](../images/energy-and-costs/08-solar-forecast.png)
 
-Optional, and off until the bridge has a location. The forecast comes from Open-Meteo.
+Optional, and off until the bridge has a location. The forecast comes from Open-Meteo. It is fetched at most every 15 minutes. If Open-Meteo can't be reached, the last forecast is shown marked stale, and the bridge waits before trying again: 1 minute, doubling up to 15. The log records the first failure and the recovery, not every try.
 
 **How it is worked out.** From Open-Meteo's sunlight on your panels and the air temperature,
 scaled to your array and then calibrated against the solar your gateways measured. The

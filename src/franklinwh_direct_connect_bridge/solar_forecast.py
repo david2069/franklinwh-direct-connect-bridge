@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import time
 
 from hems import forecast as hforecast
@@ -38,6 +39,13 @@ WEATHER_CODES = {
 }
 
 _cache: dict = {}   # key -> (ts, data)
+# A failing fetch is remembered (#927): no new fetch for the key until its back-off has
+# passed (1 min, doubling to 15), and one fetch at a time per key, so callers share it.
+BACKOFF_S, BACKOFF_MAX_S = 60, 900
+_fail: dict = {}    # key -> (failures in a row, next try ts)
+_fail_error: dict = {}   # key -> the last failure's text
+_locks: dict = {}   # key -> Lock
+_locks_guard = threading.Lock()
 
 
 def _fetch(lat: float, lon: float, tilt: float, azimuth: float) -> dict:
@@ -103,19 +111,38 @@ def forecast(lat: float, lon: float, *, kwp: float = 5.0, tilt: float = 20.0,
     result (or an empty stub) on a fetch error. With ``store``, scaled by the site's
     calibration (1.0 until there are enough measured days)."""
     key = site_key(lat, lon, tilt, azimuth, kwp)
-    now = time.time()
-    if not force and key in _cache and now - _cache[key][0] < CACHE_S:
-        return _cache[key][1]
-    try:
-        out = _compute(_fetch(lat, lon, tilt, azimuth), kwp, calibration(store, key))
+    with _locks_guard:
+        lock = _locks.setdefault(key, threading.Lock())
+    with lock:                     # one fetch at a time; the others then use its result
+        now = time.time()
+        if not force and key in _cache and now - _cache[key][0] < CACHE_S:
+            return _cache[key][1]
+        streak, retry_at = _fail.get(key, (0, 0.0))
+        if streak and not force and now < retry_at:
+            return _failed(key, _fail_error.get(key, "waiting to retry"))
+        try:
+            out = _compute(_fetch(lat, lon, tilt, azimuth), kwp, calibration(store, key))
+        except Exception as e:                                   # noqa: BLE001
+            if not streak:
+                log.warning("solar forecast fetch failed: %s (retrying with back-off)", e)
+            else:
+                log.debug("solar forecast fetch failed again (%d): %s", streak + 1, e)
+            _fail[key] = (streak + 1, now + min(BACKOFF_S * 2 ** streak, BACKOFF_MAX_S))
+            _fail_error[key] = str(e)
+            return _failed(key, str(e))
+        if streak:
+            log.info("solar forecast recovered after %d failed fetch(es)", streak)
+            _fail.pop(key, None); _fail_error.pop(key, None)
         _cache[key] = (now, out)
         return out
-    except Exception as e:                                       # noqa: BLE001
-        log.warning("solar forecast fetch failed: %s", e)
-        if key in _cache:
-            return {**_cache[key][1], "stale": True}
-        return {"current": {"temp_c": None, "condition": "—", "code": None},
-                "days": [], "hourly": [], "error": str(e)}
+
+
+def _failed(key: str, err: str) -> dict:
+    """The last good forecast marked stale, or an empty one with the error."""
+    if key in _cache:
+        return {**_cache[key][1], "stale": True}
+    return {"current": {"temp_c": None, "condition": "—", "code": None},
+            "days": [], "hourly": [], "error": err}
 
 
 def sensors(fc: dict) -> dict:

@@ -61,7 +61,9 @@ If an aGate is replaced, remove its gateway and add it again. A locked serial is
 ![The gateway selector in the top bar](../images/multi-gateway/03-default-gateway.png)
 
 **One gateway is marked as the default**, shown with a **default** badge in Settings →
-Gateways. The first gateway you add becomes the default. The only way to change it is
+Gateways. The first gateway you add becomes the default, with one exception: **a real
+aGate added while a mock is the default becomes the default**, and the page moves to it.
+Real gateways are listed before mocks. Otherwise the only way to change it is
 **Make default** in another gateway's Edit dialog. Editing, restarting or republishing a
 gateway never moves it. (Before 0.5.18 the default was whichever gateway had been
 registered first, and editing the default gateway quietly made another one the default;
@@ -249,6 +251,9 @@ in the top bar (#349); `/api/battery/command` requires `?gateway=` (#379).
 The Modbus client's **host override** (Control → Modbus client) applies only to the
 **default gateway**. Every other gateway connects to its own IP (#354). `FWH_MODBUS_HOST`
 is no longer read: each gateway's Modbus client connects to that gateway's own host (#379).
+
+The Modbus **Unit id** (Control → Modbus client) is set per gateway: blank uses 2, the
+FranklinWH default. The connection line says whether it is the default or set.
 
 If you import a schedule that names no gateway, or one this bridge does not have, it is
 bound to the gateway you import into (the active gateway). Validation raises a **warning**
