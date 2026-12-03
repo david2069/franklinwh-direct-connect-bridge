@@ -240,9 +240,10 @@ def health(check: dict, lan: dict, poll_interval_s: float, now: float | None = N
     return [
         {"key": "lan", "label": "LAN reachability (ping)", "ok": bool(check.get("ping")),
          "detail": "answers ping" if check.get("ping") else "no ping reply"},
-        {"key": "local_api", "label": f"Local API (:{port})", "ok": bool(check.get("local_api")),
+        # The protocol's name, not its port (#936); the port is in the detail.
+        {"key": "local_api", "label": "Direct Connect", "ok": bool(check.get("local_api")),
          "detail": (f"signed in, {check['latency_ms']} ms" if check.get("local_api")
-                    else f"no answer on :{port} — {check.get('error') or 'unreachable'}")},
+                    else f"no answer on port {port} — {check.get('error') or 'unreachable'}")},
         {"key": "cloud_link", "label": "Cloud link (aGate's own report)",
          "ok": None if aws is None else aws == 1,
          "detail": ("not read — the local API didn't answer" if aws is None

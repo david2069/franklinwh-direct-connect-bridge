@@ -64,5 +64,5 @@ def test_the_modbus_cards_say_their_subject():
     assert "Modbus client (this bridge)" in d
     card = d[d.index("Modbus client (this bridge)"):][:1500]
     assert "$store.app.modbusEnabled" in card                  # on/off leads
-    assert "aGate :" in card and "modbus_502" in card          # reachability second
+    assert "Modbus TCP Server:" in card and "modbus_502" in card   # reachability second (#936: no port)
     assert "Modbus TCP Server (aGate setting)" in d

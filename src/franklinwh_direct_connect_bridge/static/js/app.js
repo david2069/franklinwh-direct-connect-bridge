@@ -840,7 +840,7 @@ document.addEventListener('alpine:init', () => {
       checks: {              // per-component probe results for the modal
         web:    { label: 'Bridge API',   state: 'ok', detail: '' },
         poller: { label: 'Device poller', state: 'ok', detail: '' },
-        agate:  { label: 'aGate :' + window.FWH_BOOT.ports.dc,  state: 'ok', detail: '' },
+        agate:  { label: 'aGate · Direct Connect',  state: 'ok', detail: '' },
       },
     },
     _retryTimer: null,
@@ -1037,6 +1037,7 @@ document.addEventListener('alpine:init', () => {
         if (!r.ok) return;
         const list = await r.json();
         const hadNone = !this.gateways.length;
+        const known = new Set(this.gateways.map(g => g.id));
         this.gateways = Array.isArray(list) ? list : [];
         // The active gateway: the default (listed first) when the page opens (#383), and
         // again whenever the active one is removed, disabled, offline or stopped for its
@@ -1045,7 +1046,12 @@ document.addEventListener('alpine:init', () => {
         const pick = this.gateways.find(g => g.is_default && g.enabled !== false)
                   || this.gateways.find(g => g.enabled !== false) || this.gateways[0];
         const prev = this.selectedGateway;
-        const next = usable(this.gateways.find(g => g.id === prev)) ? prev : ((pick && pick.id) || '');
+        let next = usable(this.gateways.find(g => g.id === prev)) ? prev : ((pick && pick.id) || '');
+        // A real gateway wins over a mock (#924): when one appears while the page is on a
+        // mock, move to it.
+        const onMock = (this.gateways.find(g => g.id === next) || {}).is_mock;
+        const newReal = !hadNone && this.gateways.find(g => !known.has(g.id) && !g.is_mock && usable(g));
+        if (onMock && newReal) next = newReal.id;
         this.selectedGateway = next;
         // Selecting a gateway is not just setting a variable — it has to REFETCH. This
         // assignment used to be the whole of it, so when the first gateway appeared (a
@@ -1158,6 +1164,15 @@ document.addEventListener('alpine:init', () => {
       if (!g) return '';
       return (g.model && g.model !== 'aGate') ? g.model : (g.model || '');
     },
+    /** "retailer" where the site is in Australia or New Zealand, else "utility" (#930,
+     *  owner 2026-12-02): from the gateway model's country or the site's zone. */
+    get retailerWord() {
+      const zone = this.siteTzLabel || '';
+      const anz = ['AU', 'NZ'].includes(this.gwModelCountry)
+        || zone.startsWith('Australia/') || zone.includes('Auckland') || zone.includes('Chatham');
+      return anz ? 'retailer' : 'utility';
+    },
+    get RetailerWord() { const w = this.retailerWord; return w[0].toUpperCase() + w.slice(1); },
     get gwModelCountry() {
       const g = this.gateways.find(x => x.id === this.selectedGateway) || this.gateways[0];
       return (g && g.model_country) || '';
@@ -1254,7 +1269,7 @@ document.addEventListener('alpine:init', () => {
       // The bridge answered, so distinguish "bridge up, device down" from a full outage.
       const deviceOk = summary && summary.ok === true;
       this.conn.checks.agate = {
-        label: 'aGate :' + this.ports.dc,
+        label: 'aGate · Direct Connect',
         state: deviceOk ? 'ok' : 'fail',
         detail: deviceOk ? `${summary.latency_ms ?? '?'} ms`
                          : (summary && summary.error) || 'not responding',
@@ -1304,7 +1319,7 @@ document.addEventListener('alpine:init', () => {
       // The bridge itself is unreachable, so nothing behind it can be assessed.
       this.conn.checks.web = { label: 'Bridge API', state: 'fail', detail: this.conn.lastError };
       this.conn.checks.poller = { label: 'Device poller', state: 'unknown', detail: 'waiting…' };
-      this.conn.checks.agate = { label: 'aGate :' + this.ports.dc, state: 'unknown', detail: 'waiting…' };
+      this.conn.checks.agate = { label: 'aGate · Direct Connect', state: 'unknown', detail: 'waiting…' };
       this._scheduleRetry();
     },
 
@@ -1491,8 +1506,8 @@ document.addEventListener('alpine:init', () => {
     capState(kind) {
       if (kind === 'modbus') {
         if (!this.modbusEnabled) return { ok: false, hint: 'Enable the Modbus path on the Control tab' };
-        if (!this.modbusReachable) return { ok: false, hint: `Modbus port ${this.ports.modbus} is not reachable on this gateway` };
-        return { ok: true, hint: `Uses the Modbus (SunSpec ${this.ports.modbus}) path` };
+        if (!this.modbusReachable) return { ok: false, hint: 'The Modbus TCP Server is not reachable on this gateway' };
+        return { ok: true, hint: 'Uses the Modbus TCP Server (SunSpec) path' };
       }
       if (!this.cloudConfigured) return { ok: false, hint: 'Add FranklinWH Cloud credentials in Settings' };
       if (!this.cloudAvailable) return { ok: false, hint: 'FranklinWH Cloud sign-in is unavailable (check credentials)' };
@@ -1926,7 +1941,7 @@ document.addEventListener('alpine:init', () => {
 
     // ── Modbus master switch ─────────────────────────────────────────────────
     modbus: { enabled: true, available: true, reason: '', resolved_host: null, resolved_port: window.FWH_BOOT.ports.modbus,
-             unit_id: null, host_override: '', port_override: null, auto: true },
+             unit_id: null, unit_id_set: false, unit_id_input: '', host_override: '', port_override: null, auto: true },
     modbusTest: null, modbusTesting: false,
     async loadModbus() {
       try {
@@ -1934,7 +1949,8 @@ document.addEventListener('alpine:init', () => {
         const d = await (await fetch('api/modbus' + this.gwQuery())).json();
         this.modbus = { enabled: !!d.enabled, available: !!d.available, reason: d.reason || '',
                         resolved_host: d.resolved_host || null, resolved_port: d.resolved_port || this.ports.modbus,
-                        unit_id: d.unit_id, host_override: d.host_override || '',
+                        unit_id: d.unit_id, unit_id_set: !!d.unit_id_set,
+                        unit_id_input: d.unit_id_set ? d.unit_id : '', host_override: d.host_override || '',
                         port_override: d.port_override || null, auto: !!d.auto };
         this.ports.modbus = this.modbus.resolved_port;
       } catch (e) { /* leave defaults */ }
@@ -1959,12 +1975,15 @@ document.addEventListener('alpine:init', () => {
         const r = await fetch('api/modbus' + this.gwQuery(), {
           method: 'PUT', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ host_override: this.modbus.host_override || '',
-                                 port_override: Number(this.modbus.port_override) || 0 }),
+                                 port_override: Number(this.modbus.port_override) || 0,
+                                 // #937: this gateway's unit id; blank or 0 = the default
+                                 unit_id: Number(this.modbus.unit_id_input) || 0 }),
         });
         const d = await r.json();
         Object.assign(this.modbus, {
           resolved_host: d.resolved_host || null, resolved_port: d.resolved_port || this.ports.modbus,
           host_override: d.host_override || '', port_override: d.port_override || null,
+          unit_id: d.unit_id, unit_id_set: !!d.unit_id_set, unit_id_input: d.unit_id_set ? d.unit_id : '',
           auto: !!d.auto });
         this.ports.modbus = this.modbus.resolved_port;
         this.modbusTest = null;

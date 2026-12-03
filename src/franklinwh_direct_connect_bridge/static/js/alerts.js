@@ -72,6 +72,17 @@ document.addEventListener('alpine:init', () => {
       return this.pending.length > 0 && this.pending.every(a => this.understood[a.id]);
     },
 
+    /** How many "I understand" boxes are still unticked (#919): shown next to OK. */
+    get leftToTick() {
+      return this.pending.filter(a => !this.understood[a.id]).length;
+    },
+    /** Scroll to the first alert still unticked, which may be out of view (#919). */
+    showFirstUnticked() {
+      const a = this.pending.find(x => !this.understood[x.id]);
+      const el = a && document.getElementById('alert-' + a.id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    },
+
     async ackPending() {
       if (!this.allUnderstood || this.busy) return;
       await this._ack(this.pending.map(a => a.id));
