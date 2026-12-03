@@ -452,8 +452,10 @@ together:
   say why it left Wi-Fi), "aGate is online via 4G (cloud) but not on
   your LAN — it has left Wi-Fi" or "aGate is offline everywhere". The cloud is asked when the
   panel opens and on **Check again**, never in the background. Only the connection type
-  and status are read, plus the name of the Wi-Fi network the aGate stores. Its password is
-  never read into the bridge. Under the verdict it says whose reading it rests on: the
+  and status are read, plus the name of the Wi-Fi network the aGate stores. On the cloud
+  route its password is never read into the bridge; on the LAN route the Direct Connect
+  library reads it and sends it straight back (see
+  [Getting the aGate back on Wi-Fi](#getting-the-agate-back-on-wi-fi)). Under the verdict it says whose reading it rests on: the
   FranklinWH cloud just now, or, when the cloud is not set up or didn't answer, the aGate's
   own report (1118 `currentNetType`, read every 10 minutes) with the time it was read. An
   aGate report older than two reads is not used. The LAN line says "not answering lately"
@@ -464,14 +466,21 @@ together:
   link (1118 `awsStatus`) and the last good poll, each pass or fail. It does not touch the
   Modbus TCP Server (aGate :502).
 - **Open Network** — the Network tab, for the full picture.
-- **Reconnect to Wi-Fi** — shown when the cloud says the aGate is on 4G. Admins only; it runs
-  when pressed (before 0.5.50 it asked you to type `RECONNECT`). The FranklinWH cloud puts the aGate back on the Wi-Fi
-  network it already stores, with the password it already stores (franklinwh-cloud
-  `switch_to_wifi(ssid, password=None)`). It refuses first when no other connection would
-  remain, then waits up to 3 minutes for the link and is not retried. The result stays in
-  the panel, and each attempt is in the Audit trail.
-- **Use the FranklinWH app** — shown without a cloud account, or when a reconnect is
-  refused, not confirmed, or the stored network has changed. The steps are for iOS or
+- **Reconnect to Wi-Fi** — shown when the aGate is on 4G. Admins only; it runs when pressed
+  (before 0.5.50 it asked you to type `RECONNECT`). **Route** says which way it goes:
+  - **Your LAN (Direct Connect)** when the aGate answers on your LAN, the usual 4G case. It
+    needs no cloud account, and **Choose another network…** is there too. See
+    [Getting the aGate back on Wi-Fi](#getting-the-agate-back-on-wi-fi).
+  - **FranklinWH cloud** when it doesn't, as before: the cloud puts the aGate back on the Wi-Fi
+    network it already stores, with the password it already stores (franklinwh-cloud
+    `switch_to_wifi(ssid, password=None)`). It refuses first when no other connection would
+    remain, then waits up to 3 minutes for the link and is not retried. The result stays in
+    the panel.
+
+  Each attempt is in the Audit trail.
+- **Use the FranklinWH app** — shown when neither route is possible (no cloud account and the
+  aGate isn't answering on your LAN), or when a reconnect is refused, not confirmed, or the
+  stored network has changed. The steps are for iOS or
   Android, one at a time: Settings → Network → Wifi → Configure, choose your network, enter
   the password, and wait up to 5 minutes.
 - **Steps** — only those that fit what the bridge sees: **power** only when the aGate
@@ -482,6 +491,42 @@ together:
 The bridge also watches for 4G by itself: every 10 minutes its network read asks the aGate
 which link it uses (1118 `currentNetType`), and raises `AGATE_ON_4G` when that is 4G while
 the LAN works.
+
+### Getting the aGate back on Wi-Fi
+
+When the aGate falls back to 4G it often still answers on your LAN: its Wi-Fi is joined but
+has no route out. The bridge can then put it back on Wi-Fi over the LAN itself, through the
+Direct Connect library (franklinwh-direct-connect-api 0.10.0 `network`), with no FranklinWH
+cloud account. This is on **Network → Wi-Fi**, and in Troubleshoot when its Route is **Your LAN
+(Direct Connect)**.
+
+- **The strip** — aGate → the link in use (Wi-Fi, Ethernet or 4G, from the aGate's 1118
+  `currentNetType`) → Internet. The left tick or cross is the aGate's own side (its link to
+  the router or mobile network); the right one is the internet past it.
+- **Ethernet, Wi-Fi and 4G** — each coloured by state: green active, blue available
+  (standby), red down (switched on, no link), grey off. These are the states the Topology
+  and the Home Assistant `net_if_*` entities use. A row opens **Interfaces**.
+- **Saved network** — the name of the network the aGate stores, its signal in the last scan,
+  and what takes over if Wi-Fi fails (the library's check: another link must stay available).
+- **Reconnect to &lt;network&gt;** (admins) — sends the saved network back to the aGate, as the
+  FranklinWH app's Confirm does. The dialog shows each step: the check, the network sent,
+  the aGate joined with an address, then up to 3 minutes for its internet to move off 4G.
+  The result stays in the dialog until you close it. If it isn't confirmed in 3 minutes it
+  says so and is not resent; **Try again** sends it once more, only when you press it.
+- **Choose another network…** (admins) — the aGate scans (about 15 seconds; **Scan again**
+  repeats it), so the list is what the aGate hears, not what your phone hears. Each network
+  shows its signal and a lock when it needs a password; one under 30 % is shown as too weak
+  and can't be chosen. The aGate joins 2.4 GHz networks only, so a 5 GHz-only network won't
+  appear. **Type its name** is for a hidden network: it is never in a scan, so the check
+  doesn't pass and **Connect** stays off. Below the password is **Check before sending**:
+  another link takes over if this fails, and the signal is at least 30 %. **Connect** stays
+  off until both pass. The progress and the result show in the same dialog as Reconnect.
+
+**Passwords.** To reconnect, the library reads the saved password from the aGate (1111) and
+sends it straight back. A password you type in Choose another network is sent to the aGate
+once. Either is held in memory for that one call: it is never stored, logged, put in the
+Audit trail, returned to the browser or shown in an error. Nothing is retried by itself;
+automatic retries are planned for a later release (#999).
 
 ### Release or Keep a running force
 

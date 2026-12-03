@@ -1854,7 +1854,7 @@ document.addEventListener('alpine:init', () => {
       scheduler: [{ id: 'schedules', label: 'Schedules' }, { id: 'timeline', label: 'Timeline' },
                   { id: 'history', label: 'History' }, { id: 'tou', label: 'FranklinWH TOU' }],
       network: [{ id: 'overview', label: 'Overview' }, { id: 'interfaces', label: 'Interfaces' },
-                { id: 'cloud', label: 'Cloud' }],
+                { id: 'wifi', label: 'Wi-Fi' }, { id: 'cloud', label: 'Cloud' }],
       solar: [{ id: 'overview', label: 'Overview' }, { id: 'inputs', label: 'Inputs' },
               { id: 'relays', label: 'Relays & limits' }],
       control: [{ id: 'control-mode', label: 'Operating mode' }, { id: 'control-reserve', label: 'Reserve SoC' },
@@ -2114,7 +2114,7 @@ document.addEventListener('alpine:init', () => {
         go_off_grid: 'Go off-grid', reconnect_grid: 'Reconnect to grid',
         reboot_gateway: 'Reboot gateway', set_mode: 'Set operating mode',
         modbus_toggle: 'Modbus toggle', set_reserve: 'Set reserve SoC',
-        wifi_reconnect: 'Reconnect aGate to Wi-Fi',
+        wifi_reconnect: 'Reconnect aGate to Wi-Fi', wifi_choose: 'Choose aGate Wi-Fi network',
       })[a] || a;
     },
     fmtTime(ts) {                                   // control audit trail — HOST zone (system of record)

@@ -6313,9 +6313,22 @@ def create_app() -> FastAPI:
                                  getattr(gw, "net_read_ts", None))
         troubleshoot.note_cloud_verdict(gw.id, v, cloud)
         ssid = (got or {}).get("stored_ssid") if cloud.get("connection") == "4g" else None
+        route = "cloud" if ssid else None
+        # #999: when the aGate answers on the LAN, reconnect there (Direct Connect); the
+        # cloud stays the route when it doesn't, as before.
+        if v.get("code") == "on_4g" and lan.get("up"):
+            try:
+                from . import wifi_lan
+                lan_ssid = wifi_lan.saved_ssid(get_settings(), gw.active_host or gw.configured_host)
+            except Exception as e:  # noqa: BLE001 — the cloud route (or the app) remains
+                log.info("[%s] Troubleshoot: saved Wi-Fi not read on the LAN: %s",
+                         gw.id, type(e).__name__)
+                lan_ssid = None
+            if lan_ssid:
+                ssid, route = lan_ssid, "lan"
         return {"gateway": gw.id, "label": gw.label or gw.id, "lan": lan, "cloud": cloud,
                 "verdict": v, "stored_ssid": ssid, "can_reconnect": bool(ssid),
-                "admin": _is_admin(request), "checked_ts": time.time()}
+                "route": route, "admin": _is_admin(request), "checked_ts": time.time()}
 
     @app.get("/api/troubleshoot/health")
     def api_troubleshoot_health(gateway: str = Depends(_gateway_q)):
@@ -6366,6 +6379,122 @@ def create_app() -> FastAPI:
         """The last Reconnect to Wi-Fi for this gateway: ``state`` idle / running / done,
         and ``result`` when done."""
         return troubleshoot.job(_gw_or_404(gateway).id)
+
+    # -- Network → Wi-Fi (#999): reconnect on the LAN, over Direct Connect -------------
+    def _wifi_admin(request: Request) -> bool:
+        p = getattr(request.state, "principal", None)
+        return security.can(p["role"] if p else "admin", "POST", "/api/network/wifi/reconnect")
+
+    @app.get("/api/network/wifi")
+    def api_network_wifi(request: Request, gateway: str = Depends(_gateway_q)):
+        """The Wi-Fi tab (#999): the saved network's name (1111; its password is dropped as
+        it is read, never returned), the link in use, whether another link takes over if
+        Wi-Fi fails (the library's check), the last scan's signal for the saved network,
+        and the running or last attempt. A failed read is shown, never a 500."""
+        from . import wifi_lan
+        gw = _gw_or_404(gateway)
+        out: dict = {"gateway": gw.id, "admin": _wifi_admin(request),
+                     "job": troubleshoot.job(gw.id)}
+        try:
+            out.update(wifi_lan.saved(get_settings(), gw.active_host or gw.configured_host, gw.id))
+        except Exception as e:  # noqa: BLE001 — shown on the tab
+            out.update(ssid=None, error=f"The aGate didn't answer: {type(e).__name__}")
+        return out
+
+    @app.post("/api/network/wifi/scan")
+    def api_network_wifi_scan(gateway: str = Depends(_gateway_q)):
+        """Admin only: one aGate Wi-Fi scan (1109, 12-15 s), ranked by signal, kept in
+        memory for the check before Connect. It shows what the aGate hears."""
+        from . import wifi_lan
+        gw = _gw_or_404(gateway)
+        try:
+            return wifi_lan.scan(get_settings(), gw.active_host or gw.configured_host, gw.id)
+        except (OSError, TransportError, TimeoutError) as e:
+            raise HTTPException(status_code=502, detail=f"The aGate didn't answer the scan: "
+                                                        f"{type(e).__name__}") from None
+
+    @app.get("/api/network/wifi/preflight")
+    def api_network_wifi_preflight(ssid: str = Query(..., min_length=1, max_length=64),
+                                   gateway: str = Depends(_gateway_q)):
+        """The library's check before writing ``ssid``: another link must take over if it
+        fails, and the last scan must see the network at 30 % or better. 409 before a scan."""
+        from . import wifi_lan
+        gw = _gw_or_404(gateway)
+        try:
+            got = wifi_lan.preflight(get_settings(), gw.active_host or gw.configured_host,
+                                     gw.id, ssid)
+        except (OSError, TransportError, TimeoutError) as e:
+            raise HTTPException(status_code=502, detail=f"The aGate didn't answer: "
+                                                        f"{type(e).__name__}") from None
+        if got is None:
+            raise HTTPException(status_code=409, detail="Scan first: the check needs the "
+                                                        "aGate's scan.")
+        return got
+
+    def _wifi_done(gw_id: str, action: str, detail: str):
+        def _done(res: dict) -> None:
+            _audit(action, gateway=gw_id, detail=detail, result=res["outcome"],
+                   ok=bool(res["ok"]))
+        return _done
+
+    @app.post("/api/network/wifi/reconnect", status_code=202)
+    def api_network_wifi_reconnect(req: ReconnectWifiReq, gateway: str = Depends(_gateway_q)):
+        """Reconnect to the saved network on the LAN (#999), admin only: the library's
+        ``switch_to_wifi(ssid, use_stored=True)`` re-sends the network and password the aGate
+        stores, once, after its check, then confirms the link for up to 3 minutes. It starts
+        here (202); GET gives the steps and the result. Never resent. 428 without confirm;
+        409 while an attempt runs (on either route)."""
+        _guard_writes()
+        _guard_consequential(req.confirm, "reconnect the aGate to Wi-Fi")
+        from . import wifi_lan
+        gw = _gw_or_404(gateway)
+        detail = "stored Wi-Fi network (LAN)"
+        if troubleshoot.job(gw.id).get("state") == "running":
+            raise HTTPException(status_code=409, detail="A reconnect is already running.")
+        _audit("wifi_reconnect", gateway=gw.id, detail=detail, result="started")
+        if not wifi_lan.start(get_settings(), gw.active_host or gw.configured_host, gw.id,
+                              req.ssid, on_done=_wifi_done(gw.id, "wifi_reconnect", detail)):
+            raise HTTPException(status_code=409, detail="A reconnect is already running.")
+        return troubleshoot.job(gw.id)
+
+    @app.get("/api/network/wifi/reconnect")
+    def api_network_wifi_reconnect_status(gateway: str = Depends(_gateway_q)):
+        """The running or last attempt for this gateway: ``state``, ``route``, ``steps``
+        (times only) and ``result``."""
+        return troubleshoot.job(_gw_or_404(gateway).id)
+
+    @app.post("/api/network/wifi/connect", status_code=202)
+    async def api_network_wifi_connect(request: Request, gateway: str = Depends(_gateway_q)):
+        """Choose another network (#999), admin only: ``{ssid, password, confirm}`` sent to
+        the aGate once through the library (1111, Configure), after its check against the
+        last scan. The body is read here, not by a model, so no refusal can echo the
+        password; it is never logged, stored, audited or returned."""
+        _guard_writes()
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            body = None
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=422, detail="Send {ssid, password, confirm}.")
+        ssid, pw = body.get("ssid"), body.get("password")
+        if not isinstance(ssid, str) or not 1 <= len(ssid) <= 32:
+            raise HTTPException(status_code=422, detail="ssid: 1 to 32 characters.")
+        if not isinstance(pw, str) or len(pw) > 63:
+            raise HTTPException(status_code=422, detail="password: up to 63 characters.")
+        _guard_consequential(body.get("confirm") is True, "connect the aGate to a Wi-Fi network")
+        from . import wifi_lan
+        gw = _gw_or_404(gateway)
+        if wifi_lan.last_scan(gw.id) is None:
+            raise HTTPException(status_code=409, detail="Scan first: the check needs the "
+                                                        "aGate's scan.")
+        detail = "chosen Wi-Fi network (LAN)"
+        if troubleshoot.job(gw.id).get("state") == "running":
+            raise HTTPException(status_code=409, detail="A reconnect is already running.")
+        _audit("wifi_choose", gateway=gw.id, detail=detail, result="started")
+        if not wifi_lan.start(get_settings(), gw.active_host or gw.configured_host, gw.id,
+                              ssid, pw, on_done=_wifi_done(gw.id, "wifi_choose", detail)):
+            raise HTTPException(status_code=409, detail="A reconnect is already running.")
+        return troubleshoot.job(gw.id)
 
     @app.get("/api/network/ping")
     def api_network_ping(gateway: str = Depends(_gateway_q), count: int = Query(5, ge=1, le=20),

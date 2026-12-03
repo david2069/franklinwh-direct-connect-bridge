@@ -11,6 +11,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- Network → **Wi-Fi** (#999): the link the aGate is using (aGate → Wi-Fi, Ethernet or 4G → Internet, with a tick or cross for each side), Ethernet, Wi-Fi and 4G in the same four states as the Topology and the Home Assistant entities, and the saved network with what takes over if Wi-Fi fails. Admins get **Reconnect to <network>**, which puts the aGate back on its saved network over your LAN (Direct Connect, no cloud account needed), and **Choose another network…**: an aGate scan, the network's password and the check before sending; **Connect** stays off until the check passes. Progress and the result stay in the dialog; an attempt is sent once and never resent by itself. Each attempt is in the Audit trail. The saved password is read from the aGate and sent straight back, and a typed one is sent once; neither is stored, logged, audited or shown
+- Troubleshoot → Reconnect to Wi-Fi shows its **Route**: your LAN (Direct Connect) when the aGate answers there, with **Choose another network…**, or the FranklinWH cloud, as before, when it doesn't
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

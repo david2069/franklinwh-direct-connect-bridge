@@ -72,17 +72,30 @@
       <!-- Reconnect to Wi-Fi: the cloud says 4G, and the aGate stores a Wi-Fi network -->
       <section x-show="$store.troubleshoot.data && $store.troubleshoot.data.can_reconnect" class="space-y-1.5">
         <div class="text-xs font-semibold uppercase tracking-wide" style="color:var(--text-secondary)">Reconnect to Wi-Fi</div>
+        <!-- #999: which route — your LAN (Direct Connect) when the aGate answers there, else the cloud -->
+        <div class="flex items-center justify-between gap-2 text-xs" data-testid="troubleshoot-route">
+          <span style="color:var(--text-secondary)">Route</span>
+          <span class="chip" style="color:#60a5fa;background:rgba(96,165,250,.15)"
+                x-text="$store.troubleshoot.data && $store.troubleshoot.data.route === 'lan' ? 'Your LAN (Direct Connect)' : 'FranklinWH cloud'"></span>
+        </div>
         <p class="text-xs" style="color:var(--text-secondary)">
           The aGate falls back to 4G when its Wi-Fi loses the internet, and does not always come back
-          by itself. This asks the FranklinWH cloud to put it back on the network it already stores.
+          by itself. <span x-text="$store.troubleshoot.data && $store.troubleshoot.data.route === 'lan'
+            ? 'This puts it back on the network it already stores, over your LAN.'
+            : 'This asks the FranklinWH cloud to put it back on the network it already stores.'"></span>
         </p>
         <button class="btn btn-primary btn-sm" data-testid="reconnect-wifi"
                 :disabled="!$store.troubleshoot.data || !$store.troubleshoot.data.admin || $store.troubleshoot.running"
                 @click="$store.troubleshoot.reconnect()"
                 x-text="$store.troubleshoot.running ? 'Reconnecting… (up to 3 min)'
                         : 'Reconnect to Wi-Fi ' + (($store.troubleshoot.data && $store.troubleshoot.data.stored_ssid) || '')"></button>
+        <button class="btn btn-secondary btn-sm disabled:opacity-40" data-testid="troubleshoot-choose"
+                x-show="$store.troubleshoot.data && $store.troubleshoot.data.route === 'lan' && $store.troubleshoot.data.admin"
+                :disabled="$store.troubleshoot.running" @click="$store.wifi.openChoose($store.troubleshoot.gw)">Choose another network…</button>
         <div x-show="$store.troubleshoot.data && !$store.troubleshoot.data.admin" class="text-xs" style="color:var(--text-faint)">
           Admins only.</div>
+        <div x-show="$store.troubleshoot.data && $store.troubleshoot.data.route === 'lan'" class="text-xs" style="color:var(--text-faint)">
+          When the aGate isn't on your LAN, this uses the FranklinWH cloud, as today.</div>
         {{ dialog_msg('$store.troubleshoot.reconnectMsg') }}
       </section>
 
