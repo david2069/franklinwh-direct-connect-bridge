@@ -104,12 +104,13 @@ pip install "franklinwh-direct-connect-bridge[cloud]"
 ```
 
 `python --version` must say 3.11 or newer before you run `pip install`. On an older Python,
-pip stops with *No matching distribution found for hems==0.2.0*, because the Bridge's
-dependencies need 3.11+. Delete the folder's `.venv` and create it again with a newer
+pip stops with *No matching distribution found for franklinwh-direct-connect-bridge[cloud]*,
+because the Bridge needs 3.11+. Delete the folder's `.venv` and create it again with a newer
 Python (see your OS tab above).
 
-That installs straight from GitHub; git is not needed. Check it can see your aGate (each line
-should say `ok`):
+That installs the latest release from [PyPI](https://pypi.org/project/franklinwh-direct-connect-bridge/);
+git is not needed. `fwh-dcb` is a short name for the same command, e.g. `fwh-dcb run`.
+Check it can see your aGate (each line should say `ok`):
 
 ```bash
 franklinwh-direct-connect-bridge ping <aGate address>
@@ -121,8 +122,14 @@ Start it:
 FWH_HOST=<aGate address> franklinwh-direct-connect-bridge run
 ```
 
+Or run `franklinwh-direct-connect-bridge setup` first: it asks for the aGate's address, the
+ports and the sign-in once and saves them, so later starts need only
+`franklinwh-direct-connect-bridge`. See
+[INSTALL.md](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/INSTALL.md#first-sign-in-docker-and-pip).
+
 !!! warning "Copy the admin password"
-    The first start prints an **admin password**, once. Copy it before the window scrolls.
+    The first start prints a startup banner with the addresses to open and an **admin
+    password**, once. Copy it before the window scrolls.
 
 Open `http://localhost:8101` in a browser. Accept the certificate warning (the Bridge makes
 its own certificate), then sign in as `admin`. See
@@ -153,6 +160,12 @@ cd fwh-bridge && source .venv/bin/activate && FWH_HOST=<aGate address> franklinw
 ```
 
 History and schedules only run while the Bridge runs, so keep the computer awake.
+
+**To upgrade**, stop the Bridge and run, in the same folder with `.venv` active:
+
+```bash
+pip install --upgrade "franklinwh-direct-connect-bridge[cloud]"
+```
 
 ## B. New Home Assistant OS
 
@@ -187,14 +200,21 @@ Home Assistant 2026.10 and later calls add-ons **Apps**; earlier versions say *A
 
 ## How this page was checked
 
-- **Route A on macOS** was run on 2026-11-19 with Bridge 0.5.53, installed from the GitHub
-  zip as above, using Homebrew's Python 3.12 by its full path: `ping`, the first start (the
+- **Route A on macOS, from PyPI** was run on 2026-12-04 with Bridge 0.5.70 and Homebrew's
+  Python 3.12 by its full path: `pip install "franklinwh-direct-connect-bridge[cloud]"`
+  installed 0.5.70 with `hems` 0.3.4, both `franklinwh-direct-connect-bridge` and `fwh-dcb`
+  were there, and the first start (no aGate, other ports) printed the startup banner with
+  the admin password, and the web port redirected to the HTTPS port. `ping` was not run.
+- **Plain `python3` on macOS** was tried again on 2026-12-04: Apple's Python 3.9.6 stops
+  with *No matching distribution found for franklinwh-direct-connect-bridge[cloud]*.
+- **Route A on macOS** was first run on 2026-11-19 with Bridge 0.5.53, installed from the
+  GitHub zip (the route before PyPI), using Homebrew's Python 3.12 by its full path: `ping`, the first start (the
   admin password was printed), and `http://localhost:8101` redirecting to the HTTPS sign-in
   page.
-- **Plain `python3` on macOS** was also tried on 2026-11-19. On that Mac it was Apple's
-  Python 3.9.6 (from Xcode), and the install failed with *No matching distribution found
-  for hems==0.2.0* (PyPI lists `hems` 0.2.0 as `requires_python >=3.11`). That is why the
-  version checks are there.
+- **Plain `python3` on macOS** was also tried on 2026-11-19, from the GitHub zip. On that Mac
+  it was Apple's Python 3.9.6 (from Xcode), and the install failed with *No matching
+  distribution found for hems==0.2.0* (the pin then). That is why the version checks are
+  there.
 - **The `SECURITY=off` quick start** (added in [#786](https://github.com/david2069/franklinwh-direct-connect-bridge/pull/786))
   was run on 2026-11-20 on macOS with Bridge 0.5.54, installed from this branch, on an empty
   data folder and with no aGate. Port 8101 answered `200` with no redirect to the sign-in

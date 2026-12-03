@@ -7,7 +7,9 @@ section for section.
 Two schedules can want the same battery at once, or a schedule can open while a force from
 the **Battery Control** widget is running. This page says which one acts.
 
-![Priority, If busy (override / defer / wait) and Hold](../../images/scheduler/12-hold-and-conflicts.png)
+![Priority 10 and If busy defer on a force schedule (mock bridge)](../../images/scheduler/12-hold-and-conflicts-1280.png)
+
+![Priority and If busy on a phone (mock bridge)](../../images/scheduler/12-hold-and-conflicts-390.png){ width="260" }
 
 | Setting | Values | Default |
 |---|---|---|
@@ -137,6 +139,16 @@ closed, if its window is still open.
 **Not in this bridge:** ownership matching by action label, and supervision that re-sends a
 command over a manual one. This bridge does not supervise a running force (see
 [Outcomes](outcomes.md#supervision-of-a-running-command)).
+
+## Smart Dispatch tasks
+
+[Smart Dispatch](../hems/smart-dispatch.md#create-schedules) adds its plan as one-off force
+schedules, at **Priority** 0 and **If busy** *override*, the defaults. They compete with your
+schedules by the rules above. Smart Dispatch does not create a task that clashes with one of
+your enabled schedules that drives the battery in the same window; the **Draft schedules** card
+names the clash instead. A schedule you add or enable later is not checked against the tasks
+already created: on the same tick the higher **Priority** wins, so give yours a priority above
+0 if it must win.
 
 ## Entries on different targets
 

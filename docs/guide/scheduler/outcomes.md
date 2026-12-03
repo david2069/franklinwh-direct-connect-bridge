@@ -23,6 +23,10 @@ dispatch-outcomes record (see [below](#the-dispatch-record)).
 
 ## Monitor
 
+![History with the Monitor card and the filter chips, including Yours and Smart Dispatch](../../images/scheduler/22-history-monitor-1280.png)
+
+![History on a phone](../../images/scheduler/22-history-monitor-390.png){ width="260" }
+
 The **Monitor** card at the top of **History** shows why each schedule is, or is not,
 running. Open it and it adds one line per enabled schedule per gateway after every
 scheduler tick (every 15 s by default). Tap or hover a line to see each condition with its live
@@ -142,7 +146,8 @@ while the window is open:
 (the write may have landed), it logs *unknown*, closes the run and does not send again.
 <!-- @b OUT-31 ;; src: scheduler.py:2437-2452 ;; tested: tests/test_fire_entry_outcomes.py::test_an_unknown_write_is_never_retried_and_settles_the_run ;; write: yes ;; b: An UNKNOWN outcome settles the run as unknown, marks it fired, logs unknown and is not retried -->
 
-A device write that timed out after the request left is *unknown* (#201); a refused
+A device write that timed out after the request left is *unknown* (#201), as is one the
+library reports as "sent, no reply; not resent", whatever lost the reply. A refused
 connection or a connect timeout is *error* and retried.
 <!-- @b OUT-32 ;; src: scheduler.py (run_action_outcome, _NO_REPLY) ;; tested: tests/test_unknown_outcome_201.py ;; write: yes ;; b: A timed-out device write raises TimeoutError inside resilience, so the verdict is UNKNOWN and it is not retried -->
 
@@ -201,7 +206,9 @@ requested. Tracked in
 ## Notifications
 
 A failed run raises the `SCHEDULE_FAILED` alert and its **Run failed** push; a missed run
-sends **Run missed** (#172, #581). Set them under **Settings → Integrations →
+sends **Run missed** (#172, #581). The same group has **Run aborted (stopped, deferred or
+ended early)** (off by default), **No reply to an actionable notification** and **Smart
+Dispatch task started / ended early** (both on by default). Set them under **Settings → Integrations →
 Notifications → Auto-notify triggers** (Scheduler group). See
 [Notifications](../ha-setup-and-notifications.md#scheduler).
 <!-- @b OUT-18 ;; src: scheduler.py (SCHEDULE_FAILED), notify_engine.py (schedule_failed, schedule_missed) ;; unclear ;; write: no ;; b: A failed run raises SCHEDULE_FAILED with the Run failed push; a missed run sends Run missed ;; test: — -->
@@ -212,7 +219,7 @@ reconcile notifies your enabled notification devices ("FWH Direct Bridge · Sche
 
 ## Run now and Stop
 
-![The schedule list; Run now and Stop are also REST calls](../../images/scheduler/18-using-schedules-from-ha.png)
+![A card's ⋮ menu: Turn on, Test against live, Run now, Duplicate, Delete (mock bridge)](../../images/scheduler/18-using-schedules-from-ha-1280.png)
 
 | Control | Shown | What it does |
 |---|---|---|

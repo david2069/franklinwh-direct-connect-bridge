@@ -457,9 +457,10 @@
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
               <button type="button" class="font-medium text-left"
-                      :class="(!m.active && $store.app.summary.writes_enabled) ? 'hover:underline cursor-pointer' : 'cursor-default'"
+                      :class="(!m.active && $store.app.summary.writes_enabled && $store.app.modeAlias(m.name)) ? 'hover:underline cursor-pointer' : 'cursor-default'"
                       :style="m.active ? 'color:var(--accent)' : 'color:var(--text-primary)'"
-                      :disabled="m.active || !$store.app.summary.writes_enabled"
+                      :title="!$store.app.modeAlias(m.name) ? 'Switch to this mode in the FranklinWH app' : ''"
+                      :disabled="m.active || !$store.app.summary.writes_enabled || !$store.app.modeAlias(m.name)"
                       @click="$store.app.setMode($store.app.modeAlias(m.name))">
                 <span x-text="m.name"></span>
               </button>
@@ -473,8 +474,8 @@
             <span class="font-mono text-sm" style="color:var(--text-primary)" x-text="(m.reserved_soc ?? '--') + '%'"></span>
             <button type="button" x-show="m.name !== 'Emergency Backup'"
                     class="btn btn-secondary btn-sm !py-0.5 !px-2 text-[11px]"
-                    :disabled="!$store.app.reserveEditable || !$store.app.summary.writes_enabled"
-                    :title="$store.app.reserveEditable ? 'Set reserve SoC' : 'Needs a valid cloud connection'"
+                    :disabled="!$store.app.reserveEditable || !$store.app.summary.writes_enabled || !$store.app.modeAlias(m.name)"
+                    :title="!$store.app.modeAlias(m.name) ? 'Set this reserve in the FranklinWH app' : ($store.app.reserveEditable ? 'Set reserve SoC' : 'Needs a valid cloud connection')"
                     @click="resvReset(m)">Set</button>
           </div>
         </div>

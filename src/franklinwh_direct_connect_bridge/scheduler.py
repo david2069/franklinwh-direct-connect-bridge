@@ -2803,8 +2803,9 @@ def _force_dispatch(action: dict, *, host: str | None, window_min: int,
 DEVICE_WRITES = frozenset({"force", "set_mode", "smart_circuit", "offgrid"})
 
 #: A device write's failure text that means the request left but no answer came back
-#: (#201), and the connect-stage timeouts that mean it never left.
-_NO_REPLY = re.compile(r"timed out|timeout|no response", re.I)
+#: (#201), and the connect-stage timeouts that mean it never left. "no reply" is the
+#: library's WriteUnconfirmed (franklinwh-direct-connect-api 0.9.0), whatever its cause.
+_NO_REPLY = re.compile(r"timed out|timeout|no response|no reply", re.I)
 _NOT_SENT = re.compile(r"connect ?timeout|timed out connecting|connection timed out", re.I)
 
 

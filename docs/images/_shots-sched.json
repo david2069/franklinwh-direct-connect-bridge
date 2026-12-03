@@ -1,0 +1,448 @@
+{
+  "_doc": "Shot list for the sched area (#980): Scheduler, HEMS, Energy and costs. Run with tools/docs_capture.py; 'steps' (Alpine JS / clicks after the view opens) need the wrapper described in the PR. daytime: true = take after 08:00 AEDT.",
+  "shots": [
+    {
+      "name": "sched-list-cards",
+      "bridge": "mock",
+      "path": "docs/images/scheduler/20-schedules-list-{w}.png",
+      "viewports": [
+        1280,
+        390
+      ],
+      "tab": "scheduler",
+      "wait": 4,
+      "steps": [
+        {
+          "js": "S.setView('schedules'); S.setListView('cards')"
+        }
+      ]
+    },
+    {
+      "name": "sched-list-table",
+      "bridge": "mock",
+      "path": "docs/images/scheduler/21-schedules-table-{w}.png",
+      "viewports": [
+        1280
+      ],
+      "tab": "scheduler",
+      "wait": 4,
+      "steps": [
+        {
+          "js": "S.setView('schedules'); S.setListView('table')"
+        }
+      ]
+    },
+    {
+      "name": "sched-tick-note",
+      "bridge": "mock",
+      "path": "docs/images/scheduler/03-how-fast-tick-note-{w}.png",
+      "viewports": [
+        1280
+      ],
+      "tab": "scheduler",
+      "wait": 4,
+      "steps": [
+        {
+          "js": "S.setView('schedules'); S.setListView('cards')"
+        }
+      ]
+    },
+    {
+      "name": "sched-history",
+      "bridge": "real",
+      "path": "docs/images/scheduler/22-history-monitor-{w}.png",
+      "viewports": [
+        1280,
+        390
+      ],
+      "tab": "scheduler",
+      "wait": 4,
+      "steps": [
+        {
+          "js": "S.setView('history')",
+          "wait": 3
+        }
+      ]
+    },
+    {
+      "name": "sched-timeline",
+      "bridge": "real",
+      "path": "docs/images/scheduler/23-timeline-{w}.png",
+      "viewports": [
+        1280,
+        390
+      ],
+      "tab": "scheduler",
+      "wait": 4,
+      "steps": [
+        {
+          "js": "S.setView('timeline')",
+          "wait": 6
+        }
+      ]
+    },
+    {
+      "name": "sched-trigger",
+      "bridge": "mock",
+      "path": "docs/images/scheduler/01-trigger-types-{w}.png",
+      "viewports": [
+        1280,
+        390
+      ],
+      "tab": "scheduler",
+      "wait": 4,
+      "steps": [
+        {
+          "js": "S.setView('schedules'); let e; for (let i = 0; i < 30; i++) { e = (S.schedules || []).find(s => s.name === 'Weekday evening discharge'); if (e) break; await new Promise(r => setTimeout(r, 500)); } if (!e) throw new Error('not found: ' + (S.schedules || []).map(s => s.name).join('|')); S.setListView('cards'); await new Promise(r => setTimeout(r, 800)); const card = [...document.querySelectorAll('[data-testid=sched-cards] > *')].find(c => c.innerText.includes(e.name)); [...card.querySelectorAll('button')].find(b => b.innerText.trim() === 'Edit').click()",
+          "wait": 3
+        },
+        {
+          "js": "const a = JSON.parse(JSON.stringify(S.form.action)); S.form.action.kind = ''; await new Promise(r => setTimeout(r, 300)); S.form.action.kind = a.kind; await new Promise(r => setTimeout(r, 300)); for (const [k, v] of Object.entries(a)) { if (k === 'kind') continue; S.form.action[k] = null; await new Promise(r => setTimeout(r, 100)); S.form.action[k] = v; } await new Promise(r => setTimeout(r, 300)); document.querySelectorAll('select').forEach(el => el.dispatchEvent(new Event('fwh-noop')))",
+          "wait": 2
+        }
+      ],
+      "scroll_js": "const el = [...document.querySelectorAll('.fixed .card *')].find(e => e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().startsWith(\"Trigger type\"))); if (el) el.scrollIntoView({block: 'start'})"
+    },
+    {
+      "name": "sched-windows",
+      "bridge": "mock",
+      "path": "docs/images/scheduler/02-calendar-restrictions-{w}.png",
+      "viewports": [
+        1280
+      ],
+      "tab": "scheduler",
+      "wait": 4,
+      "steps": [
+        {
+          "js": "S.setView('schedules'); let e; for (let i = 0; i < 30; i++) { e = (S.schedules || []).find(s => s.name === 'Weekday evening discharge'); if (e) break; await new Promise(r => setTimeout(r, 500)); } if (!e) throw new Error('not found: ' + (S.schedules || []).map(s => s.name).join('|')); S.setListView('cards'); await new Promise(r => setTimeout(r, 800)); const card = [...document.querySelectorAll('[data-testid=sched-cards] > *')].find(c => c.innerText.includes(e.name)); [...card.querySelectorAll('button')].find(b => b.innerText.trim() === 'Edit').click()",
+          "wait": 3
+        },
+        {
+          "js": "const a = JSON.parse(JSON.stringify(S.form.action)); S.form.action.kind = ''; await new Promise(r => setTimeout(r, 300)); S.form.action.kind = a.kind; await new Promise(r => setTimeout(r, 300)); for (const [k, v] of Object.entries(a)) { if (k === 'kind') continue; S.form.action[k] = null; await new Promise(r => setTimeout(r, 100)); S.form.action[k] = v; } await new Promise(r => setTimeout(r, 300)); document.querySelectorAll('select').forEach(el => el.dispatchEvent(new Event('fwh-noop')))",
+          "wait": 2
+        },
+        {
+          "click": ".fixed .card button:has-text(\"Advanced…\")",
+          "wait": 1
+        }
+      ],
+      "scroll_js": "const el = [...document.querySelectorAll('.fixed .card *')].find(e => e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().startsWith(\"Advanced\\u2026\"))); if (el) el.scrollIntoView({block: 'start'})"
+    },
+    {
+      "name": "sched-hold",
+      "bridge": "mock",
+      "path": "docs/images/scheduler/12-hold-and-conflicts-{w}.png",
+      "viewports": [
+        1280,
+        390
+      ],
+      "tab": "scheduler",
+      "wait": 4,
+      "steps": [
+        {
+          "js": "S.setView('schedules'); let e; for (let i = 0; i < 30; i++) { e = (S.schedules || []).find(s => s.name === 'Weekday evening discharge'); if (e) break; await new Promise(r => setTimeout(r, 500)); } if (!e) throw new Error('not found: ' + (S.schedules || []).map(s => s.name).join('|')); S.setListView('cards'); await new Promise(r => setTimeout(r, 800)); const card = [...document.querySelectorAll('[data-testid=sched-cards] > *')].find(c => c.innerText.includes(e.name)); [...card.querySelectorAll('button')].find(b => b.innerText.trim() === 'Edit').click()",
+          "wait": 3
+        },
+        {
+          "js": "const a = JSON.parse(JSON.stringify(S.form.action)); S.form.action.kind = ''; await new Promise(r => setTimeout(r, 300)); S.form.action.kind = a.kind; await new Promise(r => setTimeout(r, 300)); for (const [k, v] of Object.entries(a)) { if (k === 'kind') continue; S.form.action[k] = null; await new Promise(r => setTimeout(r, 100)); S.form.action[k] = v; } await new Promise(r => setTimeout(r, 300)); document.querySelectorAll('select').forEach(el => el.dispatchEvent(new Event('fwh-noop')))",
+          "wait": 2
+        }
+      ],
+      "scroll_js": "const el = [...document.querySelectorAll('.fixed .card *')].find(e => e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().startsWith(\"If busy\"))); if (el) el.scrollIntoView({block: 'start'})"
+    },
+    {
+      "name": "sched-actions",
+      "bridge": "mock",
+      "path": "docs/images/scheduler/13-actions-{w}.png",
+      "viewports": [
+        1280
+      ],
+      "tab": "scheduler",
+      "wait": 4,
+      "steps": [
+        {
+          "js": "S.setView('schedules'); let e; for (let i = 0; i < 30; i++) { e = (S.schedules || []).find(s => s.name === 'Overnight Self-Consumption'); if (e) break; await new Promise(r => setTimeout(r, 500)); } if (!e) throw new Error('not found: ' + (S.schedules || []).map(s => s.name).join('|')); S.setListView('cards'); await new Promise(r => setTimeout(r, 800)); const card = [...document.querySelectorAll('[data-testid=sched-cards] > *')].find(c => c.innerText.includes(e.name)); [...card.querySelectorAll('button')].find(b => b.innerText.trim() === 'Edit').click()",
+          "wait": 3
+        },
+        {
+          "js": "const a = JSON.parse(JSON.stringify(S.form.action)); S.form.action.kind = ''; await new Promise(r => setTimeout(r, 300)); S.form.action.kind = a.kind; await new Promise(r => setTimeout(r, 300)); for (const [k, v] of Object.entries(a)) { if (k === 'kind') continue; S.form.action[k] = null; await new Promise(r => setTimeout(r, 100)); S.form.action[k] = v; } await new Promise(r => setTimeout(r, 300)); document.querySelectorAll('select').forEach(el => el.dispatchEvent(new Event('fwh-noop')))",
+          "wait": 2
+        }
+      ],
+      "scroll_js": "const el = [...document.querySelectorAll('.fixed .card *')].find(e => e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().startsWith(\"Gateway action\"))); if (el) el.scrollIntoView({block: 'start'})"
+    },
+    {
+      "name": "sched-force",
+      "bridge": "mock",
+      "path": "docs/images/scheduler/14-force-action-{w}.png",
+      "viewports": [
+        1280,
+        390
+      ],
+      "tab": "scheduler",
+      "wait": 4,
+      "steps": [
+        {
+          "js": "S.setView('schedules'); let e; for (let i = 0; i < 30; i++) { e = (S.schedules || []).find(s => s.name === 'Weekday evening discharge'); if (e) break; await new Promise(r => setTimeout(r, 500)); } if (!e) throw new Error('not found: ' + (S.schedules || []).map(s => s.name).join('|')); S.setListView('cards'); await new Promise(r => setTimeout(r, 800)); const card = [...document.querySelectorAll('[data-testid=sched-cards] > *')].find(c => c.innerText.includes(e.name)); [...card.querySelectorAll('button')].find(b => b.innerText.trim() === 'Edit').click()",
+          "wait": 3
+        },
+        {
+          "js": "const a = JSON.parse(JSON.stringify(S.form.action)); S.form.action.kind = ''; await new Promise(r => setTimeout(r, 300)); S.form.action.kind = a.kind; await new Promise(r => setTimeout(r, 300)); for (const [k, v] of Object.entries(a)) { if (k === 'kind') continue; S.form.action[k] = null; await new Promise(r => setTimeout(r, 100)); S.form.action[k] = v; } await new Promise(r => setTimeout(r, 300)); document.querySelectorAll('select').forEach(el => el.dispatchEvent(new Event('fwh-noop')))",
+          "wait": 2
+        }
+      ],
+      "scroll_js": "const el = [...document.querySelectorAll('.fixed .card *')].find(e => e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().startsWith(\"Gateway action\"))); if (el) el.scrollIntoView({block: 'start'})"
+    },
+    {
+      "name": "sched-conditions",
+      "bridge": "mock",
+      "path": "docs/images/scheduler/05-conditions-{w}.png",
+      "viewports": [
+        1280,
+        390
+      ],
+      "tab": "scheduler",
+      "wait": 4,
+      "steps": [
+        {
+          "js": "S.setView('schedules'); let e; for (let i = 0; i < 30; i++) { e = (S.schedules || []).find(s => s.name === 'Weekday evening discharge'); if (e) break; await new Promise(r => setTimeout(r, 500)); } if (!e) throw new Error('not found: ' + (S.schedules || []).map(s => s.name).join('|')); S.setListView('cards'); await new Promise(r => setTimeout(r, 800)); const card = [...document.querySelectorAll('[data-testid=sched-cards] > *')].find(c => c.innerText.includes(e.name)); [...card.querySelectorAll('button')].find(b => b.innerText.trim() === 'Edit').click()",
+          "wait": 3
+        },
+        {
+          "js": "const a = JSON.parse(JSON.stringify(S.form.action)); S.form.action.kind = ''; await new Promise(r => setTimeout(r, 300)); S.form.action.kind = a.kind; await new Promise(r => setTimeout(r, 300)); for (const [k, v] of Object.entries(a)) { if (k === 'kind') continue; S.form.action[k] = null; await new Promise(r => setTimeout(r, 100)); S.form.action[k] = v; } await new Promise(r => setTimeout(r, 300)); document.querySelectorAll('select').forEach(el => el.dispatchEvent(new Event('fwh-noop')))",
+          "wait": 2
+        }
+      ],
+      "scroll_js": "const el = [...document.querySelectorAll('.fixed .card *')].find(e => e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().startsWith(\"Entry conditions (must hold to fire)\"))); if (el) el.scrollIntoView({block: 'start'})"
+    },
+    {
+      "name": "sched-between",
+      "bridge": "mock",
+      "path": "docs/images/scheduler/24-between-past-midnight-{w}.png",
+      "viewports": [
+        1280
+      ],
+      "tab": "scheduler",
+      "wait": 4,
+      "steps": [
+        {
+          "js": "S.setView('schedules'); let e; for (let i = 0; i < 30; i++) { e = (S.schedules || []).find(s => s.name === 'Overnight Self-Consumption'); if (e) break; await new Promise(r => setTimeout(r, 500)); } if (!e) throw new Error('not found: ' + (S.schedules || []).map(s => s.name).join('|')); S.setListView('cards'); await new Promise(r => setTimeout(r, 800)); const card = [...document.querySelectorAll('[data-testid=sched-cards] > *')].find(c => c.innerText.includes(e.name)); [...card.querySelectorAll('button')].find(b => b.innerText.trim() === 'Edit').click()",
+          "wait": 3
+        },
+        {
+          "js": "const a = JSON.parse(JSON.stringify(S.form.action)); S.form.action.kind = ''; await new Promise(r => setTimeout(r, 300)); S.form.action.kind = a.kind; await new Promise(r => setTimeout(r, 300)); for (const [k, v] of Object.entries(a)) { if (k === 'kind') continue; S.form.action[k] = null; await new Promise(r => setTimeout(r, 100)); S.form.action[k] = v; } await new Promise(r => setTimeout(r, 300)); document.querySelectorAll('select').forEach(el => el.dispatchEvent(new Event('fwh-noop')))",
+          "wait": 2
+        }
+      ],
+      "scroll_js": "const el = [...document.querySelectorAll('.fixed .card *')].find(e => e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().startsWith(\"Entry conditions (must hold to fire)\"))); if (el) el.scrollIntoView({block: 'start'})"
+    },
+    {
+      "name": "sched-picker",
+      "bridge": "mock",
+      "path": "docs/images/scheduler/10-what-you-can-gate-on-{w}.png",
+      "viewports": [
+        1280,
+        390
+      ],
+      "tab": "scheduler",
+      "wait": 4,
+      "steps": [
+        {
+          "js": "S.setView('schedules'); let e; for (let i = 0; i < 30; i++) { e = (S.schedules || []).find(s => s.name === 'Weekday evening discharge'); if (e) break; await new Promise(r => setTimeout(r, 500)); } if (!e) throw new Error('not found: ' + (S.schedules || []).map(s => s.name).join('|')); S.setListView('cards'); await new Promise(r => setTimeout(r, 800)); const card = [...document.querySelectorAll('[data-testid=sched-cards] > *')].find(c => c.innerText.includes(e.name)); [...card.querySelectorAll('button')].find(b => b.innerText.trim() === 'Edit').click()",
+          "wait": 3
+        },
+        {
+          "js": "const a = JSON.parse(JSON.stringify(S.form.action)); S.form.action.kind = ''; await new Promise(r => setTimeout(r, 300)); S.form.action.kind = a.kind; await new Promise(r => setTimeout(r, 300)); for (const [k, v] of Object.entries(a)) { if (k === 'kind') continue; S.form.action[k] = null; await new Promise(r => setTimeout(r, 100)); S.form.action[k] = v; } await new Promise(r => setTimeout(r, 300)); document.querySelectorAll('select').forEach(el => el.dispatchEvent(new Event('fwh-noop')))",
+          "wait": 2
+        },
+        {
+          "click": ".fixed .card button:has-text(\"Battery SoC (%)\")",
+          "wait": 2
+        }
+      ],
+      "scroll_js": "const el = [...document.querySelectorAll('.fixed .card *')].find(e => e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().startsWith(\"Entry conditions (must hold to fire)\"))); if (el) el.scrollIntoView({block: 'start'})",
+      "steps_after_scroll": true
+    },
+    {
+      "name": "sched-exit",
+      "bridge": "mock",
+      "path": "docs/images/scheduler/16-exit-conditions-{w}.png",
+      "viewports": [
+        1280
+      ],
+      "tab": "scheduler",
+      "wait": 4,
+      "steps": [
+        {
+          "js": "S.setView('schedules'); let e; for (let i = 0; i < 30; i++) { e = (S.schedules || []).find(s => s.name === 'Weekday evening discharge'); if (e) break; await new Promise(r => setTimeout(r, 500)); } if (!e) throw new Error('not found: ' + (S.schedules || []).map(s => s.name).join('|')); S.setListView('cards'); await new Promise(r => setTimeout(r, 800)); const card = [...document.querySelectorAll('[data-testid=sched-cards] > *')].find(c => c.innerText.includes(e.name)); [...card.querySelectorAll('button')].find(b => b.innerText.trim() === 'Edit').click()",
+          "wait": 3
+        },
+        {
+          "js": "const a = JSON.parse(JSON.stringify(S.form.action)); S.form.action.kind = ''; await new Promise(r => setTimeout(r, 300)); S.form.action.kind = a.kind; await new Promise(r => setTimeout(r, 300)); for (const [k, v] of Object.entries(a)) { if (k === 'kind') continue; S.form.action[k] = null; await new Promise(r => setTimeout(r, 100)); S.form.action[k] = v; } await new Promise(r => setTimeout(r, 300)); document.querySelectorAll('select').forEach(el => el.dispatchEvent(new Event('fwh-noop')))",
+          "wait": 2
+        }
+      ],
+      "scroll_js": "const el = [...document.querySelectorAll('.fixed .card *')].find(e => e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().startsWith(\"End early when\"))); if (el) el.scrollIntoView({block: 'start'})"
+    },
+    {
+      "name": "sched-templates",
+      "bridge": "mock",
+      "path": "docs/images/scheduler/17-working-with-schedules-{w}.png",
+      "viewports": [
+        1280
+      ],
+      "tab": "scheduler",
+      "wait": 4,
+      "steps": [
+        {
+          "js": "S.openPresets()",
+          "wait": 2
+        }
+      ]
+    },
+    {
+      "name": "sched-menu",
+      "bridge": "mock",
+      "path": "docs/images/scheduler/18-using-schedules-from-ha-{w}.png",
+      "viewports": [
+        1280
+      ],
+      "tab": "scheduler",
+      "wait": 4,
+      "steps": [
+        {
+          "js": "S.setView('schedules'); S.setListView('cards')"
+        },
+        {
+          "click": "[data-testid=sched-cards] [data-testid=sched-menu] button",
+          "wait": 1
+        }
+      ]
+    },
+    {
+      "name": "ec-stored",
+      "bridge": "real",
+      "path": "docs/images/energy-and-costs/01-what-is-stored-{w}.png",
+      "viewports": [
+        1280
+      ],
+      "tab": "settings",
+      "wait": 4,
+      "sub": "admin",
+      "scroll_js": "const el = [...document.querySelectorAll('main *, body *')].find(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim() === \"Database storage\")); if (el) { el.scrollIntoView({block: 'start'}); window.scrollBy(0, -90); }"
+    },
+    {
+      "name": "ec-history-keep",
+      "bridge": "real",
+      "path": "docs/images/energy-and-costs/02-history-auto-off-{w}.png",
+      "viewports": [
+        1280
+      ],
+      "tab": "settings",
+      "wait": 4,
+      "sub": "admin",
+      "scroll_js": "const el = [...document.querySelectorAll('main *, body *')].find(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim() === \"Record local history\")); if (el) { el.scrollIntoView({block: 'center'}); }"
+    },
+    {
+      "name": "ec-analytics-yesterday",
+      "bridge": "real",
+      "path": "docs/images/energy-and-costs/03-analytics-{w}.png",
+      "viewports": [
+        1280,
+        390
+      ],
+      "tab": "analytics",
+      "wait": 4,
+      "steps": [
+        {
+          "js": "const A = Alpine.$data(document.querySelector('[x-data=\"analyticsTab()\"]')); A.setSource('local'); A.setPeriod('day5'); await new Promise(r => setTimeout(r, 1500)); A.stepWindow(-1)",
+          "wait": 5
+        }
+      ]
+    },
+    {
+      "name": "ec-billing-summary",
+      "bridge": "real",
+      "path": "docs/images/energy-and-costs/05-energy-costs-{w}.png",
+      "viewports": [
+        1280,
+        390
+      ],
+      "tab": "energy_costs",
+      "wait": 4
+    },
+    {
+      "name": "ec-backups",
+      "bridge": "real",
+      "path": "docs/images/energy-and-costs/09-storage-and-backups-{w}.png",
+      "viewports": [
+        1280
+      ],
+      "tab": "settings",
+      "wait": 4,
+      "sub": "admin",
+      "scroll": "text=Create backup"
+    },
+    {
+      "name": "ec-prices",
+      "bridge": "real",
+      "path": "docs/images/energy-and-costs/12-prices-tab-{w}.png",
+      "viewports": [
+        1280,
+        390
+      ],
+      "tab": "prices",
+      "wait": 4,
+      "daytime": true
+    },
+    {
+      "name": "ec-solar-overview",
+      "bridge": "real",
+      "path": "docs/images/energy-and-costs/13-solar-overview-{w}.png",
+      "viewports": [
+        1280,
+        390
+      ],
+      "tab": "solar",
+      "wait": 4,
+      "daytime": true
+    },
+    {
+      "name": "hems-solar-forecast",
+      "bridge": "real",
+      "path": "docs/images/hems/01-overview-solar-forecast-{w}.png",
+      "viewports": [
+        1280,
+        390
+      ],
+      "tab": "solar",
+      "wait": 4,
+      "daytime": true
+    },
+    {
+      "name": "hems-smart-dispatch",
+      "bridge": "real",
+      "path": "docs/images/hems/02-smart-dispatch-plan-{w}.png",
+      "viewports": [
+        1280,
+        390
+      ],
+      "tab": "smart_dispatch",
+      "wait": 4,
+      "daytime": true
+    },
+    {
+      "name": "ec-energy-flow",
+      "bridge": "real",
+      "path": "docs/images/energy-and-costs/04-energy-flow-sankey-{w}.png",
+      "viewports": [
+        1280,
+        390
+      ],
+      "tab": "dashboard",
+      "wait": 4,
+      "scroll": "[data-testid=flow-source-line]",
+      "daytime": true
+    }
+  ]
+}

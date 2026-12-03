@@ -36,5 +36,17 @@ each way, back to the same SoC within 1 point.
 smart-circuit switch on a gateway with no smart circuits, or battery power without the Modbus
 client (this bridge) on. See [Loads and controllability](loads.md#what-this-bridge-can-control).
 
+**Smart Dispatch shows "Needed for a plan".** Each line says what is missing (a utility
+plan, a price source for a Dynamic (live) plan, the aPower model in System setup, or the
+gateway's first reading), with **Open** to go there.
+
+**Smart Dispatch creates no tasks.** Force charge and discharge need the Modbus client
+(this bridge): turn it on under **Settings → Integrations → Modbus client**. A draft that
+clashes with one of your schedules is not created; the **Draft schedules** card says which.
+
+**Auto did nothing.** The log under the **Auto** selector gives the reason for each run, such
+as no plan yet or the Modbus client off. **Shadow** only logs; **On** needs a week of Shadow
+first.
+
 **The always-on load or usage periods are empty.** They come from the last 28 days of home
 load; a new install fills them in as history builds up.
