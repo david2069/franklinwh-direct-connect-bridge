@@ -19,6 +19,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Changed
 
+- Dependencies: **franklinwh-direct-connect-api 0.10.0** (was 0.7.0; this also brings in 0.8.0 and 0.9.0). A write to the aGate that gets no reply is no longer resent. It reports "sent, no reply; not resent", and you read the value back to see whether it applied. Before, it could reach the aGate up to three times. An aGate error frame now shows as an error instead of being read as data. The built-in mock aGate's serials now start `MOCKL`/`MFHPL`. 0.10.0 adds the network commands used by Wi-Fi reconnect
+
 - Notifications: **Operating mode changed** is on by default (it was off). An install that already saved its notification settings keeps its choice. It names the mode as the aGate does, e.g. Self-Consumption → Smart Energy Dispatch
 - `franklinwh-direct-connect-api` 0.6.2 → 0.7.0, under the library update policy ([#970](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/970)). Saving a generator window, exercise run or SoC thresholds while the generator is not installed is now refused by the library before anything is sent; the bridge answers 409 with the library's reason, as documented since #875. The library's removed `franklinwh_local` / `LocalClient` names were already unused (#839). Nothing else changes for users
 
