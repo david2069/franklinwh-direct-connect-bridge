@@ -17,6 +17,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Fixed
 
+- Scheduler: a device write the library reports as "sent, no reply; not resent" (0.5.70) was retried when the lost reply wasn't a timeout, such as a reset connection, so it could reach the aGate twice. It is now recorded as **unknown** and not sent again, like a timed-out write
+
 - Mock gateways stopped after upgrading to 0.5.70 with "locked to aGate MOCK…, but … reported MOCKL…". The library's built-in emulator renamed its serials, and the serial lock (#381) treated that as a different aGate. A mock now re-locks to its emulator's new mock serial. A real gateway still stops on any serial change
 
 ## Releases
