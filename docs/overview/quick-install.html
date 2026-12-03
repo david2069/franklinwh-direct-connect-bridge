@@ -207,8 +207,8 @@ source .venv/bin/activate
 python --version</pre>
       <div class="note">Must say <b>3.11 or newer</b>. Says 3.9 on a Mac? See the macOS column.</div></div>
     <div class="step"><div class="num"><b>3</b></div><h3>Install the Bridge</h3>
-      <pre class="cmd">pip install "franklinwh-direct-connect-bridge[cloud] @ https://github.com/david2069/franklinwh-direct-connect-bridge/archive/refs/heads/main.zip"</pre>
-      <p>Straight from GitHub; no git needed.</p></div>
+      <pre class="cmd">pip install "franklinwh-direct-connect-bridge[cloud]"</pre>
+      <p>From PyPI; no git needed. <code>fwh-dcb</code> is the same command, shorter.</p></div>
     <div class="step"><div class="num"><b>4</b></div><h3>Check it can see your aGate</h3>
       <pre class="cmd">franklinwh-direct-connect-bridge ping &lt;aGate address&gt;</pre>
       <p>Each line should say <code>ok</code>.</p></div>
@@ -268,7 +268,7 @@ python --version</pre>
 
 <footer>
   <span>Full details: <a href="https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/INSTALL.md">INSTALL.md</a> · Docker install and troubleshooting are there too. Home Assistant 2026.10 and later calls add-ons <b>Apps</b>.</span>
-  <span>Route A was run on macOS on 2026-11-19 (Bridge 0.5.53, from the GitHub zip, with Homebrew's Python 3.12). The Mac's built-in Python 3.9 fails with “No matching distribution found for hems==0.2.0”, hence the version checks. The Windows and Linux steps use each system's standard tools and have not been run by us. Route C was run on 2026-11-20 on a fresh Home Assistant OS 18.4 VM (add-on 0.5.53, no aGate). Route B follows Home Assistant's own install pages.</span>
+  <span>Route A was run on macOS on 2026-12-04 (Bridge 0.5.70 from PyPI, with Homebrew's Python 3.12). The Mac's built-in Python 3.9 fails with “No matching distribution found for franklinwh-direct-connect-bridge[cloud]”, hence the version checks. The Windows and Linux steps use each system's standard tools and have not been run by us. Route C was run on 2026-11-20 on a fresh Home Assistant OS 18.4 VM (add-on 0.5.53, no aGate). Route B follows Home Assistant's own install pages.</span>
   <span>Unofficial software, not affiliated with or endorsed by FranklinWH. Logos belong to their owners; icons from Simple Icons (CC0).</span>
 </footer>
 </div>

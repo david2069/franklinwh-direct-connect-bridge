@@ -146,7 +146,8 @@ while the window is open:
 (the write may have landed), it logs *unknown*, closes the run and does not send again.
 <!-- @b OUT-31 ;; src: scheduler.py:2437-2452 ;; tested: tests/test_fire_entry_outcomes.py::test_an_unknown_write_is_never_retried_and_settles_the_run ;; write: yes ;; b: An UNKNOWN outcome settles the run as unknown, marks it fired, logs unknown and is not retried -->
 
-A device write that timed out after the request left is *unknown* (#201); a refused
+A device write that timed out after the request left is *unknown* (#201), as is one the
+library reports as "sent, no reply; not resent", whatever lost the reply. A refused
 connection or a connect timeout is *error* and retried.
 <!-- @b OUT-32 ;; src: scheduler.py (run_action_outcome, _NO_REPLY) ;; tested: tests/test_unknown_outcome_201.py ;; write: yes ;; b: A timed-out device write raises TimeoutError inside resilience, so the verdict is UNKNOWN and it is not retried -->
 

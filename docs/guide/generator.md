@@ -1,8 +1,12 @@
 # Generator
 
 The **Generator** tab shows and edits the aGate's generator settings over Direct Connect
-(cmdType 1901). Like the FranklinWH app, the tab is **always there**: you can switch the
-generator feature on here, whether or not a generator is connected.
+(cmdType 1901). Like the FranklinWH app, the tab is **always there**, whether or not a
+generator is connected. Your installer turns the generator feature on in the FranklinWH
+app; the bridge can't (see [Installing a generator](#installing-a-generator)).
+
+![The Generator tab on a mock gateway: not installed, so the settings are read-only (mock bridge)](../images/generator/01-generator-tab-1280.png)
+![The Generator tab on a phone (mock bridge)](../images/generator/01-generator-tab-390.png){ width="260" }
 
 !!! warning "No generator hardware has been tested"
     Every write on this tab has been checked against a reference aGate **without a
@@ -57,7 +61,14 @@ run until the aGate islands.
 |---|---|---|
 | Auto start / stop SoC | `genStartElec` (start below), `genCloseElec` (stop at or above) | `PUT /api/generator/soc` |
 | Operating windows (3) | `charge1..3En`, `StartTime`, `EndTime` | `PUT /api/generator/window/{1-3}` |
-| Exercise (maintenance) run | `oilmanoEn`, `manoFre` (every N days), `manoStartTime`, `manoTime` (minutes) | `PUT /api/generator/exercise` |
+| Exercise (**Maintenance run**) | `oilmanoEn`, `manoFre` (every N days), `manoStartTime`, `manoTime` (minutes) | `PUT /api/generator/exercise` |
+
+Saving a window, the maintenance run or the start / stop SoC opens the command dialog
+(#847): it waits up to 60 s for the aGate to read the new value back and shows the result,
+*Done: the aGate reads back the new value*, *Sent, but the aGate still reads back the old
+value*, or the refusal, with **Try again**. From 0.5.70 a write that gets no reply is sent
+once and reported as *sent, no reply; not resent*. See
+[Control → The Control tab](control.md#the-control-tab).
 
 FranklinWH's Generator support page describes *"up to 3 non-overlapping operating periods
 (00:00-23:59) with minimum 1-minute intervals"*, which matches the three windows. On a

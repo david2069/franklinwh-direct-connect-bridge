@@ -6,7 +6,7 @@ This page explains three things. You don't need any technical knowledge.
 2. How to put the bridge on your phone's home screen, like an app.
 3. How to reach it when you're away from home, and which way to choose.
 
-!!! note "Checked 2026-10-21"
+!!! note "Checked 2026-10-21; the home-screen section 2026-12-04"
     Product names, prices and steps change. Each section links to the official page; if
     something here differs from it, the official page is right.
 
@@ -36,27 +36,39 @@ phone's settings, then send the test again.
 
 ## 2. The bridge on your home screen
 
-Open the bridge **through Home Assistant**: the bridge in HA's sidebar, or its
-**Open Web UI** button. Then save that page:
+How depends on how the bridge is installed.
+
+**Home Assistant add-on: use the Companion app.** The Companion app shows HA's sidebar,
+including the bridge (**Direct Connect**, once **Show in sidebar** is on). That works from
+home and, with remote access below, from anywhere, and it brings the bridge's notifications
+too. The add-on doesn't offer the bridge as an installed app.
+
+**Docker or standalone (pip): install it as an app.** The bridge opens full screen from the
+home screen, with its own icon, like an app (0.5.67):
+
+1. Open the bridge on its **HTTPS** port (`https://<host>:8102`) and sign in. The phone
+   needs to trust the bridge's certificate first, unless you use your own: see
+   [Trusting the self-signed certificate on a phone](security.md#trusting-the-self-signed-certificate-on-a-phone).
+2. Add it to the home screen:
 
 === "iPhone / iPad (Safari)"
 
-    1. Open the bridge page in **Safari**.
-    2. Tap **Share** (the square with an arrow).
-    3. Tap **Add to Home Screen**, then **Add**.
+    1. Tap **Share** (the square with an arrow).
+    2. Tap **Add to Home Screen**, then **Add**.
 
 === "Android (Chrome)"
 
-    1. Open the bridge page in **Chrome**.
-    2. Tap **⋮** (top right).
-    3. Tap **Add to Home screen** (or **Install app**), then **Add**.
+    1. Tap **⋮** (top right).
+    2. Tap **Install app** (or **Add to Home screen**), then **Install**.
 
-!!! tip "Or use the Companion app itself"
-    The Companion app shows HA's sidebar, including the bridge. That works from home and,
-    with remote access below, from anywhere.
+Nothing is kept on the phone: it is the same bridge, live. When the phone can't reach the
+bridge (away from home without a VPN, or the bridge is stopped), it says **The bridge can't
+be reached**, with **Try again**. See
+[Installing → On your phone or tablet's home screen](installing.md#on-your-phone-or-tablets-home-screen-docker-and-standalone).
 
-Save the page you opened **through Home Assistant**, not the bridge's own address
-(`http://<host>:8101`). That address works on your home network only.
+The bridge's own address works on your home network only. Away from home, a Docker or
+standalone bridge needs a VPN to your home network; the ways below are set up for Home
+Assistant.
 
 ## 3. Reaching it away from home
 
@@ -74,8 +86,8 @@ of Home Assistant". Think of it as a monthly donation that also gets you remote 
 
 !!! info "New name"
     Home Assistant **Cloud** is renamed Home Assistant **Link** from HA 2026.12
-    (2 December 2026). Until then, HA's screens still say "Home Assistant Cloud". It is the
-    same subscription, and you don't need to do anything.
+    (2 December 2026). Older versions still say "Home Assistant Cloud". It is the same
+    subscription, and you don't need to do anything.
     ([Nabu Casa's announcement](https://www.nabucasa.com/news/2026-10-02-cloud-becomes-link/))
 
 ### Comparison
