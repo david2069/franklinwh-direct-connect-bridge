@@ -583,6 +583,16 @@ function networkTab() {
     wifiStateColor(state) {
       return { active: '#34d399', available: '#60a5fa', down: '#f87171' }[state] || '#64748b';
     },
+    // The link's icon (#999), drawn in currentColor so it takes the state colour: an Ethernet
+    // port, Wi-Fi arcs, 4G signal bars.
+    wifiIcon(key) {
+      const svg = (body, fill) => '<svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true" '
+        + (fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"')
+        + '>' + body + '</svg>';
+      if (key === 'wifi') return svg('<path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/>');
+      if (key === '4G') return svg('<rect x="3" y="15" width="3.2" height="6" rx=".6"/><rect x="8.6" y="11" width="3.2" height="10" rx=".6"/><rect x="14.2" y="7" width="3.2" height="14" rx=".6"/><rect x="19.8" y="3" width="3.2" height="18" rx=".6"/>', true);
+      return svg('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 19v-3h8v3M8 10v2M11 10v2M13 10v2M16 10v2"/>');
+    },
     wifiMark(state) { return state === 'active' || state === 'available' ? '✓' : (state === 'down' ? '✕' : '–'); },
     // The link the aGate is using now: 1118 currentNetType, as AGATE_ON_4G and Troubleshoot
     // read it; the per-link flags only when the aGate didn't send it.

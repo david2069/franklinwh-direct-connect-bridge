@@ -317,12 +317,9 @@
                   :style="'background:' + edgeColor(stripLeft)" x-text="stripLeft === true ? '✓' : (stripLeft === false ? '✕' : '?')"></span>
           </div>
           <div class="flex flex-col items-center gap-1 text-[11px]" style="color:var(--text-secondary)">
-            <span class="w-9 h-9 rounded-lg border-2 grid place-items-center" :style="'border-color:' + (inUse ? wifiStateColor(inUse.state) : 'var(--text-faint)') + ';color:var(--text-primary)'">
-              <template x-if="inUse && inUse.key === 'wifi'"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1"/></svg></template>
-              <template x-if="inUse && inUse.key === '4G'"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><rect x="3" y="15" width="3" height="6"/><rect x="8.5" y="11" width="3" height="10"/><rect x="14" y="7" width="3" height="14"/><rect x="19.5" y="3" width="3" height="18" opacity=".35"/></svg></template>
-              <template x-if="inUse && inUse.key === 'Ethernet'"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="11" rx="1"/><path d="M8 18v3M12 18v3M16 18v3M9 7V4h6v3"/></svg></template>
-              <template x-if="!inUse"><span class="text-sm">?</span></template>
-            </span>
+            <span class="w-9 h-9 rounded-lg border-2 grid place-items-center" data-testid="wifi-strip-icon"
+                  :style="'border-color:' + (inUse ? wifiStateColor(inUse.state) : 'var(--text-faint)') + ';color:' + (inUse ? wifiStateColor(inUse.state) : 'var(--text-faint)')"
+                  x-html="inUse ? wifiIcon(inUse.key) : '<span class=&quot;text-sm&quot;>?</span>'"></span>
             <span x-text="inUse ? inUse.label : 'Link'"></span>
           </div>
           <div class="relative h-0.5 grid place-items-center" :style="'background:' + edgeColor(stripRight)" data-testid="wifi-strip-right">
@@ -348,9 +345,9 @@
           <button type="button" class="w-full flex items-center justify-between gap-3 py-2 border-b text-left"
                   style="border-color:var(--border)" @click="setView('interfaces')" title="Open Interfaces">
             <span class="flex items-center gap-2.5 text-sm" style="color:var(--text-primary)">
-              <span class="w-6 h-6 rounded-md grid place-items-center text-[11px] font-bold"
+              <span class="w-7 h-7 rounded-md grid place-items-center" :data-state="l.state"
                     :style="'background:' + wifiStateColor(l.state) + '26;color:' + wifiStateColor(l.state)"
-                    x-text="l.key === 'wifi' ? 'W' : (l.key === '4G' ? '4G' : 'E')"></span>
+                    x-html="wifiIcon(l.key)"></span>
               <span x-text="l.label"></span>
             </span>
             <span class="flex items-center gap-1.5 text-xs" style="color:var(--text-secondary)">

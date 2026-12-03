@@ -380,6 +380,12 @@ def test_the_wifi_subtab_follows_the_mock():
         assert needle in html, needle
     # Buttons for admins only.
     assert 'x-show="wifi && wifi.admin"' in html
+    # Real icons in the state colour, in the rows and the strip: no letter badges.
+    assert html.count('x-html="wifiIcon(l.key)"') == 1 and "wifiIcon(inUse.key)" in html
+    assert "? 'W' :" not in html
+    icon = js[js.index("wifiIcon(key)"):]
+    icon = icon[:icon.index("\n    },")]
+    assert icon.count("<svg") == 1 and "currentColor" in icon
 
 
 def test_the_dialogs_follow_the_mock():
@@ -393,6 +399,10 @@ def test_the_dialogs_follow_the_mock():
                    "Signal at least", "Waiting for its internet to move off 4G", "Try again",
                    "dialog_msg("):
         assert needle in html, needle
+    # The progress dialog has one Close, at the bottom, as the command dialog (#847).
+    prog = html[html.index('data-testid="wifi-progress-dialog"'):]
+    assert prog.count("closeProgress()\"") == 2      # the backdrop and the one button
+    assert prog.index("Try again") < prog.index("'Hide' : 'Close'")
     # Connect stays off until the check passes; the result never goes to a toast.
     assert ':disabled="!$store.wifi.canConnect"' in html
     assert "toast(" not in js

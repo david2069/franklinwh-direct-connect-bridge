@@ -106,7 +106,6 @@
     <div class="px-5 py-3 border-b flex items-center justify-between gap-2 shrink-0" style="border-color:var(--border)">
       <div id="wifiProgTitle" class="text-sm font-semibold" style="color:var(--text-primary)"
            x-text="($store.wifi.kind === 'reconnect' ? 'Reconnect to ' : 'Connect to ') + $store.wifi.ssid"></div>
-      <button class="btn btn-secondary btn-sm" @click="$store.wifi.closeProgress()">Close</button>
     </div>
     <div class="px-5 py-4 space-y-3 overflow-y-auto min-h-0 text-sm">
       {{ dialog_msg('$store.wifi.msg') }}
@@ -158,11 +157,13 @@
         </div>
       </template>
 
-      <div class="flex gap-2">
-        <button class="btn btn-primary btn-sm flex-1 justify-center" x-show="$store.wifi.result && !$store.wifi.result.ok"
-                @click="$store.wifi.tryAgain()" data-testid="wifi-try-again">Try again</button>
-        <button class="btn btn-secondary btn-sm flex-1 justify-center" @click="$store.wifi.closeProgress()">Close</button>
-      </div>
+    </div>
+    <!-- Buttons as the command dialog (#847): Try again after a failure, then Close (Hide while it runs). -->
+    <div class="px-5 py-3 border-t flex justify-end gap-2 shrink-0" style="border-color:var(--border)">
+      <button class="btn btn-primary btn-sm" x-show="$store.wifi.result && !$store.wifi.result.ok"
+              @click="$store.wifi.tryAgain()" data-testid="wifi-try-again">Try again</button>
+      <button class="btn btn-secondary btn-sm" @click="$store.wifi.closeProgress()"
+              x-text="$store.wifi.running ? 'Hide' : 'Close'"></button>
     </div>
   </div>
 </div>
