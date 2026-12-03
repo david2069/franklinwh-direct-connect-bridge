@@ -116,6 +116,7 @@ nav:
       - guide/use-cases.md
       - guide/quick-install.md
       - guide/installing.md
+      - guide/testing-with-the-emulator.md
       - guide/tour.md
       - guide/control.md
       - guide/battery-dispatch.md
