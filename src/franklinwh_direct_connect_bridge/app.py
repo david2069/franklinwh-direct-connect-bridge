@@ -5255,13 +5255,15 @@ def create_app() -> FastAPI:
         # own bundle passes through unchanged.
         st = _ha_store()
         entries = [scheduler.normalize_spec(e)              # one notify path (#576)
-                   for e in scheduler.import_entries(req.type, req.entries,
-                                                     devices=st.notify_devices())]
+                   for e in scheduler.import_entries(
+                       req.type, req.entries, devices=st.notify_devices(),
+                       instances=[i["id"] for i in st.ha_instances()])]
         gw_ids = {g.id for g in get_gateways()}
         dev_ids = {d["id"] for d in st.notify_devices()}
         exposed = st.ha_exposed_ids()
+        inst_ids = {i["id"] for i in st.ha_instances()}
         reports = [scheduler.validate_import(e, gateway_ids=gw_ids, device_ids=dev_ids,
-                                             exposed_ha=exposed)
+                                             exposed_ha=exposed, instance_ids=inst_ids)
                    for e in entries]
         if dry_run:
             return {"entries": reports, "count": len(reports),

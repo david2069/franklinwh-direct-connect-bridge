@@ -213,7 +213,9 @@ A `PUT` without `enabled` leaves it as it was (#168).
   one with a date becomes a **One-off** on that date at its window, `every_seconds` becomes
   **Every N minutes**, a service on an HA entity becomes a **Service call** (domain from the
   entity), and a notify service becomes a **Notify** row on the notify device with that
-  service (a warning names it when this bridge has none).
+  service (a warning names it when this bridge has none). An HA instance id this bridge doesn't
+  have (the Modbus Bridge's `local`) becomes your HA instance when you have exactly one, in HA
+  actions and `ha:` conditions alike; with several, a warning says to choose it after import.
   <!-- @b IDX-05 ;; src: app.py:3251-3310, scheduler.py:631-861 ;; tested: tests/test_scheduler.py::test_import_maps_modbus_automations_bundle ;; write: no ;; b: Import is a dry run unless dry_run=false, creates valid entries disabled and maps a franklinwh-automations bundle field by field ;; test: -->
 
 **Not in this bridge:** a per-entry **Export** in the card menu.
