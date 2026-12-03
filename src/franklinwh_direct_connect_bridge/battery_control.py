@@ -587,7 +587,9 @@ def last_result(host: str | None) -> dict | None:
 def _connect(host: str):
     FranklinWHController, BatteryCommand = _lib()
     eff_host, eff_port = effective_target(host)
-    c = FranklinWHController(eff_host, port=eff_port, unit_id=unit_id_for(host))
+    # persistent=False (#895): franklinwh-modbus 0.14 holds one session open by default;
+    # the bridge connects per call so the aGate's Modbus TCP Server stays free for others.
+    c = FranklinWHController(eff_host, port=eff_port, unit_id=unit_id_for(host), persistent=False)
     _no_connect_writes(c)
     try:
         ok = c.connect()

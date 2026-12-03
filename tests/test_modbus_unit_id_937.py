@@ -36,7 +36,7 @@ def test_every_connection_uses_it(monkeypatch):
     seen = {}
 
     class Ctl:
-        def __init__(self, host, port=502, unit_id=None):
+        def __init__(self, host, port=502, unit_id=None, persistent=True):
             seen.update(host=host, unit_id=unit_id)
 
         def connect(self):
