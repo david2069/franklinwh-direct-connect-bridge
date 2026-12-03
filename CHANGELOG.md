@@ -15,6 +15,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 - Docs tooling: `tools/docs_capture.py` takes the user-guide screenshots at 1280 and 390 px from a shot list (`docs/images/_shots.json`), masks serials, gateway ids, location, IPs, email, Tailscale hostnames and SSIDs in the API data before the page renders, and refuses to save a shot that still shows any of them (#980). How to run it: `docs/dev/docs-capture.md`
 
+### Fixed
+
+- Mock gateways stopped after upgrading to 0.5.70 with "locked to aGate MOCK…, but … reported MOCKL…". The library's built-in emulator renamed its serials, and the serial lock (#381) treated that as a different aGate. A mock now re-locks to its emulator's new mock serial. A real gateway still stops on any serial change
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

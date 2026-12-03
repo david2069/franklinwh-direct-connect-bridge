@@ -154,3 +154,30 @@ def test_a_disabled_gateway_still_shows_its_locked_serial():
     c = TestClient(app_module.create_app())
     row = {g["id"]: g for g in c.get("/api/gateways").json()}["d1"]
     assert row["serial"] == "SN-D" and row["identity_error"] is None
+
+
+def test_a_mock_follows_its_emulators_new_serial_scheme(monkeypatch):
+    # franklinwh-direct-connect-api 0.8.0 renamed the built-in emulator's serials from MOCK…
+    # to MOCKL… (same seed). A mock locked before the upgrade must keep running, re-locked.
+    st = _store()
+    st.create_gateway(gw_id="m1", label="mock", host="127.0.0.1")
+    st.lock_gateway_serial("m1", "MOCK9856C925E6682710")
+    gw = GatewayState(id="m1", label="mock", configured_host="127.0.0.1",
+                      active_host="127.0.0.1", serial="MOCK9856C925E6682710",
+                      serial_locked=True, is_mock=True)
+    inserts, notes = _poll(monkeypatch, gw, "MOCKL9856C925E668271")
+    assert gw.identity_error is None and inserts and notes == []
+    assert gw.serial == "MOCKL9856C925E668271"
+    assert st.gateway("m1")["serial"] == "MOCKL9856C925E668271"
+
+
+def test_a_real_gateway_reporting_a_mock_serial_still_stops():
+    st = _store()
+    st.create_gateway(gw_id="r1", label="House", host="192.0.2.10")
+    st.lock_gateway_serial("r1", "MOCK9856C925E6682710")
+    gw = GatewayState(id="r1", label="House", configured_host="192.0.2.10",
+                      active_host="192.0.2.10", serial="MOCK9856C925E6682710",
+                      serial_locked=True, is_mock=False)
+    assert st.lock_gateway_serial("r1", "MOCKL9856C925E668271") == ("mismatch", "MOCK9856C925E6682710")
+    assert st.lock_gateway_serial("r1", "MOCKL9856C925E668271", mock=False) == (
+        "mismatch", "MOCK9856C925E6682710")
