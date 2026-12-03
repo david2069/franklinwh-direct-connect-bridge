@@ -10,8 +10,21 @@ document.addEventListener('alpine:init', () => {
     ...window.liveCapMixin('solar'),
     data: null, raw: null, loading: false, error: '', showRaw: false,
     auto: false, intervalS: 10, _timer: null,
+    // Sub-tab (#967): overview | inputs | relays, remembered in this browser.
+    view: (function () { try { const v = localStorage.getItem('fwh-solar-view'); return ['overview', 'inputs', 'relays'].includes(v) ? v : 'overview'; } catch (e) { return 'overview'; } })(),
+    // What the solar sent to the grid is worth (#967), from /api/solar/export-value.
+    exportValue: null,
+
+    setView(v) {
+      this.view = ['overview', 'inputs', 'relays'].includes(v) ? v : 'overview';
+      try { localStorage.setItem('fwh-solar-view', this.view); } catch (e) { /* private mode */ }
+    },
 
     init() {
+      // The sidebar's Solar children open a sub-tab, and mark the open one (#967).
+      this.$store.app.solarView = this.view;
+      this.$watch('view', (v) => { this.$store.app.solarView = v; });
+      window.addEventListener('fwh-open-solar', (e) => this.setView(e.detail && e.detail.view));
       this.$watch('$store.app.activeTab', (t) => {
         if (t === 'solar' && !this.data) this.load();
         if (t !== 'solar') this.stopAuto();
@@ -30,7 +43,36 @@ document.addEventListener('alpine:init', () => {
         if (gwq === this.$store.app.gwQuery()) this.data = d;
       } catch (e) { this.error = e.message; this.data = null; }
       finally { this.loading = false; }
+      this.loadExportValue();
     },
+
+    // #967: shown only when exporting is allowed (the export limit isn't 0; a limit the
+    // gateway doesn't report doesn't hide it) and an export
+    // price is known (the Prices tab's source: billing plan, FranklinWH TOU, Dynamic).
+    async loadExportValue() {
+      const gwq = this.$store.app.gwQuery();
+      try {
+        const d = await (await fetch('api/solar/export-value' + gwq)).json();
+        if (gwq !== this.$store.app.gwQuery()) return;
+        this.exportValue = d;
+      } catch (e) { this.exportValue = null; }
+      this.$store.app.solarExport = this.exportShown ? this.exportValue : null;
+    },
+    get exportPermitted() {
+      const x = this.data && this.data.export;
+      return !!x && !(x.feed_max_w === 0 && !x.unlimited);
+    },
+    get exportShown() { return this.exportPermitted && !!(this.exportValue && this.exportValue.priced); },
+    get exportBasisLabel() {
+      return { billing: 'your billing plan', fwh_tou: 'the FranklinWH TOU schedule',
+               dynamic: 'the Dynamic tariff source' }[this.exportValue && this.exportValue.basis] || '';
+    },
+    get exportNow() {
+      const h = (this.exportValue && this.exportValue.hours) || [], t = Date.now() / 1000;
+      const x = h.find(v => v.start <= t && t < v.end);
+      return x ? x.sell_c_kwh : null;
+    },
+    fmtMoney(c) { return (c === null || c === undefined) ? '—' : (Math.abs(c) >= 100 ? '$' + (c / 100).toFixed(2) : c.toFixed(1) + ' c'); },
 
     async loadRaw() {
       this.showRaw = !this.showRaw;

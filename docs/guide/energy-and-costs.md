@@ -628,6 +628,24 @@ control. It is optional and off until you switch it on. The full description is 
 [HEMS → Loads and controllability](hems/loads.md); the whole feature is in the
 [HEMS section](hems/index.md).
 
+## Solar tab
+
+The **Solar** tab has three sub-tabs, also listed under Solar in the sidebar (#967):
+
+- **Overview**: generating now, energy today and the installed size; the **Solar export
+  value** card; and the Solar Forecast card.
+- **Inputs**: the built-in AC PV inputs and remote solar (aPbox).
+- **Relays & limits**: the system relays, and the export limit and protection.
+
+**Solar export value** is what the solar sent to the grid today is worth: the kWh exported,
+its value and the feed-in price now. Hover the forecast chart for each hour's feed-in price
+and, for the hours so far, its export and value. The solar's share of the export is worked
+out from the bridge's power samples, as Energy Flow does (the battery's exports are not
+counted), so it is an estimate, not a meter. The feed-in price comes from the same place as
+the [Prices tab](#prices-tab): your billing plan, else the FranklinWH TOU rates, else the
+Dynamic tariff source. The card, and the hover lines, show only when exporting is allowed
+(the export limit isn't 0) and a feed-in price is known.
+
 ## Solar forecast
 
 ![Settings → Location & Prices → Location & Solar](../images/energy-and-costs/08-solar-forecast.png)

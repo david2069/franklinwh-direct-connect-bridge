@@ -33,6 +33,19 @@
     </div>
   </div>
 
+  <!-- Sub-tabs (#967), as Network's: the cards are grouped, none removed. -->
+  <div class="flex items-center gap-1 border-b" style="border-color:var(--border)" role="tablist">
+    <button type="button" role="tab" class="px-3 py-1.5 text-sm -mb-px border-b-2" data-testid="solar-view-overview"
+            :aria-selected="view === 'overview'" :class="view === 'overview' ? 'border-emerald-400 text-emerald-300' : 'border-transparent'"
+            :style="view === 'overview' ? '' : 'color:var(--text-secondary)'" @click="setView('overview')">Overview</button>
+    <button type="button" role="tab" class="px-3 py-1.5 text-sm -mb-px border-b-2" data-testid="solar-view-inputs"
+            :aria-selected="view === 'inputs'" :class="view === 'inputs' ? 'border-emerald-400 text-emerald-300' : 'border-transparent'"
+            :style="view === 'inputs' ? '' : 'color:var(--text-secondary)'" @click="setView('inputs')">Inputs</button>
+    <button type="button" role="tab" class="px-3 py-1.5 text-sm -mb-px border-b-2" data-testid="solar-view-relays"
+            :aria-selected="view === 'relays'" :class="view === 'relays' ? 'border-emerald-400 text-emerald-300' : 'border-transparent'"
+            :style="view === 'relays' ? '' : 'color:var(--text-secondary)'" @click="setView('relays')">Relays &amp; limits</button>
+  </div>
+
   <div x-show="error" x-cloak class="rounded-lg px-3 py-2 text-sm"
        style="background:rgba(239,68,68,.1);color:#fca5a5" x-text="error"></div>
 
@@ -40,7 +53,7 @@
     <div class="space-y-4">
 
       <!-- live -->
-      <div class="card p-4 grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+      <div class="card p-4 grid gap-4" x-show="view === 'overview'" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
         <div>
           <div class="text-xs uppercase tracking-wide" style="color:var(--text-secondary)">Generating now</div>
           <div class="text-2xl font-semibold" style="color:#34d399"
@@ -67,13 +80,43 @@
         </div>
       </div>
 
-      <!-- The Solar Forecast, as on the Dashboard (owner 2026-11-25). -->
-      {{ solar_forecast_card('solar', "$store.app.solarInstalled !== false") }}
+      <!-- What the solar sent to the grid is worth (#967): only when exporting is allowed and
+           an export price is known, from the Prices tab's source (#916). -->
+      <div x-show="view === 'overview'">
+      <div class="card p-4" data-testid="solar-export-value" x-show="exportShown" x-cloak>
+        <div class="grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+          <div>
+            <div class="text-xs uppercase tracking-wide" style="color:var(--text-secondary)">Solar export value today</div>
+            <div class="text-2xl font-semibold" style="color:#34d399" data-testid="solar-export-value-today"
+                 x-text="exportValue ? fmtMoney(exportValue.today.value_c) : '—'"></div>
+          </div>
+          <div>
+            <div class="text-xs uppercase tracking-wide" style="color:var(--text-secondary)">Solar exported today</div>
+            <div class="text-2xl font-semibold" style="color:var(--text-primary)"
+                 x-text="exportValue ? exportValue.today.export_kwh.toFixed(2) + ' kWh' : '—'"></div>
+          </div>
+          <div>
+            <div class="text-xs uppercase tracking-wide" style="color:var(--text-secondary)">Feed-in now</div>
+            <div class="text-2xl font-semibold" style="color:var(--text-primary)"
+                 x-text="exportNow === null ? '—' : exportNow.toFixed(1) + ' c/kWh'"></div>
+          </div>
+          <p class="text-[11px]" style="grid-column:1/-1;color:var(--text-secondary)">
+            Solar sent to the grid (estimated from the bridge's power samples, as Energy Flow) at the
+            feed-in price of <span x-text="exportBasisLabel"></span>. Hover the forecast chart for each hour.
+          </p>
+        </div>
+      </div>
+      </div>
 
-      <div class="grid gap-4" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
+      <!-- The Solar Forecast, as on the Dashboard (owner 2026-11-25). -->
+      <div x-show="view === 'overview'">
+      {{ solar_forecast_card('solar', "$store.app.solarInstalled !== false") }}
+      </div>
+
+      <div class="grid gap-4" x-show="view !== 'overview'" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
 
         <!-- built-in AC PV inputs (2) -->
-        <div class="card overflow-hidden">
+        <div class="card overflow-hidden" x-show="view === 'inputs'">
           <div class="px-4 py-2 border-b text-xs uppercase tracking-wide"
                style="border-color:var(--border);color:var(--text-secondary)">
             Built-in AC PV · 2 inputs</div>
@@ -106,7 +149,7 @@
         </div>
 
         <!-- remote solar / aPbox -->
-        <div class="card overflow-hidden">
+        <div class="card overflow-hidden" x-show="view === 'inputs'">
           <div class="px-4 py-2 border-b text-xs uppercase tracking-wide"
                style="border-color:var(--border);color:var(--text-secondary)">Remote solar · aPbox</div>
           <div class="p-4 space-y-2 text-sm">
@@ -170,7 +213,7 @@
         </div>
 
         <!-- system relays (1707) -->
-        <div class="card overflow-hidden">
+        <div class="card overflow-hidden" x-show="view === 'relays'">
           <div class="px-4 py-2 border-b text-xs uppercase tracking-wide"
                style="border-color:var(--border);color:var(--text-secondary)">System relays</div>
           <div class="p-4 space-y-2 text-sm">
@@ -213,7 +256,7 @@
         </div>
 
         <!-- export + protection -->
-        <div class="card overflow-hidden">
+        <div class="card overflow-hidden" x-show="view === 'relays'">
           <div class="px-4 py-2 border-b text-xs uppercase tracking-wide"
                style="border-color:var(--border);color:var(--text-secondary)">Export &amp; protection</div>
           <div class="p-4 space-y-2 text-sm">
@@ -231,7 +274,7 @@
 
       </div>
 
-      <p class="text-xs" style="color:var(--text-secondary)">
+      <p class="text-xs" x-show="view === 'inputs'" style="color:var(--text-secondary)">
         <span class="font-mono">solarPowerGen</span> =
         <span class="font-mono" x-text="data.undecoded.solarPowerGen"></span> — held constant
         while generation changed across samples, so it is configuration of some kind, not
