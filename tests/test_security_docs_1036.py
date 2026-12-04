@@ -13,7 +13,7 @@ OLD = ["in-short", "home-assistant-add-on-or-standalone-two-separate-ways",
        "custom-roles-standalone", "api-access-tokens", "docker-and-python-pip-installs",
        "https-certificate", "trusting-the-self-signed-certificate-on-a-phone",
        "how-a-request-is-decided", "first-start-of-a-new-install",
-       "upgrading-an-existing-install", "later-not-in-457"]
+       "upgrading-an-existing-install", "later-not-in-457", "accounts-while-security-is-off"]
 PAGES = ["index.md", "sign-in-by-install.md", "sign-in-by-device.md",
          "tls-and-certificates.md", "api-access.md", "best-practices.md"]
 

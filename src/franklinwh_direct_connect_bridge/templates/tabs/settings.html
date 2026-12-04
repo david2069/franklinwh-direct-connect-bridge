@@ -1135,12 +1135,14 @@
       <div class="text-xs text-slate-500">For signing in on the HTTPS port. admin: everything. user: battery commands and schedules; everything else read-only. viewer: read-only. api: no sign-in or web UI; reads and battery commands with a token.
         <span x-show="security.onAddon">Home Assistant users don't need one.</span></div>
     </div>
+    <!-- Security off: accounts do nothing, so they are read-only (owner 2026-12-05). -->
+    <p class="text-xs" style="color:var(--warn)" x-show="acctLocked()" data-testid="accounts-off-notice">Security is off: accounts aren't used. Anyone on a trusted network gets in without signing in.<span x-show="!acctFirstAdmin()"> Turn Security on above to add or change accounts.</span></p>
     <template x-for="u in security.users" :key="u.id">
       <div class="rounded-lg border p-2 space-y-2" :style="{ borderColor: 'var(--border)' }" data-testid="account-row">
         <div class="flex items-center gap-2 flex-wrap text-xs" style="color:var(--text-secondary)">
           <span class="font-medium text-sm" style="color:var(--text-primary)" x-text="u.username"></span>
           <span x-show="u.role === 'api'" class="chip muted">api · tokens only</span>
-          <select x-show="u.role !== 'api'" class="form-control form-control-sm w-auto" :value="u.role" @change="editAccount(u, { role: $event.target.value })">
+          <select x-show="u.role !== 'api'" class="form-control form-control-sm w-auto disabled:opacity-40 disabled:cursor-not-allowed" :value="u.role" :disabled="acctLocked()" @change="editAccount(u, { role: $event.target.value })">
             <option value="admin" :selected="u.role === 'admin'">admin</option>
             <option value="user" :selected="u.role === 'user'">user</option>
             <option value="viewer" :selected="u.role === 'viewer'">viewer</option>
@@ -1154,29 +1156,31 @@
           <span class="text-[11px] text-slate-500" x-text="u.last_login ? 'last sign-in ' + new Date(u.last_login * 1000).toLocaleString() : 'never signed in'"></span>
           <span class="flex-1"></span>
           <label class="flex items-center gap-1">Expires
-            <input type="date" :class="{ 'date-empty': !u.expires_at }" class="form-control form-control-sm w-36"
+            <input type="date" :class="{ 'date-empty': !u.expires_at }" class="form-control form-control-sm w-36 disabled:opacity-40 disabled:cursor-not-allowed" :disabled="acctLocked()"
                    :value="u.expires_at ? new Date(u.expires_at * 1000).toISOString().slice(0, 10) : ''"
                    @change="editAccount(u, { expires_at: $event.target.value ? Date.parse($event.target.value + 'T23:59:59') / 1000 : null })"></label>
-          <button class="btn btn-secondary btn-sm" @click="editAccount(u, { enabled: !u.enabled })" x-text="u.enabled ? 'Disable' : 'Enable'"></button>
-          <button x-show="u.role !== 'api'" class="btn btn-secondary btn-sm" @click="security.resetFor = (security.resetFor === u.id ? null : u.id); security.resetPw = ''">Reset password</button>
-          <button class="btn btn-secondary btn-sm" @click="deleteAccount(u)" title="Delete">✕</button>
+          <button class="btn btn-secondary btn-sm disabled:opacity-40 disabled:cursor-not-allowed" :disabled="acctLocked()" @click="editAccount(u, { enabled: !u.enabled })" x-text="u.enabled ? 'Disable' : 'Enable'"></button>
+          <button x-show="u.role !== 'api'" class="btn btn-secondary btn-sm disabled:opacity-40 disabled:cursor-not-allowed" :disabled="acctLocked()" @click="security.resetFor = (security.resetFor === u.id ? null : u.id); security.resetPw = ''">Reset password</button>
+          <button class="btn btn-secondary btn-sm disabled:opacity-40 disabled:cursor-not-allowed" :disabled="acctLocked()" @click="deleteAccount(u)" title="Delete">✕</button>
         </div>
-        <div x-show="security.resetFor === u.id" class="flex items-center gap-2 flex-wrap">
+        <div x-show="security.resetFor === u.id && !acctLocked()" class="flex items-center gap-2 flex-wrap">
           <input type="password" autocomplete="new-password" class="form-control form-control-sm flex-1 min-w-[10rem]"
                  placeholder="New password (8+ characters)" x-model="security.resetPw">
-          <button class="btn btn-primary btn-sm" @click="resetAccountPassword(u)">Set</button>
+          <button class="btn btn-primary btn-sm disabled:opacity-40 disabled:cursor-not-allowed" :disabled="acctLocked()" @click="resetAccountPassword(u)">Set</button>
         </div>
       </div>
     </template>
     <p x-show="!security.users.length" class="text-xs text-slate-500">No accounts yet.</p>
+    <p class="text-xs" style="color:var(--text-secondary)" x-show="acctFirstAdmin()" data-testid="accounts-first-admin">First step to turn Security on: add an admin account. Its role is admin; you sign in with it on the HTTPS port once Security is on.</p>
     <div class="flex items-center gap-2 flex-wrap" data-testid="account-add">
-      <input class="form-control form-control-sm w-36" placeholder="Username" autocapitalize="none" x-model="security.add.username">
-      <input x-show="security.add.role !== 'api'" type="password" autocomplete="new-password" class="form-control form-control-sm w-44" placeholder="Password (8+ characters)" x-model="security.add.password">
-      <select class="form-control form-control-sm w-auto" x-model="security.add.role">
+      <input class="form-control form-control-sm w-36 disabled:opacity-40 disabled:cursor-not-allowed" placeholder="Username" autocapitalize="none" x-model="security.add.username" :disabled="acctAddLocked()">
+      <input x-show="acctFirstAdmin() || security.add.role !== 'api'" type="password" autocomplete="new-password" class="form-control form-control-sm w-44 disabled:opacity-40 disabled:cursor-not-allowed" placeholder="Password (8+ characters)" x-model="security.add.password" :disabled="acctAddLocked()">
+      <select x-show="!acctFirstAdmin()" class="form-control form-control-sm w-auto disabled:opacity-40 disabled:cursor-not-allowed" x-model="security.add.role" :disabled="acctAddLocked()">
         <option value="admin">admin</option><option value="user">user</option><option value="viewer">viewer</option><option value="api">api</option>
         <template x-for="r in security.roles" :key="r.name"><option :value="r.name" x-text="r.name"></option></template>
       </select>
-      <button class="btn btn-primary btn-sm" @click="addAccount()" :disabled="!security.add.username || (security.add.role !== 'api' && !security.add.password)">+ Add account</button>
+      <span x-show="acctFirstAdmin()" class="chip muted">admin</span>
+      <button class="btn btn-primary btn-sm disabled:opacity-40 disabled:cursor-not-allowed" @click="addAccount()" :disabled="acctAddLocked() || !security.add.username || ((acctFirstAdmin() || security.add.role !== 'api') && !security.add.password)" x-text="acctFirstAdmin() ? '+ Add admin' : '+ Add account'">+ Add account</button>
     </div>
     {{ dialog_msg('security.acctMsg') }}
     <div x-show="security.events.length" class="pt-1">

@@ -239,6 +239,7 @@ Security used to be one page. Its sections now live here:
 | Who gets in, and as what | [above](#who-gets-in-and-as-what) |
 | Home Assistant users (the sidebar panel) | [above](#home-assistant-users-the-sidebar-panel) |
 | <span id="the-first-admin"></span>The first admin | [Sign-in by install → The first admin](sign-in-by-install.md#the-first-admin) |
+| <span id="accounts-while-security-is-off"></span>Accounts while Security is off | [Sign-in by install → Accounts while Security is off](sign-in-by-install.md#accounts-while-security-is-off) |
 | <span id="signing-in"></span>Signing in | [Sign-in by device → Signing in](sign-in-by-device.md#signing-in) |
 | Roles | [above](#roles) |
 | Custom roles (standalone) | [above](#custom-roles-standalone) |

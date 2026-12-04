@@ -1991,10 +1991,25 @@ def create_app() -> FastAPI:
             raise HTTPException(422, str(e)) from None
         return {"ok": True}
 
+    def _accounts_writable(store, *, role: str | None = None) -> None:
+        """Accounts do nothing while Security is off (no one signs in), so changes are
+        refused then (owner 2026-12-05). The one exception is the first admin while none
+        exists: turning Security on needs it."""
+        if security.enabled(store):
+            return
+        if role == "admin" and not auth.has_admin(store):
+            return
+        raise HTTPException(409, "Security is off, so accounts aren't used and can't be changed. "
+                            + ("Add an admin account first, then turn Security on."
+                               if not auth.has_admin(store) else
+                               "Turn Security on first (Settings → Admin → Security)."))
+
     @app.post("/api/security/users")
     def api_security_users_add(body: UserBody):
+        store = _auth_store()
+        _accounts_writable(store, role=body.role)
         try:
-            return auth.create_user(_auth_store(), body.username, body.password or "", body.role,
+            return auth.create_user(store, body.username, body.password or "", body.role,
                                     expires_at=body.expires_at)
         except auth.AuthError as e:
             raise HTTPException(422, str(e)) from None
@@ -2002,15 +2017,19 @@ def create_app() -> FastAPI:
     @app.patch("/api/security/users/{user_id}")
     def api_security_users_edit(user_id: int, body: UserPatchBody):
         kw = body.model_dump(exclude_unset=True)
+        store = _auth_store()
+        _accounts_writable(store)
         try:
-            return auth.update_user(_auth_store(), user_id, **kw)
+            return auth.update_user(store, user_id, **kw)
         except auth.AuthError as e:
             raise HTTPException(422, str(e)) from None
 
     @app.delete("/api/security/users/{user_id}")
     def api_security_users_delete(user_id: int):
+        store = _auth_store()
+        _accounts_writable(store)
         try:
-            auth.delete_user(_auth_store(), user_id)
+            auth.delete_user(store, user_id)
         except auth.AuthError as e:
             raise HTTPException(422, str(e)) from None
         return {"ok": True}

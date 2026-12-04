@@ -10,7 +10,8 @@ the API is reachable from anywhere you don't control.
 ## The api role
 
 **No API account is created automatically.** An admin adds one under **Settings → Admin →
-Security → Accounts** with the role **api**.
+Security → Accounts** with the role **api**. Accounts can be added only while Security is on
+([Accounts while Security is off](sign-in-by-install.md#accounts-while-security-is-off)).
 
 An **api** account:
 
