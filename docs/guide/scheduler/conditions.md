@@ -281,6 +281,35 @@ instance, after the bridge's own groups.
 the AEMO NEM price for the same sensor.
 <!-- @b CND-37 ;; src: scheduler.py:1203-1248, scheduler.py:1307-1327, scheduler.py:1952-1953 ;; tested: tests/test_aemo_nem.py::test_ha_price_snapshot_units_and_mapping ;; write: yes ;; b: tariff_price_entity and tariff_feedin_entity map to tariff.spot_price and feed_in_price in c/kWh with $ units scaled x100, applied after NEM so they win ;; test: — -->
 
+## Finding a value in the picker
+
+The condition fields (entry, exit and **Only if** guard rows, and their **Lookup**), the {x}
+**Insert a value** dialog and the **+ entity** action share one picker. With many Home
+Assistant values exposed, narrow it down:
+
+- **Search** matches the name, the id and the current value, as the picker shows it
+  (rounded as in messages).
+- **Filter chips**, one row that scrolls sideways on a phone. Tap a chip again, or **All**,
+  to clear it.
+    - **Source:** **Bridge**, or one Home Assistant instance by name.
+    - **Kind:** **Number**, **On-off** or **Text** (in the action list: **On-off** or
+      **Control**). A Home Assistant value's kind comes from its domain: `binary_sensor`,
+      `switch`, `light` and `input_boolean` are On-off; a `sensor` with a numeric state and
+      `number` / `input_number` are Number; in the action list `number`, `input_number`,
+      `select`, `input_select`, `button`, `scene` and `script` are Control. A bridge value's
+      kind comes from its current value; text values are Text. A value whose kind isn't
+      known shows under **All** only.
+    - **Group:** the groups listed below (not in the action list, whose groups are the
+      instances).
+    - **Used in this schedule:** the values and entities this schedule already refers to,
+      in its conditions, guards, messages and actions.
+- **Recent** comes first: the last 10 you picked. Then **Favourites**: tap the star on a row.
+  Both are kept in this browser only; the conditions and {x} share one list, the action list
+  has its own.
+- With no Home Assistant values exposed, the chips say **Expose entities in the Home
+  Assistant tab**, a link to that tab.
+- Only the rows near the screen are drawn, so a few thousand values scroll smoothly.
+
 ## Every sensor in the picker
 
 ![The grouped sensor picker, with its filter box (mock bridge)](../../images/scheduler/10-what-you-can-gate-on-1280.png)

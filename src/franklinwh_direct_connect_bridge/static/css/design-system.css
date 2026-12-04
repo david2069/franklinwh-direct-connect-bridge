@@ -777,3 +777,25 @@ input[type="date"].form-control::-webkit-date-and-time-value { text-align: left;
 /* Short date column (#748): "18 Nov 18:01", fixed width on the left, full time as its title. */
 .when-col { width: 7.5em; min-width: 7.5em; white-space: nowrap; font-size: 12px;
   font-variant-numeric: tabular-nums; color: var(--text-secondary); vertical-align: top; }
+
+/* ── Value picker (#values phase 2) ──────────────────────────────────────────
+   One row of filter chips that scrolls sideways, and fixed-height rows (only those near
+   the screen are drawn) that are big enough to tap. */
+.pick-chips {
+  display: flex; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden;
+  white-space: nowrap; padding-bottom: 2px; scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+}
+.pick-chip {
+  flex: 0 0 auto; min-height: 30px; padding: 3px 11px; border-radius: 99px;
+  font-size: .72rem; line-height: 1.2; border: 1px solid var(--border);
+  color: var(--text-secondary); background: transparent;
+}
+.pick-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pick-chip-link { flex: 0 0 auto; font-size: .72rem; text-decoration: underline; color: var(--accent); padding: 3px 2px; }
+.pick-sep { flex: 0 0 1px; align-self: stretch; margin: 4px 2px; background: var(--border); }
+.pick-item { overflow: hidden; }
+.pick-star {
+  flex: 0 0 40px; width: 40px; display: flex; align-items: center; justify-content: center;
+  font-size: 15px; color: var(--text-faint);
+}
+.pick-star.on { color: #f59e0b; }
