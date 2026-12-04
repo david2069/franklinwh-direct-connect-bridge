@@ -84,6 +84,10 @@ same id, such as **Command Power** and **Command Power %**, each get their own r
 If the registry can't be read, the bridge falls back to matching this gateway's entities
 by name. Then an entity whose id you changed by hand is listed as not found.
 
+The card lists only the aPowers the gateway reports, as publishing does, so a site with one
+aPower has no rows for aPower 2–15. Each aPower's entities are on its own device
+([Each aPower's device](ha-entities.md#each-apowers-device)), and are looked up there.
+
 Entities this gateway publishes that Home Assistant doesn't have are listed by name under
 the card and left out of it, never guessed into it. If none are found, the card says so:
 check that publishing is on (**MQTT** tab) and that the Home Assistant under

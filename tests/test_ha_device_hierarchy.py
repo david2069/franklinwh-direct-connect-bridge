@@ -222,3 +222,55 @@ def test_dashboard_card_finds_apower_entities_by_unique_id():
     found, missing = hd.resolve_ids(rows, set(ids.values()) | agate_ids, agate_ids,
                                     registry=registry)
     assert {f["key"]: f["entity_id"] for f in found} == ids and missing == []
+
+
+def test_dashboard_card_lists_only_the_apowers_the_gateway_reports():
+    """VM check: a one-aPower site had aPower 2–15 rows "published but not found" (70)."""
+    rows = hd.rows_for_node(NODE, list(entities.GROUPS), apowers={1: {"serial": AP1}})
+    keys = {r["key"] for r in rows}
+    assert "apower_1_soh_pct" in keys
+    assert not any(k.startswith(f"apower_{n}_") for n in range(2, 16) for k in keys)
+    assert "apower_count" in keys                                   # the gateway's own
+    # before the first device read: none, as publishing
+    assert not any(r.get("apower") for r in hd.rows_for_node(NODE, apowers={}))
+
+
+def test_dashboard_card_finds_apower_rows_on_the_apower_device():
+    """Without the registry: by the aPower device's name and the published entity name."""
+    rows = hd.rows_for_node(NODE, list(entities.GROUPS), apowers={1: {"serial": AP1}})
+    ids = {"sensor.franklinwh_direct_gate0001_state_of_charge", "sensor.apower_0a11_soh",
+           "sensor.apower_0a11_voltage"}
+    found, missing = hd.resolve_ids(rows, ids, {"sensor.franklinwh_direct_gate0001_state_of_charge"})
+    got = {f["key"]: f["entity_id"] for f in found}
+    assert got["apower_1_soh_pct"] == "sensor.apower_0a11_soh"
+    assert got["apower_1_voltage_v"] == "sensor.apower_0a11_voltage"
+    assert not any(m["key"].startswith("apower_2_") for m in missing)
+
+
+def test_dashboard_card_on_a_one_apower_site_has_no_missing_apower_2_to_15(
+        tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from franklinwh_direct_connect_bridge import app as app_module, db, environment, ha_instances
+    from franklinwh_direct_connect_bridge.db import MetricsStore
+    st = MetricsStore(str(tmp_path / "m.db"))
+    monkeypatch.setattr(environment, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(config, "_settings", None)
+    monkeypatch.setattr(db, "get_store", lambda s: st)
+    state.reset_gateways()
+    try:
+        st.create_ha_instance(ha_id="self", name="HA", base_url="http://supervisor/core",
+                              token="t", is_default=True)
+        gw = state.register_gateway("g1", "192.0.2.110", "aGate")
+        gw.serial = SN
+        gw.apower_ids, gw.apower_serials = [1], {1: AP1}
+        have = ["sensor.franklinwh_direct_gate0001_state_of_charge", "sensor.apower_0a11_soh"]
+        monkeypatch.setattr(ha_instances, "states", lambda u, t: [{"entity_id": e} for e in have])
+        monkeypatch.setattr(ha_instances, "device_entity_ids", lambda u, t, i: have[:1])
+        monkeypatch.setattr(ha_instances, "entity_registry_ids", lambda u, t: {})
+        r = TestClient(app_module.create_app()).get(
+            "/api/ha/dashboard-yaml?gateway=g1&diagnostics=true").json()
+        names = [m["name"] for m in r["missing"]]
+        assert not any(n.startswith(f"aPower {k} ") for k in range(2, 16) for n in names)
+        assert "sensor.apower_0a11_soh" in r["yaml"]
+    finally:
+        state.reset_gateways()

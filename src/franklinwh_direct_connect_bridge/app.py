@@ -7322,7 +7322,10 @@ def create_app() -> FastAPI:
         node = getattr(gw, "node", None) or (gw.serial or "agate").lower()
         s = get_settings()
         store = db.get_store(s)
-        rows = ha_dashboard.rows_for_node(node, entities.enabled_from_store(store))
+        # only the aPowers this gateway reports, as publishing (#1048 VM check)
+        from . import poller as _poller
+        rows = ha_dashboard.rows_for_node(node, entities.enabled_from_store(store),
+                                          apowers=_poller.ha_apowers(s, gw))
 
         seen: set[str] = set()
         device_ids: set[str] = set()
@@ -7380,7 +7383,8 @@ def create_app() -> FastAPI:
             "node": node,
             "hint": hint,
             "found": len(found),
-            "missing": [{"name": m["name"], "expected": f"{m['domain']}.{m['object_id']}"}
+            "missing": [{"name": m["name"], "expected": m.get("device_entity_id")
+                         or f"{m['domain']}.{m['object_id']}"}
                         for m in missing],
             "errors": errors,
         }
