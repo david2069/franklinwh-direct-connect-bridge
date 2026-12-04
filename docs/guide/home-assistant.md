@@ -463,6 +463,8 @@ publishing and entity groups on or off is on the **MQTT** tab:
 
 ### Dashboard card
 
+<span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
 Sidebar: **Home Assistant → Dashboard card**: opens **Published by bridge** at this card. A
 ready-made Home Assistant card with this gateway's entities. How to add it, Grouped or
 Single card, and how it finds each entity: [Dashboard card](ha-dashboard-card.md).

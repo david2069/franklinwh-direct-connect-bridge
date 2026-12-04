@@ -1381,7 +1381,8 @@
     <div class="flex items-center justify-between gap-2 flex-wrap">
       <div>
         <div class="text-sm" style="color:var(--text-primary)">HTTPS port</div>
-        <div class="text-xs text-slate-500">The same web UI and API over HTTPS. No sign-in yet; trusted networks apply.</div>
+        <div class="text-xs text-slate-500" data-testid="https-note"
+             x-text="'The same web UI and API over HTTPS. ' + (security.enabled ? 'Sign in with an account or send an API token; trusted networks apply.' : 'No sign-in while Security is off; trusted networks apply.')"></div>
       </div>
       <span class="chip" :class="security.https.running ? 'ok' : (security.https.port ? 'warn' : 'muted')"
             x-text="security.https.running ? 'on, port ' + security.https.port : (security.https.port ? 'not running' : 'off')"></span>

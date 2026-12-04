@@ -87,6 +87,8 @@ the default gateway; other gateways always use their own address.
 
 ### Pause the Modbus client (this bridge)
 
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
 The aGate's Modbus TCP Server (aGate :502) takes one client at a time. To free it for a
 while, for example for a live test with another client, press **Pause for…** on the same
 card (admins only) and choose **15 min**, **30 min**, **1 h** or **Until a time** (on the

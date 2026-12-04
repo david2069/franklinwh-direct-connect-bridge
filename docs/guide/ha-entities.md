@@ -193,6 +193,8 @@ against the FranklinWH app.
 
 ### Reserve, reconnect and Battery Command sensors
 
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
 These read-only sensors (#1030) come from the aGate's Direct Connect API unless
 the Source says `modbus`; none of them is a control:
 
@@ -273,6 +275,8 @@ open; its attributes list them.
 
 ### Grid limits, aPowers and ratings
 
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
 - **Grid Soft Limit**, **Grid Hard Limit**, **Grid Import Limit**, **Grid Export
   Enabled** and **PCS Discharge Enabled** are the 1701 installer limits, the same values
   as the Grid tab (where the soft limit is shown as the import cap and the hard limit as
@@ -293,6 +297,7 @@ open; its attributes list them.
   the aPowers the gateway lists, and appear after its first device read. **Current** is the
   current's size, as System view shows it: which way it flows is not established from its
   sign.
+  **SoH** shows one decimal (a real aGate reports values such as 94.699997).
 - **Max Charge Power** and **Max Discharge Power** are the ratings the Modbus client
   (this bridge) reads (SunSpec 702, kept for an hour), the same as the Grid tab's
   inverter maximums. They are published only while the Modbus client is on, and are

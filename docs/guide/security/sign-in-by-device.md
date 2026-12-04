@@ -114,6 +114,8 @@ locked for 60 seconds.
 
 ## Two-step sign-in
 
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
 An account that signs in on the HTTPS port can add a code from an authenticator app on a
 phone (Google Authenticator, Microsoft Authenticator, 1Password, Bitwarden, or any app for
 time-based codes). Home Assistant sidebar users are not affected (Home Assistant has its

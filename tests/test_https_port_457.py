@@ -134,3 +134,21 @@ def test_settings_shows_the_https_port_and_offers_the_certificate(data, monkeypa
     html = (Path(app_module.__file__).parent / "templates/tabs/settings.html").read_text()
     for s in ('data-testid="https-section"', 'data-testid="cert-fingerprint"', 'href="api/security/certificate"'):
         assert s in html, s
+
+
+def test_https_card_text_follows_the_security_state():
+    """#1041: with Security on the HTTPS port needs a sign-in or a token, so the card
+    must not say "No sign-in yet"."""
+    import re
+    from pathlib import Path
+    from franklinwh_direct_connect_bridge import app as app_module
+    html = (Path(app_module.__file__).parent / "templates/tabs/settings.html").read_text()
+    card = html[html.index('data-testid="https-section"'):]
+    card = card[:card.index('</template>')]
+    assert "No sign-in yet" not in card
+    m = re.search(r'data-testid="https-note"[^>]*x-text="([^"]+)"', card)
+    assert m, "the note is bound to the Security state"
+    expr = m.group(1)
+    assert "security.enabled" in expr
+    assert "Sign in with an account or send an API token" in expr
+    assert "No sign-in while Security is off" in expr

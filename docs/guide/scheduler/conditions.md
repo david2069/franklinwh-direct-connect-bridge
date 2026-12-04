@@ -283,6 +283,8 @@ the AEMO NEM price for the same sensor.
 
 ## Finding a value in the picker
 
+<span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
 The condition fields (entry, exit and **Only if** guard rows, and their **Lookup**), the {x}
 **Insert a value** dialog and the **+ entity** action share one picker. With many Home
 Assistant values exposed, narrow it down:
@@ -441,6 +443,8 @@ Standby, 1 Charging, 2 Discharging, 5–7 off-grid, 8 Debug, 9 VPP.
 
 ### Identity
 
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
 The **Identity** group: who and what this is. The text values (marked *text*) get no numeric
 operator in the picker (`<`, `<=`, `>`, `>=`, `between`); compare them with `==`, `!=`,
 `matchlist` or `like`.
@@ -471,6 +475,8 @@ grid-forming, whole-home backup, load shedding, non-backup loads, battery label)
 `status.vpp`, `status.debug` and `status.programme_id` describe what the gateway is doing.
 
 ### This schedule
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
 
 The **This schedule** group, for messages only (a condition is checked before a run exists,
 so these have no value there):
