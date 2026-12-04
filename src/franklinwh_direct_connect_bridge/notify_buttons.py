@@ -19,7 +19,7 @@ import logging
 
 from franklinwh_ha_notify import NO, YES, Button, Event
 
-from . import actionable
+from . import actionable, notify_links
 
 log = logging.getLogger(__name__)
 
@@ -69,10 +69,12 @@ def _label_for_host(host: str) -> str | None:
 
 def _ask_from_thread(store, event: str, buttons: list[Button], ttl_s: float, *,
                      gateway: str | None, meta: dict, ids=..., audio: bool = False,
-                     **values) -> bool:
+                     link: dict | None = None, **values) -> bool:
     """Send an ask from a worker thread; True when it reached at least one target.
     ``ids``: who to ask, when not the event's own Send to. Audio devices only with
-    ``audio`` (#881): a question nobody can answer by voice is not read out."""
+    ``audio`` (#881): a question nobody can answer by voice is not read out. A tap, or
+    the **Open <tab>** button after ``buttons``, opens the bridge on the event's tab
+    (``link``: an alert's ``code`` and ``gateway_id``)."""
     from . import notify_engine
     n = actionable.notifier()
     if n is None:
@@ -80,8 +82,11 @@ def _ask_from_thread(store, event: str, buttons: list[Button], ttl_s: float, *,
     # Its Send to setting (#281): all enabled devices, or the ones chosen.
     if ids is ...:
         ids = notify_engine.send_to_ids(store, event)
-    fut = actionable.submit(n.ask(event, actionable.targets(store, ids, audio=audio), buttons, ttl_s=ttl_s,
-                                  gateway=gateway, meta=meta, **values))
+    link = link or {}
+    fut = actionable.submit(n.ask(event, actionable.targets(store, ids, audio=audio),
+                                  notify_links.with_link(buttons, event, **link), ttl_s=ttl_s,
+                                  gateway=gateway, meta=meta, **notify_links.url_kw(event, **link),
+                                  **values))
     if fut is None:
         return False
     try:
@@ -174,6 +179,7 @@ def ask_alert(store, row: dict) -> bool:
                             ids=notify_engine.send_to_ids(store, key),
                             gateway=(gw.label or gw.id) if gw else None,
                             meta={"alert_id": row["id"], "gateway_id": gid},
+                            link={"code": row.get("code") or "", "gateway_id": gid},
                             title=row.get("title") or "", message=row.get("message") or "")
 
 

@@ -258,6 +258,33 @@ available on a schedule's step yet, and there is no Send to a single user.
 
 ![Auto-notify triggers with their defaults: Operating mode changed is on, aGate on 4G mobile and Still off-grid are off, then the Scheduler triggers and who notifications with buttons go to](../images/ha-setup-and-notifications/07-triggers-send-to.png)
 
+### Opening the bridge from a notification
+
+On the **Home Assistant add-on**, tapping a notification on a phone with the Companion app
+opens the bridge in Home Assistant, on the tab the notification is about. A notification
+that has buttons also gets one more, last: **Open <tab>**, named as the bridge names that
+tab.
+
+| Notification | Opens | Button |
+|---|---|---|
+| Critical alert | What the alert's link in the bridge opens: **Troubleshoot** for an unreachable aGate or one on 4G, **Open Network**, **Open Logs**, **Open Audit trail**, **Open MQTT**, **Open Settings**, **Open Health**, **Open Control** or **Open Scheduler** | the same |
+| Release / Keep a running force, Operating mode changed | Control | **Open Control** |
+| aGate on 4G mobile / off 4G | Troubleshoot | **Troubleshoot** |
+| Automatic Wi-Fi tries (Reconnect now / Not today) | Network | **Open Network** |
+| Still off-grid | Dashboard | **Open Dashboard** |
+| A schedule's Ask before continuing | Scheduler | **Open Scheduler** |
+| Test with buttons, Test critical alert | Settings | **Open Settings** |
+| Every other push: aGate offline / online (Troubleshoot), off-grid (Dashboard), SoC (Battery), dispatch (Control), schedules (Scheduler), Smart Dispatch, bridge and health report (Health), solar (Solar), broadcast (Dashboard) | as listed | none |
+
+The link button opens the page and sends nothing back; it is not an answer. Android shows
+at most three buttons, so on a question with three or more of its own the link button is
+the one left off.
+
+With **pip or a container** there is no setting for the bridge's own address, so these
+notifications have no tap target and no link button, as before. Speakers and other
+`notify.*` services get the text only, and Home Assistant's persistent notifications are
+unchanged.
+
 ### Push to your notification devices
 
 Every notification's title starts with **FWH Direct Bridge**, so you can tell it from
@@ -826,6 +853,7 @@ tokens.
 | Persistent notifications | `Notifier` in `notify.py`; `poller.py` | `POST /api/notify/test` |
 | Alerts | `alerts.py` (`alerts` table) | `GET /api/alerts` (`open=1`, `kind=event\|condition`, `since=<epoch>`), `POST /api/alerts/{id}/ack` (`source`: `ui`, `api`, `ha`), `POST /api/alerts/{id}/dismiss` (same `source`; also acknowledges), `GET /api/status` (`alerts`) |
 | Buttons | `notify_buttons.py` (`ask_alert()`, `ask_release()`), `actionable.py`; `franklinwh-ha-notify` (`send.py`, `listener.py`, `notify_requests` and `notify_ledger` tables) | — |
+| Tap targets and link buttons | `notify_links.py` (the tabs: the alert bar's `HELP` in `alerts.js`, `tabTitles` in `app.js`); `addon_slug()` in `ha_supervisor.py`; `openFromHash()` in `app.js` | `/app/<slug>#<tab>`, `#logs/audit`, `#troubleshoot/<gateway>` |
 | Running force at start-up | `vpp_monitor.py`; `reconcile_interrupted()` in `battery_control.py` (`dispatch_interrupt_policy`) | — |
 | Schedules | `_ask_step()` and the templates in `scheduler.py` | `ask` on the schedule: `question`, `timeout_min`, `if_no_reply` (`skip`/`continue`), `choices` (`label`, `then`: `run`/`skip`, `reply`), `send_to` |
 | Notifications check | `notify_checks` in `app.py` | `GET /api/notify/checks`, `POST /api/notify/test-alert`, `GET /api/notify/test-alert/{id}` |

@@ -374,6 +374,28 @@ def supervisor_info() -> dict | None:
         return None
 
 
+def addon_slug() -> str | None:
+    """This add-on's slug as installed (``/addons/self/info``), which Home Assistant's
+    ``/app/<slug>`` page opens; None off the add-on or on any failure. Never raises."""
+    if not IS_HA_ADDON:
+        return None
+    token = os.environ.get("SUPERVISOR_TOKEN")
+    if not token:
+        return None
+    try:
+        req = urllib.request.Request(
+            "http://supervisor/addons/self/info",
+            headers={"Authorization": f"Bearer {token}"},
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            payload = json.loads(resp.read().decode())
+        return ((payload.get("data") or {}).get("slug") or "").strip() or None
+    except Exception as e:  # noqa: BLE001 — notifications go without a tap target
+        log.warning("Supervisor add-on info lookup failed: %s", e)
+        return None
+
+
 def apply_host_timezone() -> str | None:
     """Set the process timezone from the Supervisor. Returns what was applied, or None.
 

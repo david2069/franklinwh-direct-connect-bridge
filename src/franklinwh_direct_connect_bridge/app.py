@@ -3931,8 +3931,11 @@ def create_app() -> FastAPI:
         t = Target(dev["instance_id"], dev["service"].removeprefix("notify."), dev["alias"])
         if not t.buttons:
             return {"ok": False, "error": "this target cannot show buttons (only mobile_app_* can)"}
-        r = await n.ask(notify_buttons.TEST, [t], notify_buttons.yes_no(),
-                        ttl_s=notify_buttons.TEST_TTL_S)
+        from . import notify_links
+        r = await n.ask(notify_buttons.TEST, [t],
+                        notify_links.with_link(notify_buttons.yes_no(), notify_buttons.TEST),
+                        ttl_s=notify_buttons.TEST_TTL_S,
+                        **notify_links.url_kw(notify_buttons.TEST))
         if r is None:
             # Kept for the Notifications check (#464), as is each outcome below.
             await asyncio.to_thread(notify_checks.record_test, st, ok=False,
@@ -4002,9 +4005,13 @@ def create_app() -> FastAPI:
                           else "no enabled device"})
         else:
             started = time.time() - 1
+            from . import notify_links
             req = await n.ask(notify_buttons.TEST_ALERT, targets,
-                              [notify_buttons.Button(notify_buttons.ACK, "Acknowledge")],
-                              ttl_s=notify_buttons.TEST_ALERT_TTL_S, title=title, message=message)
+                              notify_links.with_link(
+                                  [notify_buttons.Button(notify_buttons.ACK, "Acknowledge")],
+                                  notify_buttons.TEST_ALERT),
+                              ttl_s=notify_buttons.TEST_ALERT_TTL_S, title=title, message=message,
+                              **notify_links.url_kw(notify_buttons.TEST_ALERT))
             row = next((r for r in await asyncio.to_thread(n.ledger.recent, 20)
                         if r.get("event") == notify_buttons.TEST_ALERT and r["ts"] >= started), {})
             errs = [d.get("error") for d in (row.get("detail") or [])

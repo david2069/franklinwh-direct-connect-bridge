@@ -91,12 +91,15 @@ def send(store, event: str, *, gateway: str | None = None,
          device_ids: list[str] | None = None, **values) -> SendResult | None:
     """Send ``event`` (no buttons) to :func:`targets` through the one Notifier, from a
     worker thread, and wait for the result. The Notifier applies the master switch and
-    records the send. None when the Notifier is not running."""
+    records the send. A tap opens the bridge on the event's tab (``notify_links``). None
+    when the Notifier is not running."""
+    from . import notify_links
     n = _notifier
     if n is None:
         log.info("notify [%s] not sent: notifications are not running", event)
         return None
-    fut = submit(n.notify(event, targets(store, device_ids), gateway=gateway, **values))
+    fut = submit(n.notify(event, targets(store, device_ids), gateway=gateway,
+                          **notify_links.url_kw(event), **values))
     if fut is None:
         log.info("notify [%s] not sent: notifications are not running", event)
         return None
@@ -162,6 +165,8 @@ async def start(store, settings) -> Notifier | None:
     if store is None:
         return None
     try:
+        from . import notify_links      # the add-on's page for tap targets, read once
+        await asyncio.to_thread(notify_links.load)
         _conn = sqlite3.connect(store.path, check_same_thread=False)
         _notifier = build(store, settings, _conn)
         _loop = asyncio.get_running_loop()
