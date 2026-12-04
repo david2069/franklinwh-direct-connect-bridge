@@ -5,15 +5,17 @@ plain core cards only, no custom cards, no theme line, and **never a guessed ent
 
 The id rule matters. We publish by MQTT discovery with an ``object_id``, but Home Assistant
 names the entity after the DEVICE and the entity name (``sensor.franklinwh_direct_<last 8
-of serial>_state_of_charge``), and appends ``_2`` on a collision. Composing ids from
-``object_id`` found none of them (#689). So we ask HA for the entity ids of this gateway's
-own device (by its discovery identifier) and match each published entity by its name;
-installs whose ids still follow ``object_id`` match that way. Anything we cannot find is
-reported as missing rather than guessed into the YAML.
+of serial>_state_of_charge``), appends ``_2`` on a collision, and lets the user re-id any
+entity. Composing ids from ``object_id`` found none of them (#689), and matching by the
+entity name missed every entity whose id was changed, and mixed up two names with one slug
+("Command Power" and "Command Power %", #1028). So each row is matched by its
+**unique_id**, which we publish and HA never changes, in HA's entity registry
+(``config/entity_registry/list`` over the websocket, as ``fwhai`` does).
 
-``fwhai`` reads HA's entity registry over the websocket. We use HA's template engine on
-the REST API instead (there is no websocket client in this image). An entity whose id
-was changed by hand in HA is reported missing: visible, and not a wrong id.
+When the registry can't be read, the earlier match is the fallback: the entity ids of this
+gateway's own device (HA's template engine, REST API) by entity name, then the
+``object_id``. Anything we cannot find is reported as missing rather than guessed into the
+YAML.
 """
 from __future__ import annotations
 
@@ -37,13 +39,21 @@ _SUFFIXED = re.compile(r"^(?P<base>.+?)(?:_(?P<n>\d+))?$")
 
 
 def rows_for_node(node: str, groups=None) -> list[dict[str, Any]]:
-    """What this bridge publishes for ``node``, as {domain, object_id, name, group} rows.
+    """What this bridge publishes for ``node``, as {domain, key, object_id, unique_ids, name,
+    group} rows. ``unique_ids`` is this identity's spelling first, then the other one (#252).
 
     Built from the ENTITY DEFINITIONS rather than from the rendered discovery configs: the
     configs do not carry the group, and re-deriving it from the topic would mean a second
     source of truth for which entity belongs where.
     """
-    from .publish import entities as ents
+    from .publish import entities as ents, identity
+
+    def row(domain: str, key: str, name: str, group: str) -> dict[str, Any]:
+        uids = [identity.unique_id(node, key)]
+        uids += [f"{i}_{key}" for i in sorted(identity.own_idents(node))
+                 if f"{i}_{key}" not in uids]
+        return {"domain": domain, "key": key, "object_id": f"franklinwh_{node}_{key}",
+                "unique_ids": uids, "name": name, "group": group}
 
     enabled = ents._enabled(groups)
     rows: list[dict[str, Any]] = []
@@ -51,14 +61,14 @@ def rows_for_node(node: str, groups=None) -> list[dict[str, Any]]:
         g = e.get("group", "core")
         if g not in enabled:
             continue
-        rows.append({"domain": e.get("ha_type", "sensor"),
-                     "object_id": f"franklinwh_{node}_{e['key']}",
-                     "name": e["name"], "group": g})
+        rows.append(row(e.get("ha_type", "sensor"), e["key"], e["name"], g))
     if "controls" in enabled:
         for c in ents.CONTROLS:
-            rows.append({"domain": c["ha_type"],
-                         "object_id": f"franklinwh_{node}_{c['key']}",
-                         "name": c["name"], "group": "controls"})
+            rows.append(row(c["ha_type"], c["key"], c["name"], "controls"))
+    # "Bridge problem" is published on every gateway device whatever the groups (#271);
+    # HA files it as diagnostic, so it goes with the Diagnostics card (#1028).
+    for b in ents.BRIDGE_ENTITIES:
+        rows.append(row(b["ha_type"], b["key"], b["name"], "diagnostic"))
     return rows
 
 
@@ -67,12 +77,14 @@ def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", (text or "").lower()).strip("_")
 
 
-def _with_suffix(want: str, ids: set[str]) -> str | None:
-    """``want`` itself, or that with HA's numeric collision suffix; nothing else."""
-    if want in ids:
+def _with_suffix(want: str, ids: set[str], taken: set[str] = frozenset()) -> str | None:
+    """``want`` itself, or that with HA's numeric collision suffix; nothing else. An id
+    another row already has is skipped: two names with one slug ("Command Power" and
+    "Command Power %") are two entities, ``…`` and ``…_2`` (#1028)."""
+    if want in ids and want not in taken:
         return want
-    suffixed = sorted(e for e in ids
-                      if e.startswith(want + "_") and e[len(want) + 1:].isdigit())
+    suffixed = sorted((e for e in ids if e not in taken and e.startswith(want + "_")
+                       and e[len(want) + 1:].isdigit()), key=lambda e: int(e.rsplit("_", 1)[1]))
     return suffixed[0] if suffixed else None
 
 
@@ -93,24 +105,39 @@ def _device_prefix(rows: list[dict], device_ids: set[str]) -> str | None:
 
 
 def resolve_ids(rows: list[dict], ha_entity_ids: set[str],
-                device_ids: set[str] | None = None) -> tuple[list[dict], list[dict]]:
+                device_ids: set[str] | None = None,
+                registry: dict[str, str] | None = None) -> tuple[list[dict], list[dict]]:
     """Split rows into (found, missing), attaching the REAL entity id to each found row.
 
-    With ``device_ids`` (this gateway's device's entity ids, from HA), a row matches
-    ``<domain>.<device prefix>_<slug of its name>`` among them (#689). Otherwise, or when
-    that finds nothing, ``<domain>.<object_id>``. Either may carry HA's numeric collision
-    suffix. Only ids HA reports a state for are used — a near miss is a miss.
+    With ``registry`` (HA's entity registry, unique_id -> entity_id), a row matches the
+    entity with one of its ``unique_ids`` (#1028), whatever HA or the user named it.
+    Otherwise, and for a row the registry hasn't got: with ``device_ids`` (this gateway's
+    device's entity ids, from HA), ``<domain>.<device prefix>_<slug of its name>`` among
+    them (#689); then ``<domain>.<object_id>``. Either may carry HA's numeric collision
+    suffix, and an id one row has is not given to another. Only ids HA reports a state
+    for are used — a near miss is a miss.
     """
+    reg = registry or {}
+    by_uid: dict[int, str] = {}
+    for i, r in enumerate(rows):
+        for u in r.get("unique_ids") or ():
+            eid = reg.get(u)
+            if eid and eid in ha_entity_ids and eid.partition(".")[0] == r["domain"]:
+                by_uid[i] = eid
+                break
+    # A registry id is this row's; the name match can't hand it to another (#1028).
+    taken = set(by_uid.values()) | {v for v in reg.values()}
     own = (set(device_ids) & ha_entity_ids) if device_ids else set()
     prefix = _device_prefix(rows, own) if own else None
     found, missing = [], []
-    for r in rows:
-        eid = None
-        if prefix:
-            eid = _with_suffix(f"{r['domain']}.{prefix}_{slug(r['name'])}", own)
+    for i, r in enumerate(rows):
+        eid = by_uid.get(i)
+        if not eid and prefix:
+            eid = _with_suffix(f"{r['domain']}.{prefix}_{slug(r['name'])}", own, taken)
         if not eid:
-            eid = _with_suffix(f"{r['domain']}.{r['object_id']}", ha_entity_ids)
+            eid = _with_suffix(f"{r['domain']}.{r['object_id']}", ha_entity_ids, taken)
         if eid:
+            taken.add(eid)
             found.append({**r, "entity_id": eid})
         else:
             missing.append(r)

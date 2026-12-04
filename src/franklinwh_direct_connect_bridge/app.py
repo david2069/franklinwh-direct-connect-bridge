@@ -7187,6 +7187,7 @@ def create_app() -> FastAPI:
 
         seen: set[str] = set()
         device_ids: set[str] = set()
+        registry: dict[str, str] = {}
         errors: dict[str, str] = {}
         for inst in (store.ha_instances() if store else []):
             if not inst.get("enabled"):
@@ -7208,6 +7209,12 @@ def create_app() -> FastAPI:
                     inst["base_url"], inst.get("token"), _identity.device_ident(node)))
             except Exception:  # noqa: BLE001 — then object_id ids are all we can confirm
                 pass
+            try:
+                # Each entity by the unique_id we publish, whatever HA named it (#1028).
+                registry.update(ha_instances.entity_registry_ids(
+                    inst["base_url"], inst.get("token")))
+            except Exception:  # noqa: BLE001 — then the name match above is the fallback
+                pass
 
         if not seen:
             # No ids to confirm against. Returning YAML here would mean composing ids from
@@ -7220,7 +7227,7 @@ def create_app() -> FastAPI:
                         + ("Errors: " + "; ".join(f"{k}: {v}" for k, v in errors.items())
                            if errors else "")).strip())
 
-        found, missing = ha_dashboard.resolve_ids(rows, seen, device_ids)
+        found, missing = ha_dashboard.resolve_ids(rows, seen, device_ids, registry=registry)
         # Nothing found with a Home Assistant that answered: say what that means and what
         # to check, in plain words (#689).
         hint = ""

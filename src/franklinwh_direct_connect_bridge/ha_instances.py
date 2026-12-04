@@ -396,3 +396,24 @@ def device_entity_ids(base_url: str, token: str | None, identifier: str) -> list
     with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:
         rows = json.loads(resp.read().decode() or "[]")
     return [str(e) for e in rows if isinstance(e, str)]
+
+
+def entity_registry_ids(base_url: str, token: str | None) -> dict[str, str]:
+    """HA's entity registry for MQTT entities, as ``{unique_id: entity_id}`` (#1028).
+
+    The unique_id is the one id we publish that HA never changes, whatever the entity was
+    renamed or re-id'd to. Only the websocket API has the registry
+    (``config/entity_registry/list``); the Supervisor's own instance goes through its proxy.
+    Raises on any failure."""
+    from . import ha_supervisor
+    if base_url.rstrip("/") == ha_supervisor.SUPERVISOR_CORE_API:
+        session = ha_supervisor.WsSession(timeout=TIMEOUT_S)
+    else:
+        if not token:
+            raise PermissionError("no token configured for this instance")
+        session = ha_supervisor.WsSession(url=base_url, token=token, timeout=TIMEOUT_S)
+    with session as ws:
+        rows = ws.call({"type": "config/entity_registry/list"}) or []
+    return {str(e["unique_id"]): str(e["entity_id"]) for e in rows
+            if isinstance(e, dict) and e.get("platform") == "mqtt"
+            and e.get("unique_id") and e.get("entity_id")}
