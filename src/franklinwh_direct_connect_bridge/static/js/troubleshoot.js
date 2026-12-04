@@ -4,8 +4,11 @@
  * aGate is connected through), a Health check (LAN, :9000, the aGate's cloud link, the last
  * good poll — never the Modbus TCP Server (aGate :502)), a link to Network, the steps, and,
  * when the cloud says 4G, Reconnect to Wi-Fi (admin; runs when pressed). Every result stays
- * inside the panel. The bridge never sends, holds or shows a Wi-Fi password; the library
- * reuses the one the aGate stores.
+ * inside the panel. On the cloud route the bridge never sends, holds or shows a Wi-Fi
+ * password; the library reuses the one the aGate stores. When the aGate answers on the LAN
+ * (#999) the route is Direct Connect: the progress is in the Wi-Fi dialog (wifi.js), and the
+ * Direct Connect library reads the stored password from the aGate and sends it straight
+ * back, in memory only.
  */
 // Troubleshoot steps per verdict (troubleshoot.verdict codes). Power only when the aGate
 // answers nowhere: on the LAN or via the cloud it is plainly on.
@@ -82,6 +85,8 @@ document.addEventListener('alpine:init', () => {
     async reconnect() {
       const d = this.data || {};
       if (!d.can_reconnect || !d.admin || this.job.state === 'running') return;
+      // On the LAN (#999): the Wi-Fi progress dialog shows each step and the result.
+      if (d.route === 'lan') { Alpine.store('wifi').reconnect(this.gw, d.stored_ssid); return; }
       // Runs when pressed (owner 2026-11-17: no typed confirmation); the result stays here.
       this.reconnectMsg = null;
       try {
@@ -158,7 +163,8 @@ document.addEventListener('alpine:init', () => {
     get showApp() {
       const d = this.data;
       if (!d) return false;
-      if (!d.cloud.available) return true;
+      // The app steps stay for when neither route is possible (#999: the LAN is one).
+      if (!d.cloud.available && d.route !== 'lan') return true;
       const res = this.job.result;
       if (this.job.state === 'done' && res && res.use_app) return true;
       return ['on_4g', 'left_wifi'].includes(d.verdict.code) && !d.can_reconnect;

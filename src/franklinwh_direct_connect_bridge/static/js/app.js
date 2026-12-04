@@ -1003,6 +1003,10 @@ document.addEventListener('alpine:init', () => {
       this._loadNavPrefs();
       this._loadRoleTabs();
       this.initSidebar();
+      // A tap on a bridge notification opens it on a tab: #<tab>, #logs/<view> or
+      // #troubleshoot/<gateway> (notify_links.py). After the other stores have registered.
+      setTimeout(() => this.openFromHash(), 0);
+      window.addEventListener('hashchange', () => this.openFromHash());
       // Static labelling metadata — fetch once (no device I/O, cheap, cached).
       this.loadFieldSchema();
       this.loadCatalog();
@@ -1854,7 +1858,7 @@ document.addEventListener('alpine:init', () => {
       scheduler: [{ id: 'schedules', label: 'Schedules' }, { id: 'timeline', label: 'Timeline' },
                   { id: 'history', label: 'History' }, { id: 'tou', label: 'FranklinWH TOU' }],
       network: [{ id: 'overview', label: 'Overview' }, { id: 'interfaces', label: 'Interfaces' },
-                { id: 'cloud', label: 'Cloud' }],
+                { id: 'wifi', label: 'Wi-Fi' }, { id: 'cloud', label: 'Cloud' }],
       solar: [{ id: 'overview', label: 'Overview' }, { id: 'inputs', label: 'Inputs' },
               { id: 'relays', label: 'Relays & limits' }],
       control: [{ id: 'control-mode', label: 'Operating mode' }, { id: 'control-reserve', label: 'Reserve SoC' },
@@ -1909,6 +1913,18 @@ document.addEventListener('alpine:init', () => {
         if (this.startPage === 'systemview') localStorage.setItem('fwh-system-view:start', '1');
         else localStorage.removeItem('fwh-system-view:start');
       } catch (e) { /* private mode */ }
+    },
+
+    /** Open what the page's #fragment names, as the alert bar's go() does; then clear it,
+     *  so a reload stays where you are. Anything else in the fragment is left alone. */
+    openFromHash() {
+      const [tab, view] = decodeURIComponent((location.hash || '').slice(1)).split('/');
+      if (tab === 'troubleshoot') Alpine.store('troubleshoot').open(view || undefined);
+      else if (this.tabTitles[tab]) {
+        if (tab === 'logs') this.logsView = view || 'log';
+        this.setActiveTab(tab);
+      } else return;
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* sandboxed */ }
     },
 
     setActiveTab(name) {
@@ -2114,7 +2130,8 @@ document.addEventListener('alpine:init', () => {
         go_off_grid: 'Go off-grid', reconnect_grid: 'Reconnect to grid',
         reboot_gateway: 'Reboot gateway', set_mode: 'Set operating mode',
         modbus_toggle: 'Modbus toggle', set_reserve: 'Set reserve SoC',
-        wifi_reconnect: 'Reconnect aGate to Wi-Fi',
+        wifi_reconnect: 'Reconnect aGate to Wi-Fi', wifi_choose: 'Choose aGate Wi-Fi network',
+        wifi_auto: 'Automatic Wi-Fi try', wifi_auto_setting: 'Reconnect automatically', wifi_auto_resume: 'Resume automatic Wi-Fi tries',
       })[a] || a;
     },
     fmtTime(ts) {                                   // control audit trail — HOST zone (system of record)

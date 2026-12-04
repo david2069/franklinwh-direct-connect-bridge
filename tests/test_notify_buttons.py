@@ -40,7 +40,8 @@ def sent(monkeypatch):
     """Every send the Notifier makes: (title, message, verbs, request id, targets)."""
     out = []
 
-    async def fake_send(instances, targets, title, message, buttons=None, request_id=None):
+    async def fake_send(instances, targets, title, message, buttons=None, request_id=None,
+                        url=None):
         out.append({"title": title, "message": message, "request_id": request_id,
                     "verbs": [b.verb for b in buttons or []],
                     "targets": [t.service for t in targets]})

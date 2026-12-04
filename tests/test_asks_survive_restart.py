@@ -53,7 +53,8 @@ def store(tmp_path):
 def sent(monkeypatch):
     out = []
 
-    async def fake_send(instances, targets, title, message, buttons=None, request_id=None):
+    async def fake_send(instances, targets, title, message, buttons=None, request_id=None,
+                        url=None):
         out.append({"request_id": request_id, "verbs": [b.verb for b in buttons or []]})
         return SendResult([Delivery(t.key, True) for t in targets])
     monkeypatch.setattr(pkg_notifier, "send", fake_send)

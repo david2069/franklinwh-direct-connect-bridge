@@ -38,23 +38,25 @@ function networkTab() {
     watchStopped: '',
     // Drop-outs in the last 24 h, from the link history (no extra aGate traffic).
     dropouts: null,
-    // Sub-tab (#943): overview | interfaces | cloud, remembered in this browser.
-    view: (function () { try { const v = localStorage.getItem('fwh-network-view'); return ['overview', 'interfaces', 'cloud'].includes(v) ? v : 'overview'; } catch (e) { return 'overview'; } })(),
+    // Sub-tab (#943, Wi-Fi #999): overview | interfaces | wifi | cloud, remembered in this browser.
+    view: (function () { try { const v = localStorage.getItem('fwh-network-view'); return ['overview', 'interfaces', 'wifi', 'cloud'].includes(v) ? v : 'overview'; } catch (e) { return 'overview'; } })(),
 
     setView(v) {
-      this.view = ['overview', 'interfaces', 'cloud'].includes(v) ? v : 'overview';
+      this.view = ['overview', 'interfaces', 'wifi', 'cloud'].includes(v) ? v : 'overview';
       try { localStorage.setItem('fwh-network-view', this.view); } catch (e) { /* private mode */ }
     },
 
     init() {
       // The sidebar's Network children open a sub-tab, and mark the open one (#943).
       this.$store.app.networkView = this.view;
-      this.$watch('view', (v) => { this.$store.app.networkView = v; });
+      this.$watch('view', (v) => { this.$store.app.networkView = v; if (v === 'wifi') this.loadWifi(); });
       window.addEventListener('fwh-open-network', (e) => this.setView(e.detail && e.detail.view));
+      // A reconnect finished (#999): the tab shows the link it left the aGate on.
+      window.addEventListener('fwh-wifi-done', () => { if (this.$store.app.activeTab === 'network') this.load(); });
       // Loads on first SHOW, not on page load — see lazyTab(). load() pulls the link
       // history in too, so the card arrives with the probes rather than separately.
       const t = lazyTab(this, 'network', () => this.load());
-      this.$watch('$store.app.selectedGateway', () => t.reload());
+      this.$watch('$store.app.selectedGateway', () => { this.wifi = null; t.reload(); });
       // The history is a local DB read, not a device probe, so it can refresh on a
       // timer — but only while the tab is on screen.
       setInterval(() => { if (this.$store.app.activeTab === 'network') this.loadLink(); }, 15000);
@@ -188,6 +190,7 @@ function networkTab() {
           'api/network' + this.$store.app.gwQuery('?'), 45000);
         if (!r.ok) throw new Error('HTTP ' + r.status);
         this.net = await r.json();
+        if (this.view === 'wifi') this.loadWifi();
         await this.loadPop();
         this.ranAt = Date.now();
         this.ranMs = this.ranAt - t0;
@@ -549,6 +552,116 @@ function networkTab() {
     dropLen(d) { return this.dur(((d.end || Date.now()) - d.start) / 1000); },
     get watchLoss() { return this.watchSent ? Math.round(1000 * this.watchLost / this.watchSent) / 10 : 0; },
     get watchElapsed() { return this.dur((Date.now() - this.watchStarted) / 1000); },
+    // ── Wi-Fi (#999) ───────────────────────────────────────────────────────
+    // The saved network, whether another link takes over if Wi-Fi fails (the library's
+    // check), and the last scan's signal. Its buttons open the dialogs in wifi.js.
+    wifi: null,
+    wifiLoading: false,
+    async loadWifi() {
+      this.wifiLoading = true;
+      try {
+        const r = await this.$store.app.fetchTimeout('api/network/wifi' + this.$store.app.gwQuery(), 30000);
+        const d = await r.json().catch(() => ({}));
+        this.wifi = r.ok ? d : { error: d.detail || r.statusText };
+        this.loadAuto();
+      } catch (e) {
+        this.wifi = { error: fetchErrorText(e, 'api/network/wifi') };
+      } finally { this.wifiLoading = false; }
+    },
+    // Ethernet / Wi-Fi / 4G as the mock lists them, each in the state the Topology pills,
+    // the Interfaces table and the HA net_if_* entities use (links → mk → diag.rows).
+    get wifiLinks() {
+      const by = {};
+      this.links.forEach((l) => { by[l.name === 'Ethernet' || l.name === '4G' ? l.name : 'wifi'] = l; });
+      const unit = { wifi: '%', '4G': '/52', Ethernet: '' };
+      return [['Ethernet', 'Ethernet'], ['wifi', 'Wi-Fi'], ['4G', '4G']].filter(([k]) => by[k]).map(([k, label]) => {
+        const l = by[k];
+        return { key: k, label, state: l.state,
+                 text: { active: 'Active', available: 'Available, standby', down: 'Down', off: 'Off' }[l.state] || 'Not reported',
+                 signal: l.signal != null ? (l.signal + unit[k]) : null };
+      });
+    },
+    wifiStateColor(state) {
+      return { active: '#34d399', available: '#60a5fa', down: '#f87171' }[state] || '#64748b';
+    },
+    // The link's icon (#999), drawn in currentColor so it takes the state colour: an Ethernet
+    // port, Wi-Fi arcs, 4G signal bars.
+    wifiIcon(key) {
+      const svg = (body, fill) => '<svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true" '
+        + (fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"')
+        + '>' + body + '</svg>';
+      if (key === 'wifi') return svg('<path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/>');
+      if (key === '4G') return svg('<rect x="3" y="15" width="3.2" height="6" rx=".6"/><rect x="8.6" y="11" width="3.2" height="10" rx=".6"/><rect x="14.2" y="7" width="3.2" height="14" rx=".6"/><rect x="19.8" y="3" width="3.2" height="18" rx=".6"/>', true);
+      return svg('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 19v-3h8v3M8 10v2M11 10v2M13 10v2M16 10v2"/>');
+    },
+    wifiMark(state) { return state === 'active' || state === 'available' ? '✓' : (state === 'down' ? '✕' : '–'); },
+    // The link the aGate is using now: 1118 currentNetType, as AGATE_ON_4G and Troubleshoot
+    // read it; the per-link flags only when the aGate didn't send it.
+    get inUse() {
+      const t = Number(this.net && this.net.interfaces && this.net.interfaces.currentNetType);
+      const k = t === 1 || t === 2 ? 'Ethernet' : (t === 3 ? 'wifi' : (t === 4 ? '4G' : null));
+      const fb = { wifi: 'wifi', eth: 'Ethernet', '4g': '4G' }[this.topo.agate && this.topo.agate.link] || null;
+      const key = k || fb;
+      return key ? this.wifiLinks.find((l) => l.key === key) || null : null;
+    },
+    // The strip's two sides: the aGate's own link (left), the internet past it (right).
+    get stripLeft() { const u = this.inUse; return u ? u.state === 'active' : null; },
+    get stripRight() { return this.chain[1].v; },
+    get stripText() {
+      const u = this.inUse;
+      if (!u) return "The aGate didn't say which link it is using.";
+      if (this.stripLeft === false) return u.label + " is the link in use, but it isn't linked.";
+      if (this.stripRight === false) return u.label + " is linked, but the internet past it isn't reachable.";
+      const since = u.key === '4G' && this.fourG && this.fourG.on_4g_since;
+      return 'Connected over ' + u.label + (since ? ' since ' + this.$store.app._fmtSiteTime(since,
+        { hour: '2-digit', minute: '2-digit', hour12: false }) + this.$store.app.siteTzTag(since) : '') + '.';
+    },
+    wifiScanTime(ts) {
+      return ts ? this.$store.app._fmtSiteTime(ts, { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+    },
+    // ── Reconnect automatically (#999 Phase 2) ─────────────────────────────
+    auto: null, autoSaving: false, autoMsg: '',
+    async loadAuto() {
+      try {
+        const r = await fetch('api/network/wifi/auto' + this.$store.app.gwQuery());
+        if (r.ok) this.auto = await r.json();
+      } catch (e) { /* the card waits for the next load */ }
+    },
+    async _autoWrite(url, opts) {
+      this.autoSaving = true; this.autoMsg = '';
+      try {
+        const r = await fetch(url + this.$store.app.gwQuery(), opts);
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.detail || r.statusText);
+        this.auto = d;
+      } catch (e) { this.autoMsg = 'Not saved: ' + e.message; } finally { this.autoSaving = false; }
+    },
+    setAuto(on) {
+      this._autoWrite('api/network/wifi/auto', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                                                 body: JSON.stringify({ enabled: on }) });
+    },
+    resumeAuto() { this._autoWrite('api/network/wifi/auto/resume', { method: 'POST' }); },
+    autoWhen(ts) {
+      if (!ts) return '';
+      const sameDay = new Date(ts * 1000).toDateString() === new Date().toDateString();
+      return sameDay ? this.wifiScanTime(ts)
+        : new Date(ts * 1000).toLocaleDateString('en-GB', { weekday: 'short' });
+    },
+    autoNext() {
+      const a = this.auto || {};
+      const count = ' (' + Math.min(a.tries_today + 1, a.max_per_day) + ' of ' + a.max_per_day + ' today)';
+      if (a.state === 'trying') return 'Trying now';
+      if (a.state === 'limit') return a.text;
+      if (a.state === 'waiting') return 'When still on 4G';
+      if (!a.next_ts || a.next_ts * 1000 <= Date.now()) return 'Now' + count;
+      return this.wifiScanTime(a.next_ts) + count;
+    },
+    reconnectWifi() {
+      const w = this.wifi || {};
+      this.$store.wifi.reconnect(this.$store.app.selectedGateway, w.ssid, w.scan && w.scan.saved_signal_pct);
+    },
+    chooseWifi() { this.$store.wifi.openChoose(this.$store.app.selectedGateway); },
+
     // 4G settings and the current run on 4G (#944)
     fourG: null, fourGMsg: '',
     async loadFourG() {

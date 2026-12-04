@@ -17,6 +17,15 @@ Full notes for each release are on the [docs site](https://david2069.github.io/f
 
 ## 2026-12-04
 
+### [0.5.72](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.72.md)
+
+Added 4
+
+- Network → **Wi-Fi** (#999)
+- Network → Wi-Fi → **Reconnect automatically** (#999), on for each real gateway
+- Open the bridge from a notification
+- Troubleshoot → Reconnect to Wi-Fi shows its **Route**
+
 ### [0.5.71](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.71.md)
 
 Changed 4 · Fixed 3

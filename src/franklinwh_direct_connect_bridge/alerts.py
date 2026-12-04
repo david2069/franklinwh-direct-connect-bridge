@@ -548,6 +548,11 @@ class AlertMonitor:
             notify_engine.on_alert_changes(store, changes)
         except Exception as e:  # noqa: BLE001 — a push never stops the monitor
             log.debug("alert change push failed: %s", e)
+        try:            # automatic Wi-Fi tries while still on 4G (#999); a try runs apart
+            from . import wifi_auto
+            wifi_auto.tick(store)
+        except Exception as e:  # noqa: BLE001 — never stops the monitor
+            log.debug("automatic Wi-Fi tick failed: %s", e)
         try:
             self.problem_once(store, now=ts)
         except Exception as e:  # noqa: BLE001 — publishing never stops the monitor

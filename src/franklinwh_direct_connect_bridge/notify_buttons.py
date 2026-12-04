@@ -19,7 +19,7 @@ import logging
 
 from franklinwh_ha_notify import NO, YES, Button, Event
 
-from . import actionable
+from . import actionable, notify_links
 
 log = logging.getLogger(__name__)
 
@@ -69,10 +69,12 @@ def _label_for_host(host: str) -> str | None:
 
 def _ask_from_thread(store, event: str, buttons: list[Button], ttl_s: float, *,
                      gateway: str | None, meta: dict, ids=..., audio: bool = False,
-                     **values) -> bool:
+                     link: dict | None = None, **values) -> bool:
     """Send an ask from a worker thread; True when it reached at least one target.
     ``ids``: who to ask, when not the event's own Send to. Audio devices only with
-    ``audio`` (#881): a question nobody can answer by voice is not read out."""
+    ``audio`` (#881): a question nobody can answer by voice is not read out. A tap, or
+    the **Open <tab>** button after ``buttons``, opens the bridge on the event's tab
+    (``link``: an alert's ``code`` and ``gateway_id``)."""
     from . import notify_engine
     n = actionable.notifier()
     if n is None:
@@ -80,8 +82,11 @@ def _ask_from_thread(store, event: str, buttons: list[Button], ttl_s: float, *,
     # Its Send to setting (#281): all enabled devices, or the ones chosen.
     if ids is ...:
         ids = notify_engine.send_to_ids(store, event)
-    fut = actionable.submit(n.ask(event, actionable.targets(store, ids, audio=audio), buttons, ttl_s=ttl_s,
-                                  gateway=gateway, meta=meta, **values))
+    link = link or {}
+    fut = actionable.submit(n.ask(event, actionable.targets(store, ids, audio=audio),
+                                  notify_links.with_link(buttons, event, **link), ttl_s=ttl_s,
+                                  gateway=gateway, meta=meta, **notify_links.url_kw(event, **link),
+                                  **values))
     if fut is None:
         return False
     try:
@@ -174,6 +179,7 @@ def ask_alert(store, row: dict) -> bool:
                             ids=notify_engine.send_to_ids(store, key),
                             gateway=(gw.label or gw.id) if gw else None,
                             meta={"alert_id": row["id"], "gateway_id": gid},
+                            link={"code": row.get("code") or "", "gateway_id": gid},
                             title=row.get("title") or "", message=row.get("message") or "")
 
 
@@ -246,6 +252,51 @@ async def _on_stop_reminders(request, answer) -> str:
     return "reminders stopped until back on-grid"
 
 
+# ── Reconnect now / Not today (#999 Phase 2) ───────────────────────────────────
+RECONNECT_NOW, NOT_TODAY = "RECONNECT_NOW", "NOT_TODAY"
+WIFI_AUTO = "wifi_auto_started"
+WIFI_AUTO_TTL_S = 4 * 3600
+
+
+def wifi_auto_buttons() -> list[Button]:
+    return [Button(RECONNECT_NOW, "Reconnect now"), Button(NOT_TODAY, "Not today")]
+
+
+def ask_wifi_auto(store, gateway_id: str, ssid: str, minutes: int) -> bool:
+    """"aGate still on 4G" as the automatic tries start, with Reconnect now / Not today;
+    the plain one when the ask reached no one. Off with the ``wifi_auto`` trigger."""
+    from . import notify_engine
+    from .actionable import gateway_name
+    cfg = notify_engine.config(store)
+    if not notify_engine._enabled(cfg, "wifi_auto"):
+        return False
+    ids = notify_engine.target_ids(store, cfg["triggers"]["wifi_auto"].get("target") or {})
+    values = {"minutes": minutes, "ssid": ssid}
+    if _ask_from_thread(store, WIFI_AUTO, wifi_auto_buttons(), WIFI_AUTO_TTL_S, ids=ids,
+                        gateway=gateway_name(gateway_id), meta={"gateway_id": gateway_id},
+                        **values):
+        return True
+    return notify_engine.fire(store, WIFI_AUTO, gateway=gateway_name(gateway_id),
+                              gateway_id=gateway_id, cfg=cfg, **values) > 0
+
+
+async def _on_wifi_auto(request, answer) -> str:
+    from . import wifi_auto
+    gid = request.meta.get("gateway_id") or ""
+    st = _store()
+    if not gid or st is None:
+        return "not found"
+    if answer.verb == RECONNECT_NOW:
+        await asyncio.to_thread(wifi_auto.reconnect_now, st, gid)
+        log.info("[%s] Reconnect now tapped: one automatic Wi-Fi try at once", gid)
+        return "trying now"
+    if answer.verb == NOT_TODAY:
+        await asyncio.to_thread(wifi_auto.not_today, st, gid)
+        log.info("[%s] Not today tapped: no automatic Wi-Fi tries until midnight", gid)
+        return "no more tries today"
+    return "kept"
+
+
 # ── test round trip ──────────────────────────────────────────────────────────────
 async def _on_test(request, answer) -> str:
     said = "Yes" if answer.verb == YES else "No"
@@ -276,3 +327,4 @@ actionable.on(TEST_ALERT, _on_test_alert)
 for _ev in ("mode_change", "agate_on_4g", "agate_on_wifi"):
     actionable.on(_ev, _on_turn_off)
 actionable.on("off_grid_reminder", _on_stop_reminders)
+actionable.on(WIFI_AUTO, _on_wifi_auto)
