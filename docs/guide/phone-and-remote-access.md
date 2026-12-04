@@ -48,7 +48,7 @@ home screen, with its own icon, like an app (0.5.67):
 
 1. Open the bridge on its **HTTPS** port (`https://<host>:8102`) and sign in. The phone
    needs to trust the bridge's certificate first, unless you use your own: see
-   [Trusting the self-signed certificate on a phone](security.md#trusting-the-self-signed-certificate-on-a-phone).
+   [Trusting the self-signed certificate on a phone](security/tls-and-certificates.md#trusting-the-self-signed-certificate-on-a-phone).
 2. Add it to the home screen:
 
 === "iPhone / iPad (Safari)"

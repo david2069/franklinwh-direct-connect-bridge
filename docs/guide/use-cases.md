@@ -240,8 +240,8 @@ standalone install you can also make a **custom role** under **Settings → Admi
 Custom roles**: pick the tabs it may open and the actions it may take, for example a
 Dashboard-only account.
 
-- [Security → Roles](security.md#roles), [Custom roles](security.md#custom-roles-standalone) and
-  [Who gets in, and as what](security.md#who-gets-in-and-as-what)
+- [Security → Roles](security/index.md#roles), [Custom roles](security/index.md#custom-roles-standalone) and
+  [Who gets in, and as what](security/index.md#who-gets-in-and-as-what)
 
 ### Connect other apps without learning the battery quirks
 
@@ -252,7 +252,7 @@ silently, and keeps its own watchdog and release on a battery force. Give each a
 
 - [REST API and OpenAPI](../developers/rest-api.md), including
   [Write safety](../developers/rest-api.md#write-safety): read it before you automate a write
-- [Security → API access: tokens](security.md#api-access-tokens)
+- [Security → API access](security/api-access.md)
 
 ---
 

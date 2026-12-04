@@ -311,7 +311,7 @@ What decides who can change the gateway is **Security** (from 0.5.32): with it o
 account's role does, and a **viewer** account, or a read-only Home Assistant user, can only
 look. With it off (an upgraded install keeps it off), anyone who can open the UI or reach
 the HTTP API from a trusted network can change the gateway, within the `confirm` and
-provider gates above. See [Security](security.md).
+provider gates above. See [Security and access](security/index.md).
 
 If you are setting the bridge up for the first time, or pointing it at a system you do
 not own, leave the Modbus client (this bridge) off and do not enter cloud credentials.
