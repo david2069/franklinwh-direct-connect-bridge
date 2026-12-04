@@ -1,12 +1,14 @@
 """Per-instance bridge links, and the Scheduler's "On tap, open" (owner, 2026-12-04).
 
 The bridge's page, ``/app/<slug>``, exists only on the Home Assistant that hosts the add-on
-("This Home Assistant", reached through the Supervisor). Its tap target and **Open <tab>**
+("This Home Assistant", reached through the Supervisor). Its tap target and **Open bridge**
 button go only to Companion targets there; a phone on another instance gets the payload
 without them. A Scheduler Notify or Ask can open a bridge tab (this instance only), a Home
-Assistant page (every instance) or nothing, with or without an Open button.
+Assistant page (every instance) or nothing, with or without an Open button. A notification
+with answer buttons (an Ask) has no tap target (owner, 2026-12-04).
 """
 import asyncio
+import pathlib
 
 import pytest
 from franklinwh_ha_notify import Button, Target
@@ -45,8 +47,7 @@ def _data(sends, key, i=-1):
     return sends[i]["payloads"][key].get("data") or {}
 
 
-def _page(tab):
-    return f"/app/{SLUG}#{tab}"
+PAGE = f"/app/{SLUG}"
 
 
 def _links(d):
@@ -57,14 +58,16 @@ def _links(d):
 def test_a_plain_notification_taps_open_the_bridge_only_on_this_ha(st, fake_notifier):
     sends = fake_notifier(st)
     actionable.send(st, "soc_low", gateway="Shed", soc=10, threshold=20)
-    assert _data(sends, HERE) == {"url": _page("battery"), "clickAction": _page("battery")}
+    assert _data(sends, HERE) == {"url": PAGE, "clickAction": PAGE}
     assert "data" not in sends[-1]["payloads"][THERE]
 
 
 def test_an_ask_keeps_its_answers_but_not_the_link_elsewhere(st, fake_notifier):
     sends = fake_notifier(st)
     assert notify_buttons.ask_wifi_auto(st, "gw-shed", "Home-2G", 30)
-    assert _links(_data(sends, HERE)) == [("Open Network", _page("network"))]
+    here = _data(sends, HERE)
+    assert _links(here) == [("Open bridge", PAGE)]
+    assert "url" not in here and "clickAction" not in here
     there = _data(sends, THERE)
     assert [a["title"] for a in there["actions"]] == ["Reconnect now", "Not today"]
     assert "url" not in there and "clickAction" not in there
@@ -89,21 +92,21 @@ def _notify(st, on_tap=None, device="d1"):
 def test_notify_default_is_unchanged(st, fake_notifier):
     sends = fake_notifier(st)
     _notify(st)
-    assert _data(sends, HERE) == {"url": _page("scheduler"), "clickAction": _page("scheduler")}
+    assert _data(sends, HERE) == {"url": PAGE, "clickAction": PAGE}
 
 
 def test_notify_default_with_an_open_button(st, fake_notifier):
     sends = fake_notifier(st)
     _notify(st, {"open": "default", "button": True})
-    assert _links(_data(sends, HERE)) == [("Open Scheduler", _page("scheduler"))]
+    assert _links(_data(sends, HERE)) == [("Open bridge", PAGE)]
 
 
 def test_notify_opens_a_bridge_tab_only_on_this_ha(st, fake_notifier):
     sends = fake_notifier(st)
     _notify(st, {"open": "tab", "tab": "battery", "button": True})
     d = _data(sends, HERE)
-    assert d["url"] == _page("battery")
-    assert _links(d) == [("Open Battery", _page("battery"))]
+    assert d["url"] == PAGE                   # the tab can't be passed on under HA
+    assert _links(d) == [("Open bridge", PAGE)]
     _notify(st, {"open": "tab", "tab": "battery", "button": True}, device="d2")
     assert "data" not in sends[-1]["payloads"][THERE]
 
@@ -140,10 +143,11 @@ def _ask(st, sends, on_tap=None):
     assert delivered
 
 
-def test_ask_default_keeps_open_scheduler_on_this_ha_only(st, fake_notifier):
+def test_ask_default_keeps_open_bridge_on_this_ha_only(st, fake_notifier):
     sends = fake_notifier(st)
     _ask(st, sends)
-    assert _links(_data(sends, HERE)) == [("Open Scheduler", _page("scheduler"))]
+    assert _links(_data(sends, HERE)) == [("Open bridge", PAGE)]
+    assert "url" not in _data(sends, HERE)
     assert _links(_data(sends, THERE)) == [] and "url" not in _data(sends, THERE)
 
 
@@ -151,7 +155,7 @@ def test_ask_default_without_the_button(st, fake_notifier):
     sends = fake_notifier(st)
     _ask(st, sends, {"open": "default", "button": False})
     d = _data(sends, HERE)
-    assert d["url"] == _page("scheduler") and _links(d) == []
+    assert "url" not in d and _links(d) == []
 
 
 def test_ask_home_assistant_page(st, fake_notifier):
@@ -159,7 +163,7 @@ def test_ask_home_assistant_page(st, fake_notifier):
     _ask(st, sends, {"open": "ha", "path": "/energy", "button": True})
     for key in (HERE, THERE):
         d = _data(sends, key)
-        assert d["url"] == "/energy"
+        assert "url" not in d and "clickAction" not in d
         assert [a["title"] for a in d["actions"]] == ["Yes", "No", "Open in Home Assistant"]
 
 
@@ -237,3 +241,45 @@ def test_export_and_import_carry_it():
                                    "action": {}},
                                   gateway_ids=set(), device_ids={"d1"})
     assert v["ok"], v
+
+
+# ── the editor ──────────────────────────────────────────────────────────────────
+_PKG = pathlib.Path(scheduler.__file__).resolve().parent
+
+
+def test_the_editor_names_the_open_button_as_sent():
+    js = (_PKG / "static" / "js" / "scheduler_tab.js").read_text()
+    fn = js[js.index("    onTapButtonTitle(h) {"):]
+    fn = fn[:fn.index("\n    },\n")]
+    assert "'Open in Home Assistant'" in fn and "'Open bridge'" in fn
+    assert "tabTitles" not in fn and notify_links.LINK_LABEL == "Open bridge"
+    assert notify_links.HA_PAGE_LABEL == "Open in Home Assistant"
+
+
+def test_the_editor_says_the_tab_is_not_passed_on():
+    html = (_PKG / "templates" / "tabs" / "scheduler.html").read_text()
+    block = html[html.index('data-testid="notify-on-tap"'):]
+    block = block[:block.index('data-testid="ask-own-buttons"')]
+    assert ("Home Assistant opens the bridge on its start page; the tab is not passed on."
+            in block)
+    assert 'data-testid="notify-on-tap-tab-note"' in block
+
+
+def test_the_notifications_check_recommends_show_actions_when_tapped():
+    html = (_PKG / "templates" / "tabs" / "settings.html").read_text()
+    block = html[html.index('data-testid="notify-checks"'):]
+    block = block[:block.index("Auto-notify triggers")]
+    assert ("On iPhone, turn on Show actions when tapped (Companion app → Settings → "
+            "Notifications): a tap then shows a notification's buttons.") in block
+
+
+def test_the_editor_hint_says_a_question_tap_shows_the_buttons():
+    html = (_PKG / "templates" / "tabs" / "scheduler.html").read_text()
+    block = html[html.index('data-testid="notify-on-tap"'):]
+    block = block[:block.index('data-testid="ask-own-buttons"')]
+    assert "ha.actionable" in block
+    assert ("A tap opens nothing; it shows the buttons instead (on iPhone, turn on Show "
+            "actions when tapped in the Companion app).") in block
+    # the plain notify wording stays
+    assert ("'Opens the bridge, on This Home Assistant only (the add-on). Phones on other "
+            "instances get the notification without it.'") in block

@@ -745,7 +745,8 @@ document.addEventListener('alpine:init', () => {
     },
     // "On tap, open" (notify_links.scheduled): absent = Default, with an Open button on an
     // Ask and none on a Notify, as before the choice existed. A bridge tab goes to This
-    // Home Assistant only; a Home Assistant page (a relative path) to every instance.
+    // Home Assistant only (opened on the bridge's start page: HA doesn't pass the tab on);
+    // a Home Assistant page (a relative path) to every instance.
     _onTapToForm(h) {
       const o = (h && h.on_tap) || {};
       return { on_tap_open: o.open || 'default', on_tap_tab: o.tab || 'scheduler',
@@ -764,11 +765,10 @@ document.addEventListener('alpine:init', () => {
     },
     /** The bridge tabs a notification can open (notify_links.TAB_TITLES). */
     get onTapTabs() { return Object.entries(this.$store.app.tabTitles); },
-    /** The Open button's title for the row's choice. */
+    /** The Open button's title for the row's choice (notify_links.LINK_LABEL for the
+     *  bridge: Home Assistant opens it on its start page, never a tab). */
     onTapButtonTitle(h) {
-      if (h.on_tap_open === 'ha') return 'Open in Home Assistant';
-      const tab = h.on_tap_open === 'tab' ? h.on_tap_tab : 'scheduler';
-      return 'Open ' + (this.$store.app.tabTitles[tab] || tab);
+      return h.on_tap_open === 'ha' ? 'Open in Home Assistant' : 'Open bridge';
     },
     /** Editor form -> stored ha_action (guard {enabled,...} -> leaf|omitted). */
     _haFromForm(list) {
