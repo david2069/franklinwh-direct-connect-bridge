@@ -8,11 +8,136 @@
       <h1 class="text-xl font-semibold" style="color:var(--text-primary)">Smart Dispatch <a :href="$store.app.guideUrl('hems/smart-dispatch/')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a></h1>
       <p class="text-sm text-slate-500">A 24-hour battery plan for your target, from prices, solar, home load and SoC. The tab never controls the battery: Create schedules adds the plan to the Scheduler.</p>
     </div>
-    <button class="btn btn-secondary btn-sm" data-testid="sd-reevaluate" @click="load(true)" :disabled="loading">
+    <button class="btn btn-secondary btn-sm" data-testid="sd-reevaluate" x-show="sub === 'plan'" @click="load(true)" :disabled="loading">
       <span x-text="loading ? '…' : 'Re-evaluate'"></span>
     </button>
   </div>
 
+  <!-- Sub-tabs (#1039), as Solar's: the plan's cards, none removed, and the next 48 hours. -->
+  <div class="flex items-center gap-1 border-b" style="border-color:var(--border)" role="tablist">
+    <button type="button" role="tab" class="px-3 py-1.5 text-sm -mb-px border-b-2" data-testid="sd-sub-plan"
+            :aria-selected="sub === 'plan'" :class="sub === 'plan' ? 'border-emerald-400 text-emerald-300' : 'border-transparent'"
+            :style="sub === 'plan' ? '' : 'color:var(--text-secondary)'" @click="setSub('plan')">Plan</button>
+    <button type="button" role="tab" class="px-3 py-1.5 text-sm -mb-px border-b-2" data-testid="sd-sub-model"
+            :aria-selected="sub === 'model'" :class="sub === 'model' ? 'border-emerald-400 text-emerald-300' : 'border-transparent'"
+            :style="sub === 'model' ? '' : 'color:var(--text-secondary)'" @click="setSub('model')">Next 48 h</button>
+  </div>
+
+  <!-- Next 48 h (#1039 phase 1, hems.model): the next 48 hours from now under the gateway's
+       mode, reserve and TOU schedule, or the Smart Dispatch plan when Auto is On. Read-only.
+       The chart is laid out as the Prices tab's. -->
+  <div x-show="sub === 'model'" x-cloak x-data="sdModel()" class="space-y-4" data-testid="sd-model">
+    <div class="card">
+      <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
+        <span class="card-label" style="margin-bottom:0">The next 48 hours <a :href="$store.app.guideUrl('hems/forecast-model/')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a></span>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="chip muted" style="font-size:.65rem" x-show="m && m.mode_label" x-text="m ? m.mode_label : ''"></span>
+          <span class="chip muted" style="font-size:.65rem" x-show="m && m.reserve_pct != null" x-text="m ? 'Reserve ' + Math.round(m.reserve_pct) + '%' : ''"></span>
+          <button @click="load()" class="chip muted" style="font-size:.65rem" :disabled="loading" x-text="loading ? '…' : 'Refresh'"></button>
+        </div>
+      </div>
+      <p class="text-xs" style="color:var(--text-secondary)">Modelled from now: solar, home load, the battery and the grid, hour by hour, with what they cost. Read-only: nothing here changes the battery.</p>
+      <div x-show="error" x-cloak class="text-xs mt-2" style="color:#f87171" x-text="'Couldn\'t model the next 48 hours: ' + error"></div>
+      <template x-for="mi in (m ? m.missing : [])" :key="mi.key">
+        <div class="flex items-center gap-3 text-sm mt-2">
+          <span style="color:var(--text-secondary)" x-text="mi.todo"></span>
+          <button x-show="mi.tab" class="btn btn-secondary btn-sm" @click="$store.app.setActiveTab(mi.tab)">Open</button>
+        </div>
+      </template>
+
+      <!-- 48 h: kW on the left, SoC on the right, Now at the start -->
+      <div class="flex items-stretch gap-1 mt-3" x-show="hours.length">
+        <div class="flex flex-col justify-between shrink-0 text-right" :style="{ width: '28px', height: '180px', fontSize: '8px', lineHeight: 1, color: 'var(--text-faint)' }">
+          <span x-text="range.hi + ' kW'"></span><span x-text="((range.hi + range.lo) / 2).toFixed(1)"></span><span x-text="range.lo + ' kW'"></span>
+        </div>
+        <div data-testid="model-chart" class="relative flex-1" style="height:180px" @mousemove="hover($event)" @mouseleave="tip = null">
+          <svg viewBox="0 0 1000 300" preserveAspectRatio="none" class="absolute inset-0 w-full h-full" style="overflow:visible">
+            <!-- one path each: Alpine's x-for can't run inside an SVG -->
+            <path :d="solarPath" fill="#fbbf24" fill-opacity=".22"></path>
+            <line x1="0" x2="1000" :y1="zeroY" :y2="zeroY" x-show="zeroY != null" stroke="var(--text-faint)" stroke-width="1" vector-effect="non-scaling-stroke" stroke-dasharray="2 3"></line>
+            <line x1="0" x2="1000" :y1="reserveY" :y2="reserveY" x-show="reserveY != null" stroke="#38bdf8" stroke-opacity=".35" stroke-width="1" vector-effect="non-scaling-stroke" stroke-dasharray="1 4"></line>
+            <path :d="stepPath(h => h.load_kw)" fill="none" stroke="#60a5fa" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+            <path :d="stepPath(h => grid(h))" fill="none" stroke="#f87171" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+            <path :d="stepPath(h => h.battery_kw)" fill="none" stroke="#34d399" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+            <polyline :points="socPoints" fill="none" stroke="#38bdf8" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-dasharray="4 3"></polyline>
+          </svg>
+          <template x-for="(p, i) in midnights" :key="'mn' + i">
+            <div class="absolute top-0 bottom-0 pointer-events-none" :style="{ left: p + '%', borderLeft: '1px dashed var(--border)' }"></div>
+          </template>
+          <div class="absolute top-0 bottom-0 pointer-events-none" :style="{ left: '0%', borderLeft: '2px solid #fb7185' }">
+            <span class="absolute font-bold" :style="{ top: '-2px', fontSize: '8px', color: '#fb7185', left: '3px' }">NOW</span>
+          </div>
+          <div data-testid="model-tip" x-show="tip" x-cloak class="absolute z-30 pointer-events-none px-2 py-1 rounded text-[10px] shadow-lg whitespace-nowrap"
+               :style="{ top: '4px', left: tip ? (tip.x > 60 ? 'auto' : tip.x + 1 + '%') : '0', right: tip && tip.x > 60 ? (100 - tip.x + 1) + '%' : 'auto', background: 'var(--surface-1)', border: '1px solid var(--border)', color: 'var(--text-primary)' }">
+            <template x-if="tip">
+              <div>
+                <div class="font-semibold" x-text="dayTime(tip.h.start)"></div>
+                <div style="color:#fbbf24" x-text="'Solar ' + kw(tip.h.solar_kw)"></div>
+                <div style="color:#60a5fa" x-text="'Home ' + kw(tip.h.load_kw)"></div>
+                <div style="color:#34d399" x-text="'Battery ' + kw(tip.h.battery_kw) + (tip.h.battery_kw > 0.05 ? ' charging' : tip.h.battery_kw < -0.05 ? ' discharging' : '')"></div>
+                <div style="color:#f87171" x-text="tip.h.grid_export_kw > tip.h.grid_import_kw ? 'Grid export ' + kw(tip.h.grid_export_kw) : 'Grid import ' + kw(tip.h.grid_import_kw)"></div>
+                <div style="color:#38bdf8" x-text="'SoC ' + pct(tip.h.soc_pct)"></div>
+                <div style="color:var(--text-secondary)" x-text="'Cost ' + money(tip.h.cost) + ' · credit ' + money(tip.h.credit)"></div>
+                <div x-show="tip.h.temp_c != null || tip.h.cloud_pct != null" style="color:var(--text-faint)"
+                     x-text="(tip.h.temp_c != null ? Math.round(tip.h.temp_c) + ' °C' : '') + (tip.h.temp_c != null && tip.h.cloud_pct != null ? ' · ' : '') + (tip.h.cloud_pct != null ? 'cloud ' + Math.round(tip.h.cloud_pct) + '%' : '')"></div>
+              </div>
+            </template>
+          </div>
+        </div>
+        <div class="flex flex-col justify-between shrink-0" :style="{ width: '28px', height: '180px', fontSize: '8px', lineHeight: 1, color: '#38bdf8b3' }">
+          <span>100%</span><span>50%</span><span>0%</span>
+        </div>
+      </div>
+      <div class="flex" style="line-height:1;margin-left:32px;margin-right:32px" x-show="hours.length">
+        <template x-for="(tk, i) in ticks" :key="'mt' + i">
+          <div class="flex-1" style="font-size:8px;color:var(--text-faint);white-space:nowrap" x-text="tk.label"></div>
+        </template>
+      </div>
+      <div data-testid="model-legend" class="flex items-center justify-center flex-wrap gap-x-3 gap-y-1 text-[10px] mt-2" style="color:var(--text-faint)" x-show="hours.length">
+        <span class="inline-flex items-center gap-1"><span class="inline-block rounded-sm" style="width:10px;height:8px;background:#fbbf2455"></span>Solar</span>
+        <span class="inline-flex items-center gap-1"><span class="inline-block" style="width:14px;height:2px;background:#60a5fa"></span>Home load</span>
+        <span class="inline-flex items-center gap-1"><span class="inline-block" style="width:14px;height:2px;background:#34d399"></span>Battery (+ charge)</span>
+        <span class="inline-flex items-center gap-1"><span class="inline-block" style="width:14px;height:2px;background:#f87171"></span>Grid (+ import)</span>
+        <span class="inline-flex items-center gap-1"><span class="inline-block" style="width:14px;height:2px;background:repeating-linear-gradient(90deg,#38bdf8 0,#38bdf8 3px,transparent 3px,transparent 5px)"></span>SoC (right axis)</span>
+        <span class="inline-flex items-center gap-1"><span class="inline-block" style="width:2px;height:10px;background:#fb7185"></span>Now</span>
+      </div>
+      <div class="text-[10px] mt-1 text-center" style="color:var(--text-faint)" x-show="hours.length">Hourly. Times in the site's zone. The dotted line is the reserve.</div>
+    </div>
+
+    <!-- Totals over the 48 hours -->
+    <div class="card" data-testid="model-totals" x-show="totals">
+      <div class="card-label">Over the 48 hours</div>
+      <template x-if="totals">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+          <div><div class="text-xs" style="color:var(--text-faint)">Import cost</div><div x-text="money(totals.cost)"></div></div>
+          <div><div class="text-xs" style="color:var(--text-faint)">Export credit</div><div x-text="money(totals.credit)"></div></div>
+          <div><div class="text-xs" style="color:var(--text-faint)">Net</div><div class="font-semibold" x-text="money(totals.net_cost)"></div></div>
+          <div><div class="text-xs" style="color:var(--text-faint)">SoC at the end</div><div x-text="pct(totals.end_soc_pct) + ' (lowest ' + pct(totals.min_soc_pct) + ')'"></div></div>
+          <div><div class="text-xs" style="color:#fbbf24">Solar</div><div x-text="kwh(totals.solar_kwh)"></div></div>
+          <div><div class="text-xs" style="color:#60a5fa">Home</div><div x-text="kwh(totals.load_kwh)"></div></div>
+          <div><div class="text-xs" style="color:#f87171">Grid import</div><div x-text="kwh(totals.import_kwh)"></div></div>
+          <div><div class="text-xs" style="color:#a78bfa">Grid export</div><div x-text="kwh(totals.export_kwh)"></div></div>
+          <div><div class="text-xs" style="color:#34d399">Battery charge</div><div x-text="kwh(totals.charge_kwh)"></div></div>
+          <div><div class="text-xs" style="color:#34d399">Battery discharge</div><div x-text="kwh(totals.discharge_kwh)"></div></div>
+        </div>
+      </template>
+      <p class="text-[11px] mt-2" style="color:var(--text-faint)" x-show="totals && totals.unpriced_hours" x-text="totals ? totals.unpriced_hours + ' hour(s) have no buy price and aren\'t in the cost.' : ''"></p>
+    </div>
+
+    <!-- What the model used -->
+    <div class="card" data-testid="model-assumptions" x-show="m && m.assumptions && m.assumptions.length">
+      <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
+        <span class="card-label" style="margin-bottom:0">Assumptions</span>
+        <span class="chip" style="font-size:.65rem" :class="m && m.pvlib ? 'ok' : 'muted'" data-testid="model-pvlib"
+              x-text="m && m.pvlib ? 'pvlib active' : 'pvlib not active'"></span>
+      </div>
+      <ul class="list-disc pl-5 space-y-0.5 text-xs" style="color:var(--text-secondary)">
+        <template x-for="(a, i) in (m ? m.assumptions : [])" :key="'as' + i"><li x-text="a"></li></template>
+      </ul>
+    </div>
+  </div>
+
+  <div x-show="sub === 'plan'" class="space-y-4">
   <!-- What is missing before a plan can be worked out. -->
   <div class="card space-y-2" x-show="v && v.missing.length" data-testid="sd-missing">
     <div class="card-label" style="margin-bottom:0">Needed for a plan</div>
@@ -291,5 +416,6 @@
       <button class="btn btn-primary btn-sm" data-testid="sd-save" @click="send('PUT')" :disabled="saving">Save</button>
       <span x-show="msg" class="text-xs" :class="msg && msg.ok ? 'text-emerald-300' : 'text-amber-300'" x-text="msg && msg.text"></span>
     </div>
+  </div>
   </div>
 </div>

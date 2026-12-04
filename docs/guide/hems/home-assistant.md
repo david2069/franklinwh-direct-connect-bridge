@@ -1,6 +1,6 @@
 # HEMS in Home Assistant
 
-[HEMS overview](index.md) · [Home Assistant](../home-assistant.md)
+[Home Energy Management System (HEMS) overview](index.md) · [Home Assistant](../home-assistant.md)
 
 | Entity | Key | Unit | What it is |
 |---|---|---|---|

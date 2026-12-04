@@ -48,10 +48,10 @@ _locks: dict = {}   # key -> Lock
 _locks_guard = threading.Lock()
 
 
-def _fetch(lat: float, lon: float, tilt: float, azimuth: float) -> dict:
+def _fetch(lat: float, lon: float, tilt: float, azimuth: float, days: int = 2) -> dict:
     # hems's forecast request, plus the current weather; timezone=auto keeps the hourly
     # times location-local, as the card, the sensors and solar_fill read them.
-    params = {**open_meteo.forecast_params(lat, lon, tilt=tilt, azimuth=azimuth),
+    params = {**open_meteo.forecast_params(lat, lon, tilt=tilt, azimuth=azimuth, days=days),
               "timezone": "auto", "current": "temperature_2m,weather_code"}
     return open_meteo.fetch(open_meteo.FORECAST_URL, params, timeout=TIMEOUT_S,
                             user_agent="franklinwh-direct-connect-bridge")
@@ -70,7 +70,7 @@ def _compute(raw: dict, kwp: float, calibration: float = 1.0) -> dict:
     hours = []
     for i, t in enumerate(times):
         hours.append({"time": t, "kw": pv[i]["kw"], "temp_c": rows[i]["temp_c"],
-                      "_raw": pv_raw[i]["kw"]})
+                      "cloud_pct": rows[i].get("cloud_pct"), "_raw": pv_raw[i]["kw"]})
 
     # Daily totals (hourly kW summed over 1h steps = kWh).
     by_day: dict = {}
@@ -106,11 +106,13 @@ def site_key(lat, lon, tilt, azimuth, kwp) -> str:
 
 
 def forecast(lat: float, lon: float, *, kwp: float = 5.0, tilt: float = 20.0,
-             azimuth: float = 0.0, force: bool = False, store=None) -> dict:
+             azimuth: float = 0.0, force: bool = False, store=None, days: int = 2) -> dict:
     """Weather + PV forecast for a site. Cached ~15 min; returns the last good
     result (or an empty stub) on a fetch error. With ``store``, scaled by the site's
-    calibration (1.0 until there are enough measured days)."""
-    key = site_key(lat, lon, tilt, azimuth, kwp)
+    calibration (1.0 until there are enough measured days). ``days``: 2 (today and
+    tomorrow) everywhere, 3 for the 48-hour model (#1039), cached on its own."""
+    cal_key = site_key(lat, lon, tilt, azimuth, kwp)
+    key = cal_key if days == 2 else f"{cal_key}|{days}d"
     with _locks_guard:
         lock = _locks.setdefault(key, threading.Lock())
     with lock:                     # one fetch at a time; the others then use its result
@@ -121,7 +123,9 @@ def forecast(lat: float, lon: float, *, kwp: float = 5.0, tilt: float = 20.0,
         if streak and not force and now < retry_at:
             return _failed(key, _fail_error.get(key, "waiting to retry"))
         try:
-            out = _compute(_fetch(lat, lon, tilt, azimuth), kwp, calibration(store, key))
+            raw = (_fetch(lat, lon, tilt, azimuth) if days == 2
+                   else _fetch(lat, lon, tilt, azimuth, days=days))
+            out = _compute(raw, kwp, calibration(store, cal_key))
         except Exception as e:                                   # noqa: BLE001
             if not streak:
                 log.warning("solar forecast fetch failed: %s (retrying with back-off)", e)

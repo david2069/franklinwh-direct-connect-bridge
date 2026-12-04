@@ -1,6 +1,6 @@
 # Load forecast
 
-[HEMS overview](index.md)
+[Home Energy Management System (HEMS) overview](index.md)
 
 **Load Forecast** (#713) is the home load the bridge expects this hour, in kW, with the next
 48 hours in its `forecast` attribute as `[{time, value}]` every 30 minutes: the format HAEO

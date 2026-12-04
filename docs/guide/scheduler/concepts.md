@@ -142,4 +142,5 @@ evaluated by the same code. Release behaviour does not depend on the format: see
 | **Dispatch** | A force command a schedule (or the Battery Control widget) started, recorded until it is released. |
 | **Manual control** | A force from the Battery Control widget. A force from another tool (the Modbus Bridge, a VPP) is not seen. |
 | **Release** | Clearing the force setpoint so the gateway returns to its own mode. |
+| **HEMS** | Home Energy Management System (HEMS): the bridge's energy planning, the forecasts, battery wear, your loads, [Smart Dispatch](../hems/smart-dispatch.md) and the [next 48 hours](../hems/forecast-model.md). See [HEMS](../hems/index.md). |
 | **Smart Dispatch task** | A one-off force schedule that [Smart Dispatch](../hems/smart-dispatch.md#create-schedules) created, named *Smart Dispatch: …* and marked with a **Smart Dispatch** badge. It runs like any other schedule. Edit it and it becomes yours. |

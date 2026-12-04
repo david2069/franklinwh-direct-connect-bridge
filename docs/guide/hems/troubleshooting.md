@@ -1,6 +1,6 @@
 # HEMS troubleshooting
 
-[HEMS overview](index.md)
+[Home Energy Management System (HEMS) overview](index.md)
 
 **The solar forecast is empty.** The site has no location or array size: set them in
 Settings → Location & Prices → Location & Solar (**Sync from gateway** reads the location).

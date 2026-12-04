@@ -25,7 +25,19 @@ function smartDispatchTab() {
     sdView: (() => { try { return localStorage.getItem('fwh-sd-view') || 'chart'; } catch (e) { return 'chart'; } })(),
     shade: (() => { try { return Object.assign({ tou: true, demand: true, bonus: true, penalty: true }, JSON.parse(localStorage.getItem('fwh-sd-shade') || '{}')); } catch (e) { return { tou: true, demand: true, bonus: true, penalty: true }; } })(),
 
+    // Sub-tab (#1039): plan | model (Next 48 h), remembered in this browser.
+    sub: (() => { try { const v = localStorage.getItem('fwh-sd-sub'); return ['plan', 'model'].includes(v) ? v : 'plan'; } catch (e) { return 'plan'; } })(),
+    setSub(v) {
+      this.sub = ['plan', 'model'].includes(v) ? v : 'plan';
+      try { localStorage.setItem('fwh-sd-sub', this.sub); } catch (e) { /* private mode */ }
+    },
+
     init() {
+      // The sidebar's Smart Dispatch children, and Prices' and Solar's "Model the next 48 h",
+      // open a sub-tab; the store marks the open one (#1039).
+      this.$store.app.smartDispatchView = this.sub;
+      this.$watch('sub', (v) => { this.$store.app.smartDispatchView = v; });
+      window.addEventListener('fwh-open-smart-dispatch', (e) => this.setSub(e.detail && e.detail.view));
       const t = lazyTab(this, 'smart_dispatch', () => this.load());
       this.$watch('$store.app.selectedGateway', () => t.reload());
     },

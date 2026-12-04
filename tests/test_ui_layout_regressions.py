@@ -87,7 +87,7 @@ def test_dockerfile_installs_declared_dependencies():
     # Executable lines only: a comment EXPLAINING --no-deps must not fail this test, which
     # is exactly what a naive substring check did on first run.
     code = "\n".join(ln for ln in lines if not ln.lstrip().startswith("#"))
-    assert '-e ".[cloud]"' in code
+    assert '-e ".[cloud]"' in code            # no pv extra in the image (#1039, owner 2026-12-05)
     assert "--no-deps" not in code, "Dockerfile is bypassing the declared dependencies again"
 
 

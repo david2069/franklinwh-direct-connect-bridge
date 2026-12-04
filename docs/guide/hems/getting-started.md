@@ -1,6 +1,6 @@
 # Getting started with HEMS
 
-[HEMS overview](index.md)
+[Home Energy Management System (HEMS) overview](index.md)
 
 ## The Set up HEMS wizard
 
@@ -33,6 +33,11 @@ Set them in **Settings → Location & Prices → Location & Solar**; **Sync from
 the location your installer set on the aGate. See
 [History, costs and tariffs → Solar forecast](../energy-and-costs.md#solar-forecast). With no
 solar panels, leave the array size empty; the load forecast and the wear figures still work.
+
+**Optional: pvlib.** On a standalone (pip) install you can add pvlib so the
+[Next 48 hours](forecast-model.md) model adjusts solar for panel temperature and cloud. It
+adds about 360 MB; the add-on and Docker images leave it out for now. Pros, cons and how to
+add it later: [Installing pvlib](forecast-model.md#installing-pvlib).
 
 ## 2. Battery warranty
 

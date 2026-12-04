@@ -4820,6 +4820,19 @@ def create_app() -> FastAPI:
             raise HTTPException(503, "metrics store is disabled")
         return smart_dispatch.actuals(st, gateway)
 
+    @app.get("/api/smart-dispatch/model")
+    def api_smart_dispatch_model(gateway: str = Depends(_gateway_q)):
+        """Smart Dispatch → Next 48 h (#1039): the next 48 hours from now, hour by hour
+        (hems.model): solar, home load, battery and SoC, grid import and export, cost and
+        credit, under the gateway's mode, reserve and TOU schedule, or the Smart Dispatch
+        plan when Auto is On; the assumptions used. Read-only: no device or cloud write."""
+        from . import forecast_model
+        _gw_or_404(gateway)
+        st = _gw_store()
+        if st is None:
+            raise HTTPException(503, "metrics store is disabled")
+        return forecast_model.view(st, get_settings(), gateway)
+
     @app.post("/api/smart-dispatch/check")
     def api_smart_dispatch_check(body: dict, gateway: str = Depends(_gateway_q)):
         """The answers given, checked and planned without saving them."""

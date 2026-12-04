@@ -42,7 +42,7 @@ dependencies = [
     # shared packages; move it only after G0 + G1.
     "franklinwh-system-view==0.5.1",
     "franklinwh-ha-notify==0.4.0",    # actionable HA notifications (#374)
-    "hems==0.3.4",                    # the OUTUS engine: setup steps, OUTUS plans, bills (#613); forecasts (#713)
+    "hems==0.4.0",                    # the OUTUS engine: setup steps, OUTUS plans, bills (#613); forecasts (#713); the 48 h model (#1039)
     "fastapi>=0.111",
     "uvicorn>=0.29",
     "jinja2>=3.1",
@@ -69,6 +69,10 @@ test = ["pytest>=8.0", "httpx>=0.27"]
 # typed login errors, resolve_gateway and Client.aclose() that the bridge now relies on.
 # Analytics → Cloud (#215): the shared period chart. Pinned like the other shared packages.
 cloud = ["franklinwh-cloud==0.6.5", "franklinwh-ha-cloud-analytics==0.1.27"]
+# Smart Dispatch → Next 48 h (#1039): pvlib's weather adjustment of the solar forecast
+# (hems.solar_pv). Optional: without it the forecast is used as it is, and the page says so.
+# pip users add [pv] themselves; the Docker image and the add-on leave it out for now (~360 MB).
+pv = ["hems[pv]==0.4.0"]
 
 [project.urls]
 Homepage = "https://github.com/david2069/franklinwh-direct-connect-bridge"

@@ -22,6 +22,9 @@
       <!-- The site's location and array, with the site (owner, 2026-11-13). -->
       <button type="button" class="text-xs underline" style="color:var(--accent)" data-testid="solar-location-link"
               @click="$store.app.setActiveTab('settings'); setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-settings', { detail: { sub: 'billing', card: 'settings-location' } })), 50)">Location &amp; array settings</button>
+      <!-- #1039: the solar forecast with home load, the battery and prices, for 48 hours -->
+      <button type="button" class="text-xs underline ml-3" style="color:var(--accent)" data-testid="solar-model-link"
+              @click="$store.app.openModel()">Model the next 48 h</button>
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <button class="btn btn-secondary btn-sm" @click="loadRaw()"
