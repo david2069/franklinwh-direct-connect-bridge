@@ -316,6 +316,11 @@ function settingsTab(opts = {}) {
       if (p) return p.role === 'admin';     // HA sidebar users have their HA group's role
       return !this.security.enabled;
     },
+    // Security off: no one signs in, so accounts are read-only, except the first admin,
+    // the first step to turning Security on (owner 2026-12-05).
+    acctLocked() { return !this.security.enabled; },
+    acctFirstAdmin() { return !this.security.enabled && !this.security.hasAdmin; },
+    acctAddLocked() { return this.acctLocked() && !this.acctFirstAdmin(); },
     async loadAccounts() {
       if (!this.securityAdmin()) return;
       try {
@@ -373,7 +378,9 @@ function settingsTab(opts = {}) {
     async addAccount() {
       const a = this.security.add;
       const d = await this._securityCall('api/security/users', 'POST',
-        { username: a.username.trim(), password: a.role === 'api' ? null : a.password, role: a.role }, 'acctMsg');
+        { username: a.username.trim(), ...(this.acctFirstAdmin()
+            ? { password: a.password, role: 'admin' }
+            : { password: a.role === 'api' ? null : a.password, role: a.role }) }, 'acctMsg');
       if (d) {
         this.security.acctMsg = { kind: 'ok', text: 'Added ' + d.username + ' (' + d.role + ').' };
         this.security.add = { username: '', password: '', role: 'user' };
