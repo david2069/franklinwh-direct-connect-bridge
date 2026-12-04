@@ -340,7 +340,7 @@ been tested: [What works where](#what-works-where-support-matrix).
 
 On the **Home Assistant add-on**, tapping a notification on a phone with the Companion app
 opens the bridge in Home Assistant, on the tab the notification is about. A notification
-that has buttons also gets one more, last: **Open <tab>**, named as the bridge names that
+that has buttons also gets one more, last: **Open &lt;tab&gt;**, named as the bridge names that
 tab.
 
 | Notification | Opens | Button |
