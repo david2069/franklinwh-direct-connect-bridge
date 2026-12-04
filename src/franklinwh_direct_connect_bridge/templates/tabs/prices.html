@@ -11,7 +11,11 @@
         <span x-show="basis === 'fwh_tou'">(rates as the FranklinWH app holds them; unit assumed)</span>
       </p>
     </div>
-    <button class="btn btn-secondary btn-sm" @click="openDynamic()">Change source</button>
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- #1039: the next 48 hours with these prices, solar, home load and the battery -->
+      <button class="btn btn-secondary btn-sm" data-testid="prices-model-link" @click="$store.app.openModel()">Model the next 48 h</button>
+      <button class="btn btn-secondary btn-sm" @click="openDynamic()">Change source</button>
+    </div>
   </div>
 
   <div x-show="error" x-cloak class="text-xs" style="color:#f87171" x-text="'Couldn\'t load the prices: ' + error"></div>

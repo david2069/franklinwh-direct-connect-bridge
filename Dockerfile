@@ -22,6 +22,9 @@ COPY docs_site/ /app/docs_site/
 # .gitkeep, nothing is pre-installed, and pip resolves everything from PyPI — which is
 # what an end user and the Home Assistant add-on builder get, with no sibling checkouts
 # and no dev-cycle coupling. The directory must exist either way or this COPY fails.
+# The pv extra (#1039, pvlib with numpy, pandas, scipy, h5py) is NOT installed here: it
+# adds about 360 MB to the image. The owner chose to keep the images lean until #1039
+# Phase 2 (array orientation, tilt, age) makes it worth it (2026-12-05).
 COPY wheels/ /tmp/wheels/
 RUN if ls /tmp/wheels/*.whl >/dev/null 2>&1; then \
         pip install --no-cache-dir /tmp/wheels/*.whl; \

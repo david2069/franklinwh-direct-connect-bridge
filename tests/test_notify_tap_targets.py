@@ -1,8 +1,10 @@
-"""franklinwh-ha-notify#15: a tap on a bridge notification opens the bridge on its tab, and
-a notification with answer buttons also gets an **Open <tab>** link button.
+"""franklinwh-ha-notify#15, corrected (owner, 2026-12-04): a tap on a bridge notification
+without answer buttons opens the bridge; one with answer buttons has no tap target (so the
+Companion app's "Show actions when tapped" can show them) and gets an **Open bridge** link
+button.
 
-On the Home Assistant add-on the page is ``/app/<slug>`` (the slug from the Supervisor)
-with the tab as its fragment. Off the add-on there is no setting for the bridge's own
+On the Home Assistant add-on the page is ``/app/<slug>`` (the slug from the Supervisor),
+with no tab: Home Assistant loads the add-on at its root whatever follows. Off the add-on there is no setting for the bridge's own
 address, so the payload is exactly as before. Home Assistant is faked at the package's
 ``send()``; the payloads asserted are the ones the package builds for each target.
 """
@@ -31,7 +33,9 @@ def st(tmp_path, monkeypatch):
     from franklinwh_direct_connect_bridge import db
     s = MetricsStore(str(tmp_path / "m.db"))
     monkeypatch.setattr(db, "get_store", lambda _s: s)
-    s.create_ha_instance(ha_id="ha1", name="Home", base_url="http://ha.test", token="t")
+    # "This Home Assistant": the add-on's own, through the Supervisor (the bridge's
+    # page is only on it).
+    s.create_ha_instance(ha_id="ha1", name="Home", base_url="http://supervisor/core", token="t")
     s.create_notify_device(dev_id="d1", alias="Phone", instance_id="ha1",
                            service="notify.mobile_app_phone")
     gw = state.GatewayState(id="gw-shed", label="Shed", configured_host="h1", active_host="h1")
@@ -58,8 +62,15 @@ def _data(sends, i=-1):
     return sends[i]["payloads"][PHONE].get("data") or {}
 
 
-def _tap(tab):
-    return {"url": f"/app/{SLUG}#{tab}", "clickAction": f"/app/{SLUG}#{tab}"}
+PAGE = f"/app/{SLUG}"
+
+
+def _tap():
+    return {"url": PAGE, "clickAction": PAGE}
+
+
+def _no_tap(d):
+    return "url" not in d and "clickAction" not in d
 
 
 # ── the mapping is the UI's own ───────────────────────────────────────────────────
@@ -195,18 +206,18 @@ def test_start_reads_the_slug_off_the_event_loop(st, monkeypatch):
 
 
 # ── tap targets on plain notifications ───────────────────────────────────────────
-@pytest.mark.parametrize("event,values,tab", [
-    ("off_grid", {"metrics": "", "reason": ""}, "dashboard"),
-    ("soc_low", {"soc": 10, "threshold": 20}, "battery"),
-    ("bridge_started", {"version": "0"}, "health"),
-    ("smart_dispatch_started", {"task": "t", "why": "w"}, "smart_dispatch"),
-    ("aGate_offline", {}, "troubleshoot"),
-    ("wifi_auto_paused", {"reason": "r"}, "network"),
+@pytest.mark.parametrize("event,values", [
+    ("off_grid", {"metrics": "", "reason": ""}),
+    ("soc_low", {"soc": 10, "threshold": 20}),
+    ("bridge_started", {"version": "0"}),
+    ("smart_dispatch_started", {"task": "t", "why": "w"}),
+    ("aGate_offline", {}),
+    ("wifi_auto_paused", {"reason": "r"}),
 ])
-def test_a_plain_notification_opens_its_tab(st, fake_notifier, addon, event, values, tab):
+def test_a_plain_notification_opens_the_bridge(st, fake_notifier, addon, event, values):
     sends = fake_notifier(st)
     actionable.send(st, event, gateway="Shed", **values)
-    assert _data(sends) == _tap(tab)          # no buttons: only the tap target
+    assert _data(sends) == _tap()             # no buttons: only the tap target, no tab
 
 
 def test_the_schedule_notify_action_opens_the_scheduler(st, fake_notifier, addon):
@@ -214,7 +225,7 @@ def test_the_schedule_notify_action_opens_the_scheduler(st, fake_notifier, addon
     scheduler.run_action({"kind": "notify", "device_id": "d1", "title": "T", "message": "M"},
                          settings=None, client=None, store=st, snapshot={},
                          gateway_id="gw-shed")
-    assert _data(sends) == _tap("scheduler")
+    assert _data(sends) == _tap()
 
 
 def test_off_the_addon_a_plain_payload_is_unchanged(st, fake_notifier, standalone):
@@ -230,66 +241,59 @@ def test_a_target_without_buttons_gets_no_tap_target(st, fake_notifier, addon):
     sends = fake_notifier(st)
     actionable.send(st, "off_grid", gateway="Shed", metrics="", reason="")
     assert "data" not in sends[-1]["payloads"]["ha1::alexa_media_kitchen"]
-    assert _data(sends) == _tap("dashboard")
+    assert _data(sends) == _tap()
 
 
-# ── link buttons on notifications that already have answer buttons ───────────────
+# ── notifications with answer buttons: no tap target, an Open bridge button ─────────
 def _actions(sends):
     return [{k: v for k, v in a.items() if k != "action" or v == "URI"}
             for a in _data(sends)["actions"]]
 
 
-def test_wifi_reconnect_now_not_today_gets_open_network(st, fake_notifier, addon, monkeypatch):
+OPEN = {"action": "URI", "title": "Open bridge", "uri": PAGE}
+
+
+def test_wifi_reconnect_now_not_today_gets_open_bridge(st, fake_notifier, addon, monkeypatch):
     sends = fake_notifier(st)
     assert notify_buttons.ask_wifi_auto(st, "gw-shed", "Home-2G", 30)
-    d = _data(sends)
-    assert d["url"] == d["clickAction"] == f"/app/{SLUG}#network"
-    assert _actions(sends) == [
-        {"title": "Reconnect now"}, {"title": "Not today"},
-        {"action": "URI", "title": "Open Network", "uri": f"/app/{SLUG}#network"}]
+    assert _no_tap(_data(sends))
+    assert _actions(sends) == [{"title": "Reconnect now"}, {"title": "Not today"}, OPEN]
 
 
-def test_release_keep_gets_open_control(st, fake_notifier, addon, monkeypatch):
+def test_release_keep_gets_open_bridge(st, fake_notifier, addon, monkeypatch):
     monkeypatch.setattr(battery_control, "force_id", lambda host: None)
     sends = fake_notifier(st)
     assert notify_buttons.ask_release(st, "h1", "Force running", "Release it?")
-    assert _data(sends)["url"] == f"/app/{SLUG}#control"
-    assert _actions(sends)[-1] == {"action": "URI", "title": "Open Control",
-                                   "uri": f"/app/{SLUG}#control"}
-    assert [a["title"] for a in _actions(sends)] == ["Release", "Keep", "Open Control"]
+    assert _no_tap(_data(sends))
+    assert _actions(sends)[-1] == OPEN
+    assert [a["title"] for a in _actions(sends)] == ["Release", "Keep", "Open bridge"]
 
 
-@pytest.mark.parametrize("code,frag,label", [
-    ("GATEWAY_UNREACHABLE", "troubleshoot/gw-shed", "Troubleshoot"),
-    ("AGATE_STILL_ON_4G", "network", "Open Network"),
-    ("COMMAND_REFUSED", "logs/audit", "Open Audit trail"),
-    ("MQTT_DOWN", "mqtt", "Open MQTT"),
-    ("NOT_IN_HELP", "logs", "Open Logs"),
-])
-def test_an_alert_opens_what_the_alert_bar_opens(st, fake_notifier, addon, code, frag, label):
+@pytest.mark.parametrize("code", ["GATEWAY_UNREACHABLE", "AGATE_STILL_ON_4G", "COMMAND_REFUSED",
+                                  "MQTT_DOWN", "NOT_IN_HELP"])
+def test_an_alert_gets_open_bridge_and_no_tap_target(st, fake_notifier, addon, code):
     sends = fake_notifier(st)
     assert notify_buttons.ask_alert(st, {"id": 7, "code": code, "gateway_id": "gw-shed",
                                          "title": "T", "message": "M"})
-    url = f"/app/{SLUG}#{frag}"
-    assert _data(sends)["url"] == _data(sends)["clickAction"] == url
-    assert _actions(sends)[-1] == {"action": "URI", "title": label, "uri": url}
+    assert _no_tap(_data(sends))
+    assert _actions(sends)[-1] == OPEN
     titles = [a["title"] for a in _actions(sends)]
-    assert titles[0] == "Acknowledge" and titles[-1] == label
+    assert titles[0] == "Acknowledge" and titles[-1] == "Open bridge"
 
 
-def test_a_trigger_with_a_button_gets_its_link(st, fake_notifier, addon):
+def test_a_trigger_with_a_button_gets_open_bridge(st, fake_notifier, addon):
     sends = fake_notifier(st)
     assert notify_buttons.ask_trigger(st, "mode_change", "mode_change", None, gateway="Shed",
                                       gateway_id="gw-shed", old="A", new="B")
-    assert [a["title"] for a in _actions(sends)] == ["Turn off", "Open Control"]
-    assert _data(sends)["url"] == f"/app/{SLUG}#control"
+    assert [a["title"] for a in _actions(sends)] == ["Turn off", "Open bridge"]
+    assert _no_tap(_data(sends))
 
 
 def test_off_the_addon_the_buttons_are_unchanged(st, fake_notifier, standalone):
     sends = fake_notifier(st)
     assert notify_buttons.ask_wifi_auto(st, "gw-shed", "Home-2G", 30)
     d = _data(sends)
-    assert "url" not in d and "clickAction" not in d
+    assert _no_tap(d)
     assert [a["title"] for a in d["actions"]] == ["Reconnect now", "Not today"]
     assert all(a["action"] != "URI" for a in d["actions"])
 
@@ -302,7 +306,7 @@ def test_a_link_tap_is_not_an_answer(st, fake_notifier, addon):
     assert req.verbs == {notify_buttons.RECONNECT_NOW, notify_buttons.NOT_TODAY}
 
 
-def test_a_schedule_question_gets_open_scheduler(st, fake_notifier, addon):
+def test_a_schedule_question_gets_open_bridge(st, fake_notifier, addon):
     sends = fake_notifier(st)
     t = Target("ha1", "mobile_app_phone", "Phone")
     fut = asyncio.run_coroutine_threadsafe(
@@ -310,8 +314,8 @@ def test_a_schedule_question_gets_open_scheduler(st, fake_notifier, addon):
                        schedule="Peak", question="Charge?"), actionable._loop)
     ans, delivered = fut.result(10)
     assert delivered and ans.timed_out
-    assert _data(sends)["url"] == f"/app/{SLUG}#scheduler"
-    assert [a["title"] for a in _actions(sends)] == ["Yes", "No", "Open Scheduler"]
+    assert _no_tap(_data(sends))
+    assert [a["title"] for a in _actions(sends)] == ["Yes", "No", "Open bridge"]
 
 
 @pytest.fixture
@@ -330,17 +334,49 @@ def client(st, fake_notifier, monkeypatch):
     return c
 
 
-def test_the_test_with_buttons_gets_open_settings(client, addon):
+def test_the_test_with_buttons_gets_open_bridge(client, addon):
     r = client.post("/api/ha/notify-devices/test-buttons", json={"device_id": "d1"}).json()
     assert r["ok"], r
-    assert _data(client.sends)["url"] == f"/app/{SLUG}#settings"
-    assert [a["title"] for a in _actions(client.sends)] == ["Yes", "No", "Open Settings"]
+    assert _no_tap(_data(client.sends))
+    assert [a["title"] for a in _actions(client.sends)] == ["Yes", "No", "Open bridge"]
 
 
-def test_the_test_critical_alert_gets_open_settings(client, addon, monkeypatch):
+def test_the_test_critical_alert_gets_open_bridge(client, addon, monkeypatch):
     from franklinwh_direct_connect_bridge import notify
     monkeypatch.setattr(notify.Notifier, "call_service", lambda self, *a: "")
     d = client.post("/api/notify/test-alert").json()
     assert d["request_id"], d
-    assert _data(client.sends)["url"] == f"/app/{SLUG}#settings"
-    assert [a["title"] for a in _actions(client.sends)] == ["Acknowledge", "Open Settings"]
+    assert _no_tap(_data(client.sends))
+    assert [a["title"] for a in _actions(client.sends)] == ["Acknowledge", "Open bridge"]
+
+
+# ── the rule, for every event ────────────────────────────────────────────────────
+def test_the_link_is_open_bridge_with_no_tab_for_every_event(addon, monkeypatch):
+    monkeypatch.setattr(notify_links, "here", lambda: ["ha1"])
+    events = [*notify_links.EVENT_LINKS, "alert"]
+    for ev in events:
+        for kw in ({}, {"code": "GATEWAY_UNREACHABLE", "gateway_id": "gw-shed"},
+                   {"code": "COMMAND_REFUSED"}):
+            links = notify_links.with_link([Button("ACK", "Acknowledge")], ev, **kw)[1:]
+            assert [(b.title, b.uri) for b in links] == [("Open bridge", PAGE)], ev
+            assert "#" not in links[0].uri
+
+
+def test_no_tap_target_with_answer_buttons_one_without(addon, monkeypatch):
+    monkeypatch.setattr(notify_links, "here", lambda: ["ha1"])
+    answers = [Button("YES", "Yes")]
+    assert notify_links.url_kw("off_grid") == {"url": {"ha1": PAGE}}
+    assert notify_links.url_kw("off_grid", buttons=[]) == {"url": {"ha1": PAGE}}
+    assert notify_links.url_kw("off_grid", buttons=[Button.link("Open bridge", PAGE)]) \
+        == {"url": {"ha1": PAGE}}
+    assert notify_links.url_kw("alert", buttons=answers, code="MQTT_DOWN") == {}
+    assert notify_links.url_kw("off_grid", buttons=[*answers, Button.link("x", PAGE)]) == {}
+
+
+@pytest.mark.parametrize("on_tap", [None, {"open": "default", "button": True},
+                                    {"open": "tab", "tab": "battery", "button": True},
+                                    {"open": "ha", "path": "/energy", "button": True}])
+def test_a_scheduled_ask_has_no_tap_target(addon, monkeypatch, on_tap):
+    monkeypatch.setattr(notify_links, "here", lambda: ["ha1"])
+    kw, _links = notify_links.scheduled("schedule_ask", on_tap, button=True, answers=True)
+    assert kw == {}

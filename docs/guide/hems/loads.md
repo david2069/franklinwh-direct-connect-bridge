@@ -1,6 +1,6 @@
 # Loads and controllability
 
-[HEMS overview](index.md)
+[Home Energy Management System (HEMS) overview](index.md)
 
 ## HEMS setup
 

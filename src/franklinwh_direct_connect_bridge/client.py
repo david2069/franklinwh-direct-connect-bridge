@@ -175,6 +175,47 @@ def forget_der_comms(host: str | None = None) -> None:
         _der_cache.pop(host, None)
 
 
+#: The 1701 grid limits and the 1709 relays (#1030): installer settings and relays that
+#: rarely change, so summary() reads them at most every SLOW_READS_EVERY_S per gateway, as
+#: der_comms, and again after a reconnect. Never per poll: the aGate is sensitive to load.
+SLOW_READS_EVERY_S = 600
+_slow_cache: dict[str, tuple[float, dict]] = {}
+_slow_now = time.monotonic
+#: The 1701 fields Home Assistant shows (#1030). gridImportLimit is firmware-dependent.
+GRID_LIMIT_FIELDS = ("gridSoftLimit", "gridHardLimit", "gridImportLimit",
+                     "gridExportEnable", "isPcsDischgEn")
+
+
+def forget_slow_reads(host: str | None = None) -> None:
+    """Read the 1701 limits and 1709 relays afresh on the next summary."""
+    if host is None:
+        _slow_cache.clear()
+    else:
+        _slow_cache.pop(host, None)
+
+
+def _slow_reads(c, host: str) -> dict:
+    """``{"grid_limits": …, "relay_status": …}`` from the cache, or read now on the open
+    session (1701 install_profile, 1709 relay_status). A read that fails is left out and
+    tried again at the next window, so a gateway that never answers adds no per-poll load."""
+    hit = _slow_cache.get(host)
+    if hit and _slow_now() - hit[0] < SLOW_READS_EVERY_S:
+        return hit[1]
+    out: dict[str, Any] = {}
+    try:
+        prof = c.install_profile() or {}
+        out["grid_limits"] = {k: prof[k] for k in GRID_LIMIT_FIELDS if k in prof}
+    except (OSError, TransportError, TimeoutError, ValueError):
+        pass
+    try:
+        rel = c.relay_status() or {}
+        out["relay_status"] = {k: rel[k] for k in ("genRelayOpen",) if k in rel}
+    except (OSError, TransportError, TimeoutError, ValueError):
+        pass
+    _slow_cache[host] = (_slow_now(), out)
+    return out
+
+
 def set_der_comms(s: Settings, sunspec_modbus: bool | None = None,
                   ieee2030_5: bool | None = None,
                   host: str | None = None) -> dict[str, Any]:
@@ -1133,15 +1174,30 @@ def _apower_reads(c) -> list[dict[str, Any]]:
     is its size; the BMS state says which way. A read that fails leaves its values None."""
     from franklinwh_direct_connect_api import catalog as _cat
     out = []
+    # Each aPower's serial (1105 devMap[].devSN), for its own Home Assistant device.
+    serials: dict[int, str] = {}
+    try:
+        for d in (c.device_check() or {}).get("devMap") or []:
+            if isinstance(d, dict) and isinstance(d.get("id"), int) and d.get("devSN"):
+                serials[d["id"]] = str(d["devSN"])
+    except Exception:  # noqa: BLE001 — the serial is a label; its absence is the fallback
+        pass
     for dev_id in c.device_ids():
-        u: dict[str, Any] = {"id": dev_id, "soc_pct": None, "soh_pct": None,
-                             "current_a": None, "status": None}
+        u: dict[str, Any] = {"id": dev_id, "serial": serials.get(dev_id), "soc_pct": None,
+                             "soh_pct": None, "current_a": None, "status": None,
+                             "voltage_v": None, "temp_max_c": None, "temp_min_c": None}
         try:
             cells = c.battery_cells(dev_id) or {}
-            for key, src in (("soc_pct", "batSoc"), ("soh_pct", "batSoh"), ("current_a", "currGrp")):
+            for key, src in (("soc_pct", "batSoc"), ("soh_pct", "batSoh"), ("current_a", "currGrp"),
+                             ("voltage_v", "batTotalVolt")):
                 v = cells.get(src)
                 if isinstance(v, (int, float)) and not isinstance(v, bool):
                     u[key] = abs(float(v)) if key == "current_a" else float(v)
+            # The hottest and coolest cell of the per-cell batTemp[] (degC), for HA (#1030).
+            temps = [float(t) for t in (cells.get("batTemp") or [])
+                     if isinstance(t, (int, float)) and not isinstance(t, bool)]
+            if temps:
+                u["temp_max_c"], u["temp_min_c"] = max(temps), min(temps)
         except (OSError, TransportError, TimeoutError, ValueError):
             pass
         try:
@@ -1411,9 +1467,13 @@ def summary(s: Settings, host: str | None = None, *, mock: bool = False,
                     out["power"]["offgrid_reconnect_soc"] = og.get("offgridSoc")
             except (OSError, TransportError, TimeoutError) as e:
                 log.debug("off-grid state not read this cycle: %s", e)
+            # 1701 grid limits and 1709 relays for Home Assistant (#1030): from the
+            # slow-read cache, read in this session only when it has run out.
+            out.update(_slow_reads(c, host))
             _apply_off_grid(out)
             out["firmware"] = {k: manifest.get(k)
-                               for k in ("IBG_VER", "APP_VER", "protocolVer", "IBG_SN")
+                               for k in ("IBG_VER", "APP_VER", "protocolVer", "IBG_SN",
+                                         "FHP_NUM")
                                if k in manifest}
     except (OSError, TransportError, TimeoutError) as e:
         out["error"] = str(e)

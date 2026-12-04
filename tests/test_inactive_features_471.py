@@ -177,19 +177,24 @@ def _js():
 
 def test_picker_rows_are_disabled_with_the_reason():
     html = _html()
-    rows = re.findall(r'<template x-for="it in pickerItems\(q\)".*?</template>', html, re.S)
-    assert len(rows) >= 6
+    # every picker's rows are the shared value picker's (values phase 2)
+    assert html.count("{{ value_picker(") >= 7
+    macro = (ROOT / "templates/partials/value_picker.html").read_text()
+    rows = re.findall(r'<template x-for="it in pkSlice\.rows".*?</template>', macro, re.S)
+    assert len(rows) == 1
     for r in rows:
         assert ':disabled="!!it.inactive"' in r, r[:200]
         assert "it.inactive" in r and "'(' + it.inactive + ')'" in r, r[:200]
     # the feature's reason first; an accessory the gateway lacks after it (#698)
-    assert "inactive: this.sensorInactive(x)" in _js()
+    assert "(x) => this.sensorInactive(x)" in (ROOT / "static/js/value_picker.js").read_text()
     assert "if (x.inactive) return x.inactive;" in _js()
 
 
 def test_variable_picker_rows_are_disabled_with_the_reason():
     html = _html()
-    var = html[html.index('data-testid="var-row"') - 400: html.index('data-testid="var-row"') + 900]
+    assert "row_attrs='data-testid=\"var-row\"'" in html
+    var = (ROOT / "templates/partials/value_picker.html").read_text()
+    assert "{{ row_attrs|safe }}" in var
     assert ':disabled="!!it.inactive"' in var
     assert "'(' + it.inactive + ')'" in var
 

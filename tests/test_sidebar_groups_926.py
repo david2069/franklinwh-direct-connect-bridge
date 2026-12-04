@@ -76,3 +76,93 @@ def test_the_tooltip_never_shows_empty_beside_a_group_menu():
     side = (PKG / "templates/partials/sidebar.html").read_text()
     tip = side[side.index("<!-- Hover tooltip"):]
     assert "hoverGroup === ''" in tip and 'x-text="tipText"' in tip
+
+
+def test_home_assistant_children_are_its_sub_tabs_and_the_dashboard_card():
+    """Home Assistant opens into its sub-tabs, labelled as the page labels them, plus the
+    Dashboard card (a card on Published by bridge)."""
+    kids = _children("ha")
+    assert kids == [("instances", "Instances"), ("entities", "Browse entities"),
+                    ("published", "Published by bridge"), ("ha-dashboard-card", "Dashboard card")]
+    html = (PKG / "templates/tabs/ha.html").read_text()
+    tabs = re.findall(r"\['([a-z]+)','([^']+)'\]", html[:html.index("</template>")])
+    assert kids[:3] == tabs                                   # same ids, same labels, same order
+    assert 'id="ha-dashboard-card"' in html
+    card = html[html.index('id="ha-dashboard-card"'):]
+    assert card.index(">Dashboard card") < card.index("</div>")
+    assert html.index("view === 'published'") < html.index('id="ha-dashboard-card"')
+
+
+def test_home_assistant_children_open_their_place():
+    body = APP[APP.index("openNavChild(group, c) {"):]
+    body = body[:body.index("\n    },\n")]
+    assert "group === 'ha'" in body and "fwh-open-ha" in body
+    js = (PKG / "static/js/ha_tab.js").read_text()
+    assert "addEventListener('fwh-open-ha'" in js and "$store.app.haView" in js
+    active = APP[APP.index("navChildActive(group, c) {"):]
+    assert "this.haView === c.id" in active[:active.index("\n    },\n")]
+
+
+# ── #1036: Settings → Admin → Security as a sidebar group ─────────────────────────
+SETTINGS = (PKG / "templates/tabs/settings.html").read_text()
+
+
+def _security_children():
+    block = APP[APP.index("navSecurity: ["):]
+    block = block[:block.index("],")]
+    return re.findall(r"id: '([^']+)', label: '([^']+)'", block)
+
+
+def _card_title(card_id):
+    """The heading of the card with this id: its first ``text-sm`` title line."""
+    i = SETTINGS.index(f'id="{card_id}"')
+    m = re.search(r'<div class="text-sm" style="color:var\(--text-primary\)">([^<]+)</div>', SETTINGS[i:])
+    return m.group(1)
+
+
+def test_security_group_lists_the_sections_cards_by_their_headings():
+    kids = _security_children()
+    assert kids == [("settings-accounts", "Accounts"), ("settings-roles", "Custom roles"),
+                    ("settings-tokens", "API tokens"), ("settings-trusted-networks", "Trusted networks"),
+                    ("settings-https", "HTTPS port")]
+    admin = SETTINGS[SETTINGS.index('id="settings-security"'):SETTINGS.index("Storage &amp; Admin")]
+    for cid, label in kids:
+        assert f'id="{cid}"' in admin, cid                 # each card is in Admin's Security section
+        assert _card_title(cid) == label, cid              # named as the card names itself
+    # in the page's order
+    assert [admin.index(f'id="{c}"') for c, _ in kids] == sorted(admin.index(f'id="{c}"') for c, _ in kids)
+
+
+def test_settings_children_stay_its_sub_tabs():
+    """Security nests under Admin; Settings' own list is still exactly its sub-tabs."""
+    assert ("admin", "Admin") in _children("settings")
+    block = APP[APP.index("navChildren: {"):]
+    assert "navSecurity" not in block[:block.index("\n    },\n")]
+
+
+def test_security_entries_show_as_their_cards_do():
+    body = APP[APP.index("navSecurityKids() {"):]
+    body = body[:body.index("\n    },\n")]
+    assert "settings-roles" in body and "securityRolesOn" in body      # Custom roles only where shown
+    assert "this.me.role === 'admin'" in body                          # admin-only cards
+    sett = (PKG / "static/js/settings_tab.js").read_text()
+    assert "Alpine.store('app').securityRolesOn" in sett
+
+
+def test_security_entries_open_admin_at_their_card():
+    body = APP[APP.index("openSecurityCard(c) {"):]
+    body = body[:body.index("\n    },\n")]
+    assert "setActiveTab('settings')" in body and "fwh-open-settings" in body
+    assert "sub: 'admin'" in body and "card: c.id" in body
+    # the Settings tab already scrolls to detail.card
+    assert "document.getElementById($event.detail.card)" in SETTINGS[:SETTINGS.index("<!-- Settings sub-tabs")]
+
+
+def test_sidebar_nests_security_under_admin_expanded_and_collapsed():
+    assert 'data-testid="nav-security-toggle"' in SIDE
+    assert "toggleNavGroup('settings/security')" in SIDE
+    assert SIDE.count("navSecurityKids()") >= 2                       # expanded list and the flyout
+    assert "'nav-settings-security-' + s.id" in SIDE
+    assert SIDE.count("openSecurityCard(") >= 2
+    flyout = SIDE[SIDE.index('data-testid="nav-flyout"'):]
+    assert "navSecurityKids()" in flyout[:flyout.index("</div>\n\n")]

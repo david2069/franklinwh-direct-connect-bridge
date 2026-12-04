@@ -1,6 +1,8 @@
 # Home Assistant setup and notifications
 
-[Back to the guide index](index.md) · [Home Assistant and MQTT](home-assistant.md)
+[Back to the guide index](index.md) · [Home Assistant and MQTT](home-assistant.md) ·
+[Home Assistant entities](ha-entities.md) · [Energy dashboard](ha-energy-dashboard.md) ·
+[Dashboard card](ha-dashboard-card.md)
 
 This page covers the bridge's link **into** Home Assistant: how to connect it, how to
 add your phone as a notification device, what the bridge notifies you about, and the
@@ -222,6 +224,101 @@ There are **two channels**: pushes to your notification devices, and Home Assist
 own persistent notifications. One switch, **Push notifications** at the top of
 **Settings → Integrations → Notifications**, covers both.
 
+### What works where: support matrix
+
+This matrix covers notifications. What the bridge publishes into Home Assistant over MQTT
+is in [Home Assistant entities](ha-entities.md), with
+[Energy dashboard](ha-energy-dashboard.md) for the Energy dashboard's slots and
+[Dashboard card](ha-dashboard-card.md) for the ready-made card.
+
+Each notification the bridge sends, and what it carries:
+
+| Notification | Push to Companion app | HA persistent notification | Answer buttons | Text reply | Tap opens the bridge | "Open bridge" button | Critical (sound through silent) |
+|---|---|---|---|---|---|---|---|
+| aGate offline / online | Yes | Yes | — | — | Yes | — | — |
+| Modbus TCP Server (aGate :502) down / up | — | Yes | — | — | — | — | — |
+| Off-grid started / ended | Yes | — | — | — | Yes | — | — |
+| Still off-grid: remind every | Yes | — | Stop reminders | — | — (a tap shows the buttons) | Open bridge | — |
+| Battery dispatch (VPP / force) started / ended | Yes | — | — | — | Yes | — | — |
+| Release / Keep a running force | Yes | — | Release, Keep | — | — (a tap shows the buttons) | Open bridge | — |
+| Scheduled dispatch, after a restart | Yes | — | — | — | Yes | — | — |
+| Battery SoC drops below / reaches | Yes | — | — | — | Yes | — | — |
+| Bridge started / restarted / stopped | Yes | — | — | — | Yes | — | — |
+| Daily health report | Amber or red | Every report | — | — | Yes | — | — |
+| Weekly battery report | — | Yes | — | — | — | — | — |
+| Today's solar won't fill the battery | Yes | — | — | — | Yes | — | — |
+| Operating mode changed | Yes | — | Turn off | — | — (a tap shows the buttons) | Open bridge | — |
+| aGate on 4G mobile / off 4G | Yes | — | Turn off | — | — (a tap shows the buttons) | Open bridge | — |
+| Automatic Wi-Fi tries: still on 4G | Yes | — | Reconnect now, Not today | — | — (a tap shows the buttons) | Open bridge | — |
+| Automatic Wi-Fi tries: paused | Yes | — | — | — | Yes | — | — |
+| Critical alert | Yes | Yes | Acknowledge; Re-discover when the aGate is unreachable | — | — (a tap shows the buttons) | Open bridge | — |
+| Scheduler: Run failed | Yes | Yes | Acknowledge | — | — (a tap shows the buttons) | Open bridge | — |
+| Scheduler: Run missed, Run aborted, No reply to an actionable notification | Yes | — | — | — | Yes | — | — |
+| Smart Dispatch task started / ended early | Yes | — | — | — | Yes | — | — |
+| Actionable notification (a schedule's question) | Companion app only | — | Yes, No, or 2 to 4 of your own | One of your own buttons | — (a tap shows the buttons) | **Open bridge** by default; its **Add an Open button** | — |
+| A schedule's notify action | Yes | — | — | — | Its **On tap, open**: the bridge by default | Its **Add an Open button**; none by default | — |
+| Broadcast | Yes | — | — | — | Yes | — | — |
+| Send test (Auto-notify triggers) | Yes | — | — | — | Yes | — | — |
+| Test (a device's row) | Yes | — | — | — | — | — | — |
+| Test with buttons | Yes | — | Yes, No | — | — (a tap shows the buttons) | Open bridge | — |
+| Test critical alert | Yes | Yes | Acknowledge | — | — (a tap shows the buttons) | Open bridge | — |
+| Cloud credentials rejected | — | Yes | — | — | — | — | — |
+| Firmware updated, aGate moved | — | Yes | — | — | — | — | — |
+| Gateway stopped (its aGate belongs to another gateway) | — | Yes | — | — | — | — | — |
+
+- **Push to Companion app:** "Yes" also reaches other `notify.*` services, as text only.
+  Speakers are left out of Release / Keep, critical alerts, Automatic Wi-Fi tries and the
+  Settings tests. A **Test** on a device's row is sent straight to that device, so it has no
+  tap target.
+- **Tap opens the bridge** and **"Open bridge" button** are on the Home Assistant add-on
+  only, and go only to phones on **This Home Assistant** (the one the add-on runs in).
+  Phones on your other Home Assistant instances get the notification without them. Both
+  open the bridge on its start page, never on a tab: Home Assistant doesn't pass the tab
+  on. A notification with answer buttons has no tap target, so that a tap can show its
+  buttons; see [Opening the bridge from a notification](#opening-the-bridge-from-a-notification).
+- **A schedule's notification** chooses its own with **On tap, open**: the bridge (This
+  Home Assistant only), a Home Assistant page (every instance) or none. See
+  [A schedule's notification: On tap, open](#a-schedules-notification-on-tap-open).
+- **Critical (sound through silent):** none. Every push is an ordinary one; it does not
+  get past silent mode or Do Not Disturb.
+- Warnings in the alert list are not pushed and make no Home Assistant notification; the
+  triggers above (aGate on 4G mobile, Run missed) are separate from them.
+
+Where each feature works:
+
+| Feature | Companion iOS | Companion Android | Other `notify.*` services | HA persistent notification |
+|---|---|---|---|---|
+| Plain message | ✅ | ○ | ○ text only | ○ |
+| Answer buttons | ○ | ○ | — | — |
+| Text reply | ○ | ○ | — | — |
+| Tap target, add-on, This Home Assistant (notifications without answer buttons) | ✅ opens the bridge on its start page, never a tab | ○ | — | — |
+| Tap target on a notification with answer buttons | — none: a tap shows the buttons with **Show actions when tapped** ✅ | — none | — | — |
+| Link button ("Open bridge"), add-on, This Home Assistant | ✅ opens the bridge on its start page, never a tab | ○ | — | — |
+| Tap target and link button to the bridge, another HA instance | — not sent | — not sent | — | — |
+| Tap target and link button to the bridge, pip or Docker | — | — | — | — |
+| A schedule's **On tap, open**: a Home Assistant page (and its **Open in Home Assistant** button), any instance, any install | ○ | ○ | — | — |
+| Critical alert (sound through silent) | — | — | — | — |
+| Button limit | ○ the bridge sends at most 5 | ○ at most 3 shown | — | — |
+
+✅ tested on a phone, and recorded · ○ supported, not phone-tested · — not supported.
+
+- **Tested** on 2026-12-04 with an iPhone and the Companion app, on a test Home Assistant
+  ([results](https://github.com/david2069/franklinwh-ha-notify/pull/16#issuecomment-7402303648)):
+  a tap target of `/app/<slug>` opened the bridge. Measured again the same day on
+  Home Assistant 2026.x: Home Assistant loads the add-on at its root for every form of
+  `/app/<slug>` (`#control`, `/tab/control`, `?tab=control`), so the tab never reaches the
+  bridge, and `/hassio/ingress/<slug>…` didn't load the add-on at all. With the Companion
+  app's **Show actions when tapped** on, a tap shows a notification's buttons only when
+  it has no tap target. Nothing has been tested on Android.
+- **Install type:** with pip or Docker there is no setting for the bridge's own address,
+  so there is no tap target and no link button to the bridge. A schedule's Home Assistant
+  page works with any install.
+- **Other HA instances:** the bridge's page, `/app/<slug>`, exists only on the Home
+  Assistant the add-on runs in, so the tap target and link button to it are not sent to
+  phones on any other instance.
+- **Button limit:** Android shows at most 3 buttons. On a question with 3 of its own the
+  **Open bridge** button is left off; with 4, the fourth is left off too.
+
 ### The Push notifications switch
 
 It is off until there is a Home Assistant to send to. Adding the first HA instance that
@@ -260,21 +357,45 @@ available on a schedule's step yet, and there is no Send to a single user.
 
 ### Opening the bridge from a notification
 
-On the **Home Assistant add-on**, tapping a notification on a phone with the Companion app
-opens the bridge in Home Assistant, on the tab the notification is about. A notification
-that has buttons also gets one more, last: **Open <tab>**, named as the bridge names that
-tab.
+<span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
 
-| Notification | Opens | Button |
+Which notifications have a tap target and a link button, and on which phones it has
+been tested: [What works where](#what-works-where-support-matrix).
+
+On the **Home Assistant add-on**, tapping a notification with the Companion app opens
+the bridge in Home Assistant, on its start page. A notification with answer buttons has
+no tap target; it gets one more button, last: **Open bridge**.
+
+| Notification | A tap | Last button |
 |---|---|---|
-| Critical alert | What the alert's link in the bridge opens: **Troubleshoot** for an unreachable aGate or one on 4G, **Open Network**, **Open Logs**, **Open Audit trail**, **Open MQTT**, **Open Settings**, **Open Health**, **Open Control** or **Open Scheduler** | the same |
-| Release / Keep a running force, Operating mode changed | Control | **Open Control** |
-| aGate on 4G mobile / off 4G | Troubleshoot | **Troubleshoot** |
-| Automatic Wi-Fi tries (Reconnect now / Not today) | Network | **Open Network** |
-| Still off-grid | Dashboard | **Open Dashboard** |
-| A schedule's Ask before continuing | Scheduler | **Open Scheduler** |
-| Test with buttons, Test critical alert | Settings | **Open Settings** |
-| Every other push: aGate offline / online (Troubleshoot), off-grid (Dashboard), SoC (Battery), dispatch (Control), schedules (Scheduler), Smart Dispatch, bridge and health report (Health), solar (Solar), broadcast (Dashboard) | as listed | none |
+| Without answer buttons: aGate offline / online, off-grid, SoC, dispatch, schedules, Smart Dispatch, bridge and health report, solar, broadcast, Send test | opens the bridge | none |
+| With answer buttons: critical alerts, Release / Keep, Operating mode changed, aGate on 4G mobile / off 4G, Automatic Wi-Fi tries, Still off-grid, Run failed, Test with buttons, Test critical alert | shows the buttons (with **Show actions when tapped**, below) | **Open bridge** |
+| A schedule's Actionable notification | shows the buttons | **Open bridge** by default; its **On tap, open** |
+| A schedule's notify action | its **On tap, open**: the bridge by default | none by default |
+
+**The tab is not passed on.** Home Assistant loads an add-on at its start page whatever
+follows `/app/<slug>`, so the bridge can't open on the tab a notification is about. The
+critical alert's own link (Troubleshoot, Open Network and so on) is in the bridge's alert
+bar once it opens.
+
+**Show actions when tapped (recommended, iPhone).** In the Companion app, open
+**Settings → Notifications** and turn on **Show actions when tapped**. A tap on a
+notification with buttons then shows its buttons (Acknowledge, Release, Yes, …) instead
+of opening the app, so you can answer in one tap. This is why those notifications have no
+tap target: the setting doesn't show the buttons on a notification that has one. Without
+the setting, press and hold the notification to see its buttons.
+
+**Several servers in the Companion app.** The app opens the bridge's page, a path like
+`/app/<slug>`, on the server currently selected in the app, not on the one that sent the
+notification. If your Companion app has more than one Home Assistant server, select the
+one the add-on runs in before tapping **Open bridge** or a notification, or the page won't
+be found.
+
+Both go only to phones on **This Home Assistant**, the one the add-on runs in (Settings
+shows it as "This Home Assistant"). The bridge's page exists only there, so a phone on
+another Home Assistant instance gets the notification, with its answer buttons, but no
+tap target and no **Open bridge** button. Without the add-on's own instance in the
+bridge's list, no phone gets them.
 
 The link button opens the page and sends nothing back; it is not an answer. Android shows
 at most three buttons, so on a question with three or more of its own the link button is
@@ -284,6 +405,33 @@ With **pip or a container** there is no setting for the bridge's own address, so
 notifications have no tap target and no link button, as before. Speakers and other
 `notify.*` services get the text only, and Home Assistant's persistent notifications are
 unchanged.
+
+#### A schedule's notification: On tap, open
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
+A schedule's notify action and its Actionable notification each have **On tap, open**,
+under the message in the schedule editor:
+
+| Choice | A tap opens | Sent to | Open button title |
+|---|---|---|---|
+| **Default (Scheduler)** | the bridge, on its start page | phones on This Home Assistant (add-on only) | **Open bridge** |
+| **A bridge tab** | the bridge, on its start page: Home Assistant doesn't pass the **Tab** on | phones on This Home Assistant (add-on only) | **Open bridge** |
+| **A Home Assistant page** | the **Page** you give, in Home Assistant, e.g. `/energy` or `/lovelace/0` | phones on every Home Assistant instance, with any install | **Open in Home Assistant** |
+| **None** | the Companion app only | — | — |
+
+An Actionable notification has answer buttons, so it has no tap target whatever the
+choice: a tap shows its buttons. Its choice sets the Open button only.
+
+**Add an Open button** adds the link button with that title. It is ticked on an
+Actionable notification and unticked on a notify action, as before the choice existed;
+a schedule saved without the choice keeps that. A Home Assistant page is a path in Home
+Assistant: it starts with `/`, has no address (`https://…` or `//…`), no spaces and no
+`javascript:`, and is at most 200 characters. Anything else is refused when you save,
+with the reason in the editor, for example *HA action 1: on tap, open: a Home Assistant
+page must start with /*. Export and Import carry the choice.
+
+![On tap, open on a schedule's notification: A bridge tab, Battery, with Add an Open button (Open bridge) and the note that the tab is not passed on](../images/ha-setup-and-notifications/12-on-tap-open.png)
 
 ### Push to your notification devices
 
@@ -642,6 +790,8 @@ no longer exists", "'Phone' is switched off", or "has no HA instance".
 
 ### Actionable notifications
 
+Which phones show buttons and a text reply: [What works where](#what-works-where-support-matrix).
+
 A schedule can ask you on your phone before its action runs. In the schedule editor, add
 a notification under **Home Assistant actions** (**+ notify**) and tick **Actionable
 notification**. It goes **On entry**, and the action waits for your answer. A schedule
@@ -749,6 +899,8 @@ The off-grid templates use two sensors: **Off-grid reason** (`%grid.offgrid_reas
 
 ## 6. How buttons work
 
+Which notifications have buttons, and where they work: [What works where](#what-works-where-support-matrix).
+
 Every notification with buttons works the same way:
 
 - Each send is one question with its own id. The buttons carry that id, so the tap is
@@ -853,7 +1005,7 @@ tokens.
 | Persistent notifications | `Notifier` in `notify.py`; `poller.py` | `POST /api/notify/test` |
 | Alerts | `alerts.py` (`alerts` table) | `GET /api/alerts` (`open=1`, `kind=event\|condition`, `since=<epoch>`), `POST /api/alerts/{id}/ack` (`source`: `ui`, `api`, `ha`), `POST /api/alerts/{id}/dismiss` (same `source`; also acknowledges), `GET /api/status` (`alerts`) |
 | Buttons | `notify_buttons.py` (`ask_alert()`, `ask_release()`), `actionable.py`; `franklinwh-ha-notify` (`send.py`, `listener.py`, `notify_requests` and `notify_ledger` tables) | — |
-| Tap targets and link buttons | `notify_links.py` (the tabs: the alert bar's `HELP` in `alerts.js`, `tabTitles` in `app.js`); `addon_slug()` in `ha_supervisor.py`; `openFromHash()` in `app.js` | `/app/<slug>#<tab>`, `#logs/audit`, `#troubleshoot/<gateway>` |
+| Tap targets and link buttons | `notify_links.py` (`url_kw()`: none with answer buttons; `LINK_LABEL`); `addon_slug()` in `ha_supervisor.py`; `openFromHash()` in `app.js` (a page opened directly) | `/app/<slug>` |
 | Running force at start-up | `vpp_monitor.py`; `reconcile_interrupted()` in `battery_control.py` (`dispatch_interrupt_policy`) | — |
 | Schedules | `_ask_step()` and the templates in `scheduler.py` | `ask` on the schedule: `question`, `timeout_min`, `if_no_reply` (`skip`/`continue`), `choices` (`label`, `then`: `run`/`skip`, `reply`), `send_to` |
 | Notifications check | `notify_checks` in `app.py` | `GET /api/notify/checks`, `POST /api/notify/test-alert`, `GET /api/notify/test-alert/{id}` |

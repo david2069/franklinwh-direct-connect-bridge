@@ -1,6 +1,6 @@
 # HEMS in the Scheduler
 
-[HEMS overview](index.md) · [Scheduler conditions](../scheduler/conditions.md#solar-forecast)
+[Home Energy Management System (HEMS) overview](index.md) · [Scheduler conditions](../scheduler/conditions.md#solar-forecast)
 
 The solar forecast and the weather are scheduler sensors, under **Weather & Solar** and
 **Derived Battery** in a condition's picker. They are worked out for the gateway's site.

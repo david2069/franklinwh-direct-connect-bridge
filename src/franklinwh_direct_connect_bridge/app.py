@@ -279,6 +279,15 @@ class ModbusToggleReq(BaseModel):
     unit_id: int | None = Field(None, ge=0, le=247)   # this gateway's; 0 = the default (#937)
 
 
+class ModbusPauseReq(BaseModel):
+    """Pause the Modbus client (this bridge) (#1024): ``minutes`` from now, or ``until``
+    (epoch seconds, or HH:MM on the gateway's clock, the next one to come)."""
+    minutes: int | None = None
+    until: float | str | None = None
+    reason: str = Field("", max_length=200)
+    release_force: bool = False         # Release a running force first, then pause
+
+
 class RestoreReq(BaseModel):
     confirm: bool = False               # consequential: overwrites the live database
 
@@ -613,7 +622,23 @@ class TrustedNetworksBody(BaseModel):
 
 class LoginBody(BaseModel):
     username: str
-    password: str
+    password: str | None = None
+    # Two-step sign-in (#1037): the authenticator code or a recovery code. With no
+    # password, a "code only" account's code (trusted networks only).
+    code: str | None = None
+
+
+class TwoStepCodeBody(BaseModel):
+    code: str
+
+
+class TwoStepModeBody(BaseModel):
+    mode: str
+    code: str
+
+
+class TwoStepRequireBody(BaseModel):
+    require_admins: bool
 
 
 class PasswordBody(BaseModel):
@@ -1213,6 +1238,8 @@ def create_app() -> FastAPI:
             if _mstore is not None:
                 from . import battery_control as _bc
                 _bc.set_enabled(_modbus_client_enabled(_mstore))
+                # A pause survives a restart until its time (#1024).
+                _bc.load_pauses(_mstore)
                 try:
                     from . import troubleshoot as _ts
                     _ts.set_4g_settings(_json.loads(_mstore.get_config("agate_4g", "{}") or "{}"))
@@ -1667,6 +1694,15 @@ def create_app() -> FastAPI:
             return RedirectResponse("/signin?next=" + quote(nxt, safe="/"), status_code=303)
         request.state.principal = {"username": user["username"], "role": user["role"],
                                    "via": via}
+        # An admin who must set up two-step sign-in (#1037) reaches only their own
+        # account (/api/auth/...) and the sign-in page, where the setup is, until done.
+        if user.get("setup_only") and not (
+                path in security.OPEN_PATHS or path.startswith("/static/")
+                or security._under(path, ("/api/auth/",))):
+            if path.startswith("/api/"):
+                return JSONResponse({"detail": "Set up two-step sign-in first: admins must "
+                                     "use it (Settings → Admin → Security)."}, status_code=403)
+            return RedirectResponse("/signin?setup=1", status_code=303)
         if not security.role_can(store, user["role"], request.method, path):
             return JSONResponse({"detail": f"Your role ({user['role']}) can't do this."},
                                 status_code=403)
@@ -1857,6 +1893,7 @@ def create_app() -> FastAPI:
                 "enabled": security.enabled(store),
                 "quick_start": security.quick_start(store),
                 "has_admin": store is not None and auth.has_admin(store),
+                "two_step_admins": auth.two_step_required(store),
                 "on_addon": environment.IS_HA_ADDON,
                 "accounts_mode": environment.accounts_mode(),
                 "account_features": list(environment.ACCOUNT_FEATURES[
@@ -1903,12 +1940,19 @@ def create_app() -> FastAPI:
         store = _auth_store()
         host = request.client.host if request.client else None
         try:
-            user = auth.authenticate(store, body.username, body.password, ip=host)
+            user = auth.authenticate(
+                store, body.username, body.password, ip=host, code=body.code,
+                code_only_ok=security.code_only_allowed(host, security.trusted_networks(store)))
+        except auth.CodeNeeded:
+            # The password is right; the sign-in page asks for the code (#1037).
+            return JSONResponse({"code_required": True})
         except auth.AuthError as e:
             raise HTTPException(401, str(e)) from None
-        resp = JSONResponse({"user": user})
-        resp.set_cookie(auth.COOKIE, auth.new_session(store, user["id"]), max_age=auth.SESSION_S,
-                        secure=True, httponly=True, samesite="lax", path="/")
+        setup = user.pop("two_step_setup", False)
+        resp = JSONResponse({"user": user, "two_step_setup": setup})
+        resp.set_cookie(auth.COOKIE, auth.new_session(store, user["id"], setup_only=setup),
+                        max_age=auth.SESSION_S, secure=True, httponly=True, samesite="lax",
+                        path="/")
         return resp
 
     @app.post("/api/auth/logout")
@@ -1942,7 +1986,7 @@ def create_app() -> FastAPI:
             raise HTTPException(400, "Sign in with an account on the HTTPS port first.")
         host = request.client.host if request.client else None
         try:
-            user = auth.authenticate(store, p["username"], body.current, ip=host)
+            user = auth.authenticate(store, p["username"], body.current, ip=host, two_step=False)
             auth.update_user(store, user["id"], password=body.new)
         except auth.AuthError as e:
             raise HTTPException(422, str(e)) from None
@@ -1950,6 +1994,77 @@ def create_app() -> FastAPI:
         resp.set_cookie(auth.COOKIE, auth.new_session(store, user["id"]), max_age=auth.SESSION_S,
                         secure=True, httponly=True, samesite="lax", path="/")
         return resp
+
+    # ── two-step sign-in (#1037): your own, on a session ─────────────────────────
+    def _my_account(request: Request) -> tuple:
+        store = _auth_store()
+        p = getattr(request.state, "principal", None)
+        if not p or p.get("via") != "session":
+            raise HTTPException(400, "Sign in with an account on the HTTPS port first.")
+        u = next((x for x in auth.users(store) if x["username"] == p["username"]), None)
+        if u is None:
+            raise HTTPException(404, "no such account")
+        return store, u
+
+    @app.get("/api/auth/two-step")
+    def api_two_step(request: Request):
+        """Your two-step sign-in: its mode, recovery codes left, whether it is required,
+        and whether a code only would be accepted from where you are. Never the secret."""
+        store, u = _my_account(request)
+        host = request.client.host if request.client else None
+        return {**auth.two_step_status(store, u["id"]), "username": u["username"],
+                "code_only_here": security.code_only_allowed(host, security.trusted_networks(store))}
+
+    @app.post("/api/auth/two-step/setup")
+    def api_two_step_setup(request: Request):
+        """Start setup: the secret, its otpauth URI and QR code, shown this once."""
+        store, u = _my_account(request)
+        try:
+            out = auth.two_step_begin(store, u["id"])
+        except auth.AuthError as e:
+            raise HTTPException(422, str(e)) from None
+        return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/auth/two-step/confirm")
+    def api_two_step_confirm(request: Request, body: TwoStepCodeBody):
+        """Finish setup with a code; the ten recovery codes are in this answer only."""
+        store, u = _my_account(request)
+        try:
+            codes = auth.two_step_confirm(store, u["id"], body.code)
+        except auth.AuthError as e:
+            raise HTTPException(422, str(e)) from None
+        return JSONResponse({"recovery_codes": codes, **auth.two_step_status(store, u["id"])},
+                            headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/auth/two-step/mode")
+    def api_two_step_mode(request: Request, body: TwoStepModeBody):
+        """Password + code, code only, or off (``password``), with a current code."""
+        store, u = _my_account(request)
+        try:
+            return auth.two_step_set_mode(store, u["id"], body.mode, body.code)
+        except auth.AuthError as e:
+            raise HTTPException(422, str(e)) from None
+
+    @app.put("/api/security/two-step")
+    def api_security_two_step(request: Request, body: TwoStepRequireBody):
+        """Require two-step sign-in for admins: one without it is sent to set it up at
+        their next sign-in."""
+        store = _auth_store()
+        _accounts_writable(store)
+        p = getattr(request.state, "principal", None) or {}
+        auth.set_two_step_required(store, body.require_admins, by=p.get("username") or "admin")
+        return {"require_admins": auth.two_step_required(store)}
+
+    @app.post("/api/security/users/{user_id}/two-step/reset")
+    def api_security_two_step_reset(request: Request, user_id: int):
+        """Turn an account's two-step sign-in off, e.g. after a lost phone."""
+        store = _auth_store()
+        _accounts_writable(store)
+        p = getattr(request.state, "principal", None) or {}
+        try:
+            return auth.two_step_reset(store, user_id, by=p.get("username") or "admin")
+        except auth.AuthError as e:
+            raise HTTPException(422, str(e)) from None
 
     @app.get("/api/security/users")
     def api_security_users():
@@ -1980,10 +2095,25 @@ def create_app() -> FastAPI:
             raise HTTPException(422, str(e)) from None
         return {"ok": True}
 
+    def _accounts_writable(store, *, role: str | None = None) -> None:
+        """Accounts do nothing while Security is off (no one signs in), so changes are
+        refused then (owner 2026-12-05). The one exception is the first admin while none
+        exists: turning Security on needs it."""
+        if security.enabled(store):
+            return
+        if role == "admin" and not auth.has_admin(store):
+            return
+        raise HTTPException(409, "Security is off, so accounts aren't used and can't be changed. "
+                            + ("Add an admin account first, then turn Security on."
+                               if not auth.has_admin(store) else
+                               "Turn Security on first (Settings → Admin → Security)."))
+
     @app.post("/api/security/users")
     def api_security_users_add(body: UserBody):
+        store = _auth_store()
+        _accounts_writable(store, role=body.role)
         try:
-            return auth.create_user(_auth_store(), body.username, body.password or "", body.role,
+            return auth.create_user(store, body.username, body.password or "", body.role,
                                     expires_at=body.expires_at)
         except auth.AuthError as e:
             raise HTTPException(422, str(e)) from None
@@ -1991,15 +2121,19 @@ def create_app() -> FastAPI:
     @app.patch("/api/security/users/{user_id}")
     def api_security_users_edit(user_id: int, body: UserPatchBody):
         kw = body.model_dump(exclude_unset=True)
+        store = _auth_store()
+        _accounts_writable(store)
         try:
-            return auth.update_user(_auth_store(), user_id, **kw)
+            return auth.update_user(store, user_id, **kw)
         except auth.AuthError as e:
             raise HTTPException(422, str(e)) from None
 
     @app.delete("/api/security/users/{user_id}")
     def api_security_users_delete(user_id: int):
+        store = _auth_store()
+        _accounts_writable(store)
         try:
-            auth.delete_user(_auth_store(), user_id)
+            auth.delete_user(store, user_id)
         except auth.AuthError as e:
             raise HTTPException(422, str(e)) from None
         return {"ok": True}
@@ -3932,10 +4066,11 @@ def create_app() -> FastAPI:
         if not t.buttons:
             return {"ok": False, "error": "this target cannot show buttons (only mobile_app_* can)"}
         from . import notify_links
+        buttons = notify_buttons.yes_no()
         r = await n.ask(notify_buttons.TEST, [t],
-                        notify_links.with_link(notify_buttons.yes_no(), notify_buttons.TEST),
+                        notify_links.with_link(buttons, notify_buttons.TEST),
                         ttl_s=notify_buttons.TEST_TTL_S,
-                        **notify_links.url_kw(notify_buttons.TEST))
+                        **notify_links.url_kw(notify_buttons.TEST, buttons=buttons))
         if r is None:
             # Kept for the Notifications check (#464), as is each outcome below.
             await asyncio.to_thread(notify_checks.record_test, st, ok=False,
@@ -4006,12 +4141,11 @@ def create_app() -> FastAPI:
         else:
             started = time.time() - 1
             from . import notify_links
+            buttons = [notify_buttons.Button(notify_buttons.ACK, "Acknowledge")]
             req = await n.ask(notify_buttons.TEST_ALERT, targets,
-                              notify_links.with_link(
-                                  [notify_buttons.Button(notify_buttons.ACK, "Acknowledge")],
-                                  notify_buttons.TEST_ALERT),
+                              notify_links.with_link(buttons, notify_buttons.TEST_ALERT),
                               ttl_s=notify_buttons.TEST_ALERT_TTL_S, title=title, message=message,
-                              **notify_links.url_kw(notify_buttons.TEST_ALERT))
+                              **notify_links.url_kw(notify_buttons.TEST_ALERT, buttons=buttons))
             row = next((r for r in await asyncio.to_thread(n.ledger.recent, 20)
                         if r.get("event") == notify_buttons.TEST_ALERT and r["ts"] >= started), {})
             errs = [d.get("error") for d in (row.get("detail") or [])
@@ -4503,7 +4637,10 @@ def create_app() -> FastAPI:
                 current = {i for g in (get_gateways() or []) if g.serial
                            for i in _identity.own_idents((g.serial or '').lower())}
                 if current:
-                    ours = sum(n for idents, n in rows if current & set(idents))
+                    # an aPower device (…_apower_…) counts with its gateway's
+                    ours = sum(n for idents, n in rows if current & set(idents) or any(
+                        i.startswith(c + _identity.APOWER_MARK)
+                        for i in idents for c in current))
                     leftovers = sum(n for _i, n in rows) - ours
             except Exception:  # noqa: BLE001 — a count is not worth failing the page for
                 ours = leftovers = None
@@ -4685,6 +4822,19 @@ def create_app() -> FastAPI:
         if st is None:
             raise HTTPException(503, "metrics store is disabled")
         return smart_dispatch.actuals(st, gateway)
+
+    @app.get("/api/smart-dispatch/model")
+    def api_smart_dispatch_model(gateway: str = Depends(_gateway_q)):
+        """Smart Dispatch → Next 48 h (#1039): the next 48 hours from now, hour by hour
+        (hems.model): solar, home load, battery and SoC, grid import and export, cost and
+        credit, under the gateway's mode, reserve and TOU schedule, or the Smart Dispatch
+        plan when Auto is On; the assumptions used. Read-only: no device or cloud write."""
+        from . import forecast_model
+        _gw_or_404(gateway)
+        st = _gw_store()
+        if st is None:
+            raise HTTPException(503, "metrics store is disabled")
+        return forecast_model.view(st, get_settings(), gateway)
 
     @app.post("/api/smart-dispatch/check")
     def api_smart_dispatch_check(body: dict, gateway: str = Depends(_gateway_q)):
@@ -4927,7 +5077,11 @@ def create_app() -> FastAPI:
         _sensors = [
             {**row, "inactive": scheduler.sensor_inactive(row["id"], _features)}
             for row in [{"id": i, "label": l, "group": "Gateway"}
-             for i, l in scheduler.SENSORS]
+             for i, l in scheduler.SENSORS + scheduler.SETTINGS_SENSORS]
+            + [{"id": i, "label": l, "group": "Identity"}
+               for i, l in scheduler.IDENTITY_SENSORS]
+            + [{"id": i, "label": l, "group": "This schedule", "use": "message"}
+               for i, l in scheduler.SCHEDULE_SENSORS]
             + [{"id": i, "label": l, "group": "Weather & Solar"}
                for i, l in scheduler.SOLAR_SENSORS]
             + [{"id": i, "label": l, "group": "Network"}
@@ -4962,6 +5116,9 @@ def create_app() -> FastAPI:
             + scheduler.device_sensor_rows(_circuit_names())
             + scheduler.ha_sensor_options(_ha_store())
         ]
+        for _row in _sensors:                 # text: no numeric operator in the picker
+            if _row["id"] in scheduler.TEXT_VALUES:
+                _row["text"] = True
         # An accessory a gateway doesn't have is greyed out for it (#698, owner
         # 2026-11-17); for every gateway when none has it. Still listed, so a schedule
         # that uses one keeps it.
@@ -4988,6 +5145,7 @@ def create_app() -> FastAPI:
                          for g in get_gateways()],
             "ops": list(scheduler.OPERATORS),
             "text_rhs_ops": list(scheduler.TEXT_RHS_OPERATORS),
+            "numeric_ops": list(scheduler.NUMERIC_OPERATORS),
         }
 
     def _normalized_action(action):
@@ -7164,10 +7322,14 @@ def create_app() -> FastAPI:
         node = getattr(gw, "node", None) or (gw.serial or "agate").lower()
         s = get_settings()
         store = db.get_store(s)
-        rows = ha_dashboard.rows_for_node(node, entities.enabled_from_store(store))
+        # only the aPowers this gateway reports, as publishing (#1048 VM check)
+        from . import poller as _poller
+        rows = ha_dashboard.rows_for_node(node, entities.enabled_from_store(store),
+                                          apowers=_poller.ha_apowers(s, gw))
 
         seen: set[str] = set()
         device_ids: set[str] = set()
+        registry: dict[str, str] = {}
         errors: dict[str, str] = {}
         for inst in (store.ha_instances() if store else []):
             if not inst.get("enabled"):
@@ -7189,6 +7351,12 @@ def create_app() -> FastAPI:
                     inst["base_url"], inst.get("token"), _identity.device_ident(node)))
             except Exception:  # noqa: BLE001 — then object_id ids are all we can confirm
                 pass
+            try:
+                # Each entity by the unique_id we publish, whatever HA named it (#1028).
+                registry.update(ha_instances.entity_registry_ids(
+                    inst["base_url"], inst.get("token")))
+            except Exception:  # noqa: BLE001 — then the name match above is the fallback
+                pass
 
         if not seen:
             # No ids to confirm against. Returning YAML here would mean composing ids from
@@ -7201,7 +7369,7 @@ def create_app() -> FastAPI:
                         + ("Errors: " + "; ".join(f"{k}: {v}" for k, v in errors.items())
                            if errors else "")).strip())
 
-        found, missing = ha_dashboard.resolve_ids(rows, seen, device_ids)
+        found, missing = ha_dashboard.resolve_ids(rows, seen, device_ids, registry=registry)
         # Nothing found with a Home Assistant that answered: say what that means and what
         # to check, in plain words (#689).
         hint = ""
@@ -7215,7 +7383,8 @@ def create_app() -> FastAPI:
             "node": node,
             "hint": hint,
             "found": len(found),
-            "missing": [{"name": m["name"], "expected": f"{m['domain']}.{m['object_id']}"}
+            "missing": [{"name": m["name"], "expected": m.get("device_entity_id")
+                         or f"{m['domain']}.{m['object_id']}"}
                         for m in missing],
             "errors": errors,
         }
@@ -7297,6 +7466,196 @@ def create_app() -> FastAPI:
                 "unit_id_set": gateway in battery_control.unit_ids(),
                 "host_override": ov["host"] or "", "port_override": ov["port"],
                 "auto": not ov["host"]}
+
+    # -- Modbus client (this bridge): pause with an expiry, and resume (#1024) ----------
+    # The shape is shared with the Modbus Bridge (modbus-bridge#1): GET gives
+    # {state, until, reason, by}; POST …/pause {minutes|until, reason, release_force?};
+    # POST …/resume. The all-gateways routes act on every gateway; /api/gateways/{id}/…
+    # on one.
+    def _mb_store():
+        try:
+            return db.get_store(get_settings())
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _mb_save() -> None:
+        st = _mb_store()
+        if st is not None:
+            try:
+                _bc_mod.save_pauses(st)
+            except Exception as e:  # noqa: BLE001
+                log.warning("Modbus client (this bridge): could not store the pause: %s", e)
+
+    def _mb_scope_label(scope: str) -> str:
+        if scope == _bc_mod.ALL:
+            return "all gateways"
+        gw = state.get_gateway(scope)
+        return gw.label if gw is not None else scope
+
+    def _mb_ended(scope: str, rec: dict) -> None:
+        """A pause that ran out: store the change and record it in the Audit trail."""
+        _mb_save()
+        _avail_invalidate()
+        _audit("modbus_client_resume", gateway=scope or None,
+               detail=(f"{_mb_scope_label(scope)}: the pause ended at "
+                       f"{_bc_mod.hhmm(rec['until'], _bc_mod._host_of(scope or None))}"
+                       + (f" ({rec['reason']})" if rec.get("reason") else "")),
+               result="on", ok=True)
+
+    _bc_mod.set_pause_sink(_mb_ended)
+
+    def _mb_by(request: Request) -> str:
+        p = getattr(request.state, "principal", None) or {}
+        return p.get("username") or ("Home Assistant" if security.is_ingress(
+            request.client.host if request.client else "", request.headers) else "admin")
+
+    def _mb_view(gateway: str | None = None) -> dict:
+        out = _bc_mod.client_state(gateway)
+        if out["state"] == "paused":
+            out["until_hhmm"] = _bc_mod.hhmm(out["until"],
+                                                     _bc_mod._host_of(gateway))
+        return out
+
+    def _mb_get(request: Request, gateway: str | None = None) -> dict:
+        out = _mb_view(gateway)
+        p = getattr(request.state, "principal", None)
+        out["admin"] = security.can(p["role"] if p else "admin", "POST",
+                                    "/api/modbus/client/pause")
+        if gateway is None:
+            # Each gateway's own state, so a pause made for one gateway shows on the card.
+            out["gateways"] = [{"id": g.id, "label": g.label, **_mb_view(g.id)}
+                               for g in state.gateways()]
+        return out
+
+    def _mb_until(req: ModbusPauseReq, gateway: str | None) -> float:
+        now = _bc_mod._now()
+        if req.minutes is not None:
+            if not 1 <= int(req.minutes) <= 1440:
+                raise HTTPException(status_code=422, detail="minutes must be 1 to 1440")
+            return now + int(req.minutes) * 60
+        u = req.until
+        if u in (None, ""):
+            raise HTTPException(status_code=422, detail="give minutes or until")
+        if isinstance(u, str) and re.fullmatch(r"\d{1,2}:\d{2}", u.strip()):
+            h, m = (int(x) for x in u.strip().split(":"))
+            if not (0 <= h <= 23 and 0 <= m <= 59):
+                raise HTTPException(status_code=422, detail=f"not a time: {u!r}")
+            tz = _bc_mod.site_tz(_bc_mod._host_of(gateway))
+            here = _dt.datetime.fromtimestamp(now, tz)
+            at = here.replace(hour=h, minute=m, second=0, microsecond=0)
+            if at.timestamp() <= now:
+                at += _dt.timedelta(days=1)       # the next one to come
+            ts = at.timestamp()
+        else:
+            try:
+                ts = float(u)
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=422, detail=f"not a time: {u!r}")
+        if not now < ts <= now + 86400:
+            raise HTTPException(status_code=422,
+                                detail="until must be in the next 24 hours")
+        return ts
+
+    def _mb_forces(gateway: str | None) -> list[dict]:
+        """The forces this bridge holds that the pause would cover."""
+        out = []
+        for h in _bc_mod.held_hosts():
+            gid = _bc_mod._gateway_id(h)
+            if gateway is not None and gid != gateway:
+                continue
+            gw = state.get_gateway(gid) if gid else None
+            out.append({"gateway_id": gid, "label": gw.label if gw is not None else h,
+                        "host": h, "active": _bc_mod.current(h).get("active")})
+        return out
+
+    def _mb_pause(req: ModbusPauseReq, request: Request, gateway: str | None):
+        if not _bc_mod.is_enabled():
+            return JSONResponse(status_code=409, content={
+                "detail": "The Modbus client (this bridge) is off: there is nothing to pause.",
+                **_mb_view(gateway)})
+        until = _mb_until(req, gateway)
+        forces = _mb_forces(gateway)
+        released = []
+        if forces and not req.release_force:
+            names = ", ".join(f["label"] for f in forces)
+            return JSONResponse(status_code=409, content={
+                "detail": f"A force is running on {names}: Release it first",
+                "forces": forces, **_mb_view(gateway)})
+        for f in forces:                       # Release and pause: the existing Release
+            try:
+                out = _bc_mod.run_command(
+                    "Release", host=f["host"], gateway_id=f["gateway_id"],
+                    store=_mb_store(), source="widget")
+            except Exception as e:  # noqa: BLE001
+                out = {"ok": False, "result": f"{type(e).__name__}: {e}"}
+            ok = bool(out.get("ok"))
+            _audit("release", gateway=f["gateway_id"],
+                   detail=f"{f['active']} on {f['label']} (Release and pause)",
+                   result=out.get("result", ""), ok=ok)
+            released.append({"gateway_id": f["gateway_id"], "label": f["label"], "ok": ok,
+                             "result": out.get("result", "")})
+            if not ok:
+                return JSONResponse(status_code=409, content={
+                    "detail": (f"The force on {f['label']} was not released "
+                               f"({out.get('result', '')}): not paused"),
+                    "forces": forces, "released": released, **_mb_view(gateway)})
+        rec = _bc_mod.pause(until=until, reason=req.reason, by=_mb_by(request),
+                                    gateway=gateway)
+        _mb_save()
+        _avail_invalidate()
+        host = _bc_mod._host_of(gateway)
+        _audit("modbus_client_pause", gateway=gateway,
+               detail=(f"{_mb_scope_label(gateway or _bc_mod.ALL)}: "
+                       f"until {_bc_mod.hhmm(until, host)}"
+                       + (f" ({rec['reason']})" if rec["reason"] else "")),
+               result=f"paused; by {rec['by']}", ok=True)
+        log.warning("Modbus client (this bridge) paused for %s until %s %s",
+                    _mb_scope_label(gateway or _bc_mod.ALL),
+                    _bc_mod.hhmm(until, host), _by(request))
+        return {"ok": True, **_mb_view(gateway), "released": released}
+
+    def _mb_resume(request: Request, gateway: str | None):
+        ended = _bc_mod.resume(gateway)
+        _mb_save()
+        _avail_invalidate()
+        if ended:
+            _audit("modbus_client_resume", gateway=gateway,
+                   detail=", ".join(_mb_scope_label(k) for k in ended) + ": resumed now",
+                   result=f"on; by {_mb_by(request)}", ok=True)
+        return {"ok": True, **_mb_view(gateway)}
+
+    @app.get("/api/modbus/client")
+    def api_modbus_client(request: Request):
+        """The Modbus client (this bridge) for all gateways: on / paused / off (#1024)."""
+        return _mb_get(request)
+
+    @app.post("/api/modbus/client/pause")
+    def api_modbus_client_pause(req: ModbusPauseReq, request: Request):
+        """Pause the Modbus client (this bridge) on every gateway until a time: nothing
+        opens the Modbus TCP Server (aGate :502) until then. Refused (409) while a force
+        this bridge started is running, unless ``release_force``."""
+        return _mb_pause(req, request, None)
+
+    @app.post("/api/modbus/client/resume")
+    def api_modbus_client_resume(request: Request):
+        """End every pause now (all gateways, and each gateway's own)."""
+        return _mb_resume(request, None)
+
+    @app.get("/api/gateways/{gw_id}/modbus/client")
+    def api_gw_modbus_client(gw_id: str, request: Request):
+        """One gateway's Modbus client (this bridge): paused by its own pause or the
+        all-gateways one (``scope``)."""
+        return _mb_get(request, _gw_or_404(gw_id).id)
+
+    @app.post("/api/gateways/{gw_id}/modbus/client/pause")
+    def api_gw_modbus_client_pause(gw_id: str, req: ModbusPauseReq, request: Request):
+        """Pause the Modbus client (this bridge) for one gateway until a time."""
+        return _mb_pause(req, request, _gw_or_404(gw_id).id)
+
+    @app.post("/api/gateways/{gw_id}/modbus/client/resume")
+    def api_gw_modbus_client_resume(gw_id: str, request: Request):
+        """End this gateway's own pause now (an all-gateways pause stays)."""
+        return _mb_resume(request, _gw_or_404(gw_id).id)
 
     @app.post("/api/modbus/test")
     def api_modbus_test(gateway: str = Depends(_gateway_q)):
@@ -8486,9 +8845,11 @@ def create_app() -> FastAPI:
         enabled = set(_mqtt_groups(_gw_store()))
         st = gw.last_state or {}
         rows = []
+        # each aPower's rows only for the aPowers this gateway lists (#1030)
+        no_unit = entities.apower_skip(getattr(gw, "apower_ids", None))
         for e in entities.ENTITIES:
             g = e.get("group", "core")
-            if g not in enabled:
+            if g not in enabled or e["key"] in no_unit:
                 continue
             rows.append({"slug": e["key"], "name": e["name"], "ha_type": e.get("ha_type", "sensor"), "writable": False,
                          "group": g, "diagnostic": g == "diagnostic", "unit": e.get("unit"),

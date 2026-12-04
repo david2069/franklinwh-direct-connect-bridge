@@ -34,7 +34,13 @@ def _poller_state(summ: dict) -> dict:
     st = entities.state_payload(summ)
     st.update(entities.device_payload(scheduler.device_snapshot(summ, summ.get("device_extras"))))
     st.update(entities.late_state(st, now=time.time(), alarms=0))
+    st.update(entities.apower_payload((summ.get("device_extras") or {}).get("apowers")))  # #1030
     return st
+
+
+#: Not in a one-aPower mock's state (#1030): the aPowers it doesn't have, and the 1701 key
+#: only some firmware reports (the emulator's profile has none).
+NOT_IN_MOCK = entities.apower_skip([1]) | entities.FIRMWARE_DEPENDENT_KEYS
 
 
 def test_the_poll_succeeds(mock_summary):
@@ -49,7 +55,7 @@ def test_every_sensor_template_key_is_published(mock_summary):
     missing = [e["key"] for e in entities.ENTITIES
                if e["key"] not in st and e["key"] not in entities.MOCK_ABSENT_KEYS
                and e["key"] not in entities.OFF_GRID_ONLY_KEYS
-               and e["key"] not in entities.OWN_TOPIC_KEYS]
+               and e["key"] not in entities.OWN_TOPIC_KEYS and e["key"] not in NOT_IN_MOCK]
     assert not missing, f"entities whose template key is never published: {missing}"
 
 
@@ -59,7 +65,7 @@ def test_published_values_are_real_values_not_none(mock_summary):
     nones = [e["key"] for e in entities.ENTITIES
              if st.get(e["key"]) is None and e["key"] not in entities.MOCK_ABSENT_KEYS
              and e["key"] not in entities.OFF_GRID_ONLY_KEYS
-             and e["key"] not in entities.OWN_TOPIC_KEYS]
+             and e["key"] not in entities.OWN_TOPIC_KEYS and e["key"] not in NOT_IN_MOCK]
     assert not nones, f"published as null: {nones}"
 
 

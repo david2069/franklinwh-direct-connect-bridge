@@ -28,7 +28,8 @@ def test_every_entity_and_control_names_its_source():
     # it (#421); Battery Command runs over Modbus
     assert {k for k, v in src.items() if v == "cloud"} == set(entities.RESERVE_KEYS
                                                               | entities.TOU_KEYS)
-    assert {k for k, v in src.items() if v == "modbus"} == set(entities.BATTERY_KEYS)
+    assert {k for k, v in src.items() if v == "modbus"} == set(entities.BATTERY_KEYS
+                                                               | entities.MODBUS_SENSOR_KEYS)
     # the aGate's own network reads, its cloud link included, are local reads
     assert src["net_cloud"] == "local" and src["operating_mode"] == "local"
 
@@ -36,9 +37,10 @@ def test_every_entity_and_control_names_its_source():
 def test_skip_follows_which_sources_are_active():
     both_off = entities.source_skip(cloud=False, modbus=False)
     cloud = entities.RESERVE_KEYS | entities.TOU_KEYS
-    assert both_off == cloud | entities.BATTERY_KEYS
+    modbus = entities.BATTERY_KEYS | entities.MODBUS_SENSOR_KEYS      # #1030 sensors too
+    assert both_off == cloud | modbus
     assert entities.source_skip(cloud=True, modbus=True) == frozenset()
-    assert entities.source_skip(cloud=True, modbus=False) == entities.BATTERY_KEYS
+    assert entities.source_skip(cloud=True, modbus=False) == modbus
     assert entities.source_skip(cloud=False, modbus=True) == cloud
 
 
@@ -146,7 +148,9 @@ def test_the_mock_forms_have_no_publish_switch():
 # ── Docs: the Source column ───────────────────────────────────────────────────────
 
 def test_the_docs_tables_give_each_entitys_source():
-    doc = (ROOT / "docs" / "guide" / "home-assistant.md").read_text()
+    # the entity tables moved to their own page; the HA guide keeps a summary
+    doc = "\n".join((ROOT / "docs" / "guide" / page).read_text()
+                    for page in ("ha-entities.md", "home-assistant.md"))
     src = {e["key"]: e["source"] for e in ALL}
     seen = set()
     for line in doc.splitlines():
@@ -161,5 +165,5 @@ def test_the_docs_tables_give_each_entitys_source():
             assert cells[-1] == src[k], (k, cells[-1])
             seen.add(k)
         # a range row (circuit_1_… … circuit_3_…) covers the keys between
-    ranged = {k for k in src if re.match(r"circuit_2_", k)}
+    ranged = {k for k in src if re.match(r"circuit_2_|apower_([2-9]|1[0-4])_", k)}
     assert set(src) - seen <= ranged, sorted(set(src) - seen - ranged)

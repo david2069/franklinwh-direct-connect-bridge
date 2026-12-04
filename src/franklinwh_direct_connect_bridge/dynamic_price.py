@@ -348,12 +348,12 @@ def _plan_rate(tariff: dict, tz):
     return at
 
 
-def _tou_rate(copy: dict, now: float, tz):
+def _tou_rate(copy: dict, now: float, tz, days: int = 2):
     """``ts -> (buy, sell)`` in c/kWh from the FranklinWH TOU copy's blocks today and
-    tomorrow (the cloud gives no unit; the copy assumes local currency per kWh)."""
+    tomorrow (``days``; the cloud gives no unit; the copy assumes local currency per kWh)."""
     import datetime as dt
     from . import cloud_tou
-    runs = cloud_tou._runs(copy["schedule"], dt.datetime.fromtimestamp(now, tz), days=2)
+    runs = cloud_tou._runs(copy["schedule"], dt.datetime.fromtimestamp(now, tz), days=days)
 
     def at(ts):
         t = dt.datetime.fromtimestamp(ts, tz)

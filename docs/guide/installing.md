@@ -140,6 +140,12 @@ say *Add-ons* and *Add-on Store*. Full text:
 
 ---
 
+!!! note "pvlib is not included"
+    The add-on's image leaves out pvlib (about 360 MB) to stay small. The HEMS
+    **Next 48 hours** model works without it and says *pvlib not active*. Adding it to
+    this install type is planned; see
+    [Installing pvlib](hems/forecast-model.md#installing-pvlib).
+
 ## Docker
 
 Taken on Debian 12 (arm64) with Docker Engine from Docker's own apt repository. Full text:
@@ -171,7 +177,7 @@ Taken on Debian 12 (arm64) with Docker Engine from Docker's own apt repository. 
 4. Open `http://<host>:8101`. The disclaimer comes first. On a current release, Security
    is on from the first start: the bridge sends you to its HTTPS port (`https://<host>:8102`) to sign in, with the admin account
    from `ADMIN_USERNAME` / `ADMIN_PASSWORD` or the one printed once in the startup banner
-   ([Security → The first admin](security.md#the-first-admin)). These 0.5.0 screenshots
+   ([Security → The first admin](security/sign-in-by-install.md#the-first-admin)). These 0.5.0 screenshots
    predate that.
 
     ![First open: the disclaimer](../images/installing/34-docker-first-open.png)
@@ -193,13 +199,22 @@ Taken on Debian 12 (arm64) with Docker Engine from Docker's own apt repository. 
 
 ---
 
+!!! note "pvlib is not included"
+    The Docker image leaves out pvlib (about 360 MB) to stay small. The HEMS
+    **Next 48 hours** model works without it and says *pvlib not active*. Adding it to
+    this install type is planned; see
+    [Installing pvlib](hems/forecast-model.md#installing-pvlib).
+
 ## Standalone
 
 Python in a virtual environment, on the same Debian 12 machine, from a fresh clone. Full
 text:
 [INSTALL.md → Without Docker](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/INSTALL.md#without-docker).
 
-1. Create a virtual environment and install with `pip install ".[cloud]"`.
+1. Create a virtual environment and install with `pip install ".[cloud]"`. Optional:
+   `".[cloud,pv]"` also installs pvlib (about 360 MB more) for the HEMS
+   Next 48 hours model; you can add it later too. See
+   [Installing pvlib](hems/forecast-model.md#installing-pvlib).
 
     !!! note "From PyPI"
         From 0.5.55, `pip install "franklinwh-direct-connect-bridge[cloud]"` installs it from
@@ -247,7 +262,7 @@ on any of its ports.
 
 1. Open the bridge on its **HTTPS** port (`https://<host>:8102`) and sign in. A phone needs
    to trust the certificate first, unless you use your own: see
-   [Trusting the self-signed certificate on a phone](security.md#trusting-the-self-signed-certificate-on-a-phone).
+   [Trusting the self-signed certificate on a phone](security/tls-and-certificates.md#trusting-the-self-signed-certificate-on-a-phone).
 2. Add it to the home screen:
     - **iPhone and iPad (Safari):** the **Share** button → **Add to Home Screen** → **Add**.
     - **Android (Chrome):** the **⋮** menu → **Install app** (or **Add to Home screen**) →

@@ -125,6 +125,42 @@ ENTITIES: list[dict[str, Any]] = [
     # The gateway's alarms as System view lists them: the devices' own and the bridge's
     # open alerts for it.
     {"key": "active_alarms", "name": "Active Alarms", "unit": None, "device_class": None, "state_class": "measurement", "group": "diagnostic"},
+    # #1030: read-only readings Direct Connect can add (owner 2026-12-04). The Emergency
+    # Backup reserve from the 1726 mode list every poll already reads (scheduling_type 3).
+    {"key": "reserve_backup_pct", "name": "Emergency Backup Reserve SoC", "unit": "%", "device_class": None, "state_class": "measurement", "group": "core"},
+    # 1723 offgridSoc, read every poll: what Control → Off-grid calls Reconnect SoC. The
+    # off_grid switch shows only offgridSet.
+    {"key": "offgrid_reconnect_soc", "name": "Off-grid Reconnect SoC", "unit": "%", "device_class": None, "state_class": "measurement", "group": "core"},
+    # 1701 grid power-plane limits, read every SLOW_READS_EVERY_S: W, or "Unlimited" for
+    # -1, as the Grid tab shows them. gridImportLimit only on firmware that reports it.
+    {"key": "grid_soft_limit", "name": "Grid Soft Limit", "unit": None, "device_class": None, "state_class": None, "group": "diagnostic"},
+    {"key": "grid_hard_limit", "name": "Grid Hard Limit", "unit": None, "device_class": None, "state_class": None, "group": "diagnostic"},
+    {"key": "grid_import_limit", "name": "Grid Import Limit", "unit": None, "device_class": None, "state_class": None, "group": "diagnostic"},
+    {"key": "grid_export_enabled", "name": "Grid Export Enabled", "ha_type": "binary_sensor", "unit": None, "device_class": None, "state_class": None, "group": "diagnostic"},
+    {"key": "pcs_discharge_enabled", "name": "PCS Discharge Enabled", "ha_type": "binary_sensor", "unit": None, "device_class": None, "state_class": None, "group": "diagnostic"},
+    # 1709 genRelayOpen, read with the 1701 limits. Raw 1 is ON, as for the 1707 relays.
+    {"key": "relay_generator", "name": "Generator Relay", "ha_type": "binary_sensor", "unit": None, "device_class": "power", "state_class": None, "group": "diagnostic"},
+    # The login manifest (1101) every poll already reads.
+    {"key": "serial_number", "name": "Serial Number", "unit": None, "device_class": None, "state_class": None, "group": "diagnostic"},
+    {"key": "apower_count", "name": "aPower Count", "unit": None, "device_class": None, "state_class": "measurement", "group": "diagnostic"},
+    # Each aPower from the 60 s device read's 1705 battery_cells, by its 1105 id, as the
+    # Battery tab names it (aPower 1, aPower 2 …). Published only for the ids the gateway
+    # lists (apower_skip). Current is its size, as System view shows it: which way it
+    # flows is not established from currGrp's sign.
+    *[e for n in range(1, 16) for e in (
+        {"key": f"apower_{n}_soh_pct", "name": f"aPower {n} SoH", "unit": "%", "device_class": None, "state_class": "measurement", "group": "diagnostic", "apower": n},
+        {"key": f"apower_{n}_temp_max_c", "name": f"aPower {n} Max Cell Temperature", "unit": "°C", "device_class": "temperature", "state_class": "measurement", "group": "diagnostic", "apower": n},
+        {"key": f"apower_{n}_temp_min_c", "name": f"aPower {n} Min Cell Temperature", "unit": "°C", "device_class": "temperature", "state_class": "measurement", "group": "diagnostic", "apower": n},
+        {"key": f"apower_{n}_voltage_v", "name": f"aPower {n} Voltage", "unit": "V", "device_class": "voltage", "state_class": "measurement", "group": "diagnostic", "apower": n},
+        {"key": f"apower_{n}_current_a", "name": f"aPower {n} Current", "unit": "A", "device_class": "current", "state_class": "measurement", "group": "diagnostic", "apower": n},
+    )],
+    # This bridge's Modbus client: the ratings it reads (SunSpec 702, cached an hour) and
+    # the force it holds. Published only while the client is on.
+    {"key": "max_charge_w", "name": "Max Charge Power", "unit": "W", "device_class": "power", "state_class": "measurement", "group": "diagnostic", "source": "modbus"},
+    {"key": "max_discharge_w", "name": "Max Discharge Power", "unit": "W", "device_class": "power", "state_class": "measurement", "group": "diagnostic", "source": "modbus"},
+    {"key": "force_result", "name": "Battery Command Result", "unit": None, "device_class": None, "state_class": None, "group": "core", "source": "modbus"},
+    {"key": "force_elapsed_s", "name": "Battery Command Elapsed", "unit": "s", "device_class": "duration", "state_class": "measurement", "group": "core", "source": "modbus"},
+    {"key": "force_setpoint_w", "name": "Battery Command Setpoint", "unit": "W", "device_class": "power", "state_class": "measurement", "group": "core", "source": "modbus"},
 ]
 
 #: Scheduler device sensor (scheduler.device_snapshot, #698) -> its HA state key (#704).
@@ -230,6 +266,42 @@ RESERVE_KEYS = frozenset(c["key"] for c in CONTROLS if c.get("reserve_mode"))
 
 #: 1726 scheduling_type (== cloud workMode) -> the reserve control's mode.
 RESERVE_WORKMODE = {1: "tou", 2: "self"}
+#: ...and Emergency Backup's, published as a sensor only (#1030): it has no control.
+BACKUP_WORKMODE = 3
+
+#: This bridge's Modbus client readings (#1030): the ratings and the force feedback.
+MODBUS_SENSOR_KEYS = frozenset(e["key"] for e in ENTITIES if e["source"] == "modbus")
+
+#: Each aPower's entities (#1030): aPower id -> its keys.
+APOWER_KEYS: dict[int, frozenset] = {}
+for _e in ENTITIES:
+    if _e.get("apower"):
+        APOWER_KEYS[_e["apower"]] = APOWER_KEYS.get(_e["apower"], frozenset()) | {_e["key"]}
+
+
+def apower_skip(ids) -> frozenset:
+    """The aPower entities to leave out: those of every id the gateway does not list
+    (1105, from the 60 s device read). Before the first read, all of them."""
+    have = {int(i) for i in (ids or []) if isinstance(i, int) and not isinstance(i, bool)}
+    return frozenset(k for n, keys in APOWER_KEYS.items() if n not in have for k in keys)
+
+
+#: 1701 key -> its Home Assistant sensor, a limit in W where -1 is unlimited (#1030).
+GRID_LIMIT_KEYS = {"gridSoftLimit": "grid_soft_limit", "gridHardLimit": "grid_hard_limit",
+                   "gridImportLimit": "grid_import_limit"}
+#: 1701 key -> its binary sensor (0/1).
+GRID_ENABLE_KEYS = {"gridExportEnable": "grid_export_enabled",
+                    "isPcsDischgEn": "pcs_discharge_enabled"}
+#: The 1701 key that only some firmware reports (catalogue 1701: absent on V12R02B30D06,
+#: present on V12R02B60D00). Left out, not invented, where the aGate has none.
+FIRMWARE_DEPENDENT_KEYS = frozenset({"grid_import_limit"})
+
+
+def grid_limit_text(w) -> str | None:
+    """A 1701 limit as the Grid tab shows it: "Unlimited" for -1, else kW."""
+    if not isinstance(w, (int, float)) or isinstance(w, bool):
+        return None
+    return "Unlimited" if w < 0 else f"{round(w / 1000, 2):g} kW"
 
 #: The bridge's own health (#271, shared alert spec §6). Published for every gateway
 #: device whatever the groups, on its own topic, and WITHOUT the gateway's availability
@@ -264,10 +336,14 @@ def heartbeat_topic(prefix: str) -> str:
     return f"{prefix}/{BRIDGE_NODE}/heartbeat"
 
 
+#: The bridge's own device identifier: each aGate device is "via" it in Home Assistant.
+BRIDGE_IDENT = f"franklinwh_{BRIDGE_NODE}"
+
+
 def bridge_device_info() -> dict[str, Any]:
     from .. import __version__
     # sw_version keeps the "Direct Connect Bridge" prefix: mqtt_scan decides ownership by it.
-    return {"identifiers": [f"franklinwh_{BRIDGE_NODE}"],
+    return {"identifiers": [BRIDGE_IDENT],
             "name": "FranklinWH Direct Connect Bridge", "manufacturer": MANUFACTURER,
             "model": "Direct Connect Bridge",
             "sw_version": f"Direct Connect Bridge v{__version__}"}
@@ -502,6 +578,29 @@ def state_payload(summary: dict) -> dict[str, Any]:
     fw = (summary.get("firmware") or {}).get("IBG_VER")
     if fw:
         st["device_firmware"] = fw
+    # #1030: Emergency Backup's reserve, the serial and the aPower count (1101 FHP_NUM).
+    for m in (summary.get("mode") or {}).get("modes") or []:
+        if m.get("workmode") == BACKUP_WORKMODE and m.get("reserved_soc") is not None:
+            st["reserve_backup_pct"] = m["reserved_soc"]
+    sn = (summary.get("firmware") or {}).get("IBG_SN")
+    if sn:
+        st["serial_number"] = str(sn)
+    num = (summary.get("firmware") or {}).get("FHP_NUM")
+    if isinstance(num, int) and not isinstance(num, bool):
+        st["apower_count"] = num
+    # 1701 limits and 1709 generator relay, from the slow read (client.SLOW_READS_EVERY_S).
+    limits = summary.get("grid_limits") or {}
+    for raw, key in GRID_LIMIT_KEYS.items():
+        text = grid_limit_text(limits.get(raw))
+        if text is not None:
+            st[key] = text
+    for raw, key in GRID_ENABLE_KEYS.items():
+        v = limits.get(raw)
+        if v is not None:
+            st[key] = "ON" if int(v) == 1 else "OFF"
+    gen = (summary.get("relay_status") or {}).get("genRelayOpen")
+    if gen is not None:
+        st["relay_generator"] = "ON" if int(gen) == 1 else "OFF"
     for raw, key in RELAY_KEYS.items():
         v = (summary.get("relays") or {}).get(raw)
         if v is not None:
@@ -524,6 +623,22 @@ def device_payload(snap: dict) -> dict[str, Any]:
     return out
 
 
+def apower_payload(units) -> dict[str, Any]:
+    """Each aPower's SoH, cell temperatures, voltage and current for HA (#1030), from the
+    60 s device read (client._apower_reads). A value not read is left out."""
+    out: dict[str, Any] = {}
+    for u in units or []:
+        n = u.get("id")
+        if n not in APOWER_KEYS:
+            continue
+        for src, key in (("soh_pct", "soh_pct"), ("temp_max_c", "temp_max_c"),
+                         ("temp_min_c", "temp_min_c"), ("voltage_v", "voltage_v"),
+                         ("current_a", "current_a")):
+            if u.get(src) is not None:
+                out[f"apower_{n}_{key}"] = u[src]
+    return out
+
+
 def late_state(st: dict, *, now: float, alarms: int | None) -> dict[str, Any]:
     """What the poller knows only after the state is built (#704): minutes off-grid, from
     the period's start it keeps in ``st`` (#463), and the active alarms count."""
@@ -543,11 +658,13 @@ def display_precision(e: dict) -> int | None:
     unit = e.get("unit")
     if e["key"] == "soc" or unit == "°C":
         return 1
+    if unit == "%" and e["key"].startswith("apower_") and e["key"].endswith("_soh_pct"):
+        return 1                    # a real aGate reports SoH as 94.699997
     if unit == "W" or unit == "ms":
         return 0
     if unit == "kWh" or unit == "Hz":
         return 2
-    if unit == "V":
+    if unit == "V" or unit == "A":
         return 1
     return None
 
@@ -591,11 +708,40 @@ def device_info(node: str, serial: str, firmware: str | None = None, *,
         "manufacturer": MANUFACTURER,
         "model": "aGate (mock)" if is_mock else (model or "aGate"),
         "sw_version": f"Direct Connect Bridge v{__version__}",
+        # Bridge → aGate → aPower in Home Assistant: the aGate sits under the bridge's own
+        # device. A link only, not identity.
+        "via_device": BRIDGE_IDENT,
     }
     if firmware:
         d["hw_version"] = f"aGate {firmware}"
     if serial:
         d["serial_number"] = serial
+    return d
+
+
+def apower_device_info(node: str, n: int, agate: dict, serial: str | None = None,
+                       model: str | None = None) -> dict[str, Any]:
+    """Each aPower's own Home Assistant device, under its aGate's (``via_device``).
+
+    Identified by the aPower's serial (1105 ``devMap[].devSN``), so it follows the battery;
+    while the serial is unknown, by its 1105 id (see identity.apower_ident). It takes the
+    aGate device's identity spelling, both while that moves (#252). Named as the Battery
+    tab shows it: "aPower <last 4 of serial>", or "aPower <n>"."""
+    agate_ids = list(agate.get("identifiers") or [])
+    spellings = [i[:-len(node) - 1] for i in agate_ids if i.endswith(f"_{node}")] or [None]
+    d: dict[str, Any] = {
+        "identifiers": [identity.apower_ident(node, n, serial, ns) for ns in spellings],
+        "name": f"aPower {str(serial)[-4:]}" if serial else f"aPower {n}",
+        "manufacturer": MANUFACTURER,
+    }
+    if model:
+        d["model"] = model
+    if agate.get("sw_version"):          # mqtt_scan decides ownership by its prefix
+        d["sw_version"] = agate["sw_version"]
+    if serial:
+        d["serial_number"] = str(serial)
+    if agate_ids:
+        d["via_device"] = agate_ids[0]
     return d
 
 
@@ -605,8 +751,9 @@ NETWORK_KEYS = frozenset(e["key"] for e in ENTITIES if e["key"].startswith("net_
 #: fields, so a mock has no watts or kWh for them.
 METER_KEYS = frozenset(v for k, v in DEVICE_KEYS.items() if not k.startswith("generator."))
 #: ...nor the 1707 relays (#386). A mock gateway publishes none of these.
+#: ...nor the 1709 generator relay, nor the Modbus client's readings (#1030).
 MOCK_ABSENT_KEYS = (NETWORK_KEYS | frozenset(RELAY_KEYS.values()) | RESERVE_KEYS | METER_KEYS
-                    | BATTERY_KEYS)
+                    | BATTERY_KEYS | {"relay_generator"} | MODBUS_SENSOR_KEYS)
 #: The TOU schedule's entities (#421), from the cloud's schedule.
 TOU_KEYS = frozenset(e["key"] for e in ENTITIES if e.get("topic") == "tou")
 #: Entities on their own topic, not in the gateway's state JSON (#713).
@@ -616,8 +763,11 @@ OFF_GRID_ONLY_KEYS = frozenset({"offgrid_reason", "offgrid_min"})
 
 
 def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: str, groups=None,
-                      *, skip: frozenset | set = frozenset()):
-    """Return (list[(config_topic, config_payload)], state_topic, availability_topic)."""
+                      *, skip: frozenset | set = frozenset(), apowers: dict | None = None):
+    """Return (list[(config_topic, config_payload)], state_topic, availability_topic).
+
+    ``apowers``: aPower id -> {"serial", "model"}, what is known of each aPower the
+    gateway lists; its entities go on its own device (apower_device_info)."""
     tnode = identity.topic_node(node)
     state_topic = f"{prefix}/{node}/state"
     avail_topic = f"{prefix}/{node}/availability"
@@ -635,6 +785,13 @@ def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: st
             "availability_topic": avail_topic,
             "device": device,
         }
+        n = e.get("apower")
+        if n:
+            # On the aPower's own device, which HA puts before the entity name, so the
+            # "aPower N " the definition carries (for the Entities tab and the card) goes.
+            a = (apowers or {}).get(n) or {}
+            cfg["device"] = apower_device_info(node, n, device, a.get("serial"), a.get("model"))
+            cfg["name"] = e["name"].removeprefix(f"aPower {n} ")
         if e.get("topic"):              # its own topic, with attributes (#713)
             cfg["state_topic"] = f"{prefix}/{node}/{e['topic']}"
             cfg["value_template"] = "{{ value_json.%s }}" % e["value_key"]

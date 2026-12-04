@@ -159,157 +159,31 @@ change `franklinwh-local/` to `fwh_dc/`. A prefix you set yourself (`MQTT_PREFIX
 
 ## The entities
 
-![The MQTT tab: the Home Assistant ids, the filters, the published groups and the entity list](../images/home-assistant/04-entities.png)
+The bridge publishes each gateway as a Home Assistant device with **Controls**,
+**Sensors** and **Diagnostic** entities, plus a separate device for the bridge itself.
+Which ones appear depends on the [entity groups](#entity-groups) that are on and on each
+entity's source (the aGate, the FranklinWH cloud, or the Modbus client (this bridge)).
 
-The tables below list every entity the bridge can publish. Which ones appear depends on
-the [entity groups](#entity-groups) that are on and on each entity's [Source](#source).
+Every entity, with its entity id, unit, where its value comes from and how often it is
+read, is in **[Home Assistant entities](ha-entities.md)**. Which daily counters go in Home
+Assistant's Energy dashboard: **[Energy dashboard](ha-energy-dashboard.md)**.
+
+**Load Forecast** (`load_forecast`, #713) is the home load the bridge expects this hour,
+with the next 48 hours for HAEO and similar optimisers:
+[HEMS → Load forecast](hems/load-forecast.md).
 
 ### Sensors
 
-![The MQTT tab filtered to sensors](../images/home-assistant/05-sensors.png)
-
-| Key | Name | Unit | Group | Source |
-|---|---|---|---|---|
-| `soc` | State of Charge | % | core | local |
-| `mode` | Operating Mode | — | core | local |
-| `grid_w` | Grid Power | W | power | local |
-| `solar_w` | Solar Power | W | power | local |
-| `battery_w` | Battery Power | W | power | local |
-| `load_w` | Load Power | W | power | local |
-| `load_forecast` | Load Forecast (this hour; the next 48 hours as a `forecast` attribute) | kW | power | local |
-| `tou_schedule` | TOU Schedule: the FranklinWH TOU schedule's name. Attributes: utility, last changed in the app, last checked, rate unit, and today's blocks with their buy and sell rates | — | core | cloud |
-| `tou_dispatch_now`, `tou_dispatch_next` | TOU Dispatch Now / Next: what the TOU block has the battery do, and the next change. Attributes: start, end | — | core | cloud |
-| `tou_tariff_now`, `tou_tariff_next` | TOU Tariff Now / Next: the price band (Off-peak, Mid-peak, On-peak, Super off-peak), and the next change. Attributes: buy, sell, start (and end for now), rate unit | — | core | cloud |
-| `generator_w` | Generator Power | W | power | local |
-| `battery_status` | Battery State (Charging / Discharging / Standby; lower case before #770) | — | power | local |
-| `grid_voltage_v` | Grid Voltage | V | power | local |
-| `grid_frequency_hz` | Grid Frequency | Hz | power | local |
-| `solar_today_kwh` | Solar Today | kWh | energy | local |
-| `grid_import_today_kwh` | Grid Import Today | kWh | energy | local |
-| `grid_export_today_kwh` | Grid Export Today | kWh | energy | local |
-| `battery_charge_today_kwh` | Battery Charged Today | kWh | energy | local |
-| `battery_discharge_today_kwh` | Battery Discharged Today | kWh | energy | local |
-| `load_today_kwh` | Home Load Today | kWh | energy | local |
-| `ambient_temp_c` | Ambient Temperature | °C | diagnostic | local |
-| `run_status` | Run Status | — | diagnostic | local |
-| `run_status_desc` | Run Status Description | — | diagnostic | local |
-| `latency_ms` | Round-trip Latency | ms | diagnostic | local |
-| `net_in_use`, `net_available`, `net_write_safety`, `net_fallback` | Network In Use, Networks Available, Network Write Safety (Redundant / Single path), Network Fallback (the aGate's network, read every few minutes; None when empty) | — | diagnostic | local |
-| `net_wifi_signal`, `net_4g_signal` | WiFi Signal, 4G Signal | %, — | diagnostic | local |
-| `net_if_eth0`, `net_if_eth1`, `net_if_wifi`, `net_if_4g` | Ethernet 0, Ethernet 1, WiFi Link, 4G Link (Active / Available / Off / Down) | — | diagnostic | local |
-| `net_cloud`, `net_cloud_endpoint`, `net_cloud_via` | Cloud Connection (Connected / Not connected), Cloud Endpoint, Cloud Connection Via (the aGate's own link to the FranklinWH cloud) | — | diagnostic | local |
-| `status_grid_status` | Grid Status (Connected / SimulatedOffGrid / Outage / OffGrid) | — | core | local |
-| `active_reserve_pct` | Active Reserve SOC | % | core | local |
-| `device_firmware` | Firmware Version | — | diagnostic | local |
-| `relay_main1`, `relay_main2`, `relay_grid2`, `relay_black_start` | Main Relay 1, Main Relay 2, Grid Relay 2, Black Start Relay (binary sensors) | — | diagnostic | local |
-| `status_vpp` | VPP Active (binary sensor) | — | core | local |
-| `offgrid_reason` | Off-Grid Reason (user requested / grid outage / unknown) | — | core | local |
-| `offgrid_min` | Off-Grid Duration | min | core | local |
-| `circuit_1_power_w` … `circuit_3_power_w` | Smart Circuit 1–3 Power | W | power | local |
-| `circuit_1_today_kwh` … `circuit_3_today_kwh` | Smart Circuit 1–3 Energy Today | kWh | energy | local |
-| `v2l_power_w` | V2L Power | W | power | local |
-| `v2l_export_kwh`, `v2l_import_kwh` | V2L Export Energy, V2L Import Energy (lifetime) | kWh | energy | local |
-| `generator_state` | Generator State (Standby / OFF, Running / ON, Cooldown, Fault; *genStat 1 (unconfirmed)* with no generator model or rating, #245) | — | power | local |
-| `generator_enabled` | Generator Enabled (binary sensor) | — | diagnostic | local |
-| `generator_today_kwh` | Generator Today | kWh | energy | local |
-| `active_alarms` | Active Alarms | — | diagnostic | local |
-
-**Load Forecast** (#713) is the home load the bridge expects this hour, in kW, with the next
-48 hours in its `forecast` attribute for HAEO and similar optimisers. How it is learnt, its
-attributes and how to keep it out of the recorder are in
-[HEMS → Load forecast](hems/load-forecast.md).
-
-The six daily `kWh` counters are published as `total_increasing` with the `energy` device
-class, which is what the **Home Assistant Energy dashboard** needs. They come out of the
-same payload the bridge already polls, so they cost nothing extra.
-
-`battery_status` is derived from the sign of battery power: negative is charging,
-positive is discharging, zero is standby.
-
-**Grid Status** is *SimulatedOffGrid* when the aGate is off grid because someone asked it
-to be, and *Outage* when it is off grid with no request the bridge knows about. A real
-outage has not been measured yet, so *Outage* means "not requested", not a confirmed
-outage. *OffGrid* means off grid with the cause unknown. **Active Reserve SOC** is the
-reserve of the operating mode in use. **Grid Voltage** is the aGate's service voltage (1707 `gridLineVol`), and **Grid
-Frequency** the grid frequency (1707 `gridFreq`). A relay is on when it conducts. Mock gateways don't
-publish the relays, because the emulator doesn't model them.
-
-**VPP Active** is on while a VPP programme (1707 programme 9) controls the aGate.
-**Off-Grid Reason** and **Off-Grid Duration** have a value only while the aGate is off
-grid, and are unknown on the grid; the duration counts from the first poll that saw it off
-grid, so after a bridge restart it starts again. **Smart Circuit 1–3 Power and Energy
-Today**, **V2L Power and Energy**, and **Generator State and Enabled** come from the
-smart-circuit meter and generator read every 60 seconds (the same read as the scheduler's
-sensors); a circuit or V2L port that isn't read stays unknown, and mock gateways don't
-publish the meter ones, because the emulator reports no meter. A circuit's energy today
-counts from its first reading of the day. **Active Alarms** counts the alarms System view
-lists for the gateway: the devices' own and the bridge's open alerts for it.
+Moved to [Home Assistant entities → Sensors](ha-entities.md#sensors) and
+[Diagnostic](ha-entities.md#diagnostic).
 
 ### Controls (writable)
 
-![The MQTT tab filtered to writable entities](../images/home-assistant/06-controls.png)
-
-| Key | HA type | Options | Source |
-|---|---|---|---|
-| `operating_mode` | `select` | Time-of-Use · Self-Consumption · Emergency Backup | local |
-| `smart_circuit_1` | `switch` | ON / OFF | local |
-| `smart_circuit_2` | `switch` | ON / OFF | local |
-| `smart_circuit_3` | `switch` | ON / OFF | local |
-| `off_grid` | `switch` | ON / OFF, Go Off-Grid | local |
-| `reserve_soc_tou` | `number` | 0–100 %, TOU Reserve SOC | cloud |
-| `reserve_soc_self` | `number` | 0–100 %, Self-Consumption Reserve SOC | cloud |
-| `battery_command` | `select` | Not Active · Force Charge · Force Discharge · Force Standby · Release | modbus |
-| `battery_command_power` | `number` | 0–5000 W in steps of 100, Command Power | modbus |
-| `battery_command_power_pct` | `number` | 0–100 % in steps of 5, Command Power % | modbus |
-| `battery_command_duration` | `number` | 0–7200 s in steps of 60, Command Duration | modbus |
-| `battery_command_target_soc` | `number` | 0–100 % in steps of 5, Target SoC | modbus |
-
-The publisher subscribes to `…/control/+/set` and routes by the key in the topic.
-
-**Reserve SoC goes through the FranklinWH cloud.** The aGate discards a reserve written
-over the local API, so the two reserve numbers write through the cloud, as the bridge's
-own Control page does. Emergency Backup has no number: its reserve is fixed at 100 %. They appear only when your FranklinWH cloud credentials are set in
-Settings and they are for this gateway's aGate, and leave Home Assistant when they no
-longer are (see *Source* below). Mock gateways never have them. Each number
-shows the reserve the aGate reports locally every poll, so a change made in the app shows
-up too. The result of each change is in the bridge's log.
-
-**Battery Command** is **Control → Battery Control**, with the Modbus Bridge's entity
-names and ranges. Set **Command Power** (watts) or **Command Power %** (of the aGate's
-rating; the last one set wins), and optionally **Command Duration** and **Target SoC**,
-then choose *Force Charge*, *Force Discharge* or *Force Standby* in **Battery Command**;
-*Release* (or *Not Active*) ends the force. The numbers are the same staged values
-Battery Control shows, and the force runs the same way: over the Modbus TCP Server (aGate
-:502), with the bridge's watchdog ending it at the duration or target, recorded like a
-force from Battery Control. The controls are published only while the Modbus client is
-switched on in Settings → Integrations → Modbus client (see *Source* below); a refusal is in the bridge's log. **Battery Command** shows the
-force this bridge holds on the gateway. Mock gateways don't have these controls: they
-have no Modbus TCP Server.
-
-**Smart-circuit schedules are not published**: the gateway discards that write, and an
-HA control that silently does nothing is worse than no control.
+Moved to [Home Assistant entities → Controls](ha-entities.md#controls).
 
 ### Source
 
-The **Source** column says where each entity's value comes from, or where a control
-writes (#711):
-
-| Source | What it is | Published |
-|---|---|---|
-| `local` | The aGate's Direct Connect API, which the bridge polls | Always |
-| `cloud` | The FranklinWH cloud | Only while your FranklinWH cloud credentials are set and are for this gateway's aGate |
-| `modbus` | This bridge's Modbus client, to the aGate's Modbus TCP Server (:502) | Only while the Modbus client is on (Settings → Integrations → Modbus client) |
-
-The TOU entities are worked out once a minute from the bridge's latest copy of the
-TOU schedule (Scheduler → FranklinWH TOU), so they cost no cloud read. The copy is read
-at start-up, when TOU mode is set, once a day and on **Sync now**. The cloud gives the
-rates without a unit; they're taken as your currency per kWh, so please check them
-against the FranklinWH app.
-
-The bridge checks every poll. When a source turns on, its entities appear in Home
-Assistant; when it turns off, they are removed (not left *unavailable*). Mock gateways are
-never published to Home Assistant; the setup wizard's **Yes** to publishing turns it on for
-real gateways only.
+Moved to [Home Assistant entities → Source](ha-entities.md#source).
 
 ### Entity groups
 
@@ -331,31 +205,15 @@ a line in the app log (**Logs**) with the groups switched on and off and who cha
 
 ### The bridge's own device
 
-A separate device, **FranklinWH Direct Connect Bridge**, holds what belongs to the bridge
-rather than to a gateway. Its entities are diagnostic and don't depend on the groups
-above:
+Its **Bridge heartbeat**, **Bridge problem** and **Bridge Version** are listed in
+[Home Assistant entities → The bridge's own device](ha-entities.md#the-bridges-own-device).
 
-| Key | Name | HA type | State |
-|---|---|---|---|
-| `heartbeat` | Bridge heartbeat | `sensor` (timestamp) | Sent every minute while MQTT is connected |
-| `bridge_problem` | Bridge problem | `binary_sensor` (problem) | On while any alert is open |
-| `bridge_version` | Bridge Version | `sensor` | This bridge's version, e.g. `0.5.50` (#706) |
-
-![Bridge Version in Home Assistant: Details, with its attributes](../images/home-assistant/22-bridge-version-entity.png)
-
-**Bridge Version**'s attributes say how this bridge runs:
-
-| Attribute | What it holds |
-|---|---|
-| `install_type` | `ha_addon_haos`, `ha_addon_supervised`, `docker`, `podman`, `pip` or `dev` |
-| `home_assistant` | The Home Assistant version, for the add-on; else empty |
-| `platform` | `os`, `arch` (CPU) and `python` |
-| `integrations` | `local` (on, number of gateways), `cloud` (signed in, sign-in state), `modbus` (this bridge's Modbus client on), `mqtt` (on), `ha_instances` (enabled Home Assistant instances) |
-| `libraries` | The installed version of each FranklinWH and shared library the bridge depends on, e.g. `franklinwh-direct-connect-api`, `franklinwh-cloud`, `hems`; empty when one isn't installed |
-
-It is sent when the bridge connects, with every heartbeat, and as soon as an integration
-changes (a gateway added, the cloud signed in, the Modbus client switched on). It holds
-counts and versions only: no serial, address, account or install id.
+The devices nest as the system does: **Bridge → aGate → aPower**. Each gateway's device is
+connected via the bridge's own device, and each aPower has a device of its own,
+**aPower &lt;last 4 of its serial&gt;**, connected via its gateway's device, with its SoH,
+cell temperatures, voltage and current
+([Each aPower's device](ha-entities.md#each-apowers-device)). Device and entity ids that
+were already in Home Assistant don't change.
 
 ### MQTT actions
 
@@ -512,6 +370,27 @@ new entity to it. History and long-term statistics follow the id.
 
 ![The Home Assistant tab on a phone](../images/home-assistant/12-ha-tab-390.png){ width="320" }
 
+### In the sidebar
+
+**Home Assistant** in the sidebar opens into the tab's parts, one click each, like
+Settings, Scheduler, Network, Solar and Control. Click the arrow beside it to open or close
+the list; with the sidebar collapsed, hover the icon. A phone has no sidebar: open
+**More** → **HA**, then use the tabs at the top of the page.
+
+| Sidebar entry | What it does | Use it when |
+|---|---|---|
+| **Instances** | The Home Assistants the bridge reads from and sends notifications through. | You add a Home Assistant, change its token, or one stops answering. [Instances](#instances) |
+| **Browse entities** | Lists a Home Assistant's entities, and exposes the ones the Scheduler may use. | A schedule should read or control a Home Assistant entity. [Exposing entities](#exposing-entities) |
+| **Published by bridge** | What the bridge publishes into Home Assistant over MQTT, with the Dashboard card on top. | You want to see which entities the bridge sends, and under which prefix. [Published by bridge](#published-by-bridge) |
+| **Dashboard card** | Opens **Published by bridge** at the Dashboard card. | You want a ready-made Home Assistant card for this gateway. [Dashboard card](#dashboard-card) |
+
+![Sidebar: Home Assistant opened into Instances, Browse entities, Published by bridge and Dashboard card (mock gateway)](../images/home-assistant/17-sidebar-group.png)
+
+![On a phone: More, then HA (mock gateway)](../images/home-assistant/17-sidebar-group-390.png){ width="320" }
+
+Which notifications work on which phone and Home Assistant setup:
+[What works where](ha-setup-and-notifications.md#what-works-where-support-matrix).
+
 ### Instances
 
 ![Add instance: Name, Base URL, Long-lived token, Default and Enabled, with Test](../images/home-assistant/13-instances.png)
@@ -523,6 +402,9 @@ checks the connection before you **Save**. Each instance card has **Edit**, **Di
 delivery history, and stops using it until you enable it again. In the HA add-on the
 Supervisor provides the token and URL automatically, so notifications work without
 configuring anything.
+
+Use it first: Browse entities, the Scheduler's Home Assistant values and actions, the
+Dashboard card and notifications all need an enabled instance.
 
 When that Home Assistant also runs richo's FranklinWH integration (`franklin_wh`), the
 setup wizard's Home Assistant check says so and how to turn it off when you're ready:
@@ -538,6 +420,21 @@ you want. Exposing is what makes an entity available to the Scheduler as
 [Scheduler → Conditions](scheduler/conditions.md#home-assistant-entities). Only exposed
 entities are offered and evaluated. (Each scheduler tick still fetches the instance's state
 list and keeps the exposed ones.)
+
+Sidebar: **Home Assistant → Browse entities**. What exposing an entity gives the Scheduler:
+
+- **Conditions:** the entity is a value in the condition picker (entry, exit and **Only
+  if** guard rows), in a group named after the instance. See
+  [Home Assistant entities](scheduler/conditions.md#home-assistant-entities).
+- **{x} values in messages:** the **Insert a value** dialog offers it, as
+  `%ha:<instance>:<entity_id>%`, with the same formats as the bridge's values. See
+  [Placeholders in notifications](scheduler/actions.md#placeholders-in-notifications).
+- **Entity actions:** **+ entity** lists the exposed entities that can be controlled
+  (switch, input_boolean, light, select, input_select, number, input_number, button,
+  scene, script). See [Home Assistant actions](scheduler/actions.md#home-assistant-actions).
+
+An entity that isn't exposed is in none of these pickers. With nothing exposed, the
+pickers link here.
 
 ### Notification devices
 
@@ -555,23 +452,19 @@ opposed to a schedule's notify action — lives under
 Step by step, with what each event sends and what is not yet available:
 [Home Assistant setup and notifications](ha-setup-and-notifications.md).
 
+### Published by bridge
+
+Sidebar: **Home Assistant → Published by bridge**. The entities this bridge publishes into
+Home Assistant over MQTT: each one's name, key and unit, and whether MQTT is on, with its
+prefix and discovery prefix. The [Dashboard card](#dashboard-card) is at the top. Use it to
+check what the bridge sends before you look for an entity in Home Assistant. Turning
+publishing and entity groups on or off is on the **MQTT** tab:
+[Entity groups](#entity-groups).
+
 ### Dashboard card
 
-![Published by bridge → Dashboard card, after Build](../images/home-assistant/16-dashboard-card.png)
+<span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
 
-A ready-made Home Assistant card with this gateway's entities. The bridge reads Home
-Assistant to put in the entity ids Home Assistant gave them, so the card works whatever
-Home Assistant named them. Choose **Grouped** or **Single card**, and whether to include
-the **Diagnostics**. Each row has its own short name, such as *State of charge*, so Home
-Assistant doesn't put the device name in front of every row; the card's title names the
-device once (#851).
-
-1. **Build**, then **Copy**.
-2. In Home Assistant, open a dashboard → **⋮** (top right) → **Edit dashboard**.
-3. **+ Add card** → **Manual**.
-4. Replace the example with the copied card → **Save**, then **Done**.
-
-Entities this gateway publishes that Home Assistant doesn't have are listed by name under
-the card and left out of it. If none are found, the card says so: check that publishing is
-on (**MQTT** tab) and that the Home Assistant under **Home Assistant → Instances** is the
-one that uses this bridge's MQTT broker.
+Sidebar: **Home Assistant → Dashboard card**: opens **Published by bridge** at this card. A
+ready-made Home Assistant card with this gateway's entities. How to add it, Grouped or
+Single card, and how it finds each entity: [Dashboard card](ha-dashboard-card.md).

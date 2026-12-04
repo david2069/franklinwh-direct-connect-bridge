@@ -49,7 +49,9 @@ def test_the_request_is_the_hems_adapter_plus_current_weather(monkeypatch):
     solar_forecast._cache.clear()
     solar_forecast.forecast(-33.8, 151.2, kwp=5.0, tilt=20, azimuth=0, force=True)
     assert seen["url"] == open_meteo.FORECAST_URL
-    assert seen["hourly"] == open_meteo.HOURLY and seen["tilt"] == 20 and seen["azimuth"] == 0
+    # hems 0.4.0 (#1039): the forecast asks for the cloud cover too
+    assert seen["hourly"] == open_meteo.HOURLY_FORECAST and seen["tilt"] == 20 and seen["azimuth"] == 0
+    assert seen["forecast_days"] == 2
     assert seen["current"] == "temperature_2m,weather_code" and seen["timezone"] == "auto"
 
 
@@ -99,4 +101,4 @@ def test_the_tick_feeds_the_calibration_from_the_gateways_solar_today(monkeypatc
 
 def test_the_pin_is_hems_030():
     txt = (PKG.parents[1] / "pyproject.toml").read_text()
-    assert '"hems==0.3.4"' in txt
+    assert '"hems==0.4.0"' in txt          # moved on by #1039

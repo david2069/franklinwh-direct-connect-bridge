@@ -34,9 +34,11 @@ theme:
     repo: fontawesome/brands/github
 
 # docs/guide/README.md is kept only so GitHub links to it still work; the guide's index
-# is docs/guide/index.md.
+# is docs/guide/index.md. docs/guide/security.md likewise points GitHub readers to the
+# Security and access section (docs/guide/security/), which has the same URL.
 exclude_docs: |
   guide/README.md
+  guide/security.md
 
 plugins:
   - search
@@ -111,6 +113,7 @@ markdown_extensions:
 # The Home Assistant showcase's hero diagram; every rule is scoped to that page's classes.
 extra_css:
   - stylesheets/ha-showcase.css
+  - stylesheets/pills.css
 
 nav:
   - Home: index.md
@@ -142,9 +145,18 @@ nav:
           - guide/scheduler/tou-dispatch-reference.md
       - guide/ha-showcase.md
       - guide/home-assistant.md
+      - guide/ha-entities.md
+      - guide/ha-energy-dashboard.md
+      - guide/ha-dashboard-card.md
       - guide/ha-setup-and-notifications.md
       - guide/phone-and-remote-access.md
-      - guide/security.md
+      - Security and access:
+          - guide/security/index.md
+          - guide/security/sign-in-by-install.md
+          - guide/security/sign-in-by-device.md
+          - guide/security/tls-and-certificates.md
+          - guide/security/api-access.md
+          - guide/security/best-practices.md
       - guide/multi-gateway.md
       - guide/health-report.md
       - guide/energy-and-costs.md
@@ -156,6 +168,7 @@ nav:
           - guide/hems/battery-wear.md
           - guide/hems/loads.md
           - guide/hems/smart-dispatch.md
+          - guide/hems/forecast-model.md
           - guide/hems/scheduler.md
           - guide/hems/home-assistant.md
           - guide/hems/troubleshooting.md
@@ -172,6 +185,7 @@ nav:
       - Scheduler test plan: dev/scheduler-test-plan.md
       - Scheduler parity: dev/scheduler-parity.md
       - Polling inventory: dev/polling-inventory.md
+      - Pills: dev/pills.md
   - Policies & plans:
       - TEST_POLICY.md
       - PARITY_GAP.md
@@ -201,6 +215,7 @@ nav:
       - VALUE_SOURCES_DESIGN.md
       - WHAT_THE_ENGINE_IS.md
   - Changelog:
+      - 0.5.73: changelog/0.5.73.md
       - 0.5.72: changelog/0.5.72.md
       - 0.5.71: changelog/0.5.71.md
       - 0.5.70: changelog/0.5.70.md

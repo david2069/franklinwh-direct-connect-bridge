@@ -88,18 +88,25 @@ def gateway_name(gateway_id: str | None) -> str:
 
 
 def send(store, event: str, *, gateway: str | None = None,
-         device_ids: list[str] | None = None, **values) -> SendResult | None:
-    """Send ``event`` (no buttons) to :func:`targets` through the one Notifier, from a
-    worker thread, and wait for the result. The Notifier applies the master switch and
-    records the send. A tap opens the bridge on the event's tab (``notify_links``). None
-    when the Notifier is not running."""
+         device_ids: list[str] | None = None, on_tap: dict | None = None,
+         **values) -> SendResult | None:
+    """Send ``event`` (no answer buttons) to :func:`targets` through the one Notifier, from
+    a worker thread, and wait for the result. The Notifier applies the master switch and
+    records the send. A tap opens the bridge (``notify_links``), or
+    with ``on_tap`` (a Scheduler Notify's "On tap, open") what that says. None when the
+    Notifier is not running."""
     from . import notify_links
     n = _notifier
     if n is None:
         log.info("notify [%s] not sent: notifications are not running", event)
         return None
-    fut = submit(n.notify(event, targets(store, device_ids), gateway=gateway,
-                          **notify_links.url_kw(event), **values))
+    if on_tap is None:
+        kw = notify_links.url_kw(event)
+    else:
+        kw, links = notify_links.scheduled(event, on_tap, button=False)
+        if links:
+            kw["links"] = links
+    fut = submit(n.notify(event, targets(store, device_ids), gateway=gateway, **kw, **values))
     if fut is None:
         log.info("notify [%s] not sent: notifications are not running", event)
         return None

@@ -243,7 +243,10 @@ Under **Home Assistant actions (optional)**:
   The guided picker lists the controllable entities you **exposed** on the Home Assistant
   tab (switch, input_boolean, light, select, input_select, number, input_number, button,
   scene, script) and offers the control for the domain: Turn On / Turn Off / Toggle, an
-  option, a value, press, or run. **Advanced (raw service)…** takes any domain, service,
+  option, a value, press, or run. It has the same search, filter chips, Recent and
+  Favourites as the condition picker (see [Finding a value in the
+  picker](conditions.md#finding-a-value-in-the-picker)). With none exposed, its note links
+  to the Home Assistant tab. **Advanced (raw service)…** takes any domain, service,
   entity and a JSON data payload.
 
 | Field | Values | Notes |
@@ -251,10 +254,12 @@ Under **Home Assistant actions (optional)**:
 | Kind | NOTIFY, ENTITY (guided), SERVICE (raw) | |
 | Notify device | a saved device | **Settings → Integrations → Notifications** (Companion Devices) |
 | Title, Message (notify) | text | no length limit, no required field |
+| On tap, open (notify) | **Default (Scheduler)**, **A bridge tab** (pick a **Tab**), **A Home Assistant page** (a **Page** such as `/energy`), **None**; **Add an Open button** | where a tap on the notification goes; see [On tap, open](../ha-setup-and-notifications.md#a-schedules-notification-on-tap-open). A Home Assistant page that is not a relative path is refused on save |
 | When | **On entry**, **On exit**, **Entry & exit** | |
 | Guard (**+ guard**) | sensor, operator, Value or Lookup | runs the action only if it holds at that moment |
 
-The API and the form do not check HA actions. An incomplete row is saved as it is. When it
+The API and the form do not check HA actions, except **On tap, open**. An incomplete row
+is saved as it is. When it
 runs it is skipped with the reason: *"service skipped: no HA instance selected"*, *"…domain
 and service are required"*, *"notify skipped: device no longer exists"*, or *"…is switched
 off"*. <!-- @b HAA-01 ;; src: scheduler.py:1801-1827, app.py:629-688 ;; tested: tests/test_scheduler.py::test_ha_service_requires_instance_and_fields ;; write: no ;; b: HA actions are not validated at save; at run time a missing instance or domain/service is skipped with the reason ;; test: — -->
@@ -308,6 +313,8 @@ action is skipped silently, with no History row. <!-- @b HAA-08 ;; src: schedule
 
 ### Placeholders in notifications
 
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
 Title and message can quote live values with `%sensor.id%`, the same ids as the conditions:
 
 ```text
@@ -316,7 +323,16 @@ SoC %battery.soc_pct%%, mode %mode.name%, grid %grid.power_w%W
 
 - A sensor with no value, or an unknown id, prints `?`. The message is still sent.
   <!-- @b HAA-09 ;; src: scheduler.py:191-204 ;; tested: tests/test_scheduler.py::test_unreadable_variable_renders_as_question_mark_not_a_failure ;; write: no ;; b: %id% is replaced by the snapshot value, or ? when missing ;; test: — -->
-- Numbers print as stored (no rounding).
+- **Formats:** `%id|fmt%`. `|0`, `|1`, `|2` round to that many decimals; `|kw` turns W into
+  kW with 1 decimal and the unit (`%grid.power_w|kw%` → `2.3 kW`); `|kwh` is 1 decimal and
+  ` kWh`; `|pct` is 0 decimals and `%`. They work on Home Assistant values too
+  (`%ha:<instance>:<entity>|1%`). An unknown format, or a format on text, leaves the value
+  as it is. The {x} picker inserts a plain `%id%`; it finds values as the condition picker
+  does ([Finding a value in the picker](conditions.md#finding-a-value-in-the-picker)).
+- Without a format a number prints with its unit's usual decimals: % and W none, kW and kWh
+  one (`%battery.soc_pct%` → `63`, not `63.368416`). Other numbers, and Home Assistant
+  values, print as stored. The editor's condition row and the {x} picker show live values
+  the same way. Conditions always compare the unrounded value.
 - Date and time values work too, on the site clock: `%time.hhmm%`, `%date.weekday_name%`,
   `%date.iso%` and the others marked for messages in
   [Conditions → Date & time](conditions.md#date-time) (0.5.67).
@@ -325,7 +341,9 @@ SoC %battery.soc_pct%%, mode %mode.name%, grid %grid.power_w%W
   isn't exposed prints `?`. <!-- @b HAA-10 ;; src: scheduler.py:_VAR ;; tested: tests/test_substitute_ha_169.py ;; write: no ;; b: The placeholder pattern allows ha:<instance>:<entity> ids ;; test: — -->
 - **Direct Connect only: placeholders also work in a service call.** They are filled in the
   entity id and in every text value of the data. <!-- @b HAA-14 ;; src: scheduler.py:1835-1841 ;; tested: tests/test_scheduler.py::test_ha_service_action_calls_the_service ;; write: no ;; b: Placeholders are substituted in a service call's entity_id and string data values ;; test: — -->
-- **Direct Connect only: run variables.** `%schedule.name%`, `%schedule.id%`,
+- **Direct Connect only: run variables.** `%schedule.name%`, `%schedule.started_at%`,
+  `%schedule.ends_at%` and `%schedule.reason%` (the {x} picker's **This schedule** group;
+  see [Conditions → This schedule](conditions.md#this-schedule)), `%schedule.id%`,
   `%schedule.priority%`, `%schedule.action%`, `%gateway.id%`, `%run.phase%` (fire or exit),
   `%run.occurrence%`, `%run.attempt%`, `%run.at%` and `%run.resource%` describe the run that
   sends the message. They are not set for **Run now**, where they print `?`.

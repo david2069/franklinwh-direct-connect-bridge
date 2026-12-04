@@ -1,0 +1,57 @@
+{#- The value picker's body (#values phase 2), shared by the {x} "Insert a value" dialog, the
+    condition sensor fields (entry, exit, guard) and the Home Assistant entity action. The
+    caller wraps it in x-data="valuePicker({...})" (static/js/value_picker.js).
+
+    search_ph:   the search box's placeholder
+    head_class:  classes of the box around the search and the chips
+    scroll_class / scroll_attrs: the scrolling list's classes and extra attributes
+    search_attrs / row_attrs:    extra attributes on the search box and each row's button
+    (the arguments are this template's own literals, so they go in unescaped) -#}
+{% macro value_picker(search_ph, head_class, scroll_class, scroll_attrs='', search_attrs='', row_attrs='') -%}
+<div class="{{ head_class }} space-y-1.5" style="border-color:var(--border)" @click.stop>
+  <input x-ref="pkQ" x-model="q" type="text" class="form-control form-control-sm w-full"
+         placeholder="{{ search_ph|safe }}" {{ search_attrs|safe }}>
+  <div class="pick-chips" data-testid="pick-chips" role="toolbar" aria-label="Filters">
+    <button type="button" class="pick-chip" :class="pkAll && 'on'" @click="chip('all')" data-testid="pick-chip">All</button>
+    <template x-for="c in pkChips.sources" :key="c.key">
+      <button type="button" class="pick-chip" :class="chipOn('source', c.key) && 'on'"
+              @click="chip('source', c.key)" x-text="c.label" data-testid="pick-chip"></button>
+    </template>
+    <button x-show="!pkChips.hasHa" type="button" class="pick-chip-link" data-testid="pick-expose-ha"
+            @click="pkOpenHa()">Expose entities in the Home Assistant tab</button>
+    <span class="pick-sep" aria-hidden="true"></span>
+    <template x-for="c in pkChips.kinds" :key="c.key">
+      <button type="button" class="pick-chip" :class="chipOn('kind', c.key) && 'on'"
+              @click="chip('kind', c.key)" x-text="c.label" data-testid="pick-chip"></button>
+    </template>
+    <button type="button" class="pick-chip" :class="fUsed && 'on'" @click="chip('used')"
+            data-testid="pick-chip">Used in this schedule</button>
+    <span x-show="pkChips.groups.length" class="pick-sep" aria-hidden="true"></span>
+    <template x-for="g in pkChips.groups" :key="g">
+      <button type="button" class="pick-chip" :class="chipOn('group', g) && 'on'"
+              @click="chip('group', g)" x-text="g" data-testid="pick-chip"></button>
+    </template>
+  </div>
+</div>
+<div x-ref="pkScroll" class="{{ scroll_class }}" {{ scroll_attrs|safe }} @scroll="pkOnScroll($el)">
+  <div :style="{ height: pkSlice.top + 'px' }"></div>
+  <template x-for="it in pkSlice.rows" :key="it.key"><div class="pick-item" :style="{ height: it.h + 'px' }">
+    <div x-show="it.kind==='group'" class="px-3 pt-2 text-[10px] font-semibold uppercase tracking-wide truncate" style="color:var(--text-faint)" x-text="it.name"></div>
+    <div x-show="it.kind==='sensor'" class="flex items-stretch h-full">
+      <button type="button" class="flex-1 min-w-0 text-left pl-3 pr-1 hover:bg-white/5 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              :disabled="!!it.inactive" :title="it.inactive || ''" @click="pkPick(it.id)" {{ row_attrs|safe }}>
+        <span class="flex-1 min-w-0">
+          <span class="block text-sm truncate" :style="pkSelected(it.id) ? { color: 'var(--accent)', fontWeight: '600' } : { color: 'var(--text-primary)' }"><span x-text="it.label"></span> <span x-show="it.inactive" class="text-[11px]" style="color:var(--text-faint)" x-text="'(' + it.inactive + ')'"></span></span>
+          <span class="block font-mono text-[11px] truncate" style="color:var(--text-faint)" x-text="pkCode(it.id)"></span>
+        </span>
+        <span x-show="it.value !== ''" class="text-xs shrink-0 text-right truncate" style="color:var(--text-secondary);max-width:40%" x-text="it.value"></span>
+      </button>
+      <button type="button" class="pick-star" :class="it.fav && 'on'" data-testid="pick-star" @click.stop="pkStar(it.id)"
+              :aria-pressed="it.fav ? 'true' : 'false'" :title="it.fav ? 'Remove from Favourites' : 'Add to Favourites'"
+              :aria-label="it.fav ? 'Remove from Favourites' : 'Add to Favourites'" x-text="it.fav ? '&#9733;' : '&#9734;'"></button>
+    </div>
+  </div></template>
+  <div :style="{ height: pkSlice.bottom + 'px' }"></div>
+  <div x-show="!pkItems.length" class="px-3 py-2 text-xs" style="color:var(--text-faint)">No match.</div>
+</div>
+{%- endmacro %}

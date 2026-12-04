@@ -1,0 +1,71 @@
+{% from "partials/dialog_msg.html" import dialog_msg %}
+<!-- ── Pause the Modbus client (this bridge) (#1024) ───────────────────────────────
+     From Settings → Integrations → Modbus client. Refused while a force is running, with
+     Release and pause. The result stays here until Close. -->
+<div x-show="$store.app.mbPause.open" x-cloak
+     class="fixed inset-0 z-[120] flex items-center justify-center p-4"
+     @keydown.escape.window="$store.app.mbPause.open && $store.app.closeModbusPause()"
+     role="dialog" aria-modal="true" aria-labelledby="mbPauseTitle" data-testid="modbus-pause-dialog">
+  <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="$store.app.closeModbusPause()"></div>
+  <div class="relative w-full max-w-md rounded-xl border shadow-2xl flex flex-col"
+       style="background:var(--surface-0, #0f172a);border-color:var(--border);max-height:calc(100dvh - 2rem)">
+    <div class="px-5 py-3 border-b flex items-center justify-between gap-2 shrink-0" style="border-color:var(--border)">
+      <div id="mbPauseTitle" class="text-sm font-semibold" style="color:var(--text-primary)">Pause the Modbus client (this bridge)</div>
+    </div>
+    <div class="px-5 py-4 space-y-3 overflow-y-auto min-h-0 text-sm">
+      <div class="text-xs" style="color:var(--text-secondary)">
+        Nothing connects to the aGate's Modbus TCP Server until the time, then the
+        Modbus client resumes by itself. Meanwhile ratings use the max-power constant, and
+        scheduled forces that come due are missed.
+      </div>
+      <fieldset class="space-y-3" :disabled="$store.app.mbPause.busy || $store.app.mbPause.done">
+        <label class="block text-xs" style="color:var(--text-secondary)" x-show="($store.app.gateways || []).length > 1">Gateway
+          <select class="form-control form-control-sm block mt-1 w-full" x-model="$store.app.mbPause.gw"
+                  data-testid="modbus-pause-gateway">
+            <option value="">All gateways</option>
+            <template x-for="g in $store.app.gateways" :key="g.id">
+              <option :value="g.id" x-text="g.label || g.id" :selected="g.id === $store.app.mbPause.gw"></option>
+            </template>
+          </select>
+        </label>
+        <div>
+          <div class="text-xs mb-1" style="color:var(--text-secondary)">Pause for</div>
+          <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Pause for">
+            <template x-for="o in [[15, '15 min'], [30, '30 min'], [60, '1 h'], ['at', 'Until a time']]" :key="o[0]">
+              <button type="button" class="btn btn-sm" role="radio"
+                      :aria-checked="$store.app.mbPause.mins === o[0]"
+                      :class="$store.app.mbPause.mins === o[0] ? 'btn-primary' : 'btn-secondary'"
+                      @click="$store.app.mbPause.mins = o[0]" x-text="o[1]"></button>
+            </template>
+          </div>
+        </div>
+        <label class="block text-xs" style="color:var(--text-secondary)" x-show="$store.app.mbPause.mins === 'at'">Until (gateway's clock)
+          <input type="time" class="form-control form-control-sm block mt-1 w-32" x-model="$store.app.mbPause.at"
+                 data-testid="modbus-pause-at">
+        </label>
+        <label class="block text-xs" style="color:var(--text-secondary)">Reason (optional)
+          <input type="text" maxlength="200" class="form-control form-control-sm block mt-1 w-full"
+                 x-model="$store.app.mbPause.reason" placeholder="e.g. live aGate test"
+                 data-testid="modbus-pause-reason">
+        </label>
+      </fieldset>
+      {{ dialog_msg('$store.app.mbPause.msg') }}
+      <template x-if="$store.app.mbPause.forces">
+        <div class="text-xs" style="color:var(--text-secondary)">
+          Release and pause ends the force first (the same Release as the Battery tab), then
+          pauses. The result shows here.
+        </div>
+      </template>
+    </div>
+    <div class="px-5 py-3 border-t flex justify-end gap-2 shrink-0 flex-wrap" style="border-color:var(--border)">
+      <button class="btn btn-primary btn-sm" data-testid="modbus-release-and-pause"
+              x-show="$store.app.mbPause.forces && !$store.app.mbPause.done" :disabled="$store.app.mbPause.busy"
+              @click="$store.app.pauseModbusClient(true)">Release and pause</button>
+      <button class="btn btn-primary btn-sm" data-testid="modbus-pause-go"
+              x-show="!$store.app.mbPause.forces && !$store.app.mbPause.done" :disabled="$store.app.mbPause.busy"
+              @click="$store.app.pauseModbusClient(false)">
+        <span x-text="$store.app.mbPause.busy ? 'Pausing…' : 'Pause'"></span></button>
+      <button class="btn btn-secondary btn-sm" @click="$store.app.closeModbusPause()">Close</button>
+    </div>
+  </div>
+</div>

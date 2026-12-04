@@ -1,5 +1,6 @@
 {% from "partials/dialog_msg.html" import dialog_msg %}
 {% from "partials/device_multiselect.html" import device_multiselect %}
+{% from "partials/value_picker.html" import value_picker %}
 <div x-data="schedulerTab" class="space-y-4">
 
   <div class="flex flex-wrap items-start justify-between gap-3">
@@ -1123,27 +1124,24 @@
                  class="flex flex-wrap items-center gap-2 p-1"
                  :class="(item.kind==='grouprow' ? 'border-x pl-3 ' : '') + condRingClass(item.node)"
                  :style="item.kind==='grouprow' ? { borderColor: 'var(--border)', background: 'var(--surface-1)' } : {}">
-              <div class="relative" :style="condSensorStyle()" x-data="{ open:false, q:'', obj: item.node, key:'sensor' }" @click.outside="open=false; q=''">
+              <div class="relative" :style="condSensorStyle()" x-data="valuePicker({ place: 'condition', obj: item.node, key: 'sensor' })" @click.outside="open=false; q=''">
                 <button type="button" class="form-control form-control-sm w-full text-left flex items-center justify-between gap-1" @click="open=!open">
                   <span class="truncate" x-text="sensorLabel(obj[key]) || '&#8212; choose sensor &#8212;'"></span><span style="color:var(--text-faint)">&#9662;</span>
                 </button>
                 <div class="cond-grip" data-testid="cond-grip" @pointerdown.prevent.stop="startCondResize($event)"
                      title="Drag to widen this column"><span aria-hidden="true">&#8942;</span></div>
-                <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => $refs.q && $refs.q.focus()) })" class="absolute z-40 mt-1 rounded-lg border shadow-xl" style="background:var(--surface-0);border-color:var(--border);min-width:240px;left:0"
+                <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => { pkFit($el); $refs.pkQ && $refs.pkQ.focus() }) })" class="absolute z-40 mt-1 rounded-lg border shadow-xl" style="background:var(--surface-0);border-color:var(--border);min-width:240px;width:360px;max-width:calc(100vw - 24px);left:0"
                      data-testid="sensor-list" :style="condListStyle()">
-                  <div class="p-1.5 border-b" style="border-color:var(--border)"><input x-ref="q" x-model="q" @click.stop type="text" placeholder="Filter sensors&#8230;" class="form-control form-control-sm w-full"></div>
-                  <div class="max-h-60 overflow-y-auto py-1" data-testid="sensor-list-scroll" :style="condListScrollStyle()">
-                    <template x-for="it in pickerItems(q)" :key="it.key"><div>
-                      <div x-show="it.kind==='group'" class="px-2.5 pt-1.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wide" style="color:var(--text-faint)" x-text="it.name"></div>
-                      <button x-show="it.kind==='sensor'" type="button" class="w-full text-left px-3 py-1.5 text-sm hover:bg-white/5 disabled:opacity-50 disabled:cursor-not-allowed" :disabled="!!it.inactive" :title="it.inactive || ''" :style="obj[key]===it.id ? { color: 'var(--accent)', fontWeight: '600' } : { color: 'var(--text-primary)' }" @click="obj[key]=it.id; open=false; q=''"><span x-text="it.label"></span> <span x-show="it.inactive" class="text-[11px]" style="color:var(--text-faint)" x-text="'(' + it.inactive + ')'"></span></button>
-                    </div></template>
-                    <div x-show="!pickerItems(q).length" class="px-3 py-2 text-xs" style="color:var(--text-faint)">No match.</div>
-                  </div>
+                  <template x-if="open"><div>
+                    {{ value_picker('Filter sensors&#8230;', 'p-1.5 border-b', 'max-h-60 overflow-y-auto py-1',
+                                    scroll_attrs='data-testid="sensor-list-scroll" :style="condListScrollStyle()"') }}
+                  </div></template>
                   <span class="list-grip" data-testid="list-grip" @pointerdown.prevent.stop="startListResize($event)" title="Drag to resize this list" aria-hidden="true">&#9698;</span>
                 </div>
               </div>
-              <select class="form-control form-control-sm" style="width:auto" x-model="item.node.op" x-init="$nextTick(() => { $el.value = item.node.op })">
-                <template x-for="o in ops" :key="o"><option :value="o" x-text="o"></option></template>
+              <select class="form-control form-control-sm" style="width:auto" x-model="item.node.op" x-init="$nextTick(() => { $el.value = item.node.op })"
+                      x-effect="if (!opsFor(item.node.sensor).includes(item.node.op)) item.node.op = '=='">
+                <template x-for="o in opsFor(item.node.sensor)" :key="o"><option :value="o" x-text="o"></option></template>
               </select>
               <span x-show="!isTextRhs(item.node.op)" class="inline-flex rounded overflow-hidden border" style="border-color:var(--border)">
                 <button type="button" class="px-2 py-0.5 text-[11px]" :class="(item.node.value_kind||'value')==='value' ? 'bg-emerald-500 text-white' : ''" style="color:var(--text-secondary)" @click="item.node.value_kind='value'">Value</button>
@@ -1154,20 +1152,16 @@
                        :placeholder="item.node.op==='between' ? 'low' : (isTextRhs(item.node.op) ? '10,20,42-49' : 'value')">
                 <input x-show="item.node.op==='between'" class="form-control form-control-sm w-20" x-model="item.node.value2" placeholder="high">
               </span>
-              <div class="relative" style="min-width:130px" x-show="!isTextRhs(item.node.op) && item.node.value_kind==='sensor'" x-data="{ open:false, q:'', obj: item.node, key:'value_sensor' }" @click.outside="open=false; q=''">
+              <div class="relative" style="min-width:130px" x-show="!isTextRhs(item.node.op) && item.node.value_kind==='sensor'" x-data="valuePicker({ place: 'condition', obj: item.node, key: 'value_sensor' })" @click.outside="open=false; q=''">
                 <button type="button" class="form-control form-control-sm w-full text-left flex items-center justify-between gap-1" @click="open=!open">
                   <span class="truncate" x-text="sensorLabel(obj[key]) || '&#8212; sensor &#8212;'"></span><span style="color:var(--text-faint)">&#9662;</span>
                 </button>
-                <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => $refs.q && $refs.q.focus()) })" class="absolute z-40 mt-1 rounded-lg border shadow-xl" style="background:var(--surface-0);border-color:var(--border);min-width:240px;left:0"
+                <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => { pkFit($el); $refs.pkQ && $refs.pkQ.focus() }) })" class="absolute z-40 mt-1 rounded-lg border shadow-xl" style="background:var(--surface-0);border-color:var(--border);min-width:240px;width:360px;max-width:calc(100vw - 24px);left:0"
                      data-testid="sensor-list" :style="condListStyle()">
-                  <div class="p-1.5 border-b" style="border-color:var(--border)"><input x-ref="q" x-model="q" @click.stop type="text" placeholder="Filter sensors&#8230;" class="form-control form-control-sm w-full"></div>
-                  <div class="max-h-60 overflow-y-auto py-1" data-testid="sensor-list-scroll" :style="condListScrollStyle()">
-                    <template x-for="it in pickerItems(q)" :key="it.key"><div>
-                      <div x-show="it.kind==='group'" class="px-2.5 pt-1.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wide" style="color:var(--text-faint)" x-text="it.name"></div>
-                      <button x-show="it.kind==='sensor'" type="button" class="w-full text-left px-3 py-1.5 text-sm hover:bg-white/5 disabled:opacity-50 disabled:cursor-not-allowed" :disabled="!!it.inactive" :title="it.inactive || ''" :style="obj[key]===it.id ? { color: 'var(--accent)', fontWeight: '600' } : { color: 'var(--text-primary)' }" @click="obj[key]=it.id; open=false; q=''"><span x-text="it.label"></span> <span x-show="it.inactive" class="text-[11px]" style="color:var(--text-faint)" x-text="'(' + it.inactive + ')'"></span></button>
-                    </div></template>
-                    <div x-show="!pickerItems(q).length" class="px-3 py-2 text-xs" style="color:var(--text-faint)">No match.</div>
-                  </div>
+                  <template x-if="open"><div>
+                    {{ value_picker('Filter sensors&#8230;', 'p-1.5 border-b', 'max-h-60 overflow-y-auto py-1',
+                                    scroll_attrs='data-testid="sensor-list-scroll" :style="condListScrollStyle()"') }}
+                  </div></template>
                   <span class="list-grip" data-testid="list-grip" @pointerdown.prevent.stop="startListResize($event)" title="Drag to resize this list" aria-hidden="true">&#9698;</span>
                 </div>
               </div>
@@ -1246,27 +1240,24 @@
                  class="flex flex-wrap items-center gap-2 p-1"
                  :class="(item.kind==='grouprow' ? 'border-x pl-3 ' : '') + condRingClass(item.node)"
                  :style="item.kind==='grouprow' ? { borderColor: 'var(--border)', background: 'var(--surface-1)' } : {}">
-              <div class="relative" :style="condSensorStyle()" x-data="{ open:false, q:'', obj: item.node, key:'sensor' }" @click.outside="open=false; q=''">
+              <div class="relative" :style="condSensorStyle()" x-data="valuePicker({ place: 'condition', obj: item.node, key: 'sensor' })" @click.outside="open=false; q=''">
                 <button type="button" class="form-control form-control-sm w-full text-left flex items-center justify-between gap-1" @click="open=!open">
                   <span class="truncate" x-text="sensorLabel(obj[key]) || '&#8212; choose sensor &#8212;'"></span><span style="color:var(--text-faint)">&#9662;</span>
                 </button>
                 <div class="cond-grip" data-testid="cond-grip" @pointerdown.prevent.stop="startCondResize($event)"
                      title="Drag to widen this column"><span aria-hidden="true">&#8942;</span></div>
-                <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => $refs.q && $refs.q.focus()) })" class="absolute z-40 mt-1 rounded-lg border shadow-xl" style="background:var(--surface-0);border-color:var(--border);min-width:240px;left:0"
+                <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => { pkFit($el); $refs.pkQ && $refs.pkQ.focus() }) })" class="absolute z-40 mt-1 rounded-lg border shadow-xl" style="background:var(--surface-0);border-color:var(--border);min-width:240px;width:360px;max-width:calc(100vw - 24px);left:0"
                      data-testid="sensor-list" :style="condListStyle()">
-                  <div class="p-1.5 border-b" style="border-color:var(--border)"><input x-ref="q" x-model="q" @click.stop type="text" placeholder="Filter sensors&#8230;" class="form-control form-control-sm w-full"></div>
-                  <div class="max-h-60 overflow-y-auto py-1" data-testid="sensor-list-scroll" :style="condListScrollStyle()">
-                    <template x-for="it in pickerItems(q)" :key="it.key"><div>
-                      <div x-show="it.kind==='group'" class="px-2.5 pt-1.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wide" style="color:var(--text-faint)" x-text="it.name"></div>
-                      <button x-show="it.kind==='sensor'" type="button" class="w-full text-left px-3 py-1.5 text-sm hover:bg-white/5 disabled:opacity-50 disabled:cursor-not-allowed" :disabled="!!it.inactive" :title="it.inactive || ''" :style="obj[key]===it.id ? { color: 'var(--accent)', fontWeight: '600' } : { color: 'var(--text-primary)' }" @click="obj[key]=it.id; open=false; q=''"><span x-text="it.label"></span> <span x-show="it.inactive" class="text-[11px]" style="color:var(--text-faint)" x-text="'(' + it.inactive + ')'"></span></button>
-                    </div></template>
-                    <div x-show="!pickerItems(q).length" class="px-3 py-2 text-xs" style="color:var(--text-faint)">No match.</div>
-                  </div>
+                  <template x-if="open"><div>
+                    {{ value_picker('Filter sensors&#8230;', 'p-1.5 border-b', 'max-h-60 overflow-y-auto py-1',
+                                    scroll_attrs='data-testid="sensor-list-scroll" :style="condListScrollStyle()"') }}
+                  </div></template>
                   <span class="list-grip" data-testid="list-grip" @pointerdown.prevent.stop="startListResize($event)" title="Drag to resize this list" aria-hidden="true">&#9698;</span>
                 </div>
               </div>
-              <select class="form-control form-control-sm" style="width:auto" x-model="item.node.op" x-init="$nextTick(() => { $el.value = item.node.op })">
-                <template x-for="o in ops" :key="o"><option :value="o" x-text="o"></option></template>
+              <select class="form-control form-control-sm" style="width:auto" x-model="item.node.op" x-init="$nextTick(() => { $el.value = item.node.op })"
+                      x-effect="if (!opsFor(item.node.sensor).includes(item.node.op)) item.node.op = '=='">
+                <template x-for="o in opsFor(item.node.sensor)" :key="o"><option :value="o" x-text="o"></option></template>
               </select>
               <span x-show="!isTextRhs(item.node.op)" class="inline-flex rounded overflow-hidden border" style="border-color:var(--border)">
                 <button type="button" class="px-2 py-0.5 text-[11px]" :class="(item.node.value_kind||'value')==='value' ? 'bg-emerald-500 text-white' : ''" style="color:var(--text-secondary)" @click="item.node.value_kind='value'">Value</button>
@@ -1277,20 +1268,16 @@
                        :placeholder="item.node.op==='between' ? 'low' : (isTextRhs(item.node.op) ? '10,20,42-49' : 'value')">
                 <input x-show="item.node.op==='between'" class="form-control form-control-sm w-20" x-model="item.node.value2" placeholder="high">
               </span>
-              <div class="relative" style="min-width:130px" x-show="!isTextRhs(item.node.op) && item.node.value_kind==='sensor'" x-data="{ open:false, q:'', obj: item.node, key:'value_sensor' }" @click.outside="open=false; q=''">
+              <div class="relative" style="min-width:130px" x-show="!isTextRhs(item.node.op) && item.node.value_kind==='sensor'" x-data="valuePicker({ place: 'condition', obj: item.node, key: 'value_sensor' })" @click.outside="open=false; q=''">
                 <button type="button" class="form-control form-control-sm w-full text-left flex items-center justify-between gap-1" @click="open=!open">
                   <span class="truncate" x-text="sensorLabel(obj[key]) || '&#8212; sensor &#8212;'"></span><span style="color:var(--text-faint)">&#9662;</span>
                 </button>
-                <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => $refs.q && $refs.q.focus()) })" class="absolute z-40 mt-1 rounded-lg border shadow-xl" style="background:var(--surface-0);border-color:var(--border);min-width:240px;left:0"
+                <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => { pkFit($el); $refs.pkQ && $refs.pkQ.focus() }) })" class="absolute z-40 mt-1 rounded-lg border shadow-xl" style="background:var(--surface-0);border-color:var(--border);min-width:240px;width:360px;max-width:calc(100vw - 24px);left:0"
                      data-testid="sensor-list" :style="condListStyle()">
-                  <div class="p-1.5 border-b" style="border-color:var(--border)"><input x-ref="q" x-model="q" @click.stop type="text" placeholder="Filter sensors&#8230;" class="form-control form-control-sm w-full"></div>
-                  <div class="max-h-60 overflow-y-auto py-1" data-testid="sensor-list-scroll" :style="condListScrollStyle()">
-                    <template x-for="it in pickerItems(q)" :key="it.key"><div>
-                      <div x-show="it.kind==='group'" class="px-2.5 pt-1.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wide" style="color:var(--text-faint)" x-text="it.name"></div>
-                      <button x-show="it.kind==='sensor'" type="button" class="w-full text-left px-3 py-1.5 text-sm hover:bg-white/5 disabled:opacity-50 disabled:cursor-not-allowed" :disabled="!!it.inactive" :title="it.inactive || ''" :style="obj[key]===it.id ? { color: 'var(--accent)', fontWeight: '600' } : { color: 'var(--text-primary)' }" @click="obj[key]=it.id; open=false; q=''"><span x-text="it.label"></span> <span x-show="it.inactive" class="text-[11px]" style="color:var(--text-faint)" x-text="'(' + it.inactive + ')'"></span></button>
-                    </div></template>
-                    <div x-show="!pickerItems(q).length" class="px-3 py-2 text-xs" style="color:var(--text-faint)">No match.</div>
-                  </div>
+                  <template x-if="open"><div>
+                    {{ value_picker('Filter sensors&#8230;', 'p-1.5 border-b', 'max-h-60 overflow-y-auto py-1',
+                                    scroll_attrs='data-testid="sensor-list-scroll" :style="condListScrollStyle()"') }}
+                  </div></template>
                   <span class="list-grip" data-testid="list-grip" @pointerdown.prevent.stop="startListResize($event)" title="Drag to resize this list" aria-hidden="true">&#9698;</span>
                 </div>
               </div>
@@ -1338,17 +1325,20 @@
                 </template>
               </select>
               <!-- service GUIDED: entity picker (grouped by instance) -->
-              <select x-show="ha.ha_kind==='service' && !ha.raw" class="form-control form-control-sm flex-1" style="min-width:130px"
-                      @change="onHaEntityPick(ha, $event.target.value)">
-                <option value="" :selected="!ha.entity_id">— choose an entity —</option>
-                <template x-for="grp in haEntityGroups" :key="grp.instance"><optgroup :label="grp.instance">
-                  <template x-for="e in grp.entities" :key="e.instance_id + '::' + e.entity_id">
-                    <option :value="e.instance_id + '::' + e.entity_id"
-                            :selected="ha.instance_id === e.instance_id && ha.entity_id === e.entity_id"
-                            x-text="e.label"></option>
-                  </template>
-                </optgroup></template>
-              </select>
+              <div x-show="ha.ha_kind==='service' && !ha.raw" class="relative flex-1" style="min-width:130px"
+                   x-data="valuePicker({ place: 'action', ha: ha })" @click.outside="open=false; q=''">
+                <button type="button" class="form-control form-control-sm w-full text-left flex items-center justify-between gap-1"
+                        data-testid="ha-entity-pick" @click="open=!open">
+                  <span class="truncate" x-text="haEntityLabel(ha) || '&#8212; choose an entity &#8212;'"></span><span style="color:var(--text-faint)">&#9662;</span>
+                </button>
+                <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => { pkFit($el); $refs.pkQ && $refs.pkQ.focus() }) })"
+                     class="absolute z-40 mt-1 rounded-lg border shadow-xl" data-testid="ha-entity-list"
+                     style="background:var(--surface-0);border-color:var(--border);min-width:240px;width:360px;max-width:calc(100vw - 24px);left:0">
+                  <template x-if="open"><div>
+                    {{ value_picker('Search entities&#8230;', 'p-1.5 border-b', 'max-h-72 overflow-y-auto py-1') }}
+                  </div></template>
+                </div>
+              </div>
               <!-- service RAW: instance picker -->
               <select x-show="ha.ha_kind==='service' && ha.raw" class="form-control form-control-sm flex-1" style="min-width:130px" x-model="ha.instance_id"
                       x-init="$nextTick(() => { $el.value = ha.instance_id })">
@@ -1390,6 +1380,47 @@
                 <button type="button" class="btn btn-secondary btn-sm shrink-0 font-mono" style="padding:2px 7px"
                     title="Insert a value" aria-label="Insert a value" data-testid="var-picker-btn"
                     @click="openVarPicker($el)">{x}</button>
+              </div>
+              <!-- On tap, open (notify_links.scheduled): where a tap on the notification goes,
+                   and an optional Open button. A bridge tab is on This Home Assistant only. -->
+              <div class="space-y-1" data-testid="notify-on-tap">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label class="block text-xs" style="color:var(--text-secondary)">On tap, open
+                    <select class="form-control form-control-sm w-full mt-1" x-model="ha.on_tap_open"
+                            x-init="$nextTick(() => { $el.value = ha.on_tap_open })"
+                            data-testid="notify-on-tap-open">
+                      <option value="default">Default (Scheduler)</option>
+                      <option value="tab">A bridge tab</option>
+                      <option value="ha">A Home Assistant page</option>
+                      <option value="none">None</option>
+                    </select></label>
+                  <label x-show="ha.on_tap_open === 'tab'" class="block text-xs" style="color:var(--text-secondary)">Tab
+                    <select class="form-control form-control-sm w-full mt-1" x-model="ha.on_tap_tab"
+                            x-init="$nextTick(() => { $el.value = ha.on_tap_tab })"
+                            data-testid="notify-on-tap-tab">
+                      <template x-for="[k, t] in onTapTabs" :key="k">
+                        <option :value="k" x-text="t" :selected="k === ha.on_tap_tab"></option>
+                      </template>
+                    </select></label>
+                  <label x-show="ha.on_tap_open === 'ha'" class="block text-xs" style="color:var(--text-secondary)">Page
+                    <input class="form-control form-control-sm w-full mt-1 font-mono" type="text" maxlength="200"
+                           placeholder="/energy" x-model="ha.on_tap_path" data-testid="notify-on-tap-path"></label>
+                </div>
+                <label x-show="ha.on_tap_open !== 'none'" class="flex items-center gap-2 text-xs" style="color:var(--text-secondary)">
+                  <input type="checkbox" x-model="ha.on_tap_button" data-testid="notify-on-tap-button">
+                  <span>Add an Open button (<span x-text="onTapButtonTitle(ha)"></span>)</span></label>
+                <p class="text-xs" style="color:var(--text-secondary)"
+                   x-text="ha.actionable
+                     ? 'A tap opens nothing; it shows the buttons instead (on iPhone, turn on Show actions when tapped in the Companion app).'
+                       + (ha.on_tap_open === 'none' ? ''
+                          : ha.on_tap_open === 'ha' ? ' The Open button opens the page, on every Home Assistant instance.'
+                          : ' The Open button opens the bridge, on This Home Assistant only (the add-on).')
+                     : ha.on_tap_open === 'ha'
+                     ? 'A page of Home Assistant, as a path: /energy, /lovelace/0. Opens on every Home Assistant instance.'
+                     : ha.on_tap_open === 'none' ? 'A tap opens the Companion app only.'
+                     : 'Opens the bridge, on This Home Assistant only (the add-on). Phones on other instances get the notification without it.'"></p>
+                <p x-show="ha.on_tap_open === 'tab'" class="text-xs" style="color:var(--text-secondary)"
+                   data-testid="notify-on-tap-tab-note">Home Assistant opens the bridge on its start page; the tab is not passed on.</p>
               </div>
             </div>
             <div x-show="ha.ha_kind!=='service' && ha.actionable" class="space-y-2 pl-2 border-l" style="border-color:var(--border)">
@@ -1479,7 +1510,8 @@
             <!-- service GUIDED: domain-aware control widget -->
             <div x-show="ha.ha_kind==='service' && !ha.raw" class="space-y-2">
               <div x-show="!ha.entity_id && !haEntities.length" class="text-[11px]" style="color:var(--text-faint)">
-                No controllable HA entities exposed yet — expose some in the Home Assistant tab, or use Advanced (raw) below.</div>
+                No controllable HA entities exposed yet — <a href="#" class="underline" data-testid="ha-expose-link"
+                  @click.prevent="$store.app.setActiveTab('ha')">expose some in the Home Assistant tab</a>, or use Advanced (raw) below.</div>
               <!-- toggle: switch / light / input_boolean -->
               <div x-show="ha.entity_id && haControlKind(ha)==='toggle'" class="flex items-center gap-2">
                 <span class="text-[11px]" style="color:var(--text-secondary)">Action</span>
@@ -1543,24 +1575,21 @@
               <button x-show="!ha.guard.enabled" class="btn btn-secondary btn-sm" @click="ha.guard.enabled = true">+ guard</button>
               <span x-show="ha.guard.enabled" class="flex items-center gap-2 flex-wrap">
                 <span style="color:var(--text-secondary)">Only if</span>
-                <div class="relative" style="min-width:130px" x-data="{ open:false, q:'', obj: ha.guard, key:'sensor' }" @click.outside="open=false; q=''">
+                <div class="relative" style="min-width:130px" x-data="valuePicker({ place: 'condition', obj: ha.guard, key: 'sensor' })" @click.outside="open=false; q=''">
                   <button type="button" class="form-control form-control-sm w-full text-left flex items-center justify-between gap-1" @click="open=!open">
                     <span class="truncate" x-text="sensorLabel(obj[key]) || '&#8212; sensor &#8212;'"></span><span style="color:var(--text-faint)">&#9662;</span>
                   </button>
-                  <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => $refs.q && $refs.q.focus()) })" class="absolute z-40 mt-1 rounded-lg border shadow-xl" style="background:var(--surface-0);border-color:var(--border);min-width:240px;left:0">
-                    <div class="p-1.5 border-b" style="border-color:var(--border)"><input x-ref="q" x-model="q" @click.stop type="text" placeholder="Filter sensors&#8230;" class="form-control form-control-sm w-full"></div>
-                    <div class="max-h-60 overflow-y-auto py-1">
-                      <template x-for="it in pickerItems(q)" :key="it.key"><div>
-                        <div x-show="it.kind==='group'" class="px-2.5 pt-1.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wide" style="color:var(--text-faint)" x-text="it.name"></div>
-                        <button x-show="it.kind==='sensor'" type="button" class="w-full text-left px-3 py-1.5 text-sm hover:bg-white/5 disabled:opacity-50 disabled:cursor-not-allowed" :disabled="!!it.inactive" :title="it.inactive || ''" :style="obj[key]===it.id ? { color: 'var(--accent)', fontWeight: '600' } : { color: 'var(--text-primary)' }" @click="obj[key]=it.id; open=false; q=''"><span x-text="it.label"></span> <span x-show="it.inactive" class="text-[11px]" style="color:var(--text-faint)" x-text="'(' + it.inactive + ')'"></span></button>
-                      </div></template>
-                      <div x-show="!pickerItems(q).length" class="px-3 py-2 text-xs" style="color:var(--text-faint)">No match.</div>
-                    </div>
+                  <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => { pkFit($el); $refs.pkQ && $refs.pkQ.focus() }) })" class="absolute z-40 mt-1 rounded-lg border shadow-xl" style="background:var(--surface-0);border-color:var(--border);min-width:240px;width:360px;max-width:calc(100vw - 24px);left:0">
+                    <template x-if="open"><div>
+                      {{ value_picker('Filter sensors&#8230;', 'p-1.5 border-b', 'max-h-60 overflow-y-auto py-1',
+                                      scroll_attrs='') }}
+                    </div></template>
                   </div>
                 </div>
                 <select class="form-control form-control-sm" style="width:auto" x-model="ha.guard.op"
-                        x-init="$nextTick(() => { $el.value = ha.guard.op })">
-                  <template x-for="o in ops" :key="o"><option :value="o" x-text="o"></option></template>
+                        x-init="$nextTick(() => { $el.value = ha.guard.op })"
+                        x-effect="if (!opsFor(ha.guard.sensor).includes(ha.guard.op)) ha.guard.op = '=='">
+                  <template x-for="o in opsFor(ha.guard.sensor)" :key="o"><option :value="o" x-text="o"></option></template>
                 </select>
                 <span x-show="!isTextRhs(ha.guard.op)" class="inline-flex rounded overflow-hidden border" style="border-color:var(--border)">
                   <button type="button" class="px-2 py-0.5 text-[11px]" :class="(ha.guard.value_kind||'value')==='value' ? 'bg-emerald-500 text-white' : ''" style="color:var(--text-secondary)" @click="ha.guard.value_kind='value'">Value</button>
@@ -1570,19 +1599,15 @@
                   <input class="form-control form-control-sm w-20" x-model="ha.guard.value" :placeholder="ha.guard.op==='between' ? 'low' : 'value'">
                   <input x-show="ha.guard.op==='between'" class="form-control form-control-sm w-16" x-model="ha.guard.value2" placeholder="high">
                 </span>
-                <div class="relative" style="min-width:120px" x-show="!isTextRhs(ha.guard.op) && ha.guard.value_kind==='sensor'" x-data="{ open:false, q:'', obj: ha.guard, key:'value_sensor' }" @click.outside="open=false; q=''">
+                <div class="relative" style="min-width:120px" x-show="!isTextRhs(ha.guard.op) && ha.guard.value_kind==='sensor'" x-data="valuePicker({ place: 'condition', obj: ha.guard, key: 'value_sensor' })" @click.outside="open=false; q=''">
                   <button type="button" class="form-control form-control-sm w-full text-left flex items-center justify-between gap-1" @click="open=!open">
                     <span class="truncate" x-text="sensorLabel(obj[key]) || '&#8212; sensor &#8212;'"></span><span style="color:var(--text-faint)">&#9662;</span>
                   </button>
-                  <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => $refs.q && $refs.q.focus()) })" class="absolute z-40 mt-1 rounded-lg border shadow-xl" style="background:var(--surface-0);border-color:var(--border);min-width:240px;left:0">
-                    <div class="p-1.5 border-b" style="border-color:var(--border)"><input x-ref="q" x-model="q" @click.stop type="text" placeholder="Filter sensors&#8230;" class="form-control form-control-sm w-full"></div>
-                    <div class="max-h-60 overflow-y-auto py-1">
-                      <template x-for="it in pickerItems(q)" :key="it.key"><div>
-                        <div x-show="it.kind==='group'" class="px-2.5 pt-1.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wide" style="color:var(--text-faint)" x-text="it.name"></div>
-                        <button x-show="it.kind==='sensor'" type="button" class="w-full text-left px-3 py-1.5 text-sm hover:bg-white/5 disabled:opacity-50 disabled:cursor-not-allowed" :disabled="!!it.inactive" :title="it.inactive || ''" :style="obj[key]===it.id ? { color: 'var(--accent)', fontWeight: '600' } : { color: 'var(--text-primary)' }" @click="obj[key]=it.id; open=false; q=''"><span x-text="it.label"></span> <span x-show="it.inactive" class="text-[11px]" style="color:var(--text-faint)" x-text="'(' + it.inactive + ')'"></span></button>
-                      </div></template>
-                      <div x-show="!pickerItems(q).length" class="px-3 py-2 text-xs" style="color:var(--text-faint)">No match.</div>
-                    </div>
+                  <div x-show="open" x-cloak x-init="$watch('open', v => { if (v) $nextTick(() => { pkFit($el); $refs.pkQ && $refs.pkQ.focus() }) })" class="absolute z-40 mt-1 rounded-lg border shadow-xl" style="background:var(--surface-0);border-color:var(--border);min-width:240px;width:360px;max-width:calc(100vw - 24px);left:0">
+                    <template x-if="open"><div>
+                      {{ value_picker('Filter sensors&#8230;', 'p-1.5 border-b', 'max-h-60 overflow-y-auto py-1',
+                                      scroll_attrs='') }}
+                    </div></template>
                   </div>
                 </div>
                 <button class="btn btn-secondary btn-sm" @click="ha.guard.enabled=false">clear guard</button>
@@ -1593,7 +1618,8 @@
         <p class="text-xs" style="color:var(--text-secondary)">
           Insert live values with <span class="font-mono">%sensor.id%</span> (or the <span class="font-mono">{x}</span> button) — the same ids the
           conditions use. An unreadable value renders as <span class="font-mono">?</span> rather
-          than blocking the message.
+          than blocking the message. Add <span class="font-mono">|0</span> to round:
+          <span class="font-mono">%battery.soc_pct|0%</span>.
         </p>
       </div>
       </div><!-- /scroll body -->
@@ -1618,35 +1644,23 @@
          class="fixed inset-0 flex items-stretch sm:items-center justify-center sm:p-4"
          style="z-index:60;background:rgba(0,0,0,.6)">
       <div class="card w-full h-full sm:h-auto sm:max-w-md sm:max-h-[80dvh] p-0 flex flex-col overflow-hidden">
-        <div class="px-4 pt-3 pb-2 shrink-0 border-b space-y-2" style="border-color:var(--border)">
-          <div class="flex items-center justify-between gap-2">
-            <h4 class="text-base font-semibold" style="color:var(--text-primary)">Insert a value</h4>
-            <button type="button" class="btn btn-secondary btn-sm" title="Close" aria-label="Close"
-                    @click="closeVarPicker()">&times;</button>
+        <div class="px-4 pt-3 shrink-0 flex items-center justify-between gap-2">
+          <h4 class="text-base font-semibold" style="color:var(--text-primary)">Insert a value</h4>
+          <button type="button" class="btn btn-secondary btn-sm" title="Close" aria-label="Close"
+                  @click="closeVarPicker()">&times;</button>
+        </div>
+        <!-- A fresh picker each time it opens: search, chips and scroll start clear. -->
+        <template x-if="varPick.open">
+          <div x-data="valuePicker({ place: 'message' })" class="flex-1 flex flex-col" style="min-height:0">
+            <p x-show="varPick.liveMsg" class="px-4 pt-1 text-xs" style="color:var(--text-faint)" x-text="varPick.liveMsg"></p>
+            <!-- pb-20 on a phone: the bottom tab bar sits over the foot of the sheet -->
+            {{ value_picker('Search values&#8230;', 'px-4 pt-2 pb-2 shrink-0 border-b',
+                            'flex-1 overflow-y-auto overflow-x-hidden pt-1 pb-20 sm:pb-1',
+                            scroll_attrs='style="min-height:0"',
+                            search_attrs='aria-label="Search values" data-testid="var-picker-q"',
+                            row_attrs='data-testid="var-row"') }}
           </div>
-          <input x-ref="varQ" type="text" class="form-control form-control-sm w-full" x-model="varPick.q"
-                 placeholder="Search values&#8230;" aria-label="Search values" data-testid="var-picker-q">
-          <p x-show="varPick.liveMsg" class="text-xs" style="color:var(--text-faint)" x-text="varPick.liveMsg"></p>
-        </div>
-        <!-- pb-20 on a phone: the bottom tab bar sits over the foot of the sheet -->
-        <div class="flex-1 overflow-y-auto overflow-x-hidden pt-1 pb-20 sm:pb-1" style="min-height:0">
-          <template x-for="it in pickerItems(varPick.q, 'message')" :key="it.key"><div>
-            <div x-show="it.kind==='group'" class="px-4 pt-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wide" style="color:var(--text-faint)" x-text="it.name"></div>
-            <button x-show="it.kind==='sensor'" type="button" data-testid="var-row"
-                    class="w-full text-left px-4 py-2 hover:bg-white/5 flex items-start gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
-                    :disabled="!!it.inactive" :title="it.inactive || ''"
-                    @click="insertVar(it.id)">
-              <span class="flex-1 min-w-0">
-                <span class="block text-sm truncate" style="color:var(--text-primary)" x-text="it.label"></span>
-                <span x-show="it.inactive" class="block text-[11px]" style="color:var(--text-faint)" x-text="'(' + it.inactive + ')'"></span>
-                <span class="block font-mono text-[11px] truncate" style="color:var(--text-faint)" x-text="'%' + it.id + '%'"></span>
-              </span>
-              <span x-show="varLive(it.id) !== ''" class="text-xs shrink-0 text-right truncate"
-                    style="color:var(--text-secondary);max-width:40%" x-text="varLive(it.id)"></span>
-            </button>
-          </div></template>
-          <div x-show="!pickerItems(varPick.q, 'message').length" class="px-4 py-2 text-xs" style="color:var(--text-faint)">No match.</div>
-        </div>
+        </template>
       </div>
     </div>
     <!-- /var picker -->

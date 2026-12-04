@@ -374,7 +374,7 @@ add-on's **Info** page shows it (for example `4a12892f-franklinwh-local-bridge`)
 > With Security off, the HTTP API has no login: anything that can reach it can do all of
 > the below. Keep it on a trusted network. With Security on, call `https://<hostname>:8102`
 > with an API token for an account whose role can edit schedules
-> ([Security](../security.md#api-access-tokens)).
+> ([Security](../security/api-access.md)).
 
 ```yaml
 # configuration.yaml

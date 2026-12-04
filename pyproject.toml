@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "franklinwh-direct-connect-bridge"
-version = "0.5.20.91"
+version = "0.5.20.92"
 description = "Home Assistant add-on / REST + MQTT bridge for the FranklinWH aGate local (sendMqtt) API"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -41,8 +41,8 @@ dependencies = [
     # The System view overlay (#428), shared with the Modbus Bridge. Pinned like the other
     # shared packages; move it only after G0 + G1.
     "franklinwh-system-view==0.5.1",
-    "franklinwh-ha-notify==0.3.0",    # actionable HA notifications (#374)
-    "hems==0.3.4",                    # the OUTUS engine: setup steps, OUTUS plans, bills (#613); forecasts (#713)
+    "franklinwh-ha-notify==0.4.0",    # actionable HA notifications (#374)
+    "hems==0.4.0",                    # the OUTUS engine: setup steps, OUTUS plans, bills (#613); forecasts (#713); the 48 h model (#1039)
     "fastapi>=0.111",
     "uvicorn>=0.29",
     "jinja2>=3.1",
@@ -53,6 +53,9 @@ dependencies = [
     "rainflow==3.2.0",        # weekly battery report: charge cycles by depth (MIT, no deps)
     "cryptography>=42",       # the HTTPS port's self-signed certificate (#457)
     "argon2-cffi>=23.1",      # account passwords, argon2id (#457)
+    # Two-step sign-in's QR code (#1037): pure Python, no dependencies, BSD-3-Clause.
+    # 1.6.6 (2025-03-12) only fixed packaging over 1.6.1; pinned like the other additions.
+    "segno==1.6.6",
 ]
 
 [project.optional-dependencies]
@@ -66,6 +69,10 @@ test = ["pytest>=8.0", "httpx>=0.27"]
 # typed login errors, resolve_gateway and Client.aclose() that the bridge now relies on.
 # Analytics → Cloud (#215): the shared period chart. Pinned like the other shared packages.
 cloud = ["franklinwh-cloud==0.6.5", "franklinwh-ha-cloud-analytics==0.1.27"]
+# Smart Dispatch → Next 48 h (#1039): pvlib's weather adjustment of the solar forecast
+# (hems.solar_pv). Optional: without it the forecast is used as it is, and the page says so.
+# pip users add [pv] themselves; the Docker image and the add-on leave it out for now (~360 MB).
+pv = ["hems[pv]==0.4.0"]
 
 [project.urls]
 Homepage = "https://github.com/david2069/franklinwh-direct-connect-bridge"

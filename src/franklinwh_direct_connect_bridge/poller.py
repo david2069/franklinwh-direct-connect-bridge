@@ -65,7 +65,31 @@ def ha_skip(settings: Settings, gw: GatewayState) -> frozenset:
                                       serial_locked=bool(getattr(gw, "serial_locked", False)),
                                       is_mock=mock)
     skip = entities.source_skip(cloud=cloud, modbus=battery_control.is_enabled())
+    # each aPower's entities only for the aPowers the gateway lists (#1030)
+    skip |= entities.apower_skip(getattr(gw, "apower_ids", None))
     return skip | (entities.MOCK_ABSENT_KEYS if mock else frozenset())
+
+
+def _apower_model(settings: Settings, gw: GatewayState) -> str | None:
+    """The aPower model as System Setup has it (yours, else read): no I/O."""
+    from . import system_setup
+    return system_setup.cached_apower_model(get_store(settings), gw.id,
+                                            gw.active_host or gw.configured_host)
+
+
+def ha_apowers(settings: Settings, gw: GatewayState) -> dict:
+    """What is known of each aPower the gateway lists, for its own Home Assistant device:
+    id -> {"serial", "model"}. Empty before the first device read. No I/O."""
+    ids = [i for i in (getattr(gw, "apower_ids", None) or [])
+           if isinstance(i, int) and not isinstance(i, bool)]
+    if not ids:
+        return {}
+    try:
+        model = _apower_model(settings, gw)
+    except Exception:  # noqa: BLE001 — the model is a label; without it, it is left out
+        model = None
+    serials = getattr(gw, "apower_serials", None) or {}
+    return {n: {"serial": serials.get(n), "model": model} for n in ids}
 
 
 def _fmt_outage(seconds: float | None) -> str:
@@ -263,13 +287,16 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                     from . import battery_control as _bc
                     st_now = dict(gw.last_state or {})
                     st_now.update(_bc.ha_state(gw.active_host or gw.configured_host))
+                    for _k in _bc.FEEDBACK_KEYS:       # #1030: the force as it is now
+                        st_now.pop(_k, None)
+                    st_now.update(_bc.force_feedback(gw.active_host or gw.configured_host))
                     pub.publish_state(st_now)
             except Exception as e:  # noqa: BLE001
                 log.warning("[%s] control %s failed: %s", gw.id, key, e)
 
         pub = MqttPublisher(settings, node, device, command_handler=_on_control,
                             groups=entities.enabled_from_store(get_store(settings)),
-                            skip=ha_skip(settings, gw))
+                            skip=ha_skip(settings, gw), apowers=ha_apowers(settings, gw))
         pub.start()
         if _move:
             _session = _identity.ha_session(_store)
@@ -399,7 +426,8 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                     # sign-in or sign-out, the Modbus client on or off. Adds or clears
                     # just those entities; nothing is sent when nothing changed.
                     if not gw.unpublish_requested:
-                        await asyncio.to_thread(pub.set_skip, ha_skip(settings, gw))
+                        await asyncio.to_thread(pub.set_skip, ha_skip(settings, gw),
+                                                ha_apowers(settings, gw))
                         gw.published_entities = len(pub.configs)
                     if gw.unpublish_requested:
                         await asyncio.to_thread(pub.clear_discovery)
@@ -452,6 +480,14 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                 if _extras:
                     extras_last = time.time()
                     gw.device_extras = _with_today(settings, gw, summ.get("device_extras"))
+                    _ids = [u.get("id") for u in (gw.device_extras or {}).get("apowers") or []]
+                    if _ids:
+                        gw.apower_ids = _ids           # #1030: kept through a failed read
+                        # their serials too, a serial once read kept through a failed
+                        # 1105: the aPower's HA device is identified by it
+                        gw.apower_serials = {**(gw.apower_serials or {}), **{
+                            u.get("id"): u.get("serial")
+                            for u in gw.device_extras["apowers"] if u.get("serial")}}
                 if summ.get("ok") and not await _identity_ok(
                         str((summ.get("firmware") or {}).get("IBG_SN") or "")):
                     break
@@ -535,6 +571,21 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                 # and the staged values. In memory, no Modbus.
                 from . import battery_control as _bc
                 st.update(_bc.ha_state(gw.active_host or gw.configured_host))
+                # #1030: each aPower from the 60 s device read (the count from it too when
+                # the login has no FHP_NUM), the force this bridge holds, and the Modbus
+                # client's ratings (cached an hour; only while the client is on).
+                _units = (getattr(gw, "device_extras", None) or {}).get("apowers") or []
+                st.update(entities.apower_payload(_units))
+                if _units:
+                    st.setdefault("apower_count", len(_units))
+                st.update(_bc.force_feedback(gw.active_host or gw.configured_host))
+                if not getattr(gw, "is_mock", False) and _bc.is_enabled():
+                    try:
+                        st.update(await asyncio.wait_for(asyncio.to_thread(
+                            _bc.ha_ratings, gw.active_host or gw.configured_host),
+                            timeout=_poll_timeout))
+                    except Exception as e:  # noqa: BLE001 — never breaks the poll
+                        log.debug("[%s] Modbus ratings not read: %s", gw.id, e)
                 gw.last_state = st
                 # Only a poll that READ the gateway makes the snapshot fresh (#284). A
                 # failed poll stored an empty snapshot as new, so the scheduler kept
@@ -612,6 +663,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                      gw.id, _fmt_outage(link.get("outage_s")))
                             # The aGate may have restarted: read its DER switches afresh.
                             client.forget_der_comms(gw.active_host or gw.configured_host)
+                            client.forget_slow_reads(gw.active_host or gw.configured_host)
                     except Exception as e:  # noqa: BLE001 — bookkeeping must not stop polling
                         log.debug("[%s] link history not recorded: %s", gw.id, e)
                 if summ.get("ok"):

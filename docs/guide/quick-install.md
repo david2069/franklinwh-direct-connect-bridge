@@ -133,7 +133,7 @@ ports and the sign-in once and saves them, so later starts need only
 
 Open `http://localhost:8101` in a browser. Accept the certificate warning (the Bridge makes
 its own certificate), then sign in as `admin`. See
-[Security](security.md#the-first-admin) for what the first admin is and how to add other users.
+[Security → The first admin](security/sign-in-by-install.md#the-first-admin) for what the first admin is and how to add other users.
 
 - **Choose your own login instead:** set `ADMIN_USERNAME` and `ADMIN_PASSWORD` before the
   first start.

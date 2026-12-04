@@ -1093,7 +1093,7 @@
   </div>
   <div x-show="sub==='admin'" x-cloak class="space-y-6" id="settings-security">
   <!-- ══ Security (#457 phase 1: trusted networks) ══ -->
-  <div class="flex items-center gap-3" x-init="loadSecurity().then(() => loadAccounts())">
+  <div class="flex items-center gap-3" x-init="loadSecurity().then(() => loadAccounts()).then(() => { if (security.principal && security.principal.via === 'session') loadTwoStep(); })">
     <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Security <a :href="$store.app.guideUrl('security/')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a></span>
     <div class="flex-1 border-t border-white/[0.08]"></div>
   </div>
@@ -1126,6 +1126,21 @@
        x-show="security.principal && security.principal.via === 'ingress' && !security.principal.groups_known"
        x-text="security.enabled ? 'Home Assistant did not say which group you are in (it needs Supervisor 2026.10.4 or later), so you are a user here, not an admin. Update Home Assistant, or sign in with an admin account on the HTTPS port.' : 'Home Assistant did not say which group you are in (it needs Supervisor 2026.10.4 or later). With Security on you would be a user here; update Home Assistant first.'"></p>
     {{ dialog_msg('security.switchMsg') }}
+    <!-- Two-step sign-in for admins (#1037) -->
+    <div class="flex items-center justify-between gap-2 pt-2" style="border-top:1px solid var(--border)" data-testid="two-step-require" x-show="securityAdmin()">
+      <div>
+        <div class="text-sm" style="color:var(--text-primary)">Require two-step sign-in for admins</div>
+        <div class="text-xs text-slate-500">An admin account without it is sent to set it up at its next sign-in, before anything else. Home Assistant sidebar users and API tokens are not affected.</div>
+      </div>
+      <button type="button" role="switch" :aria-checked="security.twoStepAdmins" data-testid="two-step-require-toggle"
+              @click="setTwoStepRequired(!security.twoStepAdmins)" :disabled="acctLocked()"
+              class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+              :class="security.twoStepAdmins ? 'bg-emerald-500' : 'bg-slate-600'">
+        <span class="inline-block h-5 w-5 rounded-full bg-white transition"
+              :class="security.twoStepAdmins ? 'translate-x-5' : 'translate-x-0.5'"></span>
+      </button>
+    </div>
+    {{ dialog_msg('security.requireMsg') }}
   </div>
 
   <!-- Accounts (#457 phase 3): admins only while Security is on. -->
@@ -1135,12 +1150,14 @@
       <div class="text-xs text-slate-500">For signing in on the HTTPS port. admin: everything. user: battery commands and schedules; everything else read-only. viewer: read-only. api: no sign-in or web UI; reads and battery commands with a token.
         <span x-show="security.onAddon">Home Assistant users don't need one.</span></div>
     </div>
+    <!-- Security off: accounts do nothing, so they are read-only (owner 2026-12-05). -->
+    <p class="text-xs" style="color:var(--warn)" x-show="acctLocked()" data-testid="accounts-off-notice">Security is off: accounts aren't used. Anyone on a trusted network gets in without signing in.<span x-show="!acctFirstAdmin()"> Turn Security on above to add or change accounts.</span></p>
     <template x-for="u in security.users" :key="u.id">
       <div class="rounded-lg border p-2 space-y-2" :style="{ borderColor: 'var(--border)' }" data-testid="account-row">
         <div class="flex items-center gap-2 flex-wrap text-xs" style="color:var(--text-secondary)">
           <span class="font-medium text-sm" style="color:var(--text-primary)" x-text="u.username"></span>
           <span x-show="u.role === 'api'" class="chip muted">api · tokens only</span>
-          <select x-show="u.role !== 'api'" class="form-control form-control-sm w-auto" :value="u.role" @change="editAccount(u, { role: $event.target.value })">
+          <select x-show="u.role !== 'api'" class="form-control form-control-sm w-auto disabled:opacity-40 disabled:cursor-not-allowed" :value="u.role" :disabled="acctLocked()" @change="editAccount(u, { role: $event.target.value })">
             <option value="admin" :selected="u.role === 'admin'">admin</option>
             <option value="user" :selected="u.role === 'user'">user</option>
             <option value="viewer" :selected="u.role === 'viewer'">viewer</option>
@@ -1151,32 +1168,36 @@
           <span x-show="!u.enabled" class="chip muted">disabled</span>
           <span x-show="u.expired" class="chip warn">expired</span>
           <span x-show="u.locked" class="chip warn">locked</span>
+          <span x-show="u.two_step && u.two_step !== 'password'" class="chip ok" data-testid="account-two-step" x-text="twoStepLabel(u.two_step)"></span>
           <span class="text-[11px] text-slate-500" x-text="u.last_login ? 'last sign-in ' + new Date(u.last_login * 1000).toLocaleString() : 'never signed in'"></span>
           <span class="flex-1"></span>
           <label class="flex items-center gap-1">Expires
-            <input type="date" :class="{ 'date-empty': !u.expires_at }" class="form-control form-control-sm w-36"
+            <input type="date" :class="{ 'date-empty': !u.expires_at }" class="form-control form-control-sm w-36 disabled:opacity-40 disabled:cursor-not-allowed" :disabled="acctLocked()"
                    :value="u.expires_at ? new Date(u.expires_at * 1000).toISOString().slice(0, 10) : ''"
                    @change="editAccount(u, { expires_at: $event.target.value ? Date.parse($event.target.value + 'T23:59:59') / 1000 : null })"></label>
-          <button class="btn btn-secondary btn-sm" @click="editAccount(u, { enabled: !u.enabled })" x-text="u.enabled ? 'Disable' : 'Enable'"></button>
-          <button x-show="u.role !== 'api'" class="btn btn-secondary btn-sm" @click="security.resetFor = (security.resetFor === u.id ? null : u.id); security.resetPw = ''">Reset password</button>
-          <button class="btn btn-secondary btn-sm" @click="deleteAccount(u)" title="Delete">✕</button>
+          <button class="btn btn-secondary btn-sm disabled:opacity-40 disabled:cursor-not-allowed" :disabled="acctLocked()" @click="editAccount(u, { enabled: !u.enabled })" x-text="u.enabled ? 'Disable' : 'Enable'"></button>
+          <button x-show="u.role !== 'api'" class="btn btn-secondary btn-sm disabled:opacity-40 disabled:cursor-not-allowed" :disabled="acctLocked()" @click="security.resetFor = (security.resetFor === u.id ? null : u.id); security.resetPw = ''">Reset password</button>
+          <button x-show="u.two_step && u.two_step !== 'password'" class="btn btn-secondary btn-sm disabled:opacity-40 disabled:cursor-not-allowed" :disabled="acctLocked()" @click="resetTwoStep(u)" data-testid="account-two-step-reset">Reset two-step sign-in</button>
+          <button class="btn btn-secondary btn-sm disabled:opacity-40 disabled:cursor-not-allowed" :disabled="acctLocked()" @click="deleteAccount(u)" title="Delete">✕</button>
         </div>
-        <div x-show="security.resetFor === u.id" class="flex items-center gap-2 flex-wrap">
+        <div x-show="security.resetFor === u.id && !acctLocked()" class="flex items-center gap-2 flex-wrap">
           <input type="password" autocomplete="new-password" class="form-control form-control-sm flex-1 min-w-[10rem]"
                  placeholder="New password (8+ characters)" x-model="security.resetPw">
-          <button class="btn btn-primary btn-sm" @click="resetAccountPassword(u)">Set</button>
+          <button class="btn btn-primary btn-sm disabled:opacity-40 disabled:cursor-not-allowed" :disabled="acctLocked()" @click="resetAccountPassword(u)">Set</button>
         </div>
       </div>
     </template>
     <p x-show="!security.users.length" class="text-xs text-slate-500">No accounts yet.</p>
+    <p class="text-xs" style="color:var(--text-secondary)" x-show="acctFirstAdmin()" data-testid="accounts-first-admin">First step to turn Security on: add an admin account. Its role is admin; you sign in with it on the HTTPS port once Security is on.</p>
     <div class="flex items-center gap-2 flex-wrap" data-testid="account-add">
-      <input class="form-control form-control-sm w-36" placeholder="Username" autocapitalize="none" x-model="security.add.username">
-      <input x-show="security.add.role !== 'api'" type="password" autocomplete="new-password" class="form-control form-control-sm w-44" placeholder="Password (8+ characters)" x-model="security.add.password">
-      <select class="form-control form-control-sm w-auto" x-model="security.add.role">
+      <input class="form-control form-control-sm w-36 disabled:opacity-40 disabled:cursor-not-allowed" placeholder="Username" autocapitalize="none" x-model="security.add.username" :disabled="acctAddLocked()">
+      <input x-show="acctFirstAdmin() || security.add.role !== 'api'" type="password" autocomplete="new-password" class="form-control form-control-sm w-44 disabled:opacity-40 disabled:cursor-not-allowed" placeholder="Password (8+ characters)" x-model="security.add.password" :disabled="acctAddLocked()">
+      <select x-show="!acctFirstAdmin()" class="form-control form-control-sm w-auto disabled:opacity-40 disabled:cursor-not-allowed" x-model="security.add.role" :disabled="acctAddLocked()">
         <option value="admin">admin</option><option value="user">user</option><option value="viewer">viewer</option><option value="api">api</option>
         <template x-for="r in security.roles" :key="r.name"><option :value="r.name" x-text="r.name"></option></template>
       </select>
-      <button class="btn btn-primary btn-sm" @click="addAccount()" :disabled="!security.add.username || (security.add.role !== 'api' && !security.add.password)">+ Add account</button>
+      <span x-show="acctFirstAdmin()" class="chip muted">admin</span>
+      <button class="btn btn-primary btn-sm disabled:opacity-40 disabled:cursor-not-allowed" @click="addAccount()" :disabled="acctAddLocked() || !security.add.username || ((acctFirstAdmin() || security.add.role !== 'api') && !security.add.password)" x-text="acctFirstAdmin() ? '+ Add admin' : '+ Add account'">+ Add account</button>
     </div>
     {{ dialog_msg('security.acctMsg') }}
     <div x-show="security.events.length" class="pt-1">
@@ -1190,7 +1211,7 @@
   </div>
 
   <!-- Custom roles (standalone only, owner 2026-11-20): tabs a role may open, actions it may take. -->
-  <div class="card space-y-3" data-testid="roles-section" x-show="security.loaded && securityAdmin() && security.rolesOn" x-cloak>
+  <div class="card space-y-3" id="settings-roles" data-testid="roles-section" x-show="security.loaded && securityAdmin() && security.rolesOn" x-cloak>
     <div>
       <div class="text-sm" style="color:var(--text-primary)">Custom roles</div>
       <div class="text-xs text-slate-500">Your own roles for accounts: pick the tabs it can open and what it can change. The bridge refuses everything else, not just hides it. Every role can open what every page needs (the top bar, alerts, the gateway list) and change its own password. admin, user, viewer and api stay as they are.</div>
@@ -1245,7 +1266,7 @@
   </div>
 
   <!-- API tokens (#457 phase 4) -->
-  <div class="card space-y-3" data-testid="tokens-section" x-show="security.loaded && securityAdmin()" x-cloak>
+  <div class="card space-y-3" id="settings-tokens" data-testid="tokens-section" x-show="security.loaded && securityAdmin()" x-cloak>
     <div>
       <div class="text-sm" style="color:var(--text-primary)">API tokens</div>
       <div class="text-xs text-slate-500">For scripts and other systems: send <span class="font-mono">Authorization: Bearer &lt;token&gt;</span> to the HTTPS port. A token has its account's role; use an <b>api</b> account for most uses. Port 8101 ignores tokens.</div>
@@ -1293,7 +1314,45 @@
     {{ dialog_msg('security.myPw.msg') }}
   </div>
 
-  <div class="card space-y-3" data-testid="security-section">
+  <!-- Your two-step sign-in (#1037): an authenticator app's code with, or instead of, the password -->
+  <div class="card space-y-2" data-testid="my-two-step" x-show="security.principal && security.principal.via === 'session'" x-cloak>
+    <div>
+      <div class="text-sm" style="color:var(--text-primary)">Two-step sign-in</div>
+      <div class="text-xs text-slate-500">A code from an authenticator app on your phone, with your password, when you sign in on the HTTPS port. Code only skips the password and works only from a trusted network.</div>
+    </div>
+    <div class="text-xs flex items-center gap-2 flex-wrap" style="color:var(--text-secondary)">
+      <span class="chip" :class="security.ts.mode === 'password' ? 'muted' : 'ok'" x-text="twoStepLabel(security.ts.mode)"></span>
+      <span x-show="security.ts.mode !== 'password'" x-text="security.ts.recovery_left + (security.ts.recovery_left === 1 ? ' recovery code left' : ' recovery codes left')"></span>
+      <span x-show="security.ts.required" class="chip warn">Required for admins</span>
+    </div>
+    <button x-show="security.ts.mode === 'password'" class="btn btn-primary btn-sm" @click="openTwoStepSetup()" data-testid="two-step-setup-open">Set up</button>
+    <div x-show="security.ts.mode !== 'password'" class="flex items-center gap-2 flex-wrap">
+      <select class="form-control form-control-sm w-auto" x-model="security.ts.newMode" data-testid="two-step-mode">
+        <option value="password_code">Password and code</option>
+        <option value="code">Code only</option>
+        <option value="password" :disabled="security.ts.required">Off (password only)</option>
+      </select>
+      <input class="form-control form-control-sm w-32 font-mono" inputmode="numeric" autocomplete="one-time-code" placeholder="Current code" x-model="security.ts.code">
+      <button class="btn btn-primary btn-sm" @click="saveTwoStepMode()" :disabled="!security.ts.code || security.ts.newMode === security.ts.mode">Save</button>
+    </div>
+    <p class="text-[11px]" style="color:var(--warn)" x-show="security.ts.newMode === 'code' && !security.ts.code_only_here">Code only isn't accepted from the address you're on now (not a trusted network); here you'd still need your password and code.</p>
+    {{ dialog_msg('security.ts.msg') }}
+  </div>
+
+  <!-- Two-step setup dialog (#1037): results stay inside; it closes only with Close. -->
+  <div x-show="security.ts.dlg" x-cloak class="fixed inset-0 z-[110] flex items-center justify-center p-4" data-testid="two-step-dialog">
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
+    <div class="relative w-full max-w-md rounded-xl border shadow-2xl max-h-[90vh] overflow-auto"
+         style="background:var(--surface-0,#0f172a);border-color:var(--border)">
+      <div class="px-5 py-3 border-b flex items-center justify-between" style="border-color:var(--border)">
+        <div class="text-sm font-semibold" style="color:var(--text-primary)">Set up two-step sign-in</div>
+        <button class="text-slate-400 hover:text-slate-200" @click="closeTwoStepSetup()" aria-label="Close"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="px-5 py-4" x-ref="twoStepBody"></div>
+    </div>
+  </div>
+
+  <div class="card space-y-3" id="settings-trusted-networks" data-testid="security-section">
     <div>
       <div class="text-sm" style="color:var(--text-primary)">Trusted networks</div>
       <div class="text-xs text-slate-500">Only browsers and API callers on these networks can reach the bridge; others get "not trusted" (403).
@@ -1318,11 +1377,12 @@
     </div>
   </div>
   <!-- The HTTPS port (#457 phase 2). -->
-  <div class="card space-y-2" data-testid="https-section" x-show="security.loaded" x-cloak>
+  <div class="card space-y-2" id="settings-https" data-testid="https-section" x-show="security.loaded" x-cloak>
     <div class="flex items-center justify-between gap-2 flex-wrap">
       <div>
         <div class="text-sm" style="color:var(--text-primary)">HTTPS port</div>
-        <div class="text-xs text-slate-500">The same web UI and API over HTTPS. No sign-in yet; trusted networks apply.</div>
+        <div class="text-xs text-slate-500" data-testid="https-note"
+             x-text="'The same web UI and API over HTTPS. ' + (security.enabled ? 'Sign in with an account or send an API token; trusted networks apply.' : 'No sign-in while Security is off; trusted networks apply.')"></div>
       </div>
       <span class="chip" :class="security.https.running ? 'ok' : (security.https.port ? 'warn' : 'muted')"
             x-text="security.https.running ? 'on, port ' + security.https.port : (security.https.port ? 'not running' : 'off')"></span>
@@ -1520,6 +1580,7 @@
           <button @click="openTestAlert()" class="btn btn-secondary btn-sm" data-testid="test-alert-open">Test critical alert</button>
         </div>
       </div>
+      <p class="text-[11px] text-slate-500" data-testid="notify-checks-ios-hint">On iPhone, turn on Show actions when tapped (Companion app → Settings → Notifications): a tap then shows a notification's buttons.</p>
       <div x-show="notif.checksErr" x-cloak class="text-xs" style="color:var(--danger)" x-text="notif.checksErr"></div>
       <ul class="space-y-1.5" x-show="notif.checks">
         <template x-for="c in (notif.checks || [])" :key="c.id">
@@ -2042,7 +2103,7 @@
   </div>
   <div x-show="sub==='integrations'" x-cloak class="space-y-6">
   <!-- ══ Modbus client (this bridge) ══ moved here from Control (#928): it's setup, not control -->
-  <div id="settings-modbus-client" x-show="intTab==='modbus'" class="card" style="padding:0;overflow:hidden" x-init="$store.app.loadModbus()">
+  <div id="settings-modbus-client" x-show="intTab==='modbus'" class="card" style="padding:0;overflow:hidden" x-init="$store.app.loadModbus(); $store.app.loadModbusClient()">
     <div class="px-5 py-3 border-b border-white/[0.06]">
       <div class="card-label" style="margin-bottom:0">Modbus client (this bridge) <a :href="$store.app.guideUrl('control/#battery-force-two-paths-and-which-one-you-are-on')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a></div>
     </div>
@@ -2082,6 +2143,41 @@
               x-text="$store.app.summary.modbus_502 === true ? 'Modbus TCP Server reachable' : ($store.app.summary.modbus_502 === false ? 'Modbus TCP Server not reachable' : 'Modbus TCP Server not probed')"></span>
         <span class="text-slate-500" x-show="!$store.app.modbus.enabled && $store.app.modbus.reason"
               x-text="$store.app.modbus.reason"></span>
+      </div>
+
+      <!-- Pause with an expiry, and Resume (#1024): a temporary state on top of the switch.
+           While paused nothing opens the Modbus TCP Server (aGate :502). Admins only. -->
+      <div class="mt-4 pt-4 border-t border-white/[0.06] space-y-2" data-testid="modbus-client-pause"
+           x-show="$store.app.mbClient.state !== 'off'">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <div class="flex items-center gap-2 text-sm flex-wrap">
+            <span class="chip" data-testid="modbus-client-state"
+                  :class="$store.app.mbClient.state === 'paused' ? 'warn' : 'ok'"
+                  x-text="$store.app.mbClient.state === 'paused' ? $store.app.mbPausedText($store.app.mbClient) : $store.app.sentence($store.app.mbClient.state)"></span>
+            <span class="text-[11px]" style="color:var(--text-faint)" x-show="$store.app.mbClient.state === 'paused'"
+                  x-text="'All gateways · by ' + ($store.app.mbClient.by || '—') + ' · gateway\'s clock'"></span>
+          </div>
+          <div class="flex gap-2" x-show="$store.app.mbClient.admin">
+            <button type="button" class="btn btn-secondary btn-sm" data-testid="modbus-pause-open"
+                    x-show="$store.app.mbClient.state === 'on'" @click="$store.app.openModbusPause()">Pause for…</button>
+            <button type="button" class="btn btn-primary btn-sm" data-testid="modbus-resume"
+                    x-show="$store.app.mbClient.state === 'paused'" @click="$store.app.resumeModbusClient()">Resume now</button>
+          </div>
+        </div>
+        <template x-for="g in $store.app.mbGatewayPauses" :key="g.id">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span style="color:var(--text-secondary)"
+                  x-text="g.label + ': ' + $store.app.mbPausedText(g) + ' · by ' + (g.by || '—')"></span>
+            <button type="button" class="btn btn-secondary btn-sm" x-show="$store.app.mbClient.admin"
+                    @click="$store.app.resumeModbusClient(g.id)">Resume now</button>
+          </div>
+        </template>
+        <div class="text-[11px]" style="color:var(--text-faint)">
+          Pause frees the aGate's Modbus TCP Server for another client, such as a live
+          test. Nothing connects until the time, then it resumes by itself. Scheduled forces
+          that come due meanwhile are missed, not run later.
+        </div>
+        {{ dialog_msg('$store.app.mbClientMsg') }}
       </div>
 
       <!-- Connection target: resolved host:port + unit, with an optional override -->

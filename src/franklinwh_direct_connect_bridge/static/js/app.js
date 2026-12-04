@@ -1836,6 +1836,15 @@ document.addEventListener('alpine:init', () => {
     networkView: 'overview',
     //: Solar's sub-tab (#967), kept here for the same reason; solar_tab sets it.
     solarView: 'overview',
+    //: Smart Dispatch's sub-tab (#1039), kept here for the sidebar; smart_dispatch_tab sets it.
+    smartDispatchView: 'plan',
+    //: Prices' and Solar's "Model the next 48 h" (#1039): Smart Dispatch, on Next 48 h.
+    openModel() {
+      this.setActiveTab('smart_dispatch');
+      window.dispatchEvent(new CustomEvent('fwh-open-smart-dispatch', { detail: { view: 'model' } }));
+    },
+    //: Home Assistant's sub-tab, kept here for the same reason; ha_tab sets it.
+    haView: 'instances',
     //: Solar's export value (#967), shared with the forecast chart's hover; solar_tab sets it.
     solarExport: null,
     //: Settings' sub-tab, kept here for the same reason (#926); settings_tab sets it.
@@ -1861,9 +1870,31 @@ document.addEventListener('alpine:init', () => {
                 { id: 'wifi', label: 'Wi-Fi' }, { id: 'cloud', label: 'Cloud' }],
       solar: [{ id: 'overview', label: 'Overview' }, { id: 'inputs', label: 'Inputs' },
               { id: 'relays', label: 'Relays & limits' }],
+      smart_dispatch: [{ id: 'plan', label: 'Plan' }, { id: 'model', label: 'Next 48 h' }],
+      ha: [{ id: 'instances', label: 'Instances' }, { id: 'entities', label: 'Browse entities' },
+           { id: 'published', label: 'Published by bridge' }, { id: 'ha-dashboard-card', label: 'Dashboard card' }],
       control: [{ id: 'control-mode', label: 'Operating mode' }, { id: 'control-reserve', label: 'Reserve SoC' },
                 { id: 'control-battery', label: 'Battery Control' }, { id: 'control-gateway', label: 'Gateway' },
                 { id: 'control-offgrid', label: 'Off-grid' }],
+    },
+    //: Settings → Admin → Security (#1036): the Security section's cards, nested under
+    //  Admin's entry. Settings' own list stays its sub-tabs; each entry opens Admin at
+    //  its card (the Settings tab scrolls to detail.card).
+    navSecurity: [{ id: 'settings-accounts', label: 'Accounts' }, { id: 'settings-roles', label: 'Custom roles' },
+                  { id: 'settings-tokens', label: 'API tokens' }, { id: 'settings-trusted-networks', label: 'Trusted networks' },
+                  { id: 'settings-https', label: 'HTTPS port' }],
+    //: Whether this install has custom roles (standalone); settings_tab sets it.
+    securityRolesOn: false,
+    navSecurityKids() {
+      // As the cards show: Accounts, Custom roles and API tokens to admins (anyone while
+      // Security is off), Custom roles on standalone installs only.
+      const admin = !this.me || this.me.role === 'admin';
+      return this.navSecurity.filter(c => (c.id !== 'settings-roles' || this.securityRolesOn)
+        && (admin || !['settings-accounts', 'settings-roles', 'settings-tokens'].includes(c.id)));
+    },
+    openSecurityCard(c) {
+      this.setActiveTab('settings');
+      setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-settings', { detail: { sub: 'admin', card: c.id } })), 50);
     },
     //: The groups the user has opened, remembered in this browser.
     navOpen: (function () { try { return JSON.parse(localStorage.getItem('fwh-nav-open') || '[]'); } catch (e) { return []; } })(),
@@ -1885,6 +1916,8 @@ document.addEventListener('alpine:init', () => {
       if (group === 'scheduler') return this.schedulerView === c.id;
       if (group === 'network') return this.networkView === c.id;
       if (group === 'solar') return this.solarView === c.id;
+      if (group === 'smart_dispatch') return this.smartDispatchView === c.id;
+      if (group === 'ha') return c.id === 'ha-dashboard-card' ? false : this.haView === c.id;
       return false;
     },
     openNavChild(group, c) {
@@ -1898,6 +1931,13 @@ document.addEventListener('alpine:init', () => {
         window.dispatchEvent(new CustomEvent('fwh-open-network', { detail: { view: c.id } }));
       } else if (group === 'solar') {
         window.dispatchEvent(new CustomEvent('fwh-open-solar', { detail: { view: c.id } }));
+      } else if (group === 'smart_dispatch') {
+        window.dispatchEvent(new CustomEvent('fwh-open-smart-dispatch', { detail: { view: c.id } }));
+      } else if (group === 'ha') {
+        // Dashboard card is a card on Published by bridge: open that view, then scroll to it.
+        const card = c.id === 'ha-dashboard-card';
+        window.dispatchEvent(new CustomEvent('fwh-open-ha', { detail: { view: card ? 'published' : c.id } }));
+        if (card) setTimeout(() => { const el = document.getElementById(c.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
       } else if (group === 'control') {
         setTimeout(() => { const el = document.getElementById(c.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
       }
@@ -2084,6 +2124,7 @@ document.addEventListener('alpine:init', () => {
         this.modbus.enabled = !!d.enabled;
         this.toast(`Modbus ${d.enabled ? 'enabled' : 'disabled'}`, 'info');
         this.loadModbus();
+        this.loadModbusClient();
         this.loadControlLog();
       } catch (e) { this.toast(`Modbus toggle failed: ${e.message}`, 'error'); }
     },
@@ -2117,6 +2158,83 @@ document.addEventListener('alpine:init', () => {
       finally { this.modbusTesting = false; }
     },
 
+    // ── Modbus client (this bridge): pause with an expiry, and resume (#1024) ────────
+    // State is on / paused / off ({state, until, reason, by}); times on the gateway's
+    // clock. The Pause dialog keeps its result until Close; Resume's shows on the card.
+    mbClient: { state: 'on', until: null, reason: '', by: '', admin: false, gateways: [] },
+    mbClientMsg: null,
+    mbPause: { open: false, gw: '', mins: 15, at: '', reason: '', busy: false, msg: null,
+               forces: null, done: false },
+    _mbTimer: null,
+    async loadModbusClient() {
+      try {
+        const r = await fetch('api/modbus/client');
+        if (!r.ok) return;
+        this.mbClient = await r.json();
+        // It resumes by itself at its time: look again just after.
+        clearTimeout(this._mbTimer);
+        const ends = [this.mbClient.until, ...(this.mbClient.gateways || []).map(g => g.until)]
+          .filter(Boolean);
+        if (ends.length) {
+          const ms = Math.min(...ends) * 1000 - Date.now() + 2000;
+          this._mbTimer = setTimeout(() => this.loadModbusClient(), Math.max(2000, Math.min(ms, 3600e3)));
+        }
+      } catch (e) { /* leave as is */ }
+    },
+    /** Gateways paused on their own (not by an all-gateways pause). */
+    get mbGatewayPauses() {
+      return (this.mbClient.gateways || []).filter(g => g.state === 'paused' && g.scope === 'gateway');
+    },
+    mbPausedText(s) {
+      return 'Paused until ' + s.until_hhmm + (s.reason ? ' (' + s.reason + ')' : '');
+    },
+    openModbusPause() {
+      const many = (this.gateways || []).length > 1;
+      this.mbPause = { open: true, gw: many ? (this.selectedGateway || '') : '', mins: 15, at: '',
+                       reason: '', busy: false, msg: null, forces: null, done: false };
+    },
+    closeModbusPause() { this.mbPause.open = false; this.loadModbusClient(); },
+    async pauseModbusClient(releaseForce) {
+      const p = this.mbPause;
+      if (p.mins === 'at' && !p.at) { p.msg = { kind: 'warn', text: 'Choose a time.' }; return; }
+      const body = { reason: p.reason || '', release_force: !!releaseForce };
+      if (p.mins === 'at') body.until = p.at; else body.minutes = Number(p.mins);
+      const url = p.gw ? `api/gateways/${encodeURIComponent(p.gw)}/modbus/client/pause`
+                       : 'api/modbus/client/pause';
+      p.busy = true; p.msg = null;
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                     body: JSON.stringify(body) });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) {
+          const rel = (d.released || []).map(x => `Released the force on ${x.label}. `).join('');
+          p.msg = { kind: 'ok', text: rel + this.mbPausedText(d) + ' on the gateway\'s clock. '
+                    + 'It resumes by itself then.' };
+          p.forces = null; p.done = true;
+        } else {
+          const det = typeof d.detail === 'string' ? d.detail
+                    : (Array.isArray(d.detail) ? d.detail.map(x => x.msg).join('; ') : `HTTP ${r.status}`);
+          p.msg = { kind: 'danger', text: det };
+          p.forces = (d.forces && d.forces.length && !(d.released || []).length) ? d.forces : null;
+        }
+      } catch (e) { p.msg = { kind: 'danger', text: `Not paused: ${e.message}` }; }
+      finally { p.busy = false; this.loadModbusClient(); this.loadControlLog(); }
+    },
+    async resumeModbusClient(gw) {
+      const url = gw ? `api/gateways/${encodeURIComponent(gw)}/modbus/client/resume`
+                     : 'api/modbus/client/resume';
+      this.mbClientMsg = null;
+      try {
+        const r = await fetch(url, { method: 'POST' });
+        const d = await r.json().catch(() => ({}));
+        this.mbClientMsg = r.ok ? { kind: 'ok', text: d.state === 'paused'
+                                      ? 'This gateway\'s own pause ended; the all-gateways pause is still on.'
+                                      : 'Resumed. The Modbus client (this bridge) is on.' }
+                                : { kind: 'danger', text: d.detail || `HTTP ${r.status}` };
+      } catch (e) { this.mbClientMsg = { kind: 'danger', text: `Not resumed: ${e.message}` }; }
+      this.loadModbusClient(); this.loadControlLog();
+    },
+
     // ── Control audit trail ─────────────────────────────────────────────────
     controlLog: [],
     async loadControlLog() {
@@ -2130,6 +2248,7 @@ document.addEventListener('alpine:init', () => {
         go_off_grid: 'Go off-grid', reconnect_grid: 'Reconnect to grid',
         reboot_gateway: 'Reboot gateway', set_mode: 'Set operating mode',
         modbus_toggle: 'Modbus toggle', set_reserve: 'Set reserve SoC',
+        modbus_client_pause: 'Pause Modbus client', modbus_client_resume: 'Resume Modbus client',
         wifi_reconnect: 'Reconnect aGate to Wi-Fi', wifi_choose: 'Choose aGate Wi-Fi network',
         wifi_auto: 'Automatic Wi-Fi try', wifi_auto_setting: 'Reconnect automatically', wifi_auto_resume: 'Resume automatic Wi-Fi tries',
       })[a] || a;

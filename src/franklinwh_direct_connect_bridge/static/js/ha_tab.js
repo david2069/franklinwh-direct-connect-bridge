@@ -76,6 +76,10 @@ document.addEventListener('alpine:init', () => {
     fExposedOnly: false,
 
     init() {
+      // The sidebar's Home Assistant children open a sub-tab, and mark the open one.
+      this.$store.app.haView = this.view;
+      this.$watch('view', (v) => { this.$store.app.haView = v; });
+      window.addEventListener('fwh-open-ha', (e) => this.setView((e.detail && e.detail.view) || 'instances'));
       this.$watch('$store.app.activeTab', (t) => { if (t === 'ha' && !this.instances.length) this.load(); });
       if (this.$store.app.activeTab === 'ha') this.load();
     },

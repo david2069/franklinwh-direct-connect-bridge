@@ -95,7 +95,11 @@ def analyze(msgs: dict[str, bytes], own_ident: str, prefix: str, own_node: str) 
 
     producers, collision = [], False
     for ident, d in devices.items():
-        is_self = (ident == own_ident) and _is_ours(d.get("sw_version"))
+        # An aPower device of this gateway (via the aGate device) is this bridge too.
+        from . import identity
+        mine = ident == own_ident or (identity.APOWER_MARK in ident
+                                      and identity.node_of(ident) == own_node)
+        is_self = mine and _is_ours(d.get("sw_version"))
         if ident == own_ident and not is_self:      # a non-self producer under OUR identifier
             collision = True
         d["is_self"] = is_self

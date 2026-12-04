@@ -281,6 +281,37 @@ instance, after the bridge's own groups.
 the AEMO NEM price for the same sensor.
 <!-- @b CND-37 ;; src: scheduler.py:1203-1248, scheduler.py:1307-1327, scheduler.py:1952-1953 ;; tested: tests/test_aemo_nem.py::test_ha_price_snapshot_units_and_mapping ;; write: yes ;; b: tariff_price_entity and tariff_feedin_entity map to tariff.spot_price and feed_in_price in c/kWh with $ units scaled x100, applied after NEM so they win ;; test: — -->
 
+## Finding a value in the picker
+
+<span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
+The condition fields (entry, exit and **Only if** guard rows, and their **Lookup**), the {x}
+**Insert a value** dialog and the **+ entity** action share one picker. With many Home
+Assistant values exposed, narrow it down:
+
+- **Search** matches the name, the id and the current value, as the picker shows it
+  (rounded as in messages).
+- **Filter chips**, one row that scrolls sideways on a phone. Tap a chip again, or **All**,
+  to clear it.
+    - **Source:** **Bridge**, or one Home Assistant instance by name.
+    - **Kind:** **Number**, **On-off** or **Text** (in the action list: **On-off** or
+      **Control**). A Home Assistant value's kind comes from its domain: `binary_sensor`,
+      `switch`, `light` and `input_boolean` are On-off; a `sensor` with a numeric state and
+      `number` / `input_number` are Number; in the action list `number`, `input_number`,
+      `select`, `input_select`, `button`, `scene` and `script` are Control. A bridge value's
+      kind comes from its current value; text values are Text. A value whose kind isn't
+      known shows under **All** only.
+    - **Group:** the groups listed below (not in the action list, whose groups are the
+      instances).
+    - **Used in this schedule:** the values and entities this schedule already refers to,
+      in its conditions, guards, messages and actions.
+- **Recent** comes first: the last 10 you picked. Then **Favourites**: tap the star on a row.
+  Both are kept in this browser only; the conditions and {x} share one list, the action list
+  has its own.
+- With no Home Assistant values exposed, the chips say **Expose entities in the Home
+  Assistant tab**, a link to that tab.
+- Only the rows near the screen are drawn, so a few thousand values scroll smoothly.
+
 ## Every sensor in the picker
 
 ![The grouped sensor picker, with its filter box (mock bridge)](../../images/scheduler/10-what-you-can-gate-on-1280.png)
@@ -293,18 +324,20 @@ group **per Home Assistant instance**:
 
 | Group | Count | Where it comes from |
 |---|---|---|
-| Gateway | 15 | the gateway's last poll |
+| Gateway | 19 | the gateway's last poll; the VPP programme from the FranklinWH cloud |
 | Automation Constants | 4 | **Settings → Automation → Automation Constants** |
-| Bridge & health | 6 | the bridge, the gateway's poll, its open alerts and the daily health report (#944) |
+| Bridge & health | 7 | the bridge, the gateway's poll, its open alerts, the daily health report (#944) and the FranklinWH cloud sign-in |
 | Date & time | 13 | the site's clock, in the site time zone (#958) |
 | Demand / Tariff | 5 | the gateway's meter tariff, fed each tick |
 | Derived Battery | 10 | computed from the poll, the constants and a rate |
 | Energy | 5 | the gateway's meter tariff, fed each tick |
 | Fixed Charges | 5 | the meter tariff's fixed charges |
+| Identity | 8 | the gateway's label and serial, its site, the bridge, the aGate's firmware and aPowers |
 | Network | 10 | the aGate's network read every 10 minutes, the same as the Home Assistant diagnostic entities (#944) |
 | Generator | 6 | the gateway's last poll and its 60-second generator read; *installed* from **Settings → Gateways → System Setup** (#698) |
 | Smart Circuits | 13 | the gateway's last poll, and its 60-second metering read (#698) |
 | System Setup | 8 | **Settings → Gateways → System Setup**, derived from the aGate where possible |
+| This schedule | 4 | the schedule that sends the message; messages only |
 | V2L | 5 | the gateway's last poll and its 60-second metering read; *installed* from **Settings → Gateways → System Setup** (#698) |
 | Tariff & Utility | 23 | the meter's utility and tariff, AEMO NEM, a Home Assistant price entity |
 | Weather & Solar | 7 | Open-Meteo, from the PV location |
@@ -325,8 +358,9 @@ is false) unless what it needs is set up.
 
 **Gateway** group: `battery.soc_pct`, `battery.power_w` (+ discharging, − charging). **Derived
 Battery** group: `battery.status`, `battery.capacity_kwh`, `battery.stored_kwh`,
-`battery.remaining_kwh` and four ETAs. There is **no reserve sensor**: the local API reserve
-is not in the snapshot (the Modbus Bridge's `battery.reserve_*` are **not in this bridge**).
+`battery.remaining_kwh` and four ETAs. `reserve.soc_pct` (Gateway) is the Reserve SoC of the
+current operating mode, as the gateway's last poll lists it. The Modbus Bridge's
+`battery.reserve_*` are **not in this bridge**.
 
 ### Solar / PV
 
@@ -407,12 +441,55 @@ with a condition such as `circuit.1.on == 1`: it fires when the condition become
 `status.run_status` (number) and `status.run_status_desc` (text); documented values 0
 Standby, 1 Charging, 2 Discharging, 5–7 off-grid, 8 Debug, 9 VPP.
 
-### Gateway identity
+### Identity
 
-**Not in this bridge** as `gateway.*` sensors. The **System Setup** group describes the
-install (solar type and size, generator input, grid-forming, whole-home backup, load
-shedding, non-backup loads, battery label). `status.vpp`, `status.debug` and
-`status.programme_id` describe what the gateway is doing.
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
+The **Identity** group: who and what this is. The text values (marked *text*) get no numeric
+operator in the picker (`<`, `<=`, `>`, `>=`, `between`); compare them with `==`, `!=`,
+`matchlist` or `like`.
+
+| Sensor id | What it is | Example |
+|---|---|---|
+| `gateway.label` | The gateway's name, as in the gateway picker (its label, else its address) | `Garage aGate` (text) |
+| `gateway.serial` | The aGate's serial | text |
+| `gateway.serial_short` | The last 4 characters of the serial | text |
+| `site.name` | The name of the gateway's site (**Billing & Utilities → Plans & meters**); None with no site | `Home` (text) |
+| `bridge.name` | The bridge's name, as in its notifications | `FWH Direct Bridge` (text) |
+| `bridge.version` | The bridge's version | `0.5.72` (text) |
+| `agate.firmware` | The aGate's firmware (`IBG_VER`) | text |
+| `apower.count` | The aPowers the aGate reports | `2` |
+
+In the **Gateway** group, `vpp.programme` is the name of the VPP programme the gateway is
+enrolled in, from the FranklinWH cloud (*text*; None without a cloud sign-in), and
+`reserve.soc_pct` is the current mode's Reserve SoC. In **Bridge & health**,
+`cloud.connected` is `1` while the bridge is signed in to the FranklinWH cloud, `0` when it
+isn't (no credentials, rejected or locked), and None until the sign-in is checked: the same
+as **Cloud** under Settings → Capabilities.
+
+The serial is never written to the log at INFO. A message that prints it sends it to
+everyone who gets the message.
+
+The **System Setup** group describes the install (solar type and size, generator input,
+grid-forming, whole-home backup, load shedding, non-backup loads, battery label).
+`status.vpp`, `status.debug` and `status.programme_id` describe what the gateway is doing.
+
+### This schedule
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
+The **This schedule** group, for messages only (a condition is checked before a run exists,
+so these have no value there):
+
+| Value | What it is | Example |
+|---|---|---|
+| `schedule.name` | The schedule's name | `Evening top-up` |
+| `schedule.started_at` | When its window opened, on the gateway's clock; an **Always** schedule, when it became true | `17:00` |
+| `schedule.ends_at` | When its window closes; no value for **Always** | `18:30` |
+| `schedule.reason` | Why it started: for a Smart Dispatch plan, the text its "started. Why: …" notification sends; else the entry conditions that hold, as `sensor op value (live=…)` | `battery.soc_pct < 50 (live=41.6)` |
+
+The reply to an Actionable notification is `ask.answer`; there is no separate
+`schedule.answer`.
 
 ### Constants
 
@@ -523,6 +600,7 @@ Example: tell me when the aGate has been on 4G for an hour with Wi-Fi available:
 | `alerts.open` | Open alerts for this gateway | a count | every poll |
 | `alerts.critical` | Open critical alerts for this gateway | a count | every poll |
 | `health.status` | The latest daily health report's verdict (Health → report) | `ok`, `warning`, `critical`; None before the first report | each daily report |
+| `cloud.connected` | The bridge is signed in to the FranklinWH cloud | `1`, `0`; None until the sign-in is checked | when the sign-in is checked |
 
 All of them work in conditions and messages. Example: `%alerts.open% alerts open` in a
 message, or `gateway.last_poll_age_s < 120` so a schedule acts only on fresh data.
@@ -585,10 +663,11 @@ when already at or past the target.
 **`status.programme_id`** and **`status.vpp`**: VPP is the programme id 9, not the run status.
 
 **Direct Connect only: run and schedule variables.** For messages, the engine adds
-`%schedule.name%`, `%schedule.id%`, `%schedule.priority%`, `%schedule.action%`,
+`%schedule.name%`, `%schedule.started_at%`, `%schedule.ends_at%`, `%schedule.reason%`,
+`%schedule.id%`, `%schedule.priority%`, `%schedule.action%`,
 `%gateway.id%`, `%run.phase%`, `%run.occurrence%`, `%run.attempt%`, `%run.at%` and
-`%run.resource%` to the snapshot of that one schedule. They are not condition sensors in
-the picker. See [Actions](actions.md#placeholders-in-notifications).
+`%run.resource%` to the snapshot of that one schedule. The first four are in the {x} picker's
+**This schedule** group; none is a condition sensor. See [Actions](actions.md#placeholders-in-notifications).
 
 #### This bridge's sensor list
 
@@ -610,7 +689,7 @@ grouped by `GET /api/schedules`. *Needs* and *without it* are per group.
 | Actionable notification (`ask.answer`) | the schedule's Actionable notification, answered in this run; read by exit conditions and HA action guards | None |
 | an HA instance | the instance enabled and the entity exposed | None (also while the entity is `unavailable` or `unknown`, since 0.5.4, #167) |
 
-??? example "All sensor ids (134 + your Home Assistant entities)"
+??? example "All sensor ids (149 + your Home Assistant entities)"
 
     **Gateway**
 
@@ -633,6 +712,8 @@ grouped by `GET /api/schedules`. *Needs* and *without it* are per group.
     | Debug Mode — FranklinWH remote support session | `status.debug` |
     | Programme id (9 = VPP; others are arbitrary ids) | `status.programme_id` |
     | Round-trip latency (ms) | `bridge.latency_ms` |
+    | Reserve SoC for the current mode (%) | `reserve.soc_pct` |
+    | VPP programme name (text; from the FranklinWH cloud) | `vpp.programme` |
 
     **Network**
 
@@ -659,6 +740,29 @@ grouped by `GET /api/schedules`. *Needs* and *without it* are per group.
     | Alerts: open for this gateway (every poll) | `alerts.open` |
     | Alerts: open critical alerts for this gateway (every poll) | `alerts.critical` |
     | Health: the latest daily health report (ok, warning, critical) | `health.status` |
+    | Cloud: signed in to the FranklinWH cloud (1/0) | `cloud.connected` |
+
+    **Identity**
+
+    | Picker label | Sensor id |
+    |---|---|
+    | Gateway: name, as in the gateway picker (text) | `gateway.label` |
+    | Gateway: aGate serial (text) | `gateway.serial` |
+    | Gateway: last 4 characters of the aGate serial (text) | `gateway.serial_short` |
+    | Site: name (text) | `site.name` |
+    | Bridge: name (text) | `bridge.name` |
+    | Bridge: version (text) | `bridge.version` |
+    | aGate: firmware (text) | `agate.firmware` |
+    | aPower: units the aGate reports | `apower.count` |
+
+    **This schedule** (messages only)
+
+    | Picker label | Sensor id |
+    |---|---|
+    | Schedule: name (text) | `schedule.name` |
+    | Schedule: started at (HH:MM, the gateway's clock) | `schedule.started_at` |
+    | Schedule: ends at (HH:MM; none for Always) | `schedule.ends_at` |
+    | Schedule: why it started (the entry conditions that held) | `schedule.reason` |
 
     **Derived Battery**
 

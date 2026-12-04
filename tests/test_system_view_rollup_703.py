@@ -63,7 +63,12 @@ def test_each_apower_is_read_in_the_device_read():
     ex = client.device_extras(FakeClient(), SimpleNamespace(smart_circuit_count="auto"), {}, None)
     a1, a2 = ex["apowers"]
     assert a1 == {"id": 1, "soc_pct": 61.0, "soh_pct": 95.0, "current_a": 4.5,
-                  "status": a1["status"]} and isinstance(a1["status"], str) and a1["status"]
+                  "status": a1["status"],
+                  # #1030: read for Home Assistant; this stub reports none
+                  "voltage_v": None, "temp_max_c": None, "temp_min_c": None,
+                  # its 1105 devSN, for its own HA device; this stub has no device_check
+                  "serial": None,
+                  } and isinstance(a1["status"], str) and a1["status"]
 
 
 def test_a_failed_unit_read_leaves_what_it_could_read():

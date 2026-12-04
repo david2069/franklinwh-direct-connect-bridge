@@ -6,7 +6,9 @@ hide:
 # Home Assistant showcase
 
 [Back to the guide index](index.md) · [Home Assistant and MQTT](home-assistant.md) ·
-[Home Assistant setup and notifications](ha-setup-and-notifications.md)
+[Home Assistant setup and notifications](ha-setup-and-notifications.md) ·
+[Home Assistant entities](ha-entities.md) · [Energy dashboard](ha-energy-dashboard.md) ·
+[Dashboard card](ha-dashboard-card.md)
 
 What the bridge does with Home Assistant, on one page. Each card links to the guide page
 with the details.
@@ -70,7 +72,7 @@ not tested here.
       entities: Battery Command with its power, duration and target SoC. The Load Forecast
       sensor carries the next 48 hours in the format HAEO reads. Not tested here.
 
-    [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> Controls](home-assistant.md#controls-writable) ·
+    [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> Controls](ha-entities.md#controls) ·
     [Load forecast](hems/load-forecast.md)
 
 </div>
@@ -93,7 +95,7 @@ The bridge runs as a Home Assistant app (Home Assistant 2026.10 and later call a
     Assistant user can open it, and their Home Assistant group sets their role: admin,
     user or viewer.
 
-    [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> Security](security.md#home-assistant-add-on-or-standalone-two-separate-ways)
+    [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> Security](security/sign-in-by-install.md#home-assistant-add-on-or-standalone-two-separate-ways)
 
 -   <span class="twemoji lg middle"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-link-variant"/></svg></span> **Linked for you**
 
@@ -275,8 +277,8 @@ The aGate arrives in Home Assistant as a device, with no custom integration to i
 Each gateway is its own device.
 A separate **FranklinWH Direct Connect Bridge** device holds the bridge's own entities:
 its heartbeat, **Bridge problem** and **Bridge Version**, whose attributes say how the
-bridge runs ([The bridge's own device](home-assistant.md#the-bridges-own-device)).
-[Home Assistant and MQTT](home-assistant.md)
+bridge runs ([The bridge's own device](ha-entities.md#the-bridges-own-device)).
+[Home Assistant and MQTT](home-assistant.md) · [Home Assistant entities](ha-entities.md)
 
 <div class="grid cards" markdown>
 
@@ -288,16 +290,17 @@ bridge runs ([The bridge's own device](home-assistant.md#the-bridges-own-device)
     mode, grid status, and the TOU tariff and dispatch now and next. Smart circuits, V2L,
     and diagnostics such as network links, relays and alarms.
 
-    [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> Sensors](home-assistant.md#sensors)
+    [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> Sensors](ha-entities.md#sensors)
 
 -   <span class="twemoji lg middle"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-lightning-bolt-outline"/></svg></span> **Energy dashboard**
 
     ---
 
     Six daily kWh counters (solar, grid import and export, battery charged and discharged,
-    home) in the form Home Assistant's Energy dashboard needs.
+    home) in the form Home Assistant's Energy dashboard needs, and which one goes in which
+    slot.
 
-    [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> The entities](home-assistant.md#the-entities)
+    [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> Energy dashboard](ha-energy-dashboard.md)
 
 -   <span class="twemoji lg middle"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-form-select"/></svg></span> **Selects**
 
@@ -306,7 +309,7 @@ bridge runs ([The bridge's own device](home-assistant.md#the-bridges-own-device)
     **Operating Mode**: Time-of-Use, Self-Consumption or Emergency Backup.
     **Battery Command**: Force Charge, Force Discharge, Force Standby or Release.
 
-    [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> Controls](home-assistant.md#controls-writable)
+    [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> Controls](ha-entities.md#controls)
 
 -   <span class="twemoji lg middle"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-toggle-switch-outline"/></svg></span> **Switches and numbers**
 
@@ -316,7 +319,7 @@ bridge runs ([The bridge's own device](home-assistant.md#the-bridges-own-device)
     the FranklinWH cloud when you are signed in. Command power, duration and target SoC,
     with the Modbus client on.
 
-    [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> Controls](home-assistant.md#controls-writable)
+    [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> Controls](ha-entities.md#controls)
 
 -   <span class="twemoji lg middle"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-eye-check-outline"/></svg></span> **You choose what is published**
 
@@ -335,7 +338,7 @@ bridge runs ([The bridge's own device](home-assistant.md#the-bridges-own-device)
     The bridge builds a card from the entity ids Home Assistant gave them. Copy it, and
     paste it into a dashboard as a **Manual** card.
 
-    [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> Dashboard card](home-assistant.md#dashboard-card)
+    [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> Dashboard card](ha-dashboard-card.md)
 
 </div>
 

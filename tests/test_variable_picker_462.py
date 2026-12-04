@@ -17,6 +17,9 @@ from franklinwh_direct_connect_bridge import scheduler
 PKG = Path(scheduler.__file__).parent
 HTML = (PKG / "templates/tabs/scheduler.html").read_text()
 JS = (PKG / "static/js/scheduler_tab.js").read_text()
+# The rows are the shared value picker's (values phase 2).
+MACRO = (PKG / "templates/partials/value_picker.html").read_text()
+PICK_JS = (PKG / "static/js/value_picker.js").read_text()
 
 
 def _var_fields():
@@ -54,15 +57,16 @@ def test_notify_fields_serve_entry_exit_and_both():
 def test_modal_uses_the_condition_pickers_catalogue_with_live_values():
     modal = HTML[HTML.index('data-testid="var-picker"'):]
     modal = modal[:modal.index("<!-- /var picker -->")]
-    assert 'x-for="it in pickerItems(varPick.q, \'message\')"' in modal   # same list; message values (#958)
-    assert 'x-model="varPick.q"' in modal                         # search box
-    assert "insertVar(it.id)" in modal
-    assert "'%' + it.id + '%'" in modal                           # the code, shown small
-    assert "varLive(it.id)" in modal                              # the live value
+    assert "valuePicker({ place: 'message' })" in modal           # same list; message values (#958)
+    assert "use: this.place === 'message' ? 'message'" in PICK_JS
+    assert 'data-testid="var-picker-q"' in modal and 'x-model="q"' in MACRO   # search box
+    assert "this.insertVar(id)" in PICK_JS
+    assert "'%' + id + '%'" in PICK_JS                           # the code, shown small
+    assert 'x-text="it.value"' in MACRO and "this.fmtLive(id, v)" in PICK_JS   # the live value
     # phone: full-screen sheet; wider screens: a centred modal
     assert "w-full h-full sm:h-auto sm:max-w-md" in modal
     # Alpine 3.14.1: a string :style beside x-show undoes the hide (#459)
-    for tag in re.findall(r"<(?:div|button|span)\b[^>]*>", modal):
+    for tag in re.findall(r"<(?:div|button|span)\b[^>]*>", modal + MACRO):
         if "x-show=" in tag:
             style = re.search(r':style="([^"]*)"', tag)
             assert style is None or "{" in style.group(1), tag

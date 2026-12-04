@@ -1,10 +1,13 @@
 # Smart Dispatch
 
-[Back to HEMS](index.md)
+[Back to Home Energy Management System (HEMS)](index.md) · [Next 48 hours](forecast-model.md)
 
 The **Smart Dispatch** tab plans the next 24 hours of your battery, half hour by half hour,
 from your utility plan's prices, the solar forecast, your home's load forecast and the
 battery's charge. It shows what it would do now and why.
+
+The tab has two sub-tabs: **Plan** (this page) and **Next 48 h**, the next 48 hours modelled
+from now under your mode or this plan, read-only (see [Next 48 hours](forecast-model.md)).
 
 **It controls the battery through the Scheduler.** The tab writes nothing to the aGate or
 the FranklinWH cloud itself. With **Create schedules** it adds the plan to the **Scheduler**
