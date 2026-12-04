@@ -159,207 +159,31 @@ change `franklinwh-local/` to `fwh_dc/`. A prefix you set yourself (`MQTT_PREFIX
 
 ## The entities
 
-![The MQTT tab: the Home Assistant ids, the filters, the published groups and the entity list](../images/home-assistant/04-entities.png)
+The bridge publishes each gateway as a Home Assistant device with **Controls**,
+**Sensors** and **Diagnostic** entities, plus a separate device for the bridge itself.
+Which ones appear depends on the [entity groups](#entity-groups) that are on and on each
+entity's source (the aGate, the FranklinWH cloud, or the Modbus client (this bridge)).
 
-The tables below list every entity the bridge can publish. Which ones appear depends on
-the [entity groups](#entity-groups) that are on and on each entity's [Source](#source).
+Every entity, with its entity id, unit, where its value comes from and how often it is
+read, is in **[Home Assistant entities](ha-entities.md)**. Which daily counters go in Home
+Assistant's Energy dashboard: **[Energy dashboard](ha-energy-dashboard.md)**.
+
+**Load Forecast** (`load_forecast`, #713) is the home load the bridge expects this hour,
+with the next 48 hours for HAEO and similar optimisers:
+[HEMS → Load forecast](hems/load-forecast.md).
 
 ### Sensors
 
-![The MQTT tab filtered to sensors](../images/home-assistant/05-sensors.png)
-
-| Key | Name | Unit | Group | Source |
-|---|---|---|---|---|
-| `soc` | State of Charge | % | core | local |
-| `mode` | Operating Mode | — | core | local |
-| `grid_w` | Grid Power | W | power | local |
-| `solar_w` | Solar Power | W | power | local |
-| `battery_w` | Battery Power | W | power | local |
-| `load_w` | Load Power | W | power | local |
-| `load_forecast` | Load Forecast (this hour; the next 48 hours as a `forecast` attribute) | kW | power | local |
-| `tou_schedule` | TOU Schedule: the FranklinWH TOU schedule's name. Attributes: utility, last changed in the app, last checked, rate unit, and today's blocks with their buy and sell rates | — | core | cloud |
-| `tou_dispatch_now`, `tou_dispatch_next` | TOU Dispatch Now / Next: what the TOU block has the battery do, and the next change. Attributes: start, end | — | core | cloud |
-| `tou_tariff_now`, `tou_tariff_next` | TOU Tariff Now / Next: the price band (Off-peak, Mid-peak, On-peak, Super off-peak), and the next change. Attributes: buy, sell, start (and end for now), rate unit | — | core | cloud |
-| `generator_w` | Generator Power | W | power | local |
-| `battery_status` | Battery State (Charging / Discharging / Standby; lower case before #770) | — | power | local |
-| `grid_voltage_v` | Grid Voltage | V | power | local |
-| `grid_frequency_hz` | Grid Frequency | Hz | power | local |
-| `solar_today_kwh` | Solar Today | kWh | energy | local |
-| `grid_import_today_kwh` | Grid Import Today | kWh | energy | local |
-| `grid_export_today_kwh` | Grid Export Today | kWh | energy | local |
-| `battery_charge_today_kwh` | Battery Charged Today | kWh | energy | local |
-| `battery_discharge_today_kwh` | Battery Discharged Today | kWh | energy | local |
-| `load_today_kwh` | Home Load Today | kWh | energy | local |
-| `ambient_temp_c` | Ambient Temperature | °C | diagnostic | local |
-| `run_status` | Run Status | — | diagnostic | local |
-| `run_status_desc` | Run Status Description | — | diagnostic | local |
-| `latency_ms` | Round-trip Latency | ms | diagnostic | local |
-| `net_in_use`, `net_available`, `net_write_safety`, `net_fallback` | Network In Use, Networks Available, Network Write Safety (Redundant / Single path), Network Fallback (the aGate's network, read every few minutes; None when empty) | — | diagnostic | local |
-| `net_wifi_signal`, `net_4g_signal` | WiFi Signal, 4G Signal | %, — | diagnostic | local |
-| `net_if_eth0`, `net_if_eth1`, `net_if_wifi`, `net_if_4g` | Ethernet 0, Ethernet 1, WiFi Link, 4G Link (Active / Available / Off / Down) | — | diagnostic | local |
-| `net_cloud`, `net_cloud_endpoint`, `net_cloud_via` | Cloud Connection (Connected / Not connected), Cloud Endpoint, Cloud Connection Via (the aGate's own link to the FranklinWH cloud) | — | diagnostic | local |
-| `status_grid_status` | Grid Status (Connected / SimulatedOffGrid / Outage / OffGrid) | — | core | local |
-| `active_reserve_pct` | Active Reserve SOC | % | core | local |
-| `device_firmware` | Firmware Version | — | diagnostic | local |
-| `relay_main1`, `relay_main2`, `relay_grid2`, `relay_black_start` | Main Relay 1, Main Relay 2, Grid Relay 2, Black Start Relay (binary sensors) | — | diagnostic | local |
-| `status_vpp` | VPP Active (binary sensor) | — | core | local |
-| `offgrid_reason` | Off-Grid Reason (user requested / grid outage / unknown) | — | core | local |
-| `offgrid_min` | Off-Grid Duration | min | core | local |
-| `circuit_1_power_w` … `circuit_3_power_w` | Smart Circuit 1–3 Power | W | power | local |
-| `circuit_1_today_kwh` … `circuit_3_today_kwh` | Smart Circuit 1–3 Energy Today | kWh | energy | local |
-| `v2l_power_w` | V2L Power | W | power | local |
-| `v2l_export_kwh`, `v2l_import_kwh` | V2L Export Energy, V2L Import Energy (lifetime) | kWh | energy | local |
-| `generator_state` | Generator State (Standby / OFF, Running / ON, Cooldown, Fault; *genStat 1 (unconfirmed)* with no generator model or rating, #245) | — | power | local |
-| `generator_enabled` | Generator Enabled (binary sensor) | — | diagnostic | local |
-| `generator_today_kwh` | Generator Today | kWh | energy | local |
-| `active_alarms` | Active Alarms | — | diagnostic | local |
-| `reserve_backup_pct` | Emergency Backup Reserve SoC | % | core | local |
-| `offgrid_reconnect_soc` | Off-grid Reconnect SoC | % | core | local |
-| `grid_soft_limit`, `grid_hard_limit` | Grid Soft Limit, Grid Hard Limit (*Unlimited*, or kW) | — | diagnostic | local |
-| `grid_import_limit` | Grid Import Limit (*Unlimited*, or kW; only on firmware that reports it) | — | diagnostic | local |
-| `grid_export_enabled`, `pcs_discharge_enabled` | Grid Export Enabled, PCS Discharge Enabled (binary sensors) | — | diagnostic | local |
-| `relay_generator` | Generator Relay (binary sensor) | — | diagnostic | local |
-| `serial_number` | Serial Number | — | diagnostic | local |
-| `apower_count` | aPower Count | — | diagnostic | local |
-| `apower_1_soh_pct` … `apower_15_soh_pct` | aPower 1–15 SoH | % | diagnostic | local |
-| `apower_1_temp_max_c` … `apower_15_temp_max_c`, `apower_1_temp_min_c` … `apower_15_temp_min_c` | aPower 1–15 Max Cell Temperature, Min Cell Temperature | °C | diagnostic | local |
-| `apower_1_voltage_v` … `apower_15_voltage_v` | aPower 1–15 Voltage | V | diagnostic | local |
-| `apower_1_current_a` … `apower_15_current_a` | aPower 1–15 Current | A | diagnostic | local |
-| `max_charge_w`, `max_discharge_w` | Max Charge Power, Max Discharge Power | W | diagnostic | modbus |
-| `force_result` | Battery Command Result | — | core | modbus |
-| `force_elapsed_s` | Battery Command Elapsed | s | core | modbus |
-| `force_setpoint_w` | Battery Command Setpoint | W | core | modbus |
-
-**Load Forecast** (#713) is the home load the bridge expects this hour, in kW, with the next
-48 hours in its `forecast` attribute for HAEO and similar optimisers. How it is learnt, its
-attributes and how to keep it out of the recorder are in
-[HEMS → Load forecast](hems/load-forecast.md).
-
-The six daily `kWh` counters are published as `total_increasing` with the `energy` device
-class, which is what the **Home Assistant Energy dashboard** needs. They come out of the
-same payload the bridge already polls, so they cost nothing extra.
-
-`battery_status` is derived from the sign of battery power: negative is charging,
-positive is discharging, zero is standby.
-
-**Grid Status** is *SimulatedOffGrid* when the aGate is off grid because someone asked it
-to be, and *Outage* when it is off grid with no request the bridge knows about. A real
-outage has not been measured yet, so *Outage* means "not requested", not a confirmed
-outage. *OffGrid* means off grid with the cause unknown. **Active Reserve SOC** is the
-reserve of the operating mode in use. **Grid Voltage** is the aGate's service voltage (1707 `gridLineVol`), and **Grid
-Frequency** the grid frequency (1707 `gridFreq`). A relay is on when it conducts. Mock gateways don't
-publish the relays, because the emulator doesn't model them.
-
-**VPP Active** is on while a VPP programme (1707 programme 9) controls the aGate.
-**Off-Grid Reason** and **Off-Grid Duration** have a value only while the aGate is off
-grid, and are unknown on the grid; the duration counts from the first poll that saw it off
-grid, so after a bridge restart it starts again. **Smart Circuit 1–3 Power and Energy
-Today**, **V2L Power and Energy**, and **Generator State and Enabled** come from the
-smart-circuit meter and generator read every 60 seconds (the same read as the scheduler's
-sensors); a circuit or V2L port that isn't read stays unknown, and mock gateways don't
-publish the meter ones, because the emulator reports no meter. A circuit's energy today
-counts from its first reading of the day. **Active Alarms** counts the alarms System view
-lists for the gateway: the devices' own and the bridge's open alerts for it.
-
-All of these read-only sensors (#1030) come from the aGate's Direct Connect API unless
-the Source says `modbus`; none of them is a control:
-
-- **Emergency Backup Reserve SoC** is that mode's reserve from the mode list (1726) every
-  poll reads. **Off-grid Reconnect SoC** is the 1723 `offgridSoc` every poll reads: the
-  **Reconnect SoC** of Control → Off-grid. The **Go Off-Grid** switch shows only whether
-  off-grid was requested.
-- **Grid Soft Limit**, **Grid Hard Limit**, **Grid Import Limit**, **Grid Export
-  Enabled** and **PCS Discharge Enabled** are the 1701 installer limits, the same values
-  as the Grid tab (where the soft limit is shown as the import cap and the hard limit as
-  the export limit). A limit of -1 shows as *Unlimited*, any other as kW. Grid Import
-  Limit appears only on firmware that reports `gridImportLimit` (present on V12R02B60D00,
-  absent on V12R02B30D06).
-- **Generator Relay** is 1709 `genRelayOpen`: on for 1, as for the other relays (FranklinWH's
-  "open"). Mock gateways don't publish it.
-- The 1701 limits and the 1709 relay change rarely, so they are read every 10 minutes,
-  not every poll, and again after the gateway reconnects.
-- **Serial Number** and **aPower Count** come from the login every poll makes (1101
-  `IBG_SN`, `FHP_NUM`).
-- **aPower N SoH, Max Cell Temperature, Min Cell Temperature, Voltage and Current** are
-  each aPower's 1705 battery read (`batSoh`, the hottest and coolest of `batTemp`,
-  `batTotalVolt`, `currGrp`) in the 60-second device read, named by its id in the aGate's
-  device list (1105), as the Battery tab names it. They are published only for the aPowers
-  the gateway lists, and appear after its first device read. **Current** is the current's
-  size, as System view shows it: which way it flows is not established from its sign.
-- **Max Charge Power** and **Max Discharge Power** are the ratings the Modbus client
-  (this bridge) reads (SunSpec 702, kept for an hour), the same as the Grid tab's
-  inverter maximums. They are published only while the Modbus client is on, and are
-  unknown when it can't reach the Modbus TCP Server (aGate :502).
-- **Battery Command Result**, **Elapsed** and **Setpoint** are the force this bridge
-  holds: the last Battery Command's result, and while a force runs, the seconds since it
-  started and its power in W (positive charges, negative discharges). Published only while
-  the Modbus client is on.
+Moved to [Home Assistant entities → Sensors](ha-entities.md#sensors) and
+[Diagnostic](ha-entities.md#diagnostic).
 
 ### Controls (writable)
 
-![The MQTT tab filtered to writable entities](../images/home-assistant/06-controls.png)
-
-| Key | HA type | Options | Source |
-|---|---|---|---|
-| `operating_mode` | `select` | Time-of-Use · Self-Consumption · Emergency Backup | local |
-| `smart_circuit_1` | `switch` | ON / OFF | local |
-| `smart_circuit_2` | `switch` | ON / OFF | local |
-| `smart_circuit_3` | `switch` | ON / OFF | local |
-| `off_grid` | `switch` | ON / OFF, Go Off-Grid | local |
-| `reserve_soc_tou` | `number` | 0–100 %, TOU Reserve SOC | cloud |
-| `reserve_soc_self` | `number` | 0–100 %, Self-Consumption Reserve SOC | cloud |
-| `battery_command` | `select` | Not Active · Force Charge · Force Discharge · Force Standby · Release | modbus |
-| `battery_command_power` | `number` | 0–5000 W in steps of 100, Command Power | modbus |
-| `battery_command_power_pct` | `number` | 0–100 % in steps of 5, Command Power % | modbus |
-| `battery_command_duration` | `number` | 0–7200 s in steps of 60, Command Duration | modbus |
-| `battery_command_target_soc` | `number` | 0–100 % in steps of 5, Target SoC | modbus |
-
-The publisher subscribes to `…/control/+/set` and routes by the key in the topic.
-
-**Reserve SoC goes through the FranklinWH cloud.** The aGate discards a reserve written
-over the local API, so the two reserve numbers write through the cloud, as the bridge's
-own Control page does. Emergency Backup has no number: its reserve is fixed at 100 %. They appear only when your FranklinWH cloud credentials are set in
-Settings and they are for this gateway's aGate, and leave Home Assistant when they no
-longer are (see *Source* below). Mock gateways never have them. Each number
-shows the reserve the aGate reports locally every poll, so a change made in the app shows
-up too. The result of each change is in the bridge's log.
-
-**Battery Command** is **Control → Battery Control**, with the Modbus Bridge's entity
-names and ranges. Set **Command Power** (watts) or **Command Power %** (of the aGate's
-rating; the last one set wins), and optionally **Command Duration** and **Target SoC**,
-then choose *Force Charge*, *Force Discharge* or *Force Standby* in **Battery Command**;
-*Release* (or *Not Active*) ends the force. The numbers are the same staged values
-Battery Control shows, and the force runs the same way: over the Modbus TCP Server (aGate
-:502), with the bridge's watchdog ending it at the duration or target, recorded like a
-force from Battery Control. The controls are published only while the Modbus client is
-switched on in Settings → Integrations → Modbus client (see *Source* below); a refusal is in the bridge's log. **Battery Command** shows the
-force this bridge holds on the gateway. Mock gateways don't have these controls: they
-have no Modbus TCP Server.
-
-**Smart-circuit schedules are not published**: the gateway discards that write, and an
-HA control that silently does nothing is worse than no control.
+Moved to [Home Assistant entities → Controls](ha-entities.md#controls).
 
 ### Source
 
-The **Source** column says where each entity's value comes from, or where a control
-writes (#711):
-
-| Source | What it is | Published |
-|---|---|---|
-| `local` | The aGate's Direct Connect API, which the bridge polls | Always |
-| `cloud` | The FranklinWH cloud | Only while your FranklinWH cloud credentials are set and are for this gateway's aGate |
-| `modbus` | This bridge's Modbus client, to the aGate's Modbus TCP Server (:502) | Only while the Modbus client is on (Settings → Integrations → Modbus client) |
-
-The TOU entities are worked out once a minute from the bridge's latest copy of the
-TOU schedule (Scheduler → FranklinWH TOU), so they cost no cloud read. The copy is read
-at start-up, when TOU mode is set, once a day and on **Sync now**. The cloud gives the
-rates without a unit; they're taken as your currency per kWh, so please check them
-against the FranklinWH app.
-
-The bridge checks every poll. When a source turns on, its entities appear in Home
-Assistant; when it turns off, they are removed (not left *unavailable*). Mock gateways are
-never published to Home Assistant; the setup wizard's **Yes** to publishing turns it on for
-real gateways only.
+Moved to [Home Assistant entities → Source](ha-entities.md#source).
 
 ### Entity groups
 
@@ -381,31 +205,8 @@ a line in the app log (**Logs**) with the groups switched on and off and who cha
 
 ### The bridge's own device
 
-A separate device, **FranklinWH Direct Connect Bridge**, holds what belongs to the bridge
-rather than to a gateway. Its entities are diagnostic and don't depend on the groups
-above:
-
-| Key | Name | HA type | State |
-|---|---|---|---|
-| `heartbeat` | Bridge heartbeat | `sensor` (timestamp) | Sent every minute while MQTT is connected |
-| `bridge_problem` | Bridge problem | `binary_sensor` (problem) | On while any alert is open |
-| `bridge_version` | Bridge Version | `sensor` | This bridge's version, e.g. `0.5.50` (#706) |
-
-![Bridge Version in Home Assistant: Details, with its attributes](../images/home-assistant/22-bridge-version-entity.png)
-
-**Bridge Version**'s attributes say how this bridge runs:
-
-| Attribute | What it holds |
-|---|---|
-| `install_type` | `ha_addon_haos`, `ha_addon_supervised`, `docker`, `podman`, `pip` or `dev` |
-| `home_assistant` | The Home Assistant version, for the add-on; else empty |
-| `platform` | `os`, `arch` (CPU) and `python` |
-| `integrations` | `local` (on, number of gateways), `cloud` (signed in, sign-in state), `modbus` (this bridge's Modbus client on), `mqtt` (on), `ha_instances` (enabled Home Assistant instances) |
-| `libraries` | The installed version of each FranklinWH and shared library the bridge depends on, e.g. `franklinwh-direct-connect-api`, `franklinwh-cloud`, `hems`; empty when one isn't installed |
-
-It is sent when the bridge connects, with every heartbeat, and as soon as an integration
-changes (a gateway added, the cloud signed in, the Modbus client switched on). It holds
-counts and versions only: no serial, address, account or install id.
+Its **Bridge heartbeat**, **Bridge problem** and **Bridge Version** are listed in
+[Home Assistant entities → The bridge's own device](ha-entities.md#the-bridges-own-device).
 
 ### MQTT actions
 
@@ -655,26 +456,6 @@ publishing and entity groups on or off is on the **MQTT** tab:
 
 ### Dashboard card
 
-![Published by bridge → Dashboard card, after Build](../images/home-assistant/16-dashboard-card.png)
-
-Sidebar: **Home Assistant → Dashboard card**: opens **Published by bridge** at this card.
-
-A ready-made Home Assistant card with this gateway's entities. The bridge finds each entity
-in Home Assistant's entity registry by the unique id it publishes, so the card has the
-entity id Home Assistant gave it, even when it was renamed or changed by hand (#1028). If
-the registry can't be read, the bridge matches the entities by name instead; then an
-entity whose id was changed by hand is listed as not found. **Bridge problem** is in the
-**Diagnostics** part. Choose **Grouped** or **Single card**, and whether to include
-the **Diagnostics**. Each row has its own short name, such as *State of charge*, so Home
-Assistant doesn't put the device name in front of every row; the card's title names the
-device once (#851).
-
-1. **Build**, then **Copy**.
-2. In Home Assistant, open a dashboard → **⋮** (top right) → **Edit dashboard**.
-3. **+ Add card** → **Manual**.
-4. Replace the example with the copied card → **Save**, then **Done**.
-
-Entities this gateway publishes that Home Assistant doesn't have are listed by name under
-the card and left out of it. If none are found, the card says so: check that publishing is
-on (**MQTT** tab) and that the Home Assistant under **Home Assistant → Instances** is the
-one that uses this bridge's MQTT broker.
+Sidebar: **Home Assistant → Dashboard card**: opens **Published by bridge** at this card. A
+ready-made Home Assistant card with this gateway's entities. How to add it, Grouped or
+Single card, and how it finds each entity: [Dashboard card](ha-dashboard-card.md).

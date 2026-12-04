@@ -148,7 +148,9 @@ def test_the_mock_forms_have_no_publish_switch():
 # ── Docs: the Source column ───────────────────────────────────────────────────────
 
 def test_the_docs_tables_give_each_entitys_source():
-    doc = (ROOT / "docs" / "guide" / "home-assistant.md").read_text()
+    # the entity tables moved to their own page; the HA guide keeps a summary
+    doc = "\n".join((ROOT / "docs" / "guide" / page).read_text()
+                    for page in ("ha-entities.md", "home-assistant.md"))
     src = {e["key"]: e["source"] for e in ALL}
     seen = set()
     for line in doc.splitlines():
