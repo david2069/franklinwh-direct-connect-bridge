@@ -72,9 +72,9 @@ def _ask_from_thread(store, event: str, buttons: list[Button], ttl_s: float, *,
                      link: dict | None = None, **values) -> bool:
     """Send an ask from a worker thread; True when it reached at least one target.
     ``ids``: who to ask, when not the event's own Send to. Audio devices only with
-    ``audio`` (#881): a question nobody can answer by voice is not read out. A tap, or
-    the **Open <tab>** button after ``buttons``, opens the bridge on the event's tab
-    (``link``: an alert's ``code`` and ``gateway_id``)."""
+    ``audio`` (#881): a question nobody can answer by voice is not read out. The **Open
+    bridge** button after ``buttons`` opens the bridge; a tap shows the buttons (no tap
+    target on a notification with answer buttons, ``notify_links``)."""
     from . import notify_engine
     n = actionable.notifier()
     if n is None:
@@ -85,7 +85,7 @@ def _ask_from_thread(store, event: str, buttons: list[Button], ttl_s: float, *,
     link = link or {}
     fut = actionable.submit(n.ask(event, actionable.targets(store, ids, audio=audio),
                                   notify_links.with_link(buttons, event, **link), ttl_s=ttl_s,
-                                  gateway=gateway, meta=meta, **notify_links.url_kw(event, **link),
+                                  gateway=gateway, meta=meta, **notify_links.url_kw(event, buttons=buttons, **link),
                                   **values))
     if fut is None:
         return False

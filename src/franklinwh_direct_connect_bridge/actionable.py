@@ -92,7 +92,7 @@ def send(store, event: str, *, gateway: str | None = None,
          **values) -> SendResult | None:
     """Send ``event`` (no answer buttons) to :func:`targets` through the one Notifier, from
     a worker thread, and wait for the result. The Notifier applies the master switch and
-    records the send. A tap opens the bridge on the event's tab (``notify_links``), or
+    records the send. A tap opens the bridge (``notify_links``), or
     with ``on_tap`` (a Scheduler Notify's "On tap, open") what that says. None when the
     Notifier is not running."""
     from . import notify_links

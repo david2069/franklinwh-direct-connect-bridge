@@ -1520,6 +1520,7 @@
           <button @click="openTestAlert()" class="btn btn-secondary btn-sm" data-testid="test-alert-open">Test critical alert</button>
         </div>
       </div>
+      <p class="text-[11px] text-slate-500" data-testid="notify-checks-ios-hint">On iPhone, turn on Show actions when tapped (Companion app → Settings → Notifications): a tap then shows a notification's buttons.</p>
       <div x-show="notif.checksErr" x-cloak class="text-xs" style="color:var(--danger)" x-text="notif.checksErr"></div>
       <ul class="space-y-1.5" x-show="notif.checks">
         <template x-for="c in (notif.checks || [])" :key="c.id">
