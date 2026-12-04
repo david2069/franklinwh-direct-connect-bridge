@@ -213,6 +213,22 @@ the [entity groups](#entity-groups) that are on and on each entity's [Source](#s
 | `generator_enabled` | Generator Enabled (binary sensor) | — | diagnostic | local |
 | `generator_today_kwh` | Generator Today | kWh | energy | local |
 | `active_alarms` | Active Alarms | — | diagnostic | local |
+| `reserve_backup_pct` | Emergency Backup Reserve SoC | % | core | local |
+| `offgrid_reconnect_soc` | Off-grid Reconnect SoC | % | core | local |
+| `grid_soft_limit`, `grid_hard_limit` | Grid Soft Limit, Grid Hard Limit (*Unlimited*, or kW) | — | diagnostic | local |
+| `grid_import_limit` | Grid Import Limit (*Unlimited*, or kW; only on firmware that reports it) | — | diagnostic | local |
+| `grid_export_enabled`, `pcs_discharge_enabled` | Grid Export Enabled, PCS Discharge Enabled (binary sensors) | — | diagnostic | local |
+| `relay_generator` | Generator Relay (binary sensor) | — | diagnostic | local |
+| `serial_number` | Serial Number | — | diagnostic | local |
+| `apower_count` | aPower Count | — | diagnostic | local |
+| `apower_1_soh_pct` … `apower_15_soh_pct` | aPower 1–15 SoH | % | diagnostic | local |
+| `apower_1_temp_max_c` … `apower_15_temp_max_c`, `apower_1_temp_min_c` … `apower_15_temp_min_c` | aPower 1–15 Max Cell Temperature, Min Cell Temperature | °C | diagnostic | local |
+| `apower_1_voltage_v` … `apower_15_voltage_v` | aPower 1–15 Voltage | V | diagnostic | local |
+| `apower_1_current_a` … `apower_15_current_a` | aPower 1–15 Current | A | diagnostic | local |
+| `max_charge_w`, `max_discharge_w` | Max Charge Power, Max Discharge Power | W | diagnostic | modbus |
+| `force_result` | Battery Command Result | — | core | modbus |
+| `force_elapsed_s` | Battery Command Elapsed | s | core | modbus |
+| `force_setpoint_w` | Battery Command Setpoint | W | core | modbus |
 
 **Load Forecast** (#713) is the home load the bridge expects this hour, in kW, with the next
 48 hours in its `forecast` attribute for HAEO and similar optimisers. How it is learnt, its
@@ -244,6 +260,40 @@ sensors); a circuit or V2L port that isn't read stays unknown, and mock gateways
 publish the meter ones, because the emulator reports no meter. A circuit's energy today
 counts from its first reading of the day. **Active Alarms** counts the alarms System view
 lists for the gateway: the devices' own and the bridge's open alerts for it.
+
+All of these read-only sensors (#1030) come from the aGate's Direct Connect API unless
+the Source says `modbus`; none of them is a control:
+
+- **Emergency Backup Reserve SoC** is that mode's reserve from the mode list (1726) every
+  poll reads. **Off-grid Reconnect SoC** is the 1723 `offgridSoc` every poll reads: the
+  **Reconnect SoC** of Control → Off-grid. The **Go Off-Grid** switch shows only whether
+  off-grid was requested.
+- **Grid Soft Limit**, **Grid Hard Limit**, **Grid Import Limit**, **Grid Export
+  Enabled** and **PCS Discharge Enabled** are the 1701 installer limits, the same values
+  as the Grid tab (where the soft limit is shown as the import cap and the hard limit as
+  the export limit). A limit of -1 shows as *Unlimited*, any other as kW. Grid Import
+  Limit appears only on firmware that reports `gridImportLimit` (present on V12R02B60D00,
+  absent on V12R02B30D06).
+- **Generator Relay** is 1709 `genRelayOpen`: on for 1, as for the other relays (FranklinWH's
+  "open"). Mock gateways don't publish it.
+- The 1701 limits and the 1709 relay change rarely, so they are read every 10 minutes,
+  not every poll, and again after the gateway reconnects.
+- **Serial Number** and **aPower Count** come from the login every poll makes (1101
+  `IBG_SN`, `FHP_NUM`).
+- **aPower N SoH, Max Cell Temperature, Min Cell Temperature, Voltage and Current** are
+  each aPower's 1705 battery read (`batSoh`, the hottest and coolest of `batTemp`,
+  `batTotalVolt`, `currGrp`) in the 60-second device read, named by its id in the aGate's
+  device list (1105), as the Battery tab names it. They are published only for the aPowers
+  the gateway lists, and appear after its first device read. **Current** is the current's
+  size, as System view shows it: which way it flows is not established from its sign.
+- **Max Charge Power** and **Max Discharge Power** are the ratings the Modbus client
+  (this bridge) reads (SunSpec 702, kept for an hour), the same as the Grid tab's
+  inverter maximums. They are published only while the Modbus client is on, and are
+  unknown when it can't reach the Modbus TCP Server (aGate :502).
+- **Battery Command Result**, **Elapsed** and **Setpoint** are the force this bridge
+  holds: the last Battery Command's result, and while a force runs, the seconds since it
+  started and its power in W (positive charges, negative discharges). Published only while
+  the Modbus client is on.
 
 ### Controls (writable)
 
