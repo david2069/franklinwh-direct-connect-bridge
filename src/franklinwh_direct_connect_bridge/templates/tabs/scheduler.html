@@ -1142,8 +1142,9 @@
                   <span class="list-grip" data-testid="list-grip" @pointerdown.prevent.stop="startListResize($event)" title="Drag to resize this list" aria-hidden="true">&#9698;</span>
                 </div>
               </div>
-              <select class="form-control form-control-sm" style="width:auto" x-model="item.node.op" x-init="$nextTick(() => { $el.value = item.node.op })">
-                <template x-for="o in ops" :key="o"><option :value="o" x-text="o"></option></template>
+              <select class="form-control form-control-sm" style="width:auto" x-model="item.node.op" x-init="$nextTick(() => { $el.value = item.node.op })"
+                      x-effect="if (!opsFor(item.node.sensor).includes(item.node.op)) item.node.op = '=='">
+                <template x-for="o in opsFor(item.node.sensor)" :key="o"><option :value="o" x-text="o"></option></template>
               </select>
               <span x-show="!isTextRhs(item.node.op)" class="inline-flex rounded overflow-hidden border" style="border-color:var(--border)">
                 <button type="button" class="px-2 py-0.5 text-[11px]" :class="(item.node.value_kind||'value')==='value' ? 'bg-emerald-500 text-white' : ''" style="color:var(--text-secondary)" @click="item.node.value_kind='value'">Value</button>
@@ -1265,8 +1266,9 @@
                   <span class="list-grip" data-testid="list-grip" @pointerdown.prevent.stop="startListResize($event)" title="Drag to resize this list" aria-hidden="true">&#9698;</span>
                 </div>
               </div>
-              <select class="form-control form-control-sm" style="width:auto" x-model="item.node.op" x-init="$nextTick(() => { $el.value = item.node.op })">
-                <template x-for="o in ops" :key="o"><option :value="o" x-text="o"></option></template>
+              <select class="form-control form-control-sm" style="width:auto" x-model="item.node.op" x-init="$nextTick(() => { $el.value = item.node.op })"
+                      x-effect="if (!opsFor(item.node.sensor).includes(item.node.op)) item.node.op = '=='">
+                <template x-for="o in opsFor(item.node.sensor)" :key="o"><option :value="o" x-text="o"></option></template>
               </select>
               <span x-show="!isTextRhs(item.node.op)" class="inline-flex rounded overflow-hidden border" style="border-color:var(--border)">
                 <button type="button" class="px-2 py-0.5 text-[11px]" :class="(item.node.value_kind||'value')==='value' ? 'bg-emerald-500 text-white' : ''" style="color:var(--text-secondary)" @click="item.node.value_kind='value'">Value</button>
@@ -1593,8 +1595,9 @@
                   </div>
                 </div>
                 <select class="form-control form-control-sm" style="width:auto" x-model="ha.guard.op"
-                        x-init="$nextTick(() => { $el.value = ha.guard.op })">
-                  <template x-for="o in ops" :key="o"><option :value="o" x-text="o"></option></template>
+                        x-init="$nextTick(() => { $el.value = ha.guard.op })"
+                        x-effect="if (!opsFor(ha.guard.sensor).includes(ha.guard.op)) ha.guard.op = '=='">
+                  <template x-for="o in opsFor(ha.guard.sensor)" :key="o"><option :value="o" x-text="o"></option></template>
                 </select>
                 <span x-show="!isTextRhs(ha.guard.op)" class="inline-flex rounded overflow-hidden border" style="border-color:var(--border)">
                   <button type="button" class="px-2 py-0.5 text-[11px]" :class="(ha.guard.value_kind||'value')==='value' ? 'bg-emerald-500 text-white' : ''" style="color:var(--text-secondary)" @click="ha.guard.value_kind='value'">Value</button>
@@ -1627,7 +1630,8 @@
         <p class="text-xs" style="color:var(--text-secondary)">
           Insert live values with <span class="font-mono">%sensor.id%</span> (or the <span class="font-mono">{x}</span> button) — the same ids the
           conditions use. An unreadable value renders as <span class="font-mono">?</span> rather
-          than blocking the message.
+          than blocking the message. Add <span class="font-mono">|0</span> to round:
+          <span class="font-mono">%battery.soc_pct|0%</span>.
         </p>
       </div>
       </div><!-- /scroll body -->

@@ -205,20 +205,63 @@ def _apply_op(op: str, live: Any, value: Any, value2: Any = None) -> bool:
         return hit if op == "like" else not hit
     return False
 
-#: ``%sensor.id%``, and ``%ha:<instance>:<entity>%`` for an exposed HA entity (#169).
-_VAR = re.compile(r"%([a-zA-Z0-9_.]+(?::[a-zA-Z0-9_.-]+){0,2})%")
+#: ``%sensor.id%``, and ``%ha:<instance>:<entity>%`` for an exposed HA entity (#169), each
+#: with an optional ``|fmt`` (``%grid.power_w|kw%``).
+_VAR = re.compile(r"%([a-zA-Z0-9_.]+(?::[a-zA-Z0-9_.-]+){0,2})(?:\|([a-zA-Z0-9]+))?%")
+
+
+def _unit_decimals(sid: str) -> int | None:
+    """The usual decimals for a value's unit, from its id: % and W 0, kW and kWh 1. None
+    when the unit isn't known (a Home Assistant entity, a count, a price)."""
+    if sid.startswith("ha:"):
+        return None
+    if sid.endswith(("_pct", "_w")):
+        return 0
+    if sid.endswith(("_kw", "_kwh")):
+        return 1
+    return None
+
+
+def _fixed(v: float, n: int) -> str:
+    out = f"{v:.{n}f}"
+    return out[1:] if out.startswith("-") and float(out) == 0 else out   # never "-0"
+
+
+def format_value(sid: str, val: Any, fmt: str | None = None) -> str:
+    """One value as a message prints it. ``fmt``: ``0``/``1``/``2`` decimals, ``kw`` (W →
+    kW, 1 decimal), ``kwh`` (1 decimal), ``pct`` (0 decimals) with the unit; an unknown
+    format, or a format on text, leaves the value raw. Without one a number gets its
+    unit's usual decimals. No value is ``?``. Conditions always use the raw value."""
+    if val is None:
+        return "?"
+    num = float(val) if isinstance(val, (int, float)) and not isinstance(val, bool) else None
+    if num is None:
+        return str(val)
+    f = (fmt or "").lower()
+    if fmt:
+        if f in ("0", "1", "2"):
+            return _fixed(num, int(f))
+        if f == "kw":
+            return _fixed(num / 1000, 1) + " kW"
+        if f == "kwh":
+            return _fixed(num, 1) + " kWh"
+        if f == "pct":
+            return _fixed(num, 0) + "%"
+        return str(val)
+    n = _unit_decimals(sid)
+    return str(val) if n is None else _fixed(num, n)
 
 
 def substitute(text: str, snapshot: dict) -> str:
-    """Replace ``%sensor.id%`` (and ``%ha:<instance>:<entity>%``) with live values.
+    """Replace ``%sensor.id%`` (and ``%ha:<instance>:<entity>%``) with live values,
+    formatted by :func:`format_value` (``%id|fmt%``).
 
     An unreadable value renders as ``?`` rather than blocking the message: a
     notification that arrives with one field missing is far more useful than one
     that never arrives because a sensor was briefly unavailable.
     """
     def repl(m: re.Match) -> str:
-        val = snapshot.get(m.group(1))
-        return "?" if val is None else str(val)
+        return format_value(m.group(1), snapshot.get(m.group(1)), m.group(2))
     return _VAR.sub(repl, text or "")
 
 
@@ -1403,7 +1446,8 @@ def known_sensor_ids() -> set[str]:
                             EXPORT_CHARGE_SENSORS, FIXED_SENSORS, SYSTEM_SENSORS,
                             CONST_SENSORS, DERIVED_SENSORS, ASK_SENSORS,
                             CIRCUIT_SENSORS, GENERATOR_SENSORS, V2L_SENSORS,
-                            NET_SENSORS, HEALTH_SENSORS, DATETIME_SENSORS)
+                            NET_SENSORS, HEALTH_SENSORS, DATETIME_SENSORS,
+                            IDENTITY_SENSORS, SETTINGS_SENSORS, SCHEDULE_SENSORS)
             for i, _ in group}
 
 
@@ -1824,7 +1868,74 @@ HEALTH_SENSORS = [
     ("alerts.open", "Alerts: open for this gateway (every poll)"),
     ("alerts.critical", "Alerts: open critical alerts for this gateway (every poll)"),
     ("health.status", "Health: the latest daily health report (ok, warning, critical)"),
+    ("cloud.connected", "Cloud: signed in to the FranklinWH cloud (1/0)"),
 ]
+
+#: Who and what this is: the gateway, its site, the bridge, the aGate's firmware and its
+#: aPowers. A separate "Identity" group. Every value is one the bridge already holds.
+IDENTITY_SENSORS = [
+    ("gateway.label", "Gateway: name, as in the gateway picker (text)"),
+    ("gateway.serial", "Gateway: aGate serial (text)"),
+    ("gateway.serial_short", "Gateway: last 4 characters of the aGate serial (text)"),
+    ("site.name", "Site: name (text)"),
+    ("bridge.name", "Bridge: name (text)"),
+    ("bridge.version", "Bridge: version (text)"),
+    ("agate.firmware", "aGate: firmware (text)"),
+    ("apower.count", "aPower: units the aGate reports"),
+]
+#: What the gateway is set to now, in the "Gateway" group.
+SETTINGS_SENSORS = [
+    ("reserve.soc_pct", "Reserve SoC for the current mode (%)"),
+    ("vpp.programme", "VPP programme name (text; from the FranklinWH cloud)"),
+]
+#: The schedule that sends the message: from its entry, for messages only (conditions
+#: are evaluated before a run exists). A "This schedule" group. ``ask.answer`` already
+#: is the reply to an Ask, so there is no schedule.answer.
+SCHEDULE_SENSORS = [
+    ("schedule.name", "Schedule: name (text)"),
+    ("schedule.started_at", "Schedule: started at (HH:MM, the gateway's clock)"),
+    ("schedule.ends_at", "Schedule: ends at (HH:MM; none for Always)"),
+    ("schedule.reason", "Schedule: why it started (the entry conditions that held)"),
+]
+#: Text values: the condition picker offers them no numeric operator.
+TEXT_VALUES: frozenset[str] = frozenset(
+    {i for i, _ in IDENTITY_SENSORS if i != "apower.count"}
+    | {"vpp.programme"} | {i for i, _ in SCHEDULE_SENSORS})
+#: The operators that compare numbers (or times), not offered for a text value.
+NUMERIC_OPERATORS: tuple[str, ...] = ("<", "<=", ">", ">=", "between")
+
+
+def identity_snapshot(store, gateway_id: str | None) -> dict[str, Any]:
+    """The Identity values, the reserve, the VPP programme and the cloud sign-in. Never
+    raises; a value the bridge doesn't hold is None (no value)."""
+    from . import __version__, notify, system_view
+    out: dict[str, Any] = {k: None for k, _ in IDENTITY_SENSORS + SETTINGS_SENSORS}
+    out["bridge.name"] = notify.BRAND
+    out["bridge.version"] = __version__
+    gw = _state.get_gateway(gateway_id) if gateway_id else None
+    if gw is not None:
+        # The gateway picker's own fallback (the roster's label).
+        try:
+            out["gateway.label"] = (getattr(gw, "label", "") or getattr(gw, "configured_host", "")
+                                    or getattr(gw, "id", None) or None)
+            serial = str(getattr(gw, "serial", None) or "").strip()
+            out["gateway.serial"] = serial or None
+            out["gateway.serial_short"] = serial[-4:] or None
+            summ = getattr(gw, "last_summary", None) or {}
+            out["agate.firmware"] = ((summ.get("firmware") or {}).get("IBG_VER")
+                                     or getattr(gw, "firmware", None) or None)
+            out["apower.count"] = system_view._count(summ)
+            out["reserve.soc_pct"] = system_view._reserve(summ)
+            out["vpp.programme"] = getattr(gw, "cloud_programme", None) or None
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        from . import site_location
+        site = site_location.site_of_gateway(store, gateway_id)
+        out["site.name"] = (site or {}).get("name") or None
+    except Exception:  # noqa: BLE001
+        pass
+    return out
 
 #: Health report level → the value ``health.status`` reads.
 _HEALTH_LEVEL = {"green": "ok", "amber": "warning", "red": "critical"}
@@ -1846,6 +1957,13 @@ def net_health_snapshot(store, gateway_id: str | None, now_ts: float,
     except Exception:  # noqa: BLE001
         pass
     out["bridge.uptime_min"] = max(0, int((time.time() - _state.STARTED_AT) // 60))
+    try:
+        from . import providers
+        # Signed in, as Settings → Capabilities has it; None until the login is checked.
+        out["cloud.connected"] = {"valid": 1, "unconfigured": 0, "invalid": 0,
+                                  "locked": 0}.get(providers.cloud_auth_status().get("state"))
+    except Exception:  # noqa: BLE001
+        pass
     gw = _state.get_gateway(gateway_id) if gateway_id else None
     if gw is not None:
         out["gateway.online"] = {"up": 1, "down": 0}.get(getattr(gw, "link_state", ""))
@@ -3145,6 +3263,10 @@ _window_inside: dict[str, bool] = {}
 #: clock has usually moved past the window, so `window_now` no longer names the
 #: run that is ending — the key has to be remembered from when it opened.
 _window_key: dict[str, str] = {}
+#: The open window's start and end (epoch seconds, None when unknown), kept from when it
+#: opened for the same reason, so an On exit message can still say ``schedule.started_at``
+#: and ``schedule.ends_at``.
+_window_span: dict[str, tuple[float | None, float | None]] = {}
 
 #: Last day a "gated" audit line was logged per entry, so a window that is blocked
 #: by its conditions is recorded once (not every tick).
@@ -3218,6 +3340,7 @@ def build_snapshot(settings, store, state: dict, *, host: str | None, gateway_id
     snapshot["grid.offgrid_min"] = offgrid_min(state, now.timestamp())   # on the tick's clock
     snapshot.update(net_health_snapshot(store, gateway_id, now.timestamp(),
                                         (state or {}).get("net_in_use") is not None))   # #944
+    snapshot.update(identity_snapshot(store, gateway_id))   # gateway, site, bridge, reserve
     snapshot.update(ha_snapshot(store))     # exposed HA entities are conditions too
     snapshot.update(solar_snapshot(settings, store, gateway_id, tick=tick,
                                    now_ts=now.timestamp()))   # weather + solar forecast, the site's
@@ -3342,8 +3465,9 @@ def tick(*, settings, client, store, state: dict, host: str | None = None,
             else:
                 exit_res = _fire_ha_phase(
                     entry, "exit", settings=settings, client=client, store=store,
-                    snapshot={**snapshot, **run_context(entry, gateway_id=gateway_id,
-                                                        now=now, phase="exit")},
+                    snapshot={**snapshot, **run_context(
+                        {**entry, "_span": _window_span.get(dkey)}, gateway_id=gateway_id,
+                        now=now, phase="exit", snapshot=snapshot)},
                     host=host, gateway_id=gateway_id)
             # BR-50: put back what this rule overrode. Opt-in, because "leave it where
             # the rule left it" is a legitimate intent and changing it under existing
@@ -3385,9 +3509,12 @@ def tick(*, settings, client, store, state: dict, host: str | None = None,
                            "ended early: exit condition met")
         _window_inside[dkey] = effective_inside
         if effective_inside:
+            if _window_key.get(dkey) != (wkey or now.date().isoformat()):
+                _window_span[dkey] = (_run_started_ts(entry, now, "fire"), entry.get("_wend"))
             _window_key[dkey] = wkey or now.date().isoformat()
         else:
             _window_key.pop(dkey, None)
+            _window_span.pop(dkey, None)
 
         ok, reason = due(entry, now, snapshot, _last_fired(entry, store, gateway_id, wkey))
         # Do not START a dispatch that the exit gate says should already be closed.
@@ -3846,15 +3973,58 @@ def retry_due(occ: dict, now_ts: float) -> bool:
     return (now_ts - float(last)) >= retry_delay_s(int(occ.get("attempts") or 0))
 
 
+def _hhmm(ts: float | None, now: dt.datetime) -> str | None:
+    """Epoch seconds as HH:MM on ``now``'s clock (the gateway's, in the tick)."""
+    if ts is None:
+        return None
+    return dt.datetime.fromtimestamp(float(ts), now.tzinfo or dt.timezone.utc).strftime("%H:%M")
+
+
+def _run_started_ts(entry: dict, now: dt.datetime, phase: str) -> float | None:
+    """When this run's window opened: an Always run when it activated, a timed window its
+    end less its length; else, as it fires, now. None when it can't be told."""
+    wkey = str(entry.get("_wkey") or "")
+    if wkey.startswith("always:"):
+        try:
+            return float(wkey.split(":", 1)[1])
+        except ValueError:
+            pass
+    wend, dur = entry.get("_wend"), int(entry.get("duration_min") or 0)
+    if wend is not None and dur > 0:
+        return float(wend) - dur * 60
+    return now.timestamp() if phase == "fire" else None
+
+
+def held_conditions(entry: dict, snapshot: dict) -> str:
+    """The entry conditions that hold, as the audit writes a failing one:
+    ``battery.soc_pct < 50 (live=41.6)``. Empty with no conditions."""
+    trace: list[dict] = []
+    evaluate(entry.get("conditions") or [], snapshot, entry.get("match", "all"), trace)
+    def fmt(r: dict) -> str:
+        rhs = r.get("value_sensor") if r.get("value_kind") == "sensor" else r.get("value")
+        if r.get("op") == "between":
+            rhs = f"{r.get('value')}..{r.get('value2')}"
+        return f"{r.get('sensor')} {r.get('op')} {rhs} (live={r.get('live_value')})"
+    return "; ".join(fmt(r) for r in trace if r.get("result"))
+
+
 def run_context(entry: dict, *, gateway_id: str | None, now: dt.datetime,
-                phase: str) -> dict[str, Any]:
+                phase: str, snapshot: dict | None = None) -> dict[str, Any]:
     """`%run.*%` / `%schedule.*%` variables for a templated message.
 
     Sensor values alone cannot say what HAPPENED: "SoC is 38%" is not "the overnight
     charge is on its third attempt". These live in the same `%name%` namespace as the
     sensors, so a message mixes both without a second syntax to learn.
+
+    ``schedule.reason`` is a Smart Dispatch plan's why (the text its "started. Why: …"
+    notification sends), else the entry conditions that hold in ``snapshot``.
     """
+    reason = entry.get("origin_reason") or held_conditions(entry, snapshot or {})
+    span = entry.get("_span") or (_run_started_ts(entry, now, phase), entry.get("_wend"))
     return {
+        "schedule.started_at": _hhmm(span[0], now),
+        "schedule.ends_at": _hhmm(span[1], now),
+        "schedule.reason": reason,
         "schedule.name": entry.get("name") or "",
         "schedule.id": entry.get("id") or "",
         "schedule.priority": int(entry.get("priority") or 0),
@@ -3878,7 +4048,7 @@ def _fire_entry(entry: dict, *, settings, client, store, snapshot: dict,
     # The run's own context joins the sensor namespace for this entry only — a copy,
     # so one rule's variables can never leak into the next rule's message.
     snapshot = {**snapshot, **run_context(entry, gateway_id=gateway_id, now=now,
-                                          phase="fire")}
+                                          phase="fire", snapshot=snapshot)}
     outcome: resilience.Outcome | None = None
     if action.get("kind"):
         outcome = run_action_outcome(
@@ -4165,7 +4335,7 @@ def _ask_step(entry: dict, *, store, gateway_id: str | None,
         gw = _state.get_gateway(gateway_id) if gateway_id else None
         question = substitute(ask["question"], {
             **(snapshot or {}), **run_context(entry, gateway_id=gateway_id, now=now,
-                                              phase="fire")})
+                                              phase="fire", snapshot=snapshot)})
         targets = _ask_targets(store, ask.get("send_to"))
         fut = actionable.submit(_ask(
             targets, [Button(c["verb"], c["label"], c["reply"]) for c in choices],

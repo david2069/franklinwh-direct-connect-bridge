@@ -318,7 +318,15 @@ SoC %battery.soc_pct%%, mode %mode.name%, grid %grid.power_w%W
 
 - A sensor with no value, or an unknown id, prints `?`. The message is still sent.
   <!-- @b HAA-09 ;; src: scheduler.py:191-204 ;; tested: tests/test_scheduler.py::test_unreadable_variable_renders_as_question_mark_not_a_failure ;; write: no ;; b: %id% is replaced by the snapshot value, or ? when missing ;; test: — -->
-- Numbers print as stored (no rounding).
+- **Formats:** `%id|fmt%`. `|0`, `|1`, `|2` round to that many decimals; `|kw` turns W into
+  kW with 1 decimal and the unit (`%grid.power_w|kw%` → `2.3 kW`); `|kwh` is 1 decimal and
+  ` kWh`; `|pct` is 0 decimals and `%`. They work on Home Assistant values too
+  (`%ha:<instance>:<entity>|1%`). An unknown format, or a format on text, leaves the value
+  as it is. The {x} picker inserts a plain `%id%`.
+- Without a format a number prints with its unit's usual decimals: % and W none, kW and kWh
+  one (`%battery.soc_pct%` → `63`, not `63.368416`). Other numbers, and Home Assistant
+  values, print as stored. The editor's condition row and the {x} picker show live values
+  the same way. Conditions always compare the unrounded value.
 - Date and time values work too, on the site clock: `%time.hhmm%`, `%date.weekday_name%`,
   `%date.iso%` and the others marked for messages in
   [Conditions → Date & time](conditions.md#date-time) (0.5.67).
@@ -327,7 +335,9 @@ SoC %battery.soc_pct%%, mode %mode.name%, grid %grid.power_w%W
   isn't exposed prints `?`. <!-- @b HAA-10 ;; src: scheduler.py:_VAR ;; tested: tests/test_substitute_ha_169.py ;; write: no ;; b: The placeholder pattern allows ha:<instance>:<entity> ids ;; test: — -->
 - **Direct Connect only: placeholders also work in a service call.** They are filled in the
   entity id and in every text value of the data. <!-- @b HAA-14 ;; src: scheduler.py:1835-1841 ;; tested: tests/test_scheduler.py::test_ha_service_action_calls_the_service ;; write: no ;; b: Placeholders are substituted in a service call's entity_id and string data values ;; test: — -->
-- **Direct Connect only: run variables.** `%schedule.name%`, `%schedule.id%`,
+- **Direct Connect only: run variables.** `%schedule.name%`, `%schedule.started_at%`,
+  `%schedule.ends_at%` and `%schedule.reason%` (the {x} picker's **This schedule** group;
+  see [Conditions → This schedule](conditions.md#this-schedule)), `%schedule.id%`,
   `%schedule.priority%`, `%schedule.action%`, `%gateway.id%`, `%run.phase%` (fire or exit),
   `%run.occurrence%`, `%run.attempt%`, `%run.at%` and `%run.resource%` describe the run that
   sends the message. They are not set for **Run now**, where they print `?`.
