@@ -436,9 +436,193 @@ def is_enabled() -> bool:
     return _ENABLED
 
 
-def available() -> tuple[bool, str]:
+# ── Pause with an expiry (#1024) ──────────────────────────────────────────────────────
+#: A temporary state on top of the switch: while paused nothing opens the Modbus TCP
+#: Server (aGate :502), and the pause ends by itself at its time. ``ALL`` is the
+#: all-gateways pause; any other key is one gateway's id. Each record is
+#: {"until": epoch s, "reason", "by", "since"}. Stored by ``save_pauses`` so a restart
+#: stays paused until the time.
+ALL = ""
+_PAUSES: dict[str, dict] = {}
+_pause_lock = threading.Lock()
+#: The clock the pauses run on; tests inject one (no real sleeps).
+_clock = time.time
+#: Called as ``sink(scope, record)`` when a pause ends by itself (the app stores the
+#: change and records it in the Audit trail).
+_pause_sink = None
+
+PAUSED_PHRASE = "Modbus client paused"
+
+
+class PausedError(ConnectionError):
+    """Raised by ``_connect`` while the Modbus client is paused: :502 is never opened."""
+
+
+def set_clock(fn=None) -> None:
+    global _clock
+    _clock = fn or time.time
+
+
+def _now() -> float:
+    return float(_clock())
+
+
+def set_pause_sink(fn) -> None:
+    global _pause_sink
+    _pause_sink = fn
+
+
+def reset_pauses() -> None:
+    with _pause_lock:
+        _PAUSES.clear()
+
+
+def _host_of(gateway_id: str | None) -> str | None:
+    from . import state
+    gw = state.get_gateway(gateway_id) if gateway_id else state.default_gateway()
+    return (gw.active_host or gw.configured_host) if gw is not None else None
+
+
+def site_tz(host: str | None):
+    """The gateway's clock (its last-read UTC offset), as the scheduler uses it."""
+    from . import site_time
+    return site_time.now_known(host).tzinfo
+
+
+def hhmm(ts: float, host: str | None = None) -> str:
+    """``ts`` as HH:MM on the gateway's clock."""
+    import datetime as _dt
+    return _dt.datetime.fromtimestamp(float(ts), site_tz(host)).strftime("%H:%M")
+
+
+def _expire() -> None:
+    """Drop every pause whose time has come, telling the sink once for each."""
+    now = _now()
+    with _pause_lock:
+        ended = [(k, _PAUSES.pop(k)) for k in [k for k, r in _PAUSES.items()
+                                               if float(r["until"]) <= now]]
+    for scope, rec in ended:
+        log.info("Modbus client (this bridge): the pause %s ended at its time",
+                 "for all gateways" if scope == ALL else f"for gateway {scope}")
+        if _pause_sink:
+            try:
+                _pause_sink(scope, rec)
+            except Exception:                                   # noqa: BLE001
+                pass
+
+
+def pause(*, until: float, reason: str = "", by: str = "", gateway: str | None = None) -> dict:
+    """Pause the Modbus client until ``until`` (epoch seconds), for all gateways or one."""
+    rec = {"until": float(until), "reason": (reason or "").strip()[:200], "by": by or "",
+           "since": _now()}
+    with _pause_lock:
+        _PAUSES[gateway or ALL] = rec
+    return dict(rec)
+
+
+def resume(gateway: str | None = None) -> list[str]:
+    """End a pause now. Without a gateway every pause ends (all gateways and each one's);
+    with one, only that gateway's own. Returns the scopes that were paused."""
+    with _pause_lock:
+        keys = list(_PAUSES) if gateway is None else [k for k in (gateway,) if k in _PAUSES]
+        for k in keys:
+            _PAUSES.pop(k, None)
+    return keys
+
+
+def pauses() -> dict[str, dict]:
+    """Every pause in force now, by scope."""
+    _expire()
+    with _pause_lock:
+        return {k: dict(v) for k, v in _PAUSES.items()}
+
+
+def pause_for(host: str | None = None, gateway: str | None = None) -> dict | None:
+    """The pause covering ``host`` or ``gateway`` (the all-gateways one first), with its
+    ``scope``; None when it is not paused. Without either, only the all-gateways pause."""
+    p = pauses()
+    if ALL in p:
+        return {**p[ALL], "scope": ALL}
+    gid = gateway or (_gateway_id(host) if host else None)
+    if gid and gid in p:
+        return {**p[gid], "scope": gid}
+    return None
+
+
+def paused_text(rec: dict, host: str | None = None) -> str:
+    """"paused until HH:MM (reason)", on the gateway's clock."""
+    return (f"paused until {hhmm(rec['until'], host)}"
+            + (f" ({rec['reason']})" if rec.get("reason") else ""))
+
+
+def client_state(gateway: str | None = None) -> dict:
+    """``{state, until, reason, by}``: on / paused / off (#1024, shared with the Modbus
+    Bridge). Without a gateway, the all-gateways state."""
+    rec = pause_for(gateway=gateway) if gateway else pause_for()
+    if not _ENABLED:
+        return {"state": "off", "until": None, "reason": "", "by": ""}
+    if rec is None:
+        return {"state": "on", "until": None, "reason": "", "by": ""}
+    return {"state": "paused", "until": rec["until"], "reason": rec.get("reason", ""),
+            "by": rec.get("by", ""), "scope": "all" if rec["scope"] == ALL else "gateway",
+            "text": paused_text(rec, _host_of(gateway))}
+
+
+def save_pauses(store) -> None:
+    """Store the pauses: the all-gateways one as ``modbus_pause_until`` / ``_reason`` /
+    ``_by``, each gateway's in ``modbus_pause_gateways``."""
+    import json
+    with _pause_lock:
+        p = {k: dict(v) for k, v in _PAUSES.items()}
+    a = p.pop(ALL, None) or {}
+    store.set_config("modbus_pause_until", str(a["until"]) if a else "")
+    store.set_config("modbus_pause_reason", a.get("reason", ""))
+    store.set_config("modbus_pause_by", a.get("by", ""))
+    store.set_config("modbus_pause_gateways", json.dumps(p) if p else "")
+
+
+def load_pauses(store) -> None:
+    """Load the stored pauses (at start-up); one already over ends as if it had run out."""
+    import json
+    loaded: dict[str, dict] = {}
+    try:
+        until = store.get_config("modbus_pause_until", "") or ""
+        if until:
+            loaded[ALL] = {"until": float(until),
+                           "reason": store.get_config("modbus_pause_reason", "") or "",
+                           "by": store.get_config("modbus_pause_by", "") or "", "since": None}
+        for k, v in (json.loads(store.get_config("modbus_pause_gateways", "") or "{}")
+                     or {}).items():
+            if k and isinstance(v, dict) and v.get("until"):
+                loaded[str(k)] = {"until": float(v["until"]), "reason": v.get("reason", ""),
+                                  "by": v.get("by", ""), "since": v.get("since")}
+    except Exception as e:                                       # noqa: BLE001
+        log.warning("Modbus client (this bridge): stored pause unreadable: %s", e)
+    with _pause_lock:
+        _PAUSES.clear()
+        _PAUSES.update(loaded)
+    _expire()
+
+
+def _gate(host: str | None) -> tuple[bool, str]:
+    """``available()``, plus the pause of ``host``'s own gateway. Kept apart so a caller
+    that replaces ``available`` (tests, a test bridge) still gets the gateway's pause."""
+    ok, why = available()
+    if ok and host:
+        rec = pause_for(host)
+        if rec is not None:
+            return False, f"Modbus client (this bridge) {paused_text(rec, host)}"
+    return ok, why
+
+
+def available(host: str | None = None) -> tuple[bool, str]:
+    """Whether the Modbus client may connect: switched on, not paused (for ``host``'s
+    gateway, or all gateways), and the library installed."""
     if not _ENABLED:
         return False, "This bridge's Modbus client is off (Settings → Integrations → Modbus client); the aGate's Modbus TCP Server is not affected"
+    rec = pause_for(host)
+    if rec is not None:
+        return False, f"Modbus client (this bridge) {paused_text(rec, host)}"
     try:
         _lib()
     except Exception as e:                                       # noqa: BLE001
@@ -585,6 +769,10 @@ def last_result(host: str | None) -> dict | None:
 
 
 def _connect(host: str):
+    # The last line of the pause (#1024): whatever the caller, :502 is not opened.
+    rec = pause_for(host)
+    if rec is not None:
+        raise PausedError(f"Modbus client (this bridge) {paused_text(rec, host)}")
     FranklinWHController, BatteryCommand = _lib()
     eff_host, eff_port = effective_target(host)
     # persistent=False (#895): franklinwh-modbus 0.14 holds one session open by default;
@@ -639,7 +827,7 @@ def capability(host: str | None) -> dict:
 
     if not host:
         return _out("not_configured", "no gateway host to reach over Modbus")
-    ok, why = available()
+    ok, why = _gate(host)
     if not ok:
         return _out("not_configured", why)
     if is_mock_target(host):
@@ -661,7 +849,7 @@ def capability(host: str | None) -> dict:
 
 def status(host: str) -> dict:
     """Read-only probe: is the WSet path reachable, and what is running now."""
-    ok, why = available()
+    ok, why = _gate(host)
     if not ok:
         return {"available": False, "reason": why,
                 "state": "not_configured", "hint": CAPABILITY_HINTS["not_configured"]}
@@ -726,7 +914,7 @@ def cached_ratings(host: str) -> tuple:
     ``(max_charge_w, max_discharge_w)`` or ``(None, None)`` when Modbus is not
     available/reachable — the caller then falls back (e.g. to the user constant)."""
     import time as _t
-    ok, _why = available()
+    ok, _why = _gate(host)
     if not ok or not host or is_mock_target(host):
         return (None, None)
     now = _t.monotonic()
@@ -766,7 +954,7 @@ def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
             return {"ok": False, "result": cap["reason"] or cap["state"],
                     "state": cap["state"], "hint": cap["hint"]}
     else:
-        ok, why = available()
+        ok, why = _gate(host)
         if not ok:
             held = current(host).get("active")
             if held not in (None, "Not Active"):

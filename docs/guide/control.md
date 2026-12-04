@@ -85,6 +85,45 @@ client**, not on Control (#928): turn it on or off, override the host and port, 
 **Unit id** for each gateway (0.5.67), and **Test** it. The host override applies only to
 the default gateway; other gateways always use their own address.
 
+### Pause the Modbus client (this bridge)
+
+The aGate's Modbus TCP Server (aGate :502) takes one client at a time. To free it for a
+while, for example for a live test with another client, press **Pause for…** on the same
+card (admins only) and choose **15 min**, **30 min**, **1 h** or **Until a time** (on the
+gateway's clock), with an optional reason (#1024).
+
+- **While paused** this bridge opens no connection to the Modbus TCP Server (aGate :502):
+  no force, release, ratings read, status check or **Test**. Battery Control and the
+  Scheduler say why (*"Modbus client (this bridge) paused until 14:30 (live test)"*), and
+  ratings use the max-power constant, as when the client is off.
+- **It resumes by itself** at the time. **Resume now** ends it sooner. The card shows
+  *Paused until HH:MM (reason)* and who paused it.
+- **A restart stays paused** until the time: the pause is stored (`modbus_pause_until`,
+  `modbus_pause_reason`, `modbus_pause_by`).
+- **While a force is running** the pause is refused: *"A force is running on &lt;gateway&gt;:
+  Release it first"*. The dialog then offers **Release and pause**, which sends the same
+  Release as the Battery tab, then pauses. If the Release fails, nothing is paused and the
+  dialog says why.
+- **Scheduled forces** that come due during a pause are not sent. The run is recorded as
+  *missed* with the reason *"Modbus client paused until HH:MM (reason)"*, and Resume does
+  not run it late.
+- Each pause and resume, including one that ran out, is in the **Audit trail**
+  (`modbus_client_pause`, `modbus_client_resume`).
+- With more than one gateway the dialog has a **Gateway** list: **All gateways**, or one
+  gateway, which pauses only that aGate's connection.
+- The switch keeps its meaning: **Off** is permanent, until you switch it on.
+
+The same is in the REST API, shared with the Modbus Bridge:
+
+| Request | Does |
+|---|---|
+| `GET /api/modbus/client` | `{state, until, reason, by}`: `on`, `paused` or `off`; `until` in epoch seconds |
+| `POST /api/modbus/client/pause` | `{minutes}` (1 to 1440) or `{until}` (epoch seconds, or `HH:MM` on the gateway's clock), `reason`, `release_force` |
+| `POST /api/modbus/client/resume` | ends every pause now |
+| `GET /api/gateways/{id}/modbus/client`, `POST …/pause`, `POST …/resume` | the same for one gateway |
+
+A pause refused because a force is running answers 409 with the message and the forces.
+
 ![Logs → Audit trail: each consequential action and its result (mock bridge)](../images/control/06-which-gate-applies-1280.png)
 
 Every consequential control is recorded **twice**: once as a structured row in the

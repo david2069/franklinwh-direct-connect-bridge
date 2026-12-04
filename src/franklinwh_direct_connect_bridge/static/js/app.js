@@ -2084,6 +2084,7 @@ document.addEventListener('alpine:init', () => {
         this.modbus.enabled = !!d.enabled;
         this.toast(`Modbus ${d.enabled ? 'enabled' : 'disabled'}`, 'info');
         this.loadModbus();
+        this.loadModbusClient();
         this.loadControlLog();
       } catch (e) { this.toast(`Modbus toggle failed: ${e.message}`, 'error'); }
     },
@@ -2117,6 +2118,83 @@ document.addEventListener('alpine:init', () => {
       finally { this.modbusTesting = false; }
     },
 
+    // ── Modbus client (this bridge): pause with an expiry, and resume (#1024) ────────
+    // State is on / paused / off ({state, until, reason, by}); times on the gateway's
+    // clock. The Pause dialog keeps its result until Close; Resume's shows on the card.
+    mbClient: { state: 'on', until: null, reason: '', by: '', admin: false, gateways: [] },
+    mbClientMsg: null,
+    mbPause: { open: false, gw: '', mins: 15, at: '', reason: '', busy: false, msg: null,
+               forces: null, done: false },
+    _mbTimer: null,
+    async loadModbusClient() {
+      try {
+        const r = await fetch('api/modbus/client');
+        if (!r.ok) return;
+        this.mbClient = await r.json();
+        // It resumes by itself at its time: look again just after.
+        clearTimeout(this._mbTimer);
+        const ends = [this.mbClient.until, ...(this.mbClient.gateways || []).map(g => g.until)]
+          .filter(Boolean);
+        if (ends.length) {
+          const ms = Math.min(...ends) * 1000 - Date.now() + 2000;
+          this._mbTimer = setTimeout(() => this.loadModbusClient(), Math.max(2000, Math.min(ms, 3600e3)));
+        }
+      } catch (e) { /* leave as is */ }
+    },
+    /** Gateways paused on their own (not by an all-gateways pause). */
+    get mbGatewayPauses() {
+      return (this.mbClient.gateways || []).filter(g => g.state === 'paused' && g.scope === 'gateway');
+    },
+    mbPausedText(s) {
+      return 'Paused until ' + s.until_hhmm + (s.reason ? ' (' + s.reason + ')' : '');
+    },
+    openModbusPause() {
+      const many = (this.gateways || []).length > 1;
+      this.mbPause = { open: true, gw: many ? (this.selectedGateway || '') : '', mins: 15, at: '',
+                       reason: '', busy: false, msg: null, forces: null, done: false };
+    },
+    closeModbusPause() { this.mbPause.open = false; this.loadModbusClient(); },
+    async pauseModbusClient(releaseForce) {
+      const p = this.mbPause;
+      if (p.mins === 'at' && !p.at) { p.msg = { kind: 'warn', text: 'Choose a time.' }; return; }
+      const body = { reason: p.reason || '', release_force: !!releaseForce };
+      if (p.mins === 'at') body.until = p.at; else body.minutes = Number(p.mins);
+      const url = p.gw ? `api/gateways/${encodeURIComponent(p.gw)}/modbus/client/pause`
+                       : 'api/modbus/client/pause';
+      p.busy = true; p.msg = null;
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                     body: JSON.stringify(body) });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) {
+          const rel = (d.released || []).map(x => `Released the force on ${x.label}. `).join('');
+          p.msg = { kind: 'ok', text: rel + this.mbPausedText(d) + ' on the gateway\'s clock. '
+                    + 'It resumes by itself then.' };
+          p.forces = null; p.done = true;
+        } else {
+          const det = typeof d.detail === 'string' ? d.detail
+                    : (Array.isArray(d.detail) ? d.detail.map(x => x.msg).join('; ') : `HTTP ${r.status}`);
+          p.msg = { kind: 'danger', text: det };
+          p.forces = (d.forces && d.forces.length && !(d.released || []).length) ? d.forces : null;
+        }
+      } catch (e) { p.msg = { kind: 'danger', text: `Not paused: ${e.message}` }; }
+      finally { p.busy = false; this.loadModbusClient(); this.loadControlLog(); }
+    },
+    async resumeModbusClient(gw) {
+      const url = gw ? `api/gateways/${encodeURIComponent(gw)}/modbus/client/resume`
+                     : 'api/modbus/client/resume';
+      this.mbClientMsg = null;
+      try {
+        const r = await fetch(url, { method: 'POST' });
+        const d = await r.json().catch(() => ({}));
+        this.mbClientMsg = r.ok ? { kind: 'ok', text: d.state === 'paused'
+                                      ? 'This gateway\'s own pause ended; the all-gateways pause is still on.'
+                                      : 'Resumed. The Modbus client (this bridge) is on.' }
+                                : { kind: 'danger', text: d.detail || `HTTP ${r.status}` };
+      } catch (e) { this.mbClientMsg = { kind: 'danger', text: `Not resumed: ${e.message}` }; }
+      this.loadModbusClient(); this.loadControlLog();
+    },
+
     // ── Control audit trail ─────────────────────────────────────────────────
     controlLog: [],
     async loadControlLog() {
@@ -2130,6 +2208,7 @@ document.addEventListener('alpine:init', () => {
         go_off_grid: 'Go off-grid', reconnect_grid: 'Reconnect to grid',
         reboot_gateway: 'Reboot gateway', set_mode: 'Set operating mode',
         modbus_toggle: 'Modbus toggle', set_reserve: 'Set reserve SoC',
+        modbus_client_pause: 'Pause Modbus client', modbus_client_resume: 'Resume Modbus client',
         wifi_reconnect: 'Reconnect aGate to Wi-Fi', wifi_choose: 'Choose aGate Wi-Fi network',
         wifi_auto: 'Automatic Wi-Fi try', wifi_auto_setting: 'Reconnect automatically', wifi_auto_resume: 'Resume automatic Wi-Fi tries',
       })[a] || a;

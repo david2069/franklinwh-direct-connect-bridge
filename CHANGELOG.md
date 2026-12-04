@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- Settings → Integrations → Modbus client (this bridge): **Pause for…** 15 min, 30 min, 1 h or until a time, with a reason, and **Resume now** (#1024). While paused nothing connects to the Modbus TCP Server (aGate :502); it resumes by itself at the time, and a restart stays paused. Refused while a force is running, with **Release and pause**. Scheduled forces that come due are recorded as missed, not run later. Each pause and resume is in the Audit trail. API: `GET /api/modbus/client`, `POST /api/modbus/client/pause`, `POST /api/modbus/client/resume`, and the same under `/api/gateways/{id}/`. See [Pause the Modbus client](docs/guide/control.md#pause-the-modbus-client-this-bridge)
+
 ### Changed
 
 - Docs: notification support matrix. Each notification the bridge sends against what it carries (push, Home Assistant notification, answer buttons, text reply, tap target, **Open &lt;tab&gt;**, critical), and where each feature works (Companion iOS and Android, other `notify.*` services, Home Assistant notifications, add-on or pip / Docker), marked tested on a phone, supported but not phone-tested, or not supported. See [What works where](docs/guide/ha-setup-and-notifications.md#what-works-where-support-matrix)

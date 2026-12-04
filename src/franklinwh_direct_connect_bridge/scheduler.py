@@ -3540,6 +3540,19 @@ def tick(*, settings, client, store, state: dict, host: str | None = None,
                 mon[entry["id"]] = ("retrying", f"{n} attempt(s); last: "
                                     f"{occ.get('reason') or 'failed'}; next try in {wait:.0f}s")
                 continue                       # backing off; the window is still open
+        # A force that comes due while the Modbus client is paused is missed, not
+        # retried (#1024): the run is settled, so Resume brings no catch-up burst.
+        why_paused = _force_paused(entry, host)
+        if why_paused:
+            if occ is not None:
+                store.finish_occurrence(occ["id"], status="missed", reason=why_paused,
+                                        now=now.timestamp())
+            store.mark_schedule_fired(entry["id"], entry.get("_wkey")
+                                      or now.date().isoformat(), why_paused)
+            store.log_schedule_event(entry["id"], entry["name"], "missed", why_paused,
+                                     gateway_id=gateway_id or "")
+            mon[entry["id"]] = ("skipped", why_paused)
+            continue
         if entry_ask(entry):
             step, detail = _ask_step(entry, store=store, gateway_id=gateway_id, now=now,
                                      snapshot=snapshot, occ=occ)
@@ -3579,6 +3592,19 @@ def tick(*, settings, client, store, state: dict, host: str | None = None,
                                               f" failed: {res.get('result')}"))
     _monitor_observe(seen, mon, snapshot=snapshot, gateway_id=gateway_id, now=now)
     return fired
+
+
+def _force_paused(entry: dict, host: str | None) -> str:
+    """Why this run is missed: its action is a force and the Modbus client (this bridge)
+    is paused for its gateway; '' otherwise."""
+    if ((entry.get("action") or {}).get("kind")) != "force":
+        return ""
+    from . import battery_control
+    rec = battery_control.pause_for(host)
+    if rec is None:
+        return ""
+    return (f"{battery_control.PAUSED_PHRASE} until {battery_control.hhmm(rec['until'], host)}"
+            + (f" ({rec['reason']})" if rec.get("reason") else ""))
 
 
 def _monitor_state(entry: dict, reason: str, snapshot: dict, inside: bool,

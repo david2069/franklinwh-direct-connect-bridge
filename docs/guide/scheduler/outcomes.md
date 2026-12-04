@@ -72,7 +72,7 @@ the same way.
 | error | the action failed; with the attempt number and the next retry |
 | unknown | the outcome could not be told; not retried (see [Retries](#retries)) |
 | retried | the retry helper needed more than one try inside one attempt; how many |
-| missed | the window closed with no successful run |
+| missed | the window closed with no successful run, or a force came due while the Modbus client (this bridge) was paused (#1024) |
 | coalesced | an open run left by downtime was folded into the current one |
 | manual | **Run now** |
 | stopped, paused, resumed | **Stop**, or the Pause and Resume API calls |

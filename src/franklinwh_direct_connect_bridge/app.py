@@ -279,6 +279,15 @@ class ModbusToggleReq(BaseModel):
     unit_id: int | None = Field(None, ge=0, le=247)   # this gateway's; 0 = the default (#937)
 
 
+class ModbusPauseReq(BaseModel):
+    """Pause the Modbus client (this bridge) (#1024): ``minutes`` from now, or ``until``
+    (epoch seconds, or HH:MM on the gateway's clock, the next one to come)."""
+    minutes: int | None = None
+    until: float | str | None = None
+    reason: str = Field("", max_length=200)
+    release_force: bool = False         # Release a running force first, then pause
+
+
 class RestoreReq(BaseModel):
     confirm: bool = False               # consequential: overwrites the live database
 
@@ -1213,6 +1222,8 @@ def create_app() -> FastAPI:
             if _mstore is not None:
                 from . import battery_control as _bc
                 _bc.set_enabled(_modbus_client_enabled(_mstore))
+                # A pause survives a restart until its time (#1024).
+                _bc.load_pauses(_mstore)
                 try:
                     from . import troubleshoot as _ts
                     _ts.set_4g_settings(_json.loads(_mstore.get_config("agate_4g", "{}") or "{}"))
@@ -7297,6 +7308,196 @@ def create_app() -> FastAPI:
                 "unit_id_set": gateway in battery_control.unit_ids(),
                 "host_override": ov["host"] or "", "port_override": ov["port"],
                 "auto": not ov["host"]}
+
+    # -- Modbus client (this bridge): pause with an expiry, and resume (#1024) ----------
+    # The shape is shared with the Modbus Bridge (modbus-bridge#1): GET gives
+    # {state, until, reason, by}; POST …/pause {minutes|until, reason, release_force?};
+    # POST …/resume. The all-gateways routes act on every gateway; /api/gateways/{id}/…
+    # on one.
+    def _mb_store():
+        try:
+            return db.get_store(get_settings())
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _mb_save() -> None:
+        st = _mb_store()
+        if st is not None:
+            try:
+                _bc_mod.save_pauses(st)
+            except Exception as e:  # noqa: BLE001
+                log.warning("Modbus client (this bridge): could not store the pause: %s", e)
+
+    def _mb_scope_label(scope: str) -> str:
+        if scope == _bc_mod.ALL:
+            return "all gateways"
+        gw = state.get_gateway(scope)
+        return gw.label if gw is not None else scope
+
+    def _mb_ended(scope: str, rec: dict) -> None:
+        """A pause that ran out: store the change and record it in the Audit trail."""
+        _mb_save()
+        _avail_invalidate()
+        _audit("modbus_client_resume", gateway=scope or None,
+               detail=(f"{_mb_scope_label(scope)}: the pause ended at "
+                       f"{_bc_mod.hhmm(rec['until'], _bc_mod._host_of(scope or None))}"
+                       + (f" ({rec['reason']})" if rec.get("reason") else "")),
+               result="on", ok=True)
+
+    _bc_mod.set_pause_sink(_mb_ended)
+
+    def _mb_by(request: Request) -> str:
+        p = getattr(request.state, "principal", None) or {}
+        return p.get("username") or ("Home Assistant" if security.is_ingress(
+            request.client.host if request.client else "", request.headers) else "admin")
+
+    def _mb_view(gateway: str | None = None) -> dict:
+        out = _bc_mod.client_state(gateway)
+        if out["state"] == "paused":
+            out["until_hhmm"] = _bc_mod.hhmm(out["until"],
+                                                     _bc_mod._host_of(gateway))
+        return out
+
+    def _mb_get(request: Request, gateway: str | None = None) -> dict:
+        out = _mb_view(gateway)
+        p = getattr(request.state, "principal", None)
+        out["admin"] = security.can(p["role"] if p else "admin", "POST",
+                                    "/api/modbus/client/pause")
+        if gateway is None:
+            # Each gateway's own state, so a pause made for one gateway shows on the card.
+            out["gateways"] = [{"id": g.id, "label": g.label, **_mb_view(g.id)}
+                               for g in state.gateways()]
+        return out
+
+    def _mb_until(req: ModbusPauseReq, gateway: str | None) -> float:
+        now = _bc_mod._now()
+        if req.minutes is not None:
+            if not 1 <= int(req.minutes) <= 1440:
+                raise HTTPException(status_code=422, detail="minutes must be 1 to 1440")
+            return now + int(req.minutes) * 60
+        u = req.until
+        if u in (None, ""):
+            raise HTTPException(status_code=422, detail="give minutes or until")
+        if isinstance(u, str) and re.fullmatch(r"\d{1,2}:\d{2}", u.strip()):
+            h, m = (int(x) for x in u.strip().split(":"))
+            if not (0 <= h <= 23 and 0 <= m <= 59):
+                raise HTTPException(status_code=422, detail=f"not a time: {u!r}")
+            tz = _bc_mod.site_tz(_bc_mod._host_of(gateway))
+            here = _dt.datetime.fromtimestamp(now, tz)
+            at = here.replace(hour=h, minute=m, second=0, microsecond=0)
+            if at.timestamp() <= now:
+                at += _dt.timedelta(days=1)       # the next one to come
+            ts = at.timestamp()
+        else:
+            try:
+                ts = float(u)
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=422, detail=f"not a time: {u!r}")
+        if not now < ts <= now + 86400:
+            raise HTTPException(status_code=422,
+                                detail="until must be in the next 24 hours")
+        return ts
+
+    def _mb_forces(gateway: str | None) -> list[dict]:
+        """The forces this bridge holds that the pause would cover."""
+        out = []
+        for h in _bc_mod.held_hosts():
+            gid = _bc_mod._gateway_id(h)
+            if gateway is not None and gid != gateway:
+                continue
+            gw = state.get_gateway(gid) if gid else None
+            out.append({"gateway_id": gid, "label": gw.label if gw is not None else h,
+                        "host": h, "active": _bc_mod.current(h).get("active")})
+        return out
+
+    def _mb_pause(req: ModbusPauseReq, request: Request, gateway: str | None):
+        if not _bc_mod.is_enabled():
+            return JSONResponse(status_code=409, content={
+                "detail": "The Modbus client (this bridge) is off: there is nothing to pause.",
+                **_mb_view(gateway)})
+        until = _mb_until(req, gateway)
+        forces = _mb_forces(gateway)
+        released = []
+        if forces and not req.release_force:
+            names = ", ".join(f["label"] for f in forces)
+            return JSONResponse(status_code=409, content={
+                "detail": f"A force is running on {names}: Release it first",
+                "forces": forces, **_mb_view(gateway)})
+        for f in forces:                       # Release and pause: the existing Release
+            try:
+                out = _bc_mod.run_command(
+                    "Release", host=f["host"], gateway_id=f["gateway_id"],
+                    store=_mb_store(), source="widget")
+            except Exception as e:  # noqa: BLE001
+                out = {"ok": False, "result": f"{type(e).__name__}: {e}"}
+            ok = bool(out.get("ok"))
+            _audit("release", gateway=f["gateway_id"],
+                   detail=f"{f['active']} on {f['label']} (Release and pause)",
+                   result=out.get("result", ""), ok=ok)
+            released.append({"gateway_id": f["gateway_id"], "label": f["label"], "ok": ok,
+                             "result": out.get("result", "")})
+            if not ok:
+                return JSONResponse(status_code=409, content={
+                    "detail": (f"The force on {f['label']} was not released "
+                               f"({out.get('result', '')}): not paused"),
+                    "forces": forces, "released": released, **_mb_view(gateway)})
+        rec = _bc_mod.pause(until=until, reason=req.reason, by=_mb_by(request),
+                                    gateway=gateway)
+        _mb_save()
+        _avail_invalidate()
+        host = _bc_mod._host_of(gateway)
+        _audit("modbus_client_pause", gateway=gateway,
+               detail=(f"{_mb_scope_label(gateway or _bc_mod.ALL)}: "
+                       f"until {_bc_mod.hhmm(until, host)}"
+                       + (f" ({rec['reason']})" if rec["reason"] else "")),
+               result=f"paused; by {rec['by']}", ok=True)
+        log.warning("Modbus client (this bridge) paused for %s until %s %s",
+                    _mb_scope_label(gateway or _bc_mod.ALL),
+                    _bc_mod.hhmm(until, host), _by(request))
+        return {"ok": True, **_mb_view(gateway), "released": released}
+
+    def _mb_resume(request: Request, gateway: str | None):
+        ended = _bc_mod.resume(gateway)
+        _mb_save()
+        _avail_invalidate()
+        if ended:
+            _audit("modbus_client_resume", gateway=gateway,
+                   detail=", ".join(_mb_scope_label(k) for k in ended) + ": resumed now",
+                   result=f"on; by {_mb_by(request)}", ok=True)
+        return {"ok": True, **_mb_view(gateway)}
+
+    @app.get("/api/modbus/client")
+    def api_modbus_client(request: Request):
+        """The Modbus client (this bridge) for all gateways: on / paused / off (#1024)."""
+        return _mb_get(request)
+
+    @app.post("/api/modbus/client/pause")
+    def api_modbus_client_pause(req: ModbusPauseReq, request: Request):
+        """Pause the Modbus client (this bridge) on every gateway until a time: nothing
+        opens the Modbus TCP Server (aGate :502) until then. Refused (409) while a force
+        this bridge started is running, unless ``release_force``."""
+        return _mb_pause(req, request, None)
+
+    @app.post("/api/modbus/client/resume")
+    def api_modbus_client_resume(request: Request):
+        """End every pause now (all gateways, and each gateway's own)."""
+        return _mb_resume(request, None)
+
+    @app.get("/api/gateways/{gw_id}/modbus/client")
+    def api_gw_modbus_client(gw_id: str, request: Request):
+        """One gateway's Modbus client (this bridge): paused by its own pause or the
+        all-gateways one (``scope``)."""
+        return _mb_get(request, _gw_or_404(gw_id).id)
+
+    @app.post("/api/gateways/{gw_id}/modbus/client/pause")
+    def api_gw_modbus_client_pause(gw_id: str, req: ModbusPauseReq, request: Request):
+        """Pause the Modbus client (this bridge) for one gateway until a time."""
+        return _mb_pause(req, request, _gw_or_404(gw_id).id)
+
+    @app.post("/api/gateways/{gw_id}/modbus/client/resume")
+    def api_gw_modbus_client_resume(gw_id: str, request: Request):
+        """End this gateway's own pause now (an all-gateways pause stays)."""
+        return _mb_resume(request, _gw_or_404(gw_id).id)
 
     @app.post("/api/modbus/test")
     def api_modbus_test(gateway: str = Depends(_gateway_q)):
