@@ -22,6 +22,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ### Changed
 
 - Docs: Energy dashboard how-to, Home Assistant entities reference and Dashboard card pages. See [Energy dashboard](docs/guide/ha-energy-dashboard.md), [Home Assistant entities](docs/guide/ha-entities.md) and [Dashboard card](docs/guide/ha-dashboard-card.md)
+- Settings → Admin → Security in the sidebar (#1036): under **Settings → Admin**, a **Security** group with **Accounts**, **Custom roles** (standalone), **API tokens**, **Trusted networks** and **HTTPS port**; each opens Admin at its card. Docs: Security is now a **Security and access** section: Overview and model (with a diagram of who gets in and as what), Sign-in by install, Sign-in by device, TLS and certificates, API access and Best practices. Old links to the Security page still land on the right section. See [Security and access](docs/guide/security/index.md)
 
 ### Fixed
 

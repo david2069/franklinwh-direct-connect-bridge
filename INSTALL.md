@@ -174,7 +174,7 @@ Security on or off.
 
 **Turning Security on or off later:** under **Settings → Admin → Security**, or run
 `setup` again with the bridge stopped. Turned off, accounts and tokens are kept, so turning
-it back on restores them ([guide](docs/guide/security.md#the-first-admin)).
+it back on restores them ([guide](docs/guide/security/sign-in-by-install.md#the-first-admin)).
 
 **The startup banner.** Before the web server starts, the bridge prints where to open it,
 for example `https://localhost:8102` and this computer's address on your network, whether

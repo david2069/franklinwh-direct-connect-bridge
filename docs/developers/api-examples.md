@@ -36,22 +36,16 @@ plain port redirects there (`307`). As an admin, in **Settings → Admin → Sec
 3. **Download certificate**, so your client can check the Bridge's self-signed certificate
    rather than skip the check.
 
-To read the schema, also make a token for a **viewer** account (it needs a password of 8
-characters or more). See the warning below.
-
 ```bash
 export BRIDGE=https://<bridge-host>:8102
 export TOKEN=fwhdc_…            # the api account's token
-export VIEW_TOKEN=fwhdc_…       # a viewer account's token, for the schema
 export CA=franklinwh-bridge.crt # the downloaded certificate
 ```
 
-!!! warning "An api token can't read the schema yet"
-    `GET /openapi.json`, `/docs` and `/redoc` answer **403** "Your role (api) can't do
-    this." to an **api** token ([#781](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/781)). The role rules treat every path outside `/api/` as a web
-    page, and api accounts have no pages (`security.required()`). A **viewer** token, or a
-    signed-in browser, gets them. Use a viewer token to fetch the schema and the api
-    token for everything else.
+!!! note "The schema, and the /docs pages"
+    An **api** token reads `GET /openapi.json` ([#781](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/781);
+    `security.required()`). The `/docs` (Swagger UI) and `/redoc` pages are web pages,
+    which api accounts don't get: open them in a signed-in browser.
 
 With Security off (an upgraded install), leave out the token and the certificate and use
 the plain port: `export BRIDGE=http://<bridge-host>:8101`.
@@ -59,7 +53,7 @@ the plain port: `export BRIDGE=http://<bridge-host>:8101`.
 ### Step 1: fetch the schema
 
 ```bash
-curl -s --cacert "$CA" -H "Authorization: Bearer $VIEW_TOKEN" \
+curl -s --cacert "$CA" -H "Authorization: Bearer $TOKEN" \
      "$BRIDGE/openapi.json" -o openapi.json
 
 jq '{title: .info.title, version: .info.version, openapi,
@@ -77,8 +71,8 @@ jq '{title: .info.title, version: .info.version, openapi,
 }
 ```
 
-The same token opens **Swagger UI** at `$BRIDGE/docs` and **ReDoc** at `$BRIDGE/redoc` in a
-browser that is signed in.
+**Swagger UI** at `$BRIDGE/docs` and **ReDoc** at `$BRIDGE/redoc` open in a browser that
+is signed in.
 
 ### Step 2: find an endpoint and what it takes
 
