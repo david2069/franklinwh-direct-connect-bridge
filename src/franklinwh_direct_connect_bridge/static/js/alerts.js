@@ -275,6 +275,10 @@ document.addEventListener('alpine:init', () => {
       INTERNAL_ERROR: {
         means: 'The bridge hit an unexpected error.', todo: 'The Logs have the detail.',
         tab: 'logs', link: 'Open Logs' },
+      GRID_CHARGE_SELF_CONSUMPTION: {
+        means: 'The battery has charged from the grid for 10 minutes in Self-Consumption, and no TOU charge window, force, VPP or bridge schedule explains it. Storm Hedge or a remote command can do this.',
+        todo: 'Check the FranklinWH app for a storm event or a remote command. With the FranklinWH cloud signed in, its messages are in Logs.',
+        tab: 'logs', view: 'appmsg', link: 'Open FranklinWH app messages' },
     },
     help(a) { return this.HELP[a.code] || { means: '', todo: '', tab: 'logs', link: 'Open Logs' }; },
     go(a) {

@@ -43,6 +43,11 @@ DEFAULT_TRIGGERS: dict = {
     "wifi_auto": {"enabled": True, "label": "Automatic Wi-Fi tries: still on 4G, paused"},
     "off_grid_reminder": {"enabled": False, "label": "Still off-grid: remind every",
                           "interval_min": 15},
+    # #1047 (owner 2026-12-05): the FranklinWH app's own messages, while the cloud is signed
+    # in (`cloud`: Settings shows the row only then), and the local grid-charge alert.
+    "cloud_messages": {"enabled": True, "label": "FranklinWH app messages", "cloud": True},
+    "grid_charge_self": {"enabled": True,
+                         "label": "Battery charging from the grid in Self-Consumption"},
     # The scheduler's own (#581). Failed is the SCHEDULE_FAILED critical alert's push.
     "schedule_failed": {"enabled": True, "label": "Run failed", "group": "Scheduler"},
     "schedule_missed": {"enabled": True, "label": "Run missed", "group": "Scheduler"},
@@ -213,7 +218,8 @@ TRIGGER = {"aGate_online": "aGate_offline", "on_grid": "off_grid",
            "bridge_started": "bridge", "bridge_restarted": "bridge", "bridge_stopped": "bridge",
            "agate_on_wifi": "agate_on_4g",
            "wifi_auto_started": "wifi_auto", "wifi_auto_paused": "wifi_auto",
-           "smart_dispatch_started": "smart_dispatch", "smart_dispatch_ended": "smart_dispatch"}
+           "smart_dispatch_started": "smart_dispatch", "smart_dispatch_ended": "smart_dispatch",
+           "cloud_message": "cloud_messages"}
 
 #: Every companion-push event and its default text (#374 P2). ``{gateway}`` is the
 #: gateway's label (#361).
@@ -280,6 +286,11 @@ EVENTS = (
     Event("off_grid_reminder", "FranklinWH off-grid",
           "Still OFF-GRID [{gateway}] ({reason}) for {duration} — {metrics}.",
           ("reason", "duration", "metrics")),
+    # #1047: the app's title and text, as the FranklinWH app shows them.
+    # Not "FranklinWH" in the title (owner 2026-12-01, test_notify_title_brand): "App:".
+    Event("cloud_message", "App: {title}", "{message} [{gateway}]", ("title", "message")),
+    Event("grid_charge_self", "Battery charging from the grid in Self-Consumption",
+          "{detail} [{gateway}]", ("detail",)),
 )
 actionable.templates().register(*EVENTS)
 
@@ -456,9 +467,21 @@ def fire(store, event: str, *, gateway: str | None = None, cfg: dict | None = No
 # ── #763: aGate on 4G, and off-grid reminders ───────────────────────────────────
 def on_alert_changes(store, changes: list[dict]) -> None:
     """The AGATE_ON_4G alert opening / resolving (it holds 5 min either way) as the
-    ``agate_on_4g`` trigger's push. Other alerts are left to their own paths."""
+    ``agate_on_4g`` trigger's push, and GRID_CHARGE_SELF_CONSUMPTION opening as the
+    ``grid_charge_self`` one (#1047). Other alerts are left to their own paths."""
     from .actionable import gateway_name
     for ch in changes or []:
+        if ch.get("code") == "GRID_CHARGE_SELF_CONSUMPTION":
+            # #1047: once, when it opens; its message is the alert's.
+            if ch.get("change") == "opened":
+                gid = ch.get("gateway_id") or None
+                try:
+                    detail = (store.alert(ch["id"]) or {}).get("message") or ""
+                except Exception:  # noqa: BLE001
+                    detail = ""
+                fire(store, "grid_charge_self", gateway=gateway_name(gid), gateway_id=gid,
+                     detail=detail)
+            continue
         if ch.get("code") != "AGATE_ON_4G":
             continue
         gid = ch.get("gateway_id") or None

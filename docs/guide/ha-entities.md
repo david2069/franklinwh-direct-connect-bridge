@@ -111,6 +111,9 @@ flows** and **Energy** groups.
 | `tou_dispatch_next` | TOU Dispatch Next | `sensor.franklinwh_direct_<id>_tou_dispatch_next` | — | core | 1 min, from the bridge's copy | cloud |
 | `tou_tariff_now` | TOU Tariff Now | `sensor.franklinwh_direct_<id>_tou_tariff_now` | — | core | 1 min, from the bridge's copy | cloud |
 | `tou_tariff_next` | TOU Tariff Next | `sensor.franklinwh_direct_<id>_tou_tariff_next` | — | core | 1 min, from the bridge's copy | cloud |
+| `storm_hedge_active` | Storm Hedge Active (binary sensor) | `binary_sensor.franklinwh_direct_<id>_storm_hedge_active` | — | core | 1 min, from the cloud watcher's last read | cloud |
+| `last_franklinwh_message` | Last FranklinWH Message | `sensor.franklinwh_direct_<id>_last_franklinwh_message` | — | core | 1 min, from the cloud watcher's last read | cloud |
+| `franklinwh_app_messages` | FranklinWH App Messages | `sensor.franklinwh_direct_<id>_franklinwh_app_messages` | — | core | 1 min, from the cloud watcher's last read | cloud |
 | `generator_w` | Generator Power | `sensor.franklinwh_direct_<id>_generator_power` | W | power | Each poll | local |
 | `mode` | Operating Mode | `sensor.franklinwh_direct_<id>_operating_mode` | — | core | Each poll | local |
 | `solar_today_kwh` | Solar Today | `sensor.franklinwh_direct_<id>_solar_today` | kWh | energy | Each poll | local |
@@ -190,6 +193,22 @@ TOU schedule (Scheduler → FranklinWH TOU), so they cost no cloud read. The cop
 at start-up, when TOU mode is set, once a day and on **Sync now**. The cloud gives the
 rates without a unit; they're taken as your currency per kWh, so please check them
 against the FranklinWH app.
+
+### Storm Hedge and FranklinWH app messages
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.74</span>
+
+**Storm Hedge Active** is on while the FranklinWH cloud lists a storm in progress for the
+aGate (franklinwh-cloud `get_progressing_storm_list`), off when it lists none, and unknown
+when the cloud has not answered for 15 minutes. **Last FranklinWH Message** is the title of
+the newest message in the FranklinWH app (`get_notifications`), with its time, type and text
+as attributes. **FranklinWH App Messages** is how many app messages the bridge holds for
+the aGate (a plain count: the oldest are dropped past 500, so it can go down), with
+`new_since_start`, the new ones announced since the bridge started, as an attribute. All
+three come from the bridge's cloud watcher, which reads the cloud with each
+cloud status check (every 5 minutes by default), and are published once a minute from what
+it last read. They need the FranklinWH cloud signed in for this aGate (#1047). See
+[FranklinWH app messages and Storm Hedge](ha-setup-and-notifications.md#franklinwh-app-messages-and-storm-hedge).
 
 ### Reserve, reconnect and Battery Command sensors
 

@@ -11,6 +11,26 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- **FranklinWH app messages and Storm Hedge** (#1047). With the FranklinWH cloud signed in,
+  the bridge reads the FranklinWH app's message log and the storms in progress with each
+  cloud status check, on the same sign-in and back-off. A new message (Emergency Backup
+  activated or deactivated, storm events, others) is sent as a notification titled
+  "FWH Direct Bridge · App: …" with the app's text (trigger **FranklinWH app
+  messages**, on by default, shown while the cloud is signed in) and listed in **Logs →
+  FranklinWH app messages**. Messages are kept by id, so a restart never resends one, and
+  the first read sends none. Home Assistant gets **Storm Hedge Active**, **Last
+  FranklinWH Message** and **FranklinWH App Messages** (the count held, with the new ones
+  since the bridge started) on the aGate device. Docs: Home Assistant setup and notifications,
+  Home Assistant entities, the tour's Logs, and the app comparison.
+- **Battery charging from the grid in Self-Consumption** (#1047), without the cloud: the
+  `GRID_CHARGE_SELF_CONSUMPTION` warning alert when, for 10 minutes, the battery charges at
+  over 1 kW with over 1 kW from the grid in Self-Consumption and no TOU charge window,
+  force, VPP or bridge schedule explains it. It names Storm Hedge or a remote command as
+  possible causes, or says the cloud reports an active storm. Its notification trigger is
+  on by default.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

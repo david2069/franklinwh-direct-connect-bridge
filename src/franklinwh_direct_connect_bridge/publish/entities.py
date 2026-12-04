@@ -59,6 +59,22 @@ ENTITIES: list[dict[str, Any]] = [
      "attributes": "{{ {'buy': value_json.tariff_next_buy, 'sell': value_json.tariff_next_sell,"
                    " 'start': value_json.tariff_next_start,"
                    " 'rate_unit': value_json.rate_unit} | tojson }}"},
+    # The FranklinWH app's messages and Storm Hedge (#1047), from the cloud watcher
+    # (cloud_messages): on their own topic, while the cloud is set up for this gateway.
+    {"key": "storm_hedge_active", "name": "Storm Hedge Active", "ha_type": "binary_sensor",
+     "unit": None, "device_class": None, "state_class": None, "group": "core",
+     "topic": "franklinwh_app", "source": "cloud", "value_key": "storm_active"},
+    {"key": "last_franklinwh_message", "name": "Last FranklinWH Message", "unit": None,
+     "device_class": None, "state_class": None, "group": "core", "topic": "franklinwh_app",
+     "source": "cloud", "value_key": "last_message",
+     "attributes": "{{ {'time': value_json.time, 'type': value_json.type,"
+                   " 'content': value_json.content} | tojson }}"},
+    # How many app messages the bridge holds for this aGate (#1047, owner 2026-12-05): a
+    # plain count, not total_increasing, since old ones are dropped past the cap.
+    {"key": "franklinwh_app_messages", "name": "FranklinWH App Messages", "unit": None,
+     "device_class": None, "state_class": None, "group": "core", "topic": "franklinwh_app",
+     "source": "cloud", "value_key": "message_count",
+     "attributes": "{{ {'new_since_start': value_json.new_since_start} | tojson }}"},
     {"key": "generator_w", "name": "Generator Power", "unit": "W", "device_class": "power", "state_class": "measurement", "group": "power"},
     {"key": "mode", "name": "Operating Mode", "unit": None, "device_class": None, "state_class": None, "group": "core"},
     {"key": "latency_ms", "name": "Round-trip Latency", "unit": "ms", "device_class": None, "state_class": "measurement", "group": "diagnostic"},
@@ -326,6 +342,10 @@ def load_forecast_topic(node: str, prefix: str) -> str:
 
 def tou_topic(node: str, prefix: str) -> str:
     return f"{prefix}/{node}/tou"
+
+
+def franklinwh_app_topic(node: str, prefix: str) -> str:
+    return f"{prefix}/{node}/franklinwh_app"
 
 
 def alerts_topic(node: str, prefix: str) -> str:
@@ -756,6 +776,8 @@ MOCK_ABSENT_KEYS = (NETWORK_KEYS | frozenset(RELAY_KEYS.values()) | RESERVE_KEYS
                     | BATTERY_KEYS | {"relay_generator"} | MODBUS_SENSOR_KEYS)
 #: The TOU schedule's entities (#421), from the cloud's schedule.
 TOU_KEYS = frozenset(e["key"] for e in ENTITIES if e.get("topic") == "tou")
+#: Storm Hedge Active and Last FranklinWH Message (#1047), from the cloud watcher.
+FRANKLINWH_APP_KEYS = frozenset(e["key"] for e in ENTITIES if e.get("topic") == "franklinwh_app")
 #: Entities on their own topic, not in the gateway's state JSON (#713).
 OWN_TOPIC_KEYS = frozenset(e["key"] for e in ENTITIES if e.get("topic"))
 #: Published only while the gateway is off-grid (#704); absent (unknown) on the grid.
@@ -795,8 +817,9 @@ def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: st
         if e.get("topic"):              # its own topic, with attributes (#713)
             cfg["state_topic"] = f"{prefix}/{node}/{e['topic']}"
             cfg["value_template"] = "{{ value_json.%s }}" % e["value_key"]
-            cfg["json_attributes_topic"] = cfg["state_topic"]
-            cfg["json_attributes_template"] = e["attributes"]
+            if e.get("attributes"):
+                cfg["json_attributes_topic"] = cfg["state_topic"]
+                cfg["json_attributes_template"] = e["attributes"]
         if e["unit"]:
             cfg["unit_of_measurement"] = e["unit"]
         if e["device_class"]:

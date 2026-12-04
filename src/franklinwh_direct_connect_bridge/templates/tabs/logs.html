@@ -39,6 +39,46 @@
             :class="$store.app.logsView === 'notify' ? 'border-emerald-400 text-emerald-300' : 'border-transparent'"
             :style="$store.app.logsView === 'notify' ? '' : 'color:var(--text-secondary)'"
             @click="$store.app.logsView = 'notify'">Notifications</button>
+    <button class="px-3 py-2 text-sm border-b-2 -mb-px whitespace-nowrap"
+            :class="$store.app.logsView === 'appmsg' ? 'border-emerald-400 text-emerald-300' : 'border-transparent'"
+            :style="$store.app.logsView === 'appmsg' ? '' : 'color:var(--text-secondary)'"
+            @click="$store.app.logsView = 'appmsg'">FranklinWH app messages</button>
+  </div>
+
+  <!-- FranklinWH app messages (#1047): the app's push messages, read from the FranklinWH
+       cloud while it is signed in, newest first. Read-only. -->
+  <div x-show="$store.app.logsView === 'appmsg'" x-cloak class="card" style="padding:0;overflow:hidden"
+       data-testid="app-messages">
+    <div class="px-5 py-3 border-b border-white/[0.06] flex items-center justify-between gap-2">
+      <div class="card-label" style="margin-bottom:0">FranklinWH app messages</div>
+      <button @click="loadAppMsgs()"
+              class="text-xs text-slate-400 hover:text-slate-200">Refresh</button>
+    </div>
+    <div class="p-5">
+      <p class="text-xs mb-3" style="color:var(--text-secondary)">
+        The messages the FranklinWH app shows, such as Emergency Backup activated for a storm,
+        read from the FranklinWH cloud with each cloud status check (every 5 minutes by default). Times as the cloud gives them.
+        <span x-show="appMsgStorm === true" x-cloak class="chip warn ml-1">Storm Hedge active</span>
+      </p>
+      <div x-show="!appMsgCloud" x-cloak class="text-sm py-4 text-center" style="color:var(--text-secondary)">
+        Sign in to the FranklinWH cloud in Settings → Integrations → FranklinWH Cloud API to see them.
+      </div>
+      <div x-show="appMsgCloud && !appMsgs.length" class="text-sm py-4 text-center" style="color:var(--text-secondary)">
+        No messages yet. The first read keeps the app's existing messages; new ones are also notified.
+      </div>
+      <div class="divide-y divide-white/[0.06]" x-show="appMsgs.length">
+        <template x-for="(m, i) in appMsgs" :key="m.gateway_id + ':' + m.msg_id">
+          <div class="flex items-start justify-between gap-3 py-2.5" data-testid="app-message-row">
+            <div class="min-w-0">
+              <div class="text-sm font-medium break-words" style="color:var(--text-primary)" x-text="m.title || 'Message'"></div>
+              <div class="text-xs break-words" style="color:var(--text-secondary)" x-text="m.content"></div>
+            </div>
+            <div class="text-right shrink-0 text-[10px]" style="color:var(--text-secondary)"
+                 x-text="m.time || $store.app.fmtTime(m.seen_ts)"></div>
+          </div>
+        </template>
+      </div>
+    </div>
   </div>
 
   <!-- Notifications (#845): every delivery, newest first; Settings → Notifications shows

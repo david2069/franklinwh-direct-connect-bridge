@@ -155,6 +155,11 @@ class MqttPublisher:
         self.client.publish(entities.tou_topic(self.node, identity.prefix(self.s)),
                             json.dumps(payload), qos=entities.qos(), retain=True)
 
+    def publish_franklinwh_app(self, payload: dict) -> None:
+        """Storm Hedge Active and Last FranklinWH Message (#1047). Retained."""
+        self.client.publish(entities.franklinwh_app_topic(self.node, identity.prefix(self.s)),
+                            json.dumps(payload), qos=entities.qos(), retain=True)
+
     def publish_availability(self, online: bool) -> None:
         self.client.publish(self.avail_topic, "online" if online else "offline", qos=entities.qos(), retain=True)
 
