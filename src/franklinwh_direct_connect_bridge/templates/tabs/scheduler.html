@@ -1410,7 +1410,12 @@
                   <input type="checkbox" x-model="ha.on_tap_button" data-testid="notify-on-tap-button">
                   <span>Add an Open button (<span x-text="onTapButtonTitle(ha)"></span>)</span></label>
                 <p class="text-xs" style="color:var(--text-secondary)"
-                   x-text="ha.on_tap_open === 'ha'
+                   x-text="ha.actionable
+                     ? 'A tap opens nothing; it shows the buttons instead (on iPhone, turn on Show actions when tapped in the Companion app).'
+                       + (ha.on_tap_open === 'none' ? ''
+                          : ha.on_tap_open === 'ha' ? ' The Open button opens the page, on every Home Assistant instance.'
+                          : ' The Open button opens the bridge, on This Home Assistant only (the add-on).')
+                     : ha.on_tap_open === 'ha'
                      ? 'A page of Home Assistant, as a path: /energy, /lovelace/0. Opens on every Home Assistant instance.'
                      : ha.on_tap_open === 'none' ? 'A tap opens the Companion app only.'
                      : 'Opens the bridge, on This Home Assistant only (the add-on). Phones on other instances get the notification without it.'"></p>

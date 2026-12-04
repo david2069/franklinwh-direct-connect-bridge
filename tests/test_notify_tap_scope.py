@@ -271,3 +271,15 @@ def test_the_notifications_check_recommends_show_actions_when_tapped():
     block = block[:block.index("Auto-notify triggers")]
     assert ("On iPhone, turn on Show actions when tapped (Companion app → Settings → "
             "Notifications): a tap then shows a notification's buttons.") in block
+
+
+def test_the_editor_hint_says_a_question_tap_shows_the_buttons():
+    html = (_PKG / "templates" / "tabs" / "scheduler.html").read_text()
+    block = html[html.index('data-testid="notify-on-tap"'):]
+    block = block[:block.index('data-testid="ask-own-buttons"')]
+    assert "ha.actionable" in block
+    assert ("A tap opens nothing; it shows the buttons instead (on iPhone, turn on Show "
+            "actions when tapped in the Companion app).") in block
+    # the plain notify wording stays
+    assert ("'Opens the bridge, on This Home Assistant only (the add-on). Phones on other "
+            "instances get the notification without it.'") in block
