@@ -11,10 +11,6 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
-### Added
-
-- **Open the bridge from a notification** (franklinwh-ha-notify#15): on the Home Assistant add-on, a tap on a bridge notification opens the bridge in Home Assistant on the tab it is about, and a notification with buttons also gets **Open <tab>**, named as the bridge names the tab (**Open Network** on Reconnect now / Not today, **Open Control** on Release / Keep, an alert's own link such as **Troubleshoot**). The tabs are the alert bar's. With pip or a container nothing changes: there is no setting for the bridge's own address. franklinwh-ha-notify 0.1.4 → 0.3.0. See [Opening the bridge from a notification](docs/guide/ha-setup-and-notifications.md#opening-the-bridge-from-a-notification)
-
 ### Changed
 
 - Docs: notification support matrix. Each notification the bridge sends against what it carries (push, Home Assistant notification, answer buttons, text reply, tap target, **Open &lt;tab&gt;**, critical), and where each feature works (Companion iOS and Android, other `notify.*` services, Home Assistant notifications, add-on or pip / Docker), marked tested on a phone, supported but not phone-tested, or not supported. See [What works where](docs/guide/ha-setup-and-notifications.md#what-works-where-support-matrix)
@@ -33,42 +29,6 @@ Added 4
 - Network → Wi-Fi → **Reconnect automatically** (#999), on for each real gateway
 - Open the bridge from a notification
 - Troubleshoot → Reconnect to Wi-Fi shows its **Route**
-
-### [0.5.71](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.71.md)
-
-Changed 4 · Fixed 3
-
-- Scheduler
-- Control → Operating mode left out Smart Energy Dispatch (the app's Energy…
-- Mock gateways stopped after upgrading to 0.5.70 with "locked to aGate MOCK……
-- Docs
-- Docs
-- Docs tooling
-
-### [0.5.70](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.70.md)
-
-Changed 1
-
-- Dependencies
-
-### [0.5.69](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.69.md)
-
-Added 2 · Changed 1 · Fixed 7
-
-- MQTT
-- Docs
-- Network
-- The aGate's DER-comms switches (1205
-- aGate firmware updates went unnoticed when they happened while the bridge was…
-- Scheduler → **Import**
-
-### [0.5.68](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.68.md)
-
-Changed 1
-
-- `franklinwh-direct-connect-api` 0.6.2 → 0.7.0, under the library update policy…
-
-## 2026-12-04
 
 ### [0.5.71](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.71.md)
 
