@@ -28,9 +28,18 @@
     <label class="block text-xs" style="color:var(--text-secondary)">Username
       <input id="u" name="username" autocomplete="username" autocapitalize="none" required
              class="form-control w-full mt-1"></label>
-    <label class="block text-xs" style="color:var(--text-secondary)">Password
+    <label id="pl" class="block text-xs" style="color:var(--text-secondary)">Password
       <input id="p" name="password" type="password" autocomplete="current-password" required
              class="form-control w-full mt-1"></label>
+    <!-- Two-step sign-in (#1037): the code after the password, or a code only. -->
+    <label id="cl" class="block text-xs hidden" style="color:var(--text-secondary)" data-testid="signin-code">
+      <span id="ct">Code from your authenticator app</span>
+      <input id="c" name="code" inputmode="numeric" autocomplete="one-time-code" autocapitalize="none"
+             class="form-control w-full mt-1 font-mono" placeholder="6-digit code"></label>
+    <div class="text-[11px] flex flex-wrap gap-x-3 gap-y-1">
+      <a href="#" id="rc" class="hidden underline" style="color:var(--accent)">Use a recovery code</a>
+      <a href="#" id="co" class="underline" style="color:var(--accent)" data-testid="signin-code-only">Sign in with a code only</a>
+    </div>
     <div id="msg" role="alert" aria-live="polite" class="text-xs rounded px-3 py-2 border hidden"
          style="color:var(--danger);border-color:var(--danger)"></div>
     <button id="b" type="submit" class="btn btn-primary w-full">Sign in</button>
@@ -44,25 +53,75 @@
       <a href="https://github.com/david2069/franklinwh-direct-connect-bridge/issues" target="_blank" rel="noopener" style="color:var(--accent)">Issues</a>
     </div>
   </form>
+  <!-- An admin who must set up two-step sign-in does it here before going on. -->
+  <div id="setup" class="card w-full max-w-sm space-y-3 hidden" data-testid="signin-setup">
+    <div>
+      <div class="text-lg font-semibold" style="color:var(--text-primary)">Set up two-step sign-in</div>
+      <div class="text-xs text-slate-500">Your admin requires it for admin accounts. It takes a minute.</div>
+    </div>
+    <div id="setupBody"></div>
+  </div>
+  <script src="/static/js/two_step.js?v={{ cache_bust }}"></script>
   <script>
     const f = document.getElementById('f'), msg = document.getElementById('msg'), b = document.getElementById('b');
     // Only a path on this bridge, never another site.
     const raw = new URLSearchParams(location.search).get('next') || '/';
     const next = (raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\')) ? raw : '/';
+    const u = document.getElementById('u'), p = document.getElementById('p'), c = document.getElementById('c');
+    const pl = document.getElementById('pl'), cl = document.getElementById('cl'), ct = document.getElementById('ct');
+    const rc = document.getElementById('rc'), co = document.getElementById('co');
+    // step: 'password' → 'code' (after a right password) ; or 'codeOnly'
+    let step = 'password', recovery = false;
+    const label = () => (step === 'codeOnly' ? 'Sign in' : step === 'code' ? 'Verify' : 'Sign in');
+    function show() {
+      pl.classList.toggle('hidden', step !== 'password');
+      p.required = step === 'password';
+      cl.classList.toggle('hidden', step === 'password');
+      c.required = step !== 'password';
+      u.readOnly = step === 'code';
+      rc.classList.toggle('hidden', step === 'password');
+      rc.textContent = recovery ? 'Use a code from the app' : 'Use a recovery code';
+      ct.textContent = recovery ? 'Recovery code' : 'Code from your authenticator app';
+      c.placeholder = recovery ? 'xxxxx-xxxxx' : '6-digit code';
+      c.inputMode = recovery ? 'text' : 'numeric';
+      co.textContent = step === 'codeOnly' ? 'Sign in with your password' : 'Sign in with a code only';
+      co.classList.toggle('hidden', step === 'code');
+      b.textContent = label();
+    }
+    rc.addEventListener('click', (e) => { e.preventDefault(); recovery = !recovery; c.value = ''; show(); c.focus(); });
+    co.addEventListener('click', (e) => {
+      e.preventDefault(); step = step === 'codeOnly' ? 'password' : 'codeOnly'; recovery = false;
+      c.value = ''; msg.classList.add('hidden'); show(); (u.value ? (step === 'codeOnly' ? c : p) : u).focus();
+    });
+    function startSetup() {
+      f.classList.add('hidden');
+      document.getElementById('setup').classList.remove('hidden');
+      FwhTwoStep.setup(document.getElementById('setupBody'), { base: '/api/', onDone: () => location.replace(next) });
+    }
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       b.disabled = true; b.textContent = 'Signing in…'; msg.classList.add('hidden');
       try {
+        const body = { username: u.value };
+        if (step !== 'codeOnly') body.password = p.value;
+        if (step !== 'password') body.code = c.value.trim();
         const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: document.getElementById('u').value, password: document.getElementById('p').value }) });
+          body: JSON.stringify(body) });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.detail || ('sign-in failed (' + r.status + ')'));
+        if (d.code_required) { step = 'code'; show(); b.disabled = false; c.focus(); return; }
+        if (d.two_step_setup) { startSetup(); return; }
         location.replace(next);
       } catch (err) {
         msg.textContent = err.message; msg.classList.remove('hidden');
-        b.disabled = false; b.textContent = 'Sign in';
+        b.disabled = false; b.textContent = label();
       }
     });
+    // Sent here to set up two-step sign-in (an admin, already signed in).
+    if (new URLSearchParams(location.search).get('setup') === '1') {
+      fetch('/api/auth/me').then(r => r.json()).then(d => { if (d.principal) startSetup(); }).catch(() => {});
+    }
+    show();
   </script>
 </body>
 </html>

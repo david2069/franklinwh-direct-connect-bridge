@@ -132,6 +132,13 @@ def is_trusted(host, nets: list[str]) -> bool:
     return False
 
 
+def code_only_allowed(host, nets: list[str]) -> bool:
+    """Whether signing in with a code only (#1037) is allowed from ``host``: an address
+    in the trusted networks. With every network trusted (``any``), only the private
+    ranges and loopback count."""
+    return is_trusted(host, PRIVATE if ANY in nets else nets)
+
+
 def is_ingress(host, headers) -> bool:
     """A Home Assistant sidebar-panel request: the add-on, the ingress proxy's address,
     and HA's ingress header."""

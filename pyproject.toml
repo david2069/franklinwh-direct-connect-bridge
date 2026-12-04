@@ -53,6 +53,9 @@ dependencies = [
     "rainflow==3.2.0",        # weekly battery report: charge cycles by depth (MIT, no deps)
     "cryptography>=42",       # the HTTPS port's self-signed certificate (#457)
     "argon2-cffi>=23.1",      # account passwords, argon2id (#457)
+    # Two-step sign-in's QR code (#1037): pure Python, no dependencies, BSD-3-Clause.
+    # 1.6.6 (2025-03-12) only fixed packaging over 1.6.1; pinned like the other additions.
+    "segno==1.6.6",
 ]
 
 [project.optional-dependencies]

@@ -298,7 +298,11 @@ function settingsTab(opts = {}) {
                 myPw: { current: '', new: '', msg: null },
                 // phase 4: API tokens; a new token is shown once, in newToken
                 tokens: [], tokenDays: [30, 90, 365], tok: { user_id: '', name: '', days: 365 },
-                newToken: '', tokMsg: null },
+                newToken: '', tokMsg: null,
+                // two-step sign-in (#1037): admins' requirement, and your own
+                twoStepAdmins: false, requireMsg: null,
+                ts: { mode: 'password', recovery_left: 0, required: false, code_only_here: false,
+                      newMode: 'password', code: '', msg: null, dlg: false } },
     async loadSecurity() {
       try {
         const d = await (await fetch('api/security')).json();
@@ -306,7 +310,7 @@ function settingsTab(opts = {}) {
         Object.assign(this.security, { loaded: true, install: d.install, you: d.your_address || '',
           ingress: !!d.via_ingress, canSave: d.can_save !== false, any: nets.includes('any'),
           https: d.https || {}, enabled: !!d.enabled, quickStart: !!d.quick_start, hasAdmin: !!d.has_admin,
-          onAddon: !!d.on_addon, accountsMode: d.accounts_mode || '', principal: d.principal || null,
+          onAddon: !!d.on_addon, twoStepAdmins: !!d.two_step_admins, accountsMode: d.accounts_mode || '', principal: d.principal || null,
           text: nets.includes('any') ? (d.private_ranges || []).join('\n') : nets.join('\n') });
       } catch (e) { /* leave last-known */ }
     },
@@ -426,6 +430,50 @@ function settingsTab(opts = {}) {
       m.msg = d ? { kind: 'ok', text: 'Your password is changed.' } : this.security.acctMsg;
       this.security.acctMsg = null;
       if (d) { m.current = ''; m.new = ''; }
+    },
+    // ── two-step sign-in (#1037) ──
+    twoStepLabel(m) {
+      return { password: 'Password only', password_code: 'Password and code', code: 'Code only' }[m] || m;
+    },
+    async loadTwoStep() {
+      try {
+        const r = await fetch('api/auth/two-step');
+        if (!r.ok) return;
+        const d = await r.json();
+        Object.assign(this.security.ts, { mode: d.mode, recovery_left: d.recovery_left, required: !!d.required,
+          code_only_here: !!d.code_only_here, newMode: d.mode, code: '' });
+      } catch (e) { /* leave last-known */ }
+    },
+    openTwoStepSetup() {
+      const ts = this.security.ts;
+      ts.msg = null; ts.dlg = true;
+      this.$nextTick(() => FwhTwoStep.setup(this.$refs.twoStepBody, { onDone: () => this.closeTwoStepSetup() }));
+    },
+    async closeTwoStepSetup() {
+      this.security.ts.dlg = false;
+      if (this.$refs.twoStepBody) this.$refs.twoStepBody.innerHTML = '';
+      await this.loadTwoStep();
+      if (this.securityAdmin()) await this.loadAccounts();
+    },
+    async saveTwoStepMode() {
+      const ts = this.security.ts;
+      const d = await this._securityCall('api/auth/two-step/mode', 'POST', { mode: ts.newMode, code: ts.code.trim() }, 'acctMsg');
+      ts.msg = d ? { kind: 'ok', text: 'Saved: ' + this.twoStepLabel(d.mode) + '.' } : this.security.acctMsg;
+      this.security.acctMsg = null;
+      if (d) await this.loadTwoStep(); else ts.code = '';
+      if (d && this.securityAdmin()) await this.loadAccounts();
+    },
+    async setTwoStepRequired(on) {
+      const d = await this._securityCall('api/security/two-step', 'PUT', { require_admins: on }, 'requireMsg');
+      if (d) this.security.requireMsg = { kind: 'ok', text: d.require_admins
+        ? 'Admins now need two-step sign-in. One without it sets it up at the next sign-in.'
+        : 'Two-step sign-in is no longer required for admins.' };
+      await this.loadSecurity(); await this.loadTwoStep();
+    },
+    async resetTwoStep(u) {
+      const d = await this._securityCall('api/security/users/' + u.id + '/two-step/reset', 'POST', undefined, 'acctMsg');
+      if (d) this.security.acctMsg = { kind: 'ok', text: 'Two-step sign-in reset for ' + u.username + '. They sign in with their password only until they set it up again.' };
+      await this.loadAccounts(); await this.loadTwoStep();
     },
     async signOut() {
       await fetch('api/auth/logout', { method: 'POST' });
