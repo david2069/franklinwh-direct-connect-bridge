@@ -79,16 +79,33 @@ With **pvlib** installed, `hems.solar_pv` adjusts the solar forecast for the wea
 
 The forecast's own sunlight already includes the cloud, so it isn't reduced again.
 
-**Who has it:**
+### Installing pvlib: pros and cons {#installing-pvlib}
 
-- The Home Assistant add-on and the Docker image don't include it for now: it would add about
-  360 MB to the image. It's planned for them with the next phase (array orientation, tilt
-  and age).
-- A pip install can add it with:
+pvlib is optional. Nothing is lost without it: the model runs in full on the bridge's own
+calibrated solar forecast, the page shows **pvlib not active**, and the Assumptions list
+says *pvlib not installed*.
 
-```
-pip install "franklinwh-direct-connect-bridge[pv]"
-```
+| | With pvlib | Without pvlib (default) |
+|---|---|---|
+| Solar in the model | Adjusted for panel temperature and cloud | The calibrated forecast as it is |
+| Size | About **360 MB** more (numpy, pandas, scipy, h5py come with it) | Nothing extra |
+| Install and updates | Slower first install; larger downloads | As today |
+| Small machines (Raspberry Pi, small SD cards) | Uses noticeably more disk and memory | Fine |
+| Later (#1039 phase 2) | Also array orientation, tilt and age | The calibrated forecast still learns your array |
 
-Without pvlib, the solar forecast is used as it is, and the Assumptions list says
-*pvlib not installed*.
+**Who can install it, and how:**
+
+- **Standalone (pip): yes, at any time.** In the bridge's virtual environment, run:
+
+  ```
+  pip install "franklinwh-direct-connect-bridge[pv]"
+  ```
+
+  For a clone: `pip install ".[cloud,pv]"`. Then restart the bridge. To remove it again,
+  `pip uninstall pvlib` and restart; the model goes back to *pvlib not active*.
+- **Home Assistant add-on and Docker: not for now.** Their image is built without it and
+  there is no option to add it, to keep the image small. Adding it later is feasible and
+  planned with #1039 phase 2: either an add-on option that installs it into the add-on's
+  data folder on the next start (needs internet once; that start is slower), or a
+  larger image to choose at install. Until then these installs always show
+  **pvlib not active**.
