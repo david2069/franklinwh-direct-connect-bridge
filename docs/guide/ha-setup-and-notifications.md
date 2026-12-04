@@ -357,6 +357,8 @@ available on a schedule's step yet, and there is no Send to a single user.
 
 ### Opening the bridge from a notification
 
+<span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
 Which notifications have a tap target and a link button, and on which phones it has
 been tested: [What works where](#what-works-where-support-matrix).
 
@@ -405,6 +407,8 @@ notifications have no tap target and no link button, as before. Speakers and oth
 unchanged.
 
 #### A schedule's notification: On tap, open
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
 
 A schedule's notify action and its Actionable notification each have **On tap, open**,
 under the message in the schedule editor:

@@ -1,5 +1,7 @@
 # Next 48 hours (forecast model)
 
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
 [Home Energy Management System (HEMS) overview](index.md) · [Smart Dispatch](smart-dispatch.md)
 
 **Smart Dispatch → Next 48 h** shows the next 48 hours from now, hour by hour: what the solar,

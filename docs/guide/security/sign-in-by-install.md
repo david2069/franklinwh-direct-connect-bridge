@@ -154,6 +154,8 @@ your own password under **Your password** in the same section.
 
 #### Accounts while Security is off
 
+<span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
 With Security off nobody signs in, so accounts do nothing. The **Accounts** card says:
 "Security is off: accounts aren't used. Anyone on a trusted network gets in without
 signing in." Existing accounts stay listed, read-only, and are kept as they are; every
