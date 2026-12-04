@@ -313,6 +313,8 @@ action is skipped silently, with no History row. <!-- @b HAA-08 ;; src: schedule
 
 ### Placeholders in notifications
 
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
 Title and message can quote live values with `%sensor.id%`, the same ids as the conditions:
 
 ```text

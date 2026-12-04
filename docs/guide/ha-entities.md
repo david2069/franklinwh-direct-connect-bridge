@@ -187,6 +187,8 @@ against the FranklinWH app.
 
 ### Reserve, reconnect and Battery Command sensors
 
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
 These read-only sensors (#1030) come from the aGate's Direct Connect API unless
 the Source says `modbus`; none of them is a control:
 
@@ -266,6 +268,8 @@ the gateway's device is on while an alert for this gateway, or for the whole bri
 open; its attributes list them.
 
 ### Grid limits, aPowers and ratings
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
 
 - **Grid Soft Limit**, **Grid Hard Limit**, **Grid Import Limit**, **Grid Export
   Enabled** and **PCS Discharge Enabled** are the 1701 installer limits, the same values

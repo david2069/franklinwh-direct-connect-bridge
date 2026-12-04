@@ -113,6 +113,7 @@ markdown_extensions:
 # The Home Assistant showcase's hero diagram; every rule is scoped to that page's classes.
 extra_css:
   - stylesheets/ha-showcase.css
+  - stylesheets/pills.css
 
 nav:
   - Home: index.md
@@ -184,6 +185,7 @@ nav:
       - Scheduler test plan: dev/scheduler-test-plan.md
       - Scheduler parity: dev/scheduler-parity.md
       - Polling inventory: dev/polling-inventory.md
+      - Pills: dev/pills.md
   - Policies & plans:
       - TEST_POLICY.md
       - PARITY_GAP.md

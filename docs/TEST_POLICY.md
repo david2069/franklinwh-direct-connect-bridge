@@ -49,6 +49,11 @@ Reviewed by the franklinwh-modbus-bridge session on 2026-10-16. Its review is fo
   index entry, updates the docs-site nav and leaves an empty `[Unreleased]`. `tools/changelog_index.py
   rebuild` regenerates the index and nav from `docs/changelog/`. `tests/test_changelog_index.py` checks
   the layout.
+- **Version and kind pills (#1044).** In the release run, mark the release's headline changes in the docs:
+  under each headline section's heading, a kind pill (Breaking, Added, Changed, Fixed or Removed) and the
+  version pill, and the same at the top of `docs/changelog/X.Y.Z.md`. Anything a user on an older release
+  must know (Breaking, a behaviour change) gets one; routine entries don't. How to write them:
+  [Pills](dev/pills.md).
 - **Publishing to PyPI (#782): a `vX.Y.Z` tag, before G1s.** The tag goes on the release branch head,
   the same commit the GHCR image was built from (`publish-image.yml`), after the image is pushed and
   before G1s, so the G1s pip leg installs what users will get. `.github/workflows/release.yml` builds the
