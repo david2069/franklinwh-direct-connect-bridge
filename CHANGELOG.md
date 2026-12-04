@@ -21,6 +21,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Fixed
 
+- Home Assistant → Dashboard card: entities whose id Home Assistant or the user changed were left out (the **Operating Mode** select, **Black Start Relay**, **Grid Relay 2**, **Ambient Temperature**, **Battery Charged Today**, **Battery Discharged Today**, **Firmware Version**, **Grid Frequency**), **Command Power %** pointed at Command Power, and **Bridge problem** was missing. The card now finds each entity in Home Assistant's entity registry by the unique id the bridge publishes; when the registry can't be read it matches by name as before, and two names that read the same no longer share one entity. Bridge problem is in the Diagnostics part (#1028). See [Dashboard card](docs/guide/home-assistant.md#dashboard-card)
 - The bridge's tap target and **Open &lt;tab&gt;** button reached phones on other Home Assistant instances, where they lead nowhere: the bridge's page exists only on the Home Assistant the add-on runs in. They now go only to phones on **This Home Assistant**; phones on other instances get the rest of the notification. See [Opening the bridge from a notification](docs/guide/ha-setup-and-notifications.md#opening-the-bridge-from-a-notification)
 
 ### Changed

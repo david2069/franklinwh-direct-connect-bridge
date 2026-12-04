@@ -609,9 +609,12 @@ Step by step, with what each event sends and what is not yet available:
 
 ![Published by bridge → Dashboard card, after Build](../images/home-assistant/16-dashboard-card.png)
 
-A ready-made Home Assistant card with this gateway's entities. The bridge reads Home
-Assistant to put in the entity ids Home Assistant gave them, so the card works whatever
-Home Assistant named them. Choose **Grouped** or **Single card**, and whether to include
+A ready-made Home Assistant card with this gateway's entities. The bridge finds each entity
+in Home Assistant's entity registry by the unique id it publishes, so the card has the
+entity id Home Assistant gave it, even when it was renamed or changed by hand (#1028). If
+the registry can't be read, the bridge matches the entities by name instead; then an
+entity whose id was changed by hand is listed as not found. **Bridge problem** is in the
+**Diagnostics** part. Choose **Grouped** or **Single card**, and whether to include
 the **Diagnostics**. Each row has its own short name, such as *State of charge*, so Home
 Assistant doesn't put the device name in front of every row; the card's title names the
 device once (#851).
