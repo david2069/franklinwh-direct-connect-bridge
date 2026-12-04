@@ -76,3 +76,28 @@ def test_the_tooltip_never_shows_empty_beside_a_group_menu():
     side = (PKG / "templates/partials/sidebar.html").read_text()
     tip = side[side.index("<!-- Hover tooltip"):]
     assert "hoverGroup === ''" in tip and 'x-text="tipText"' in tip
+
+
+def test_home_assistant_children_are_its_sub_tabs_and_the_dashboard_card():
+    """Home Assistant opens into its sub-tabs, labelled as the page labels them, plus the
+    Dashboard card (a card on Published by bridge)."""
+    kids = _children("ha")
+    assert kids == [("instances", "Instances"), ("entities", "Browse entities"),
+                    ("published", "Published by bridge"), ("ha-dashboard-card", "Dashboard card")]
+    html = (PKG / "templates/tabs/ha.html").read_text()
+    tabs = re.findall(r"\['([a-z]+)','([^']+)'\]", html[:html.index("</template>")])
+    assert kids[:3] == tabs                                   # same ids, same labels, same order
+    assert 'id="ha-dashboard-card"' in html
+    card = html[html.index('id="ha-dashboard-card"'):]
+    assert card.index(">Dashboard card") < card.index("</div>")
+    assert html.index("view === 'published'") < html.index('id="ha-dashboard-card"')
+
+
+def test_home_assistant_children_open_their_place():
+    body = APP[APP.index("openNavChild(group, c) {"):]
+    body = body[:body.index("\n    },\n")]
+    assert "group === 'ha'" in body and "fwh-open-ha" in body
+    js = (PKG / "static/js/ha_tab.js").read_text()
+    assert "addEventListener('fwh-open-ha'" in js and "$store.app.haView" in js
+    active = APP[APP.index("navChildActive(group, c) {"):]
+    assert "this.haView === c.id" in active[:active.index("\n    },\n")]
