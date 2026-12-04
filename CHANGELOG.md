@@ -11,6 +11,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- Scheduler → a notify action or Actionable notification: **On tap, open**. **Default (Scheduler)** as before, **A bridge tab** (on This Home Assistant only), **A Home Assistant page** (a relative path such as `/energy` or `/lovelace/0`, on every Home Assistant instance and with any install) or **None**, and **Add an Open button** (**Open &lt;tab&gt;**, or **Open in Home Assistant** for a page). Schedules saved without it behave as before; Export and Import carry it. A Home Assistant page that is not a relative path (an address, `//…`, spaces, `javascript:`, over 200 characters) is refused on save, with the reason in the editor. franklinwh-ha-notify 0.3.0 → 0.4.0. See [A schedule's notification: On tap, open](docs/guide/ha-setup-and-notifications.md#a-schedules-notification-on-tap-open)
+
+### Fixed
+
+- The bridge's tap target and **Open &lt;tab&gt;** button reached phones on other Home Assistant instances, where they lead nowhere: the bridge's page exists only on the Home Assistant the add-on runs in. They now go only to phones on **This Home Assistant**; phones on other instances get the rest of the notification. See [Opening the bridge from a notification](docs/guide/ha-setup-and-notifications.md#opening-the-bridge-from-a-notification)
+
 ### Changed
 
 - Docs: notification support matrix. Each notification the bridge sends against what it carries (push, Home Assistant notification, answer buttons, text reply, tap target, **Open &lt;tab&gt;**, critical), and where each feature works (Companion iOS and Android, other `notify.*` services, Home Assistant notifications, add-on or pip / Docker), marked tested on a phone, supported but not phone-tested, or not supported. See [What works where](docs/guide/ha-setup-and-notifications.md#what-works-where-support-matrix)

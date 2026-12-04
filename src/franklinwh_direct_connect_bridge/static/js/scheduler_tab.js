@@ -508,7 +508,10 @@ document.addEventListener('alpine:init', () => {
       return this._rowsWithAsk(s).find(h => h.actionable && h.ha_kind !== 'service') || null;
     },
     actionableTaken(i) { return !!this.form && this.form.ha_actions.some((h, j) => j !== i && h.actionable); },
-    onActionable(ha) { if (ha.actionable) { ha.when = 'fire'; ha.guard.enabled = false; } },
+    onActionable(ha) {
+      if (ha.actionable) { ha.when = 'fire'; ha.guard.enabled = false; }
+      if ((ha.on_tap_open || 'default') === 'default') ha.on_tap_button = !!ha.actionable;   // its usual Open button
+    },
     // Who Ask before continuing asks (owner, 2026-11-12: it never said). Only Companion apps
     // (mobile_app) show the buttons, so only they are listed and asked.
     _showsButtons(d) { return (d.service || '').replace(/^notify\./, '').startsWith('mobile_app_'); },
@@ -618,7 +621,8 @@ document.addEventListener('alpine:init', () => {
       // buttons, recipients and wait to show (#739)
       this.form.ha_actions.push({ ha_kind: 'notify', device_id: this.devices[0]?.id || '',
         when: 'fire', title: '', message: '', data: '',
-        actionable: false, ...this._actionableToForm(null), guard: this.newHaGuard() });
+        actionable: false, ...this._actionableToForm(null), ...this._onTapToForm(null),
+        guard: this.newHaGuard() });
     },
     addHaService() {
       this.form.ha_actions.push({ ha_kind: 'service', raw: false, instance_id: '',
@@ -711,8 +715,35 @@ document.addEventListener('alpine:init', () => {
         // guided data is an object; raw data is a JSON string. Keep whatever was saved.
         data: (h.data && typeof h.data === 'object') ? JSON.parse(JSON.stringify(h.data)) : (h.data || (h.entity_id ? {} : '')),
         raw: !!h.raw,
-        actionable: !!h.actionable, ...this._actionableToForm(h),
+        actionable: !!h.actionable, ...this._actionableToForm(h), ...this._onTapToForm(h),
         guard: this._guardToForm(h.guard) }));
+    },
+    // "On tap, open" (notify_links.scheduled): absent = Default, with an Open button on an
+    // Ask and none on a Notify, as before the choice existed. A bridge tab goes to This
+    // Home Assistant only; a Home Assistant page (a relative path) to every instance.
+    _onTapToForm(h) {
+      const o = (h && h.on_tap) || {};
+      return { on_tap_open: o.open || 'default', on_tap_tab: o.tab || 'scheduler',
+               on_tap_path: o.path || '',
+               on_tap_button: ('button' in o) ? !!o.button : !!(h && h.actionable) };
+    },
+    /** Form -> stored on_tap, or null (Default with its usual button: saved as before). */
+    _onTapFromForm(h) {
+      const open = h.on_tap_open || 'default';
+      if (open === 'default' && !!h.on_tap_button === !!h.actionable) return null;
+      if (open === 'none') return { open };
+      const o = { open, button: !!h.on_tap_button };
+      if (open === 'tab') o.tab = h.on_tap_tab;
+      if (open === 'ha') o.path = (h.on_tap_path || '').trim();
+      return o;
+    },
+    /** The bridge tabs a notification can open (notify_links.TAB_TITLES). */
+    get onTapTabs() { return Object.entries(this.$store.app.tabTitles); },
+    /** The Open button's title for the row's choice. */
+    onTapButtonTitle(h) {
+      if (h.on_tap_open === 'ha') return 'Open in Home Assistant';
+      const tab = h.on_tap_open === 'tab' ? h.on_tap_tab : 'scheduler';
+      return 'Open ' + (this.$store.app.tabTitles[tab] || tab);
     },
     /** Editor form -> stored ha_action (guard {enabled,...} -> leaf|omitted). */
     _haFromForm(list) {
@@ -735,6 +766,10 @@ document.addEventListener('alpine:init', () => {
         } else {
           out = { ha_kind: 'notify', device_id: h.device_id, when: h.when || 'fire',
                   title: h.title || '', message: h.message || '' };
+        }
+        if (h.ha_kind !== 'service') {
+          const tap = this._onTapFromForm(h);
+          if (tap) out.on_tap = tap;
         }
         const g = h.guard;
         if (g && g.enabled) {
