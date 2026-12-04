@@ -654,6 +654,8 @@ def display_precision(e: dict) -> int | None:
     unit = e.get("unit")
     if e["key"] == "soc" or unit == "°C":
         return 1
+    if unit == "%" and e["key"].startswith("apower_") and e["key"].endswith("_soh_pct"):
+        return 1                    # a real aGate reports SoH as 94.699997
     if unit == "W" or unit == "ms":
         return 0
     if unit == "kWh" or unit == "Hz":

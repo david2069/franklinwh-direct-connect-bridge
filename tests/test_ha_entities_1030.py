@@ -317,3 +317,12 @@ def test_smart_circuit_switches_keep_their_names():
     names. Noted on the issue; not changed here."""
     assert [c["name"] for c in entities.CONTROLS if c.get("circuit")] == [
         "Smart Circuit 1", "Smart Circuit 2", "Smart Circuit 3"]
+
+
+def test_apower_soh_shows_one_decimal_other_percent_sensors_unchanged():
+    """A real aGate reports SoH as 94.699997 %; HA showed every digit."""
+    soh = {"key": "apower_1_soh_pct", "unit": "%"}
+    assert entities.display_precision(soh) == 1
+    assert entities.display_precision({"key": "apower_3_soh_pct", "unit": "%"}) == 1
+    assert entities.display_precision({"key": "soc", "unit": "%"}) == 1
+    assert entities.display_precision({"key": "reserve_soc_pct", "unit": "%"}) is None
