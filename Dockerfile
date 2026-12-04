@@ -22,11 +22,13 @@ COPY docs_site/ /app/docs_site/
 # .gitkeep, nothing is pre-installed, and pip resolves everything from PyPI — which is
 # what an end user and the Home Assistant add-on builder get, with no sibling checkouts
 # and no dev-cycle coupling. The directory must exist either way or this COPY fails.
+# The pv extra (#1039) adds pvlib (numpy, pandas, scipy, h5py) for the 48 h model's
+# weather adjustment.
 COPY wheels/ /tmp/wheels/
 RUN if ls /tmp/wheels/*.whl >/dev/null 2>&1; then \
         pip install --no-cache-dir /tmp/wheels/*.whl; \
     fi \
- && pip install --no-cache-dir -e ".[cloud]"
+ && pip install --no-cache-dir -e ".[cloud,pv]"
 
 COPY docker-entrypoint.sh /docker-entrypoint.sh
 RUN chmod +x /docker-entrypoint.sh

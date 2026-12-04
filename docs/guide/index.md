@@ -45,7 +45,7 @@ Open the UI at `http://<bridge-host>:8101`. As a Home Assistant add-on, use the 
 | Sites and data | [Multi-gateway and sites](multi-gateway.md) | Registering more than one aGate, the active gateway, All gateways, mock gateways, sites, utility services and meters. |
 | Sites and data | [Health reports](health-report.md) | The daily health check (green, amber or red) and the weekly battery report on Health → Overview. |
 | Sites and data | [History, costs and tariffs](energy-and-costs.md) | What the bridge stores and for how long, the energy and cost views, tariffs, and how far to trust the numbers. |
-| Energy planning | [HEMS (energy planning)](hems/index.md) | Ten pages: getting started, the solar and load forecasts, battery wear, your loads, [Smart Dispatch](hems/smart-dispatch.md) (the 24-hour battery plan, its schedules and Auto), the Scheduler's HEMS values, Home Assistant, and troubleshooting. |
+| Energy planning | [HEMS (energy planning)](hems/index.md) | Eleven pages on the Home Energy Management System (HEMS): getting started, the solar and load forecasts, battery wear, your loads, [Smart Dispatch](hems/smart-dispatch.md) (the 24-hour battery plan, its schedules and Auto), the [next 48 hours](hems/forecast-model.md) modelled from now, the Scheduler's HEMS values, Home Assistant, and troubleshooting. |
 | Reference | [User Guide — moved](../USER_GUIDE.md) | The old single-file guide's address, kept so old links land somewhere useful. |
 
 Writing code against the bridge? The [Developers Guide](../developers/index.md) covers the

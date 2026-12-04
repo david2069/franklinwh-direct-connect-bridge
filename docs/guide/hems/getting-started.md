@@ -1,6 +1,6 @@
 # Getting started with HEMS
 
-[HEMS overview](index.md)
+[Home Energy Management System (HEMS) overview](index.md)
 
 ## The Set up HEMS wizard
 

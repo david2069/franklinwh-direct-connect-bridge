@@ -42,4 +42,4 @@ def test_bill_detail_says_the_kwh_with_no_price(tmp_path):
 def test_the_pin():
     import pathlib
     txt = (pathlib.Path(__file__).resolve().parents[1] / "pyproject.toml").read_text()
-    assert '"hems==0.3.4"' in txt
+    assert '"hems==0.4.0"' in txt          # moved on by #1039

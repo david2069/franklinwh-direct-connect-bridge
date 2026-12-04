@@ -2,7 +2,8 @@
 
 [Back to the guide index](../index.md) · [Getting started](getting-started.md)
 
-To set it up, run **Energy planning (HEMS)** from the setup list (see
+This is the bridge's Home Energy Management System (HEMS). To set it up, run
+**Energy planning (HEMS)** from the setup list (see
 [Getting started](getting-started.md#the-set-up-hems-wizard)).
 
 HEMS is the part of the bridge that looks ahead: what the sun and your home will do over the
@@ -20,6 +21,7 @@ that planning can work from. It is built on **hems**, the shared energy engine t
 | [Battery warranty and wear](battery-wear.md) | Wear cost per kWh, warranted throughput used and left, the pace that lasts the warranty, state of health, round-trip efficiency | Settings → Gateways → *Battery warranty & wear* |
 | [Loads and controllability](loads.md) | Your always-on load, usage periods and heavy loads, each checked against what this bridge can control | Settings → Gateways → *HEMS setup* |
 | [Smart Dispatch](smart-dispatch.md) | A 24-hour battery plan for your target (backup, TOU, lowest cost, self-consumption, export earnings) within your utility's limits, with the action now and why, what it is using (**Plan inputs**), what the battery did today (**Actuals**), and the plan as Scheduler tasks on request or every hour with **Auto** On | Smart Dispatch tab |
+| [Next 48 hours](forecast-model.md) | The next 48 hours from now, hour by hour: solar, home load, battery and SoC, grid import and export, with cost and credit, under your mode, reserve and TOU schedule or the Smart Dispatch plan; what it assumed; the weather adjustment with pvlib | Smart Dispatch → **Next 48 h** (read-only) |
 | [Scheduler](scheduler.md) | Forecast sensors to use in schedule conditions | Scheduler |
 | [Home Assistant](home-assistant.md) | The HEMS entities | MQTT discovery |
 
@@ -34,7 +36,8 @@ that planning can work from. It is built on **hems**, the shared energy engine t
 - **No load switching yet.** Switching loads is a later phase of #612. The forecasts also
   feed sensors and schedules you write yourself.
 - **Nothing else writes.** The forecasts, the wear figures, the load checks and the plan
-  itself only read; none of them writes to the aGate or to the FranklinWH cloud.
+  itself only read; none of them writes to the aGate or to the FranklinWH cloud. Nor does
+  [Next 48 hours](forecast-model.md).
 
 ## Local, cloud and outside services
 

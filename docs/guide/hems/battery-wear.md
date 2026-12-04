@@ -1,6 +1,6 @@
 # Battery warranty and wear
 
-[HEMS overview](index.md)
+[Home Energy Management System (HEMS) overview](index.md)
 
 **Settings → Gateways → Battery warranty & wear**, per gateway (#713). The figures come from
 hems, the shared energy engine; nothing here writes to the aGate.

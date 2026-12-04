@@ -593,7 +593,9 @@ the first of these that has them, and the line under the title names it (#916):
    on Billing & Utilities → Dynamic tariff, as described below.
 
 **Change source** opens Billing & Utilities: **Dynamic tariff** for the Dynamic source, else
-**Plans & meters**. With a billing plan or the FranklinWH rates, the chart shows the plan's
+**Plans & meters**. **Model the next 48 h** opens Smart Dispatch → **Next 48 h**: these prices
+with the solar, home load and battery, hour by hour (see
+[Next 48 hours](hems/forecast-model.md)). With a billing plan or the FranklinWH rates, the chart shows the plan's
 rate for every time of day; the rest of this section describes the Dynamic source.
 
 - **Now**: the buy and feed-in price under your retailer's names, with their descriptors.
