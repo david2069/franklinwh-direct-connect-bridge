@@ -30,7 +30,7 @@ def topics_for(node: str, settings: Settings) -> list[str]:
         settings.ha_discovery_prefix, list(entities.GROUPS))
     pfx = identity.prefix(settings)
     own = [t for t, _ in configs] + [state_topic, avail_topic] + [
-        f"{pfx}/{node}/{t}" for t in ("tou", "alerts", "load_forecast")]
+        f"{pfx}/{node}/{t}" for t in ("tou", "alerts", "load_forecast", "prices", "smart_dispatch")]
     return list(dict.fromkeys(own + identity.legacy_topics(node, settings)))
 
 

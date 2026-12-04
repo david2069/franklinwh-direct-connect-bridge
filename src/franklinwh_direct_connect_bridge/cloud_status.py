@@ -22,6 +22,10 @@ log = logging.getLogger(__name__)
 #: Last transport/auth error from a cloud read, for the status loop's failure message
 #: (poll() swallows the exception and returns None so the loop stays alive).
 LAST_ERROR: str | None = None
+#: When a cloud read last succeeded, and whether the last pass did (None: no pass yet), for
+#: the bridge's Cloud API entity in Home Assistant (api_state).
+LAST_OK_TS: float | None = None
+LAST_PASS_OK: bool | None = None
 
 #: One logged-in ``PasswordAuth`` per credential pair, reused across passes (#233). The
 #: token lives in the auth object and the library's Client refreshes it itself on a 401 /
@@ -375,6 +379,18 @@ def _programme_label(prog) -> str | None:
     return " · ".join(dict.fromkeys(names)) or None
 
 
+def api_state(s: Settings, now: float | None = None) -> tuple[str, float | None]:
+    """The bridge's own FranklinWH cloud sign-in for Home Assistant: (``Not set up`` without
+    credentials, ``Connected`` while the last pass of the status loop read the cloud within
+    STALE_AFTER_S, else ``Not connected``; when a read last succeeded). Not the aGate's own
+    cloud link (the gateway's Cloud Connection entity)."""
+    if not (s.fwh_cloud_email and s.fwh_cloud_password):
+        return "Not set up", LAST_OK_TS
+    now = time.time() if now is None else now
+    fresh = LAST_OK_TS is not None and now - LAST_OK_TS < STALE_AFTER_S
+    return ("Connected" if LAST_PASS_OK and fresh else "Not connected"), LAST_OK_TS
+
+
 def poll(s: Settings) -> dict | None:
     """One cloud read of the run-status / VPP truth, honouring the breaker. Returns None when
     credentials are absent, the breaker is locked, or the read fails. On success marks the
@@ -385,7 +401,7 @@ def poll(s: Settings) -> dict | None:
     providers._load_breaker()
     if providers._cloud_auth.get("state") == "locked":
         return None
-    global LAST_ERROR
+    global LAST_ERROR, LAST_OK_TS, LAST_PASS_OK
     _t0 = time.monotonic()
     try:
         cur, prog, edge, alarms = _read_sync(s.fwh_cloud_email, s.fwh_cloud_password,
@@ -393,6 +409,7 @@ def poll(s: Settings) -> dict | None:
     except providers.CloudLoginHeld as e:
         # Refused locally: no request was sent, so the breaker is not touched.
         LAST_ERROR = str(e)
+        LAST_PASS_OK = False
         return None
     except Exception as e:  # noqa: BLE001 — feed the breaker; transport ≠ auth failure
         providers._note_auth_failure(str(e) or type(e).__name__,
@@ -403,8 +420,10 @@ def poll(s: Settings) -> dict | None:
         # DEBUG here (full-trace at debug level); the status LOOP raises the first failure
         # + recovery to WARNING/INFO so a down cloud is visible without 5-min spam.
         log.debug("cloud call failed: get_stats — %s", LAST_ERROR)
+        LAST_PASS_OK = False
         return None
     LAST_ERROR = None
+    LAST_OK_TS, LAST_PASS_OK = time.time(), True
     log.debug("cloud call ok: get_stats + programme + metrics (%d ms)",
               (time.monotonic() - _t0) * 1000)
 

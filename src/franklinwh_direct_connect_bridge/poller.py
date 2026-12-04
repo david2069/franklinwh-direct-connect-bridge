@@ -67,7 +67,30 @@ def ha_skip(settings: Settings, gw: GatewayState) -> frozenset:
     skip = entities.source_skip(cloud=cloud, modbus=battery_control.is_enabled())
     # each aPower's entities only for the aPowers the gateway lists (#1030)
     skip |= entities.apower_skip(getattr(gw, "apower_ids", None))
+    # Smart Dispatch's entities once it is set up for this gateway (one app_config read)
+    skip |= entities.feature_skip(smart_dispatch=_smart_dispatch_set_up(settings, gw))
     return skip | (entities.MOCK_ABSENT_KEYS if mock else frozenset())
+
+
+def _smart_dispatch_set_up(settings: Settings, gw: GatewayState) -> bool:
+    try:
+        from . import smart_dispatch
+        return smart_dispatch.set_up(get_store(settings), gw.id)
+    except Exception:  # noqa: BLE001 — unreadable: not published, as before it was set up
+        return False
+
+
+def ha_facts(settings: Settings, gw: GatewayState) -> dict:
+    """What Home Assistant discovery takes from this gateway's readings and setup: the
+    operating mode select's options from its mode list (None before the first read: the three the
+    bridge can switch to) and the configured currency for the price and money units."""
+    try:
+        from . import dynamic_price
+        cur = dynamic_price.currency(get_store(settings), gw.id)
+    except Exception:  # noqa: BLE001 — a unit is a label; without it, it is left out
+        cur = None
+    return {"mode_options": entities.mode_options(gw.last_summary),
+            "currency": cur, "price_unit": f"{cur}/kWh" if cur else None}
 
 
 def _apower_model(settings: Settings, gw: GatewayState) -> str | None:
@@ -131,6 +154,10 @@ NET_EVERY_S = 600
 LOAD_FORECAST_EVERY_S = 1800
 #: The TOU entities (#421) are worked out from the stored copy this often.
 TOU_EVERY_S = 60
+#: Import/Export Price Now and Tariff Type (owner 2026-12-05).
+PRICES_EVERY_S = 60
+#: Smart Dispatch's entities: its plan is kept 15 minutes (smart_dispatch.CACHE_S).
+SMART_DISPATCH_EVERY_S = 300
 #: System view → Alarms: how often each aPower's 1705 alarmLevel and the aGate's 1829
 #: event count are read. Slow on purpose: the aGate is sensitive to load (#123).
 APOWER_ALARM_EVERY_S = 300
@@ -282,6 +309,9 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                 result = handle_command(key, payload, settings=settings, client=client,
                                         host=gw.active_host or gw.configured_host, gateway=gw)
                 log.info("[%s] control %s=%s -> %s", gw.id, key, payload, result)
+                if key == "operating_mode" and ": refused: " in result and pub is not None:
+                    # The select shows the mode the aGate reports again (owner 2026-12-05).
+                    pub.publish_state(dict(gw.last_state or {}))
                 if key.startswith("battery_command") and pub is not None:
                     # Show the new value or force now, not at the next poll (#705).
                     from . import battery_control as _bc
@@ -296,7 +326,8 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
 
         pub = MqttPublisher(settings, node, device, command_handler=_on_control,
                             groups=entities.enabled_from_store(get_store(settings)),
-                            skip=ha_skip(settings, gw), apowers=ha_apowers(settings, gw))
+                            skip=ha_skip(settings, gw), apowers=ha_apowers(settings, gw),
+                            facts=ha_facts(settings, gw))
         pub.start()
         if _move:
             _session = _identity.ha_session(_store)
@@ -350,6 +381,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
     extras_last = 0.0                # scheduler's circuit/V2L/generator read (#698)
     load_fc_last = 0.0               # Load Forecast to HA (#713)
     tou_last = 0.0                   # TOU entities to HA (#421)
+    prices_last = sd_last = 0.0      # price now and Smart Dispatch to HA (owner 2026-12-05)
     next_sweep = 0.0
     sweep_gap = SWEEP_GAP_MIN_S
     prev: dict | None = None
@@ -427,7 +459,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                     # just those entities; nothing is sent when nothing changed.
                     if not gw.unpublish_requested:
                         await asyncio.to_thread(pub.set_skip, ha_skip(settings, gw),
-                                                ha_apowers(settings, gw))
+                                                ha_apowers(settings, gw), ha_facts(settings, gw))
                         gw.published_entities = len(pub.configs)
                     if gw.unpublish_requested:
                         await asyncio.to_thread(pub.clear_discovery)
@@ -712,6 +744,29 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                 pub.publish_tou(tp)
                         except Exception as e:  # noqa: BLE001
                             log.debug("[%s] TOU entities not published: %s", gw.id, e)
+                    # Import/Export Price Now and Tariff Type: the Prices tab's price now,
+                    # every minute. No device read; never breaks the poll.
+                    if store is not None and time.time() - prices_last >= PRICES_EVERY_S:
+                        prices_last = time.time()
+                        try:
+                            from . import dynamic_price
+                            pub.publish_own("prices", await asyncio.to_thread(
+                                dynamic_price.ha_payload, settings, store, gw.id, time.time()))
+                        except Exception as e:  # noqa: BLE001
+                            log.debug("[%s] price entities not published: %s", gw.id, e)
+                    # Smart Dispatch: Auto, the next action and today's cost, while it is
+                    # set up for this gateway. Every 5 minutes; never breaks the poll.
+                    if (store is not None and time.time() - sd_last >= SMART_DISPATCH_EVERY_S
+                            and "smart_dispatch_auto" not in ha_skip(settings, gw)):
+                        sd_last = time.time()
+                        try:
+                            from . import smart_dispatch
+                            sdp = await asyncio.to_thread(smart_dispatch.ha_payload, store,
+                                                          settings, gw.id, time.time())
+                            if sdp is not None:
+                                pub.publish_own("smart_dispatch", sdp)
+                        except Exception as e:  # noqa: BLE001
+                            log.debug("[%s] Smart Dispatch entities not published: %s", gw.id, e)
                 for title, msg in transitions(prev, summ, gw.label or gw.id):
                     await asyncio.to_thread(notifier.notify, title, msg)
                 # Configurable companion-push triggers + delivery log (FEAT-NOTIFY).

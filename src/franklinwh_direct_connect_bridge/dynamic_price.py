@@ -514,3 +514,92 @@ def price_book(settings, store, now: float):
     book = PriceBook(s["source"])
     book.add(ivs)
     return book
+
+
+# ── Home Assistant: the price now (owner 2026-12-05) ────────────────────────────────────
+#: Where the price now comes from, as the Import/Export Price Now ``source`` attribute: the
+#: FranklinWH TOU schedule's rates, AEMO NEM, a Home Assistant entity, or the bridge's
+#: billing plan.
+HA_SOURCE = {"fwh_tou": "TOU", "nem": "NEM", "ha": "HA", "billing": "Plan"}
+#: billing_page.plan_summary's rate type -> Tariff Type.
+HA_TARIFF_TYPE = {"tou": "TOU", "dynamic": "Dynamic", "flat": "Flat", "tiered": "Tiered"}
+
+_CURRENCY: dict[str, tuple[float, str | None]] = {}     # gateway -> (when, currency)
+CURRENCY_TTL_S = 300
+
+
+def currency(store, gateway_id: str | None, now: float | None = None) -> str | None:
+    """The configured currency for a gateway's prices: its meter's site's (when set), else
+    its billing plan's in force, else any site's; None when none is set. Kept 5 min."""
+    import time as _time
+    now = _time.time() if now is None else now
+    hit = _CURRENCY.get(gateway_id or "")
+    if hit and now - hit[0] < CURRENCY_TTL_S:
+        return hit[1]
+    cur = None
+    try:
+        import datetime as dt
+        from hems import billing as hbilling
+        from . import billing_page
+        from .scheduler import _meter_for_gateway
+        meter = _meter_for_gateway(store, gateway_id) if store is not None else None
+        if meter and meter.get("site_id"):
+            cur = ((store.site(meter["site_id"]) or {}).get("currency") or "").strip() or None
+        if cur is None and meter:
+            plan = hbilling.plan_in_force(billing_page._plans(store, meter["id"]),
+                                          dt.datetime.fromtimestamp(now).date())
+            cur = ((plan or {}).get("currency") or "").strip() or None
+        if cur is None and store is not None:
+            cur = next(((s.get("currency") or "").strip() for s in store.sites()
+                        if (s.get("currency") or "").strip()), None)
+    except Exception:                                           # noqa: BLE001
+        cur = None
+    _CURRENCY[gateway_id or ""] = (now, cur)
+    return cur
+
+
+def _money(c_kwh) -> float | None:
+    """c/kWh -> currency per kWh. The sign is kept: a negative price stays negative."""
+    return None if c_kwh is None else round(float(c_kwh) / 100.0, 5)
+
+
+def ha_payload(settings, store, gateway_id: str | None, now: float) -> dict[str, Any]:
+    """Import Price Now, Export Price Now and Tariff Type for Home Assistant: the price now
+    from the Prices tab's source (``basis``: the billing plan, the FranklinWH TOU rates or the
+    Dynamic tariff source), in the configured currency per kWh.
+
+    Import is what you pay per kWh imported and export what you are paid per kWh exported,
+    as billing uses them (an export credit is the export price × kWh); a negative price is
+    the reverse, and is passed on as it is. A price not known is None (HA: unavailable),
+    never 0. AEMO NEM gives the spot price only, so its export price is None, as on the
+    Prices tab."""
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+
+    from . import billing_page
+    from .scheduler import _meter_for_gateway
+    out: dict[str, Any] = {"import_price": None, "export_price": None, "source": None,
+                           "tariff_type": None, "currency": currency(store, gateway_id, now)}
+    meter = _meter_for_gateway(store, gateway_id) if store is not None else None
+    tz = (billing_page._zone(store, {}, meter) if meter else None) or ZoneInfo("UTC")
+    kind, rate_at = basis(settings, store, meter, gateway_id, now, tz)
+    if kind is None:
+        return out
+    if kind == "dynamic":
+        s = summary(settings, store, now, hours=1)
+        out.update(import_price=_money(s["now"]["buy_c_kwh"]),
+                   export_price=_money(s["now"]["sell_c_kwh"]),
+                   source=HA_SOURCE.get(s["source"]), tariff_type="Dynamic")
+        return out
+    buy, sell = rate_at(now)
+    out.update(import_price=_money(buy), export_price=_money(sell), source=HA_SOURCE[kind])
+    if kind == "fwh_tou":
+        out["tariff_type"] = "TOU"
+    elif meter:
+        try:
+            ps = billing_page.plan_summary(store, meter["id"],
+                                           dt.datetime.fromtimestamp(now, dt.timezone.utc))
+        except Exception:                                       # noqa: BLE001
+            ps = None
+        out["tariff_type"] = HA_TARIFF_TYPE.get((ps or {}).get("kind"))
+    return out

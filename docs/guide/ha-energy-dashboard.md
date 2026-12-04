@@ -91,14 +91,21 @@ compensation** the exported energy. For each, choose:
 - **Use an entity with current price** (for export, **Use an entity with current rate**):
   a sensor whose *state* is the current price per kWh.
 
-The bridge publishes **no price entity**. **TOU Tariff Now**
-(`sensor.franklinwh_direct_<id>_tou_tariff_now`, published while the FranklinWH cloud is
-set up for this gateway) has the price band as its state, such as *Off-peak*, and the buy
-and sell rates only as its `buy` and `sell` attributes. The Energy dashboard can't read
-an attribute, so TOU Tariff Now can't go in the price field as it is. To price by the
-FranklinWH TOU rates, you would need a sensor of your own in Home Assistant whose state is
-the `buy` attribute (and one for `sell`); the rates come from the cloud without a unit and
-are taken as your currency per kWh, so check them against the FranklinWH app.
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.74</span>
+
+The bridge publishes the price now: **Import Price Now**
+(`sensor.franklinwh_direct_<id>_import_price_now`) for **Cost tracking** and **Export Price
+Now** (`sensor.franklinwh_direct_<id>_export_price_now`) for **Export compensation**, both
+with **Use an entity with current price**. They come from the bridge's Prices tab (your
+billing plan, the FranklinWH TOU rates or the Dynamic tariff source) in your currency per
+kWh. Home Assistant accepts them when their unit is its own currency per kWh, so the
+currency of your billing plan has to be Home Assistant's. Import is what you pay per kWh
+and export what you are paid per kWh; either can be negative. With AEMO NEM there is no
+export price: use a static rate for export.
+[Prices now](ha-entities.md#prices-now).
+
+**TOU Tariff Now** (`sensor.franklinwh_direct_<id>_tou_tariff_now`) still has the price
+band as its state and the buy and sell rates as attributes.
 [TOU entities](ha-entities.md#tou-entities).
 
 ---

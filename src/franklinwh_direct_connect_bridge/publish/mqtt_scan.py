@@ -87,9 +87,10 @@ def analyze(msgs: dict[str, bytes], own_ident: str, prefix: str, own_node: str) 
         d = devices.setdefault(ident, {
             "identifier": ident, "name": dev.get("name"),
             "sw_version": dev.get("sw_version"), "model": dev.get("model"),
-            "manufacturer": dev.get("manufacturer"), "entities": 0})
+            "manufacturer": dev.get("manufacturer"), "via_device": dev.get("via_device"),
+            "entities": 0})
         d["entities"] += 1
-        for k in ("name", "sw_version", "model"):  # keep the richest metadata seen
+        for k in ("name", "sw_version", "model", "via_device"):  # the richest metadata seen
             if not d.get(k) and dev.get(k):
                 d[k] = dev.get(k)
 
@@ -99,7 +100,10 @@ def analyze(msgs: dict[str, bytes], own_ident: str, prefix: str, own_node: str) 
         from . import identity
         mine = ident == own_ident or (identity.APOWER_MARK in ident
                                       and identity.node_of(ident) == own_node)
-        is_self = mine and _is_ours(d.get("sw_version"))
+        # An aPower device carries no sw_version (its firmware isn't read): it is ours when
+        # the device it is connected via is.
+        sw = d.get("sw_version") or (devices.get(d.get("via_device") or "") or {}).get("sw_version")
+        is_self = mine and _is_ours(sw)
         if ident == own_ident and not is_self:      # a non-self producer under OUR identifier
             collision = True
         d["is_self"] = is_self
@@ -151,6 +155,7 @@ def find_orphans(msgs: dict[str, bytes], live_nodes, prefix: str) -> dict[str, A
     """
     live = {str(n).lower() for n in (live_nodes or []) if n}
     groups: dict[str, dict] = {}
+    via: dict[str, str] = {}
     for topic, payload in msgs.items():
         try:
             cfg = json.loads(payload)
@@ -176,6 +181,13 @@ def find_orphans(msgs: dict[str, bytes], live_nodes, prefix: str) -> dict[str, A
             "serial_number": dev.get("serial_number")})
         g["entities"] += 1
         g["topics"].append(topic)
+        if dev.get("via_device"):
+            via[key] = dev["via_device"]
+    # An aPower device carries no sw_version (its firmware isn't read): it is ours when the
+    # device it is connected via is ours.
+    for key, g in groups.items():
+        if not g["ours"] and not g["sw_version"] and (groups.get(via.get(key, "")) or {}).get("ours"):
+            g["ours"] = True
 
     ours_live, ours_orphan, foreign = [], [], []
     for g in groups.values():

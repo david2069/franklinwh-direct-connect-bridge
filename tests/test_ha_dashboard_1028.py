@@ -113,7 +113,8 @@ def test_every_published_gateway_entity_has_a_row():
     """Each discovery config this gateway publishes is on the card (when its group is)."""
     cfgs, _s, _a = ents.discovery_configs(NODE, {}, "p", "homeassistant")
     published = {c["unique_id"] for _t, c in cfgs}
-    rows = {r["unique_ids"][0] for r in hd.rows_for_node(NODE)}
+    rows = {r["unique_ids"][0] for r in hd.rows_for_node(NODE)
+            if r["key"] not in {b["key"] for b in ents.BRIDGE_STATUS_ENTITIES}}
     assert published == rows
 
 
