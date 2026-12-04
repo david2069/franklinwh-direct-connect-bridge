@@ -17,6 +17,10 @@ class _Fake:
     def __init__(self, login=MANIFEST, pf=PF):
         self._login, self._pf = login, pf
 
+    # the 1701 / 1709 slow reads (#1030): nothing to report here
+    def install_profile(self): return {}
+    def relay_status(self): return {}
+
     def __enter__(self): return self
     def __exit__(self, *a): return False
     def login(self): return dict(self._login)

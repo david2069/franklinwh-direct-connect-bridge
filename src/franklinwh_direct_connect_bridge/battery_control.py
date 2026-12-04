@@ -1150,3 +1150,36 @@ def ha_state(host: str | None) -> dict:
             "battery_command_power_pct": STAGED["power_pct"],
             "battery_command_duration_s": STAGED["duration_s"],
             "battery_command_target_soc": STAGED["target_soc"]}
+
+
+#: The force-feedback sensors (#1030), for a republish that starts from the last state.
+FEEDBACK_KEYS = ("force_result", "force_elapsed_s",
+                 "force_setpoint_w")
+
+
+def force_feedback(host: str | None) -> dict:
+    """What this bridge knows of its own force on ``host``, for Home Assistant (#1030): the
+    last Battery Command result, and while it holds a force, the seconds since it started
+    and its setpoint in W (positive charges, as sent). In memory, no Modbus. A value it
+    doesn't have is left out, so HA shows unknown."""
+    out: dict = {}
+    res = str(STAGED.get("result") or "").strip()
+    if res:
+        out["force_result"] = (res[:1].upper() + res[1:])[:255]
+    with _lock:
+        rec = _active.get(_host_part(host)) if host else None
+        if rec:
+            out["force_elapsed_s"] = max(0, int(time.time() - rec["started"]))
+            if rec.get("watts") is not None:
+                out["force_setpoint_w"] = rec["watts"]
+    return out
+
+
+def ha_ratings(host: str | None) -> dict:
+    """Max charge and discharge W for Home Assistant (#1030): the Modbus client's ratings
+    (SunSpec 702, ``cached_ratings``), only while the client is on. Empty otherwise, never
+    a Direct Connect guess. May connect once an hour, so it runs off the poll's thread."""
+    if not is_enabled() or not host or is_mock_target(host):
+        return {}
+    chg, dis = cached_ratings(_host_part(host))
+    return {k: v for k, v in (("max_charge_w", chg), ("max_discharge_w", dis)) if v}

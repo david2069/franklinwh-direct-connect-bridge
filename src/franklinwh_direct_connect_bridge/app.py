@@ -8702,9 +8702,11 @@ def create_app() -> FastAPI:
         enabled = set(_mqtt_groups(_gw_store()))
         st = gw.last_state or {}
         rows = []
+        # each aPower's rows only for the aPowers this gateway lists (#1030)
+        no_unit = entities.apower_skip(getattr(gw, "apower_ids", None))
         for e in entities.ENTITIES:
             g = e.get("group", "core")
-            if g not in enabled:
+            if g not in enabled or e["key"] in no_unit:
                 continue
             rows.append({"slug": e["key"], "name": e["name"], "ha_type": e.get("ha_type", "sensor"), "writable": False,
                          "group": g, "diagnostic": g == "diagnostic", "unit": e.get("unit"),
