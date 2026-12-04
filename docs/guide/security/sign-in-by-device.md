@@ -111,3 +111,66 @@ why.
 A wrong username and a wrong password get the same answer ("wrong username or
 password"), so names can't be probed. After 5 failures in 15 minutes the account is
 locked for 60 seconds.
+
+## Two-step sign-in
+
+An account that signs in on the HTTPS port can add a code from an authenticator app on a
+phone (Google Authenticator, Microsoft Authenticator, 1Password, Bitwarden, or any app for
+time-based codes). Home Assistant sidebar users are not affected (Home Assistant has its
+own), and API tokens stay token-only.
+
+Each account picks one of three ways to sign in:
+
+| Mode | Signs in with | From |
+|---|---|---|
+| **Password only** (the default) | Password | Any trusted network |
+| **Password and code** | Password, then a 6-digit code | Any trusted network |
+| **Code only** | Username and a 6-digit code | Only an address in your trusted networks; when every network is trusted (`any`), only the private ranges and loopback |
+
+**Set it up** under **Settings → Admin → Security → Two-step sign-in → Set up**, signed in
+with your account:
+
+1. Scan the QR code with your app, or type the key shown under it.
+2. Enter the code the app shows, then **Turn on**. Your account is now on **Password and
+   code**.
+3. Save the ten **recovery codes**: **Copy** or **Download .txt**. They are shown only
+   this once. Tick **I have saved my recovery codes**, then **Done**. The dialog doesn't
+   close by itself.
+
+![Setting up two-step sign-in: the QR code and the key](../../images/security/two-step-setup-1280.png)
+
+To switch to **Code only**, or turn it off, choose it in the same card, enter a current
+code and **Save**. While admins must use it, an admin can't turn it off.
+
+**Signing in:** after a right password the sign-in page asks for the code. **Use a
+recovery code** takes one of your recovery codes instead; each works once. **Sign in with
+a code only** asks for your username and a code, for an account on Code only.
+
+![The sign-in page asking for the code](../../images/security/two-step-signin-code-390.png){ width="260" }
+
+How it is kept safe:
+
+- The codes are standard TOTP (RFC 6238: SHA-1, 6 digits, 30 seconds). The bridge accepts
+  the code before and after the current one, for a phone's clock being a little off, and
+  each code only once.
+- A wrong code counts as a failed sign-in: 5 within 15 minutes lock the account for 60
+  seconds. With **Code only**, 5 wrong codes lock it for an hour. A 6-digit code alone is
+  much weaker than a password and a code, which is why Code only is limited to trusted
+  networks.
+- The secret is kept encrypted, with a key in the bridge's data folder (`two_step.key`),
+  so a copy of the database alone doesn't carry it. It is never logged, and is shown only
+  during setup. Keep the key with the database: without it, every account's two-step
+  sign-in has to be reset.
+- Recovery codes are kept as argon2id hashes, like passwords.
+
+**Admins:**
+
+- **Require two-step sign-in for admins** (in the Security card): an admin account without
+  it is sent to set it up at its next sign-in, and can reach nothing else until it has.
+- **Reset two-step sign-in** on an account (Accounts) turns it off, for a lost phone; the
+  account signs in with its password until it sets it up again. An admin who is locked
+  out can use `reset-password` on the bridge (see [The first admin](sign-in-by-install.md#the-first-admin)).
+- The sign-in activity records both, and also each account turning it on, changing it,
+  and each sign-in with a code or a recovery code.
+
+Like the rest of Accounts, these can't be changed while Security is off.

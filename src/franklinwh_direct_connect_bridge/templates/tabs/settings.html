@@ -1093,7 +1093,7 @@
   </div>
   <div x-show="sub==='admin'" x-cloak class="space-y-6" id="settings-security">
   <!-- ══ Security (#457 phase 1: trusted networks) ══ -->
-  <div class="flex items-center gap-3" x-init="loadSecurity().then(() => loadAccounts())">
+  <div class="flex items-center gap-3" x-init="loadSecurity().then(() => loadAccounts()).then(() => { if (security.principal && security.principal.via === 'session') loadTwoStep(); })">
     <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Security <a :href="$store.app.guideUrl('security/')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a></span>
     <div class="flex-1 border-t border-white/[0.08]"></div>
   </div>
@@ -1126,6 +1126,21 @@
        x-show="security.principal && security.principal.via === 'ingress' && !security.principal.groups_known"
        x-text="security.enabled ? 'Home Assistant did not say which group you are in (it needs Supervisor 2026.10.4 or later), so you are a user here, not an admin. Update Home Assistant, or sign in with an admin account on the HTTPS port.' : 'Home Assistant did not say which group you are in (it needs Supervisor 2026.10.4 or later). With Security on you would be a user here; update Home Assistant first.'"></p>
     {{ dialog_msg('security.switchMsg') }}
+    <!-- Two-step sign-in for admins (#1037) -->
+    <div class="flex items-center justify-between gap-2 pt-2" style="border-top:1px solid var(--border)" data-testid="two-step-require" x-show="securityAdmin()">
+      <div>
+        <div class="text-sm" style="color:var(--text-primary)">Require two-step sign-in for admins</div>
+        <div class="text-xs text-slate-500">An admin account without it is sent to set it up at its next sign-in, before anything else. Home Assistant sidebar users and API tokens are not affected.</div>
+      </div>
+      <button type="button" role="switch" :aria-checked="security.twoStepAdmins" data-testid="two-step-require-toggle"
+              @click="setTwoStepRequired(!security.twoStepAdmins)" :disabled="acctLocked()"
+              class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+              :class="security.twoStepAdmins ? 'bg-emerald-500' : 'bg-slate-600'">
+        <span class="inline-block h-5 w-5 rounded-full bg-white transition"
+              :class="security.twoStepAdmins ? 'translate-x-5' : 'translate-x-0.5'"></span>
+      </button>
+    </div>
+    {{ dialog_msg('security.requireMsg') }}
   </div>
 
   <!-- Accounts (#457 phase 3): admins only while Security is on. -->
@@ -1153,6 +1168,7 @@
           <span x-show="!u.enabled" class="chip muted">disabled</span>
           <span x-show="u.expired" class="chip warn">expired</span>
           <span x-show="u.locked" class="chip warn">locked</span>
+          <span x-show="u.two_step && u.two_step !== 'password'" class="chip ok" data-testid="account-two-step" x-text="twoStepLabel(u.two_step)"></span>
           <span class="text-[11px] text-slate-500" x-text="u.last_login ? 'last sign-in ' + new Date(u.last_login * 1000).toLocaleString() : 'never signed in'"></span>
           <span class="flex-1"></span>
           <label class="flex items-center gap-1">Expires
@@ -1161,6 +1177,7 @@
                    @change="editAccount(u, { expires_at: $event.target.value ? Date.parse($event.target.value + 'T23:59:59') / 1000 : null })"></label>
           <button class="btn btn-secondary btn-sm disabled:opacity-40 disabled:cursor-not-allowed" :disabled="acctLocked()" @click="editAccount(u, { enabled: !u.enabled })" x-text="u.enabled ? 'Disable' : 'Enable'"></button>
           <button x-show="u.role !== 'api'" class="btn btn-secondary btn-sm disabled:opacity-40 disabled:cursor-not-allowed" :disabled="acctLocked()" @click="security.resetFor = (security.resetFor === u.id ? null : u.id); security.resetPw = ''">Reset password</button>
+          <button x-show="u.two_step && u.two_step !== 'password'" class="btn btn-secondary btn-sm disabled:opacity-40 disabled:cursor-not-allowed" :disabled="acctLocked()" @click="resetTwoStep(u)" data-testid="account-two-step-reset">Reset two-step sign-in</button>
           <button class="btn btn-secondary btn-sm disabled:opacity-40 disabled:cursor-not-allowed" :disabled="acctLocked()" @click="deleteAccount(u)" title="Delete">✕</button>
         </div>
         <div x-show="security.resetFor === u.id && !acctLocked()" class="flex items-center gap-2 flex-wrap">
@@ -1295,6 +1312,44 @@
       <button class="btn btn-primary btn-sm" @click="changeMyPassword()" :disabled="!security.myPw.current || !security.myPw.new">Change</button>
     </div>
     {{ dialog_msg('security.myPw.msg') }}
+  </div>
+
+  <!-- Your two-step sign-in (#1037): an authenticator app's code with, or instead of, the password -->
+  <div class="card space-y-2" data-testid="my-two-step" x-show="security.principal && security.principal.via === 'session'" x-cloak>
+    <div>
+      <div class="text-sm" style="color:var(--text-primary)">Two-step sign-in</div>
+      <div class="text-xs text-slate-500">A code from an authenticator app on your phone, with your password, when you sign in on the HTTPS port. Code only skips the password and works only from a trusted network.</div>
+    </div>
+    <div class="text-xs flex items-center gap-2 flex-wrap" style="color:var(--text-secondary)">
+      <span class="chip" :class="security.ts.mode === 'password' ? 'muted' : 'ok'" x-text="twoStepLabel(security.ts.mode)"></span>
+      <span x-show="security.ts.mode !== 'password'" x-text="security.ts.recovery_left + (security.ts.recovery_left === 1 ? ' recovery code left' : ' recovery codes left')"></span>
+      <span x-show="security.ts.required" class="chip warn">Required for admins</span>
+    </div>
+    <button x-show="security.ts.mode === 'password'" class="btn btn-primary btn-sm" @click="openTwoStepSetup()" data-testid="two-step-setup-open">Set up</button>
+    <div x-show="security.ts.mode !== 'password'" class="flex items-center gap-2 flex-wrap">
+      <select class="form-control form-control-sm w-auto" x-model="security.ts.newMode" data-testid="two-step-mode">
+        <option value="password_code">Password and code</option>
+        <option value="code">Code only</option>
+        <option value="password" :disabled="security.ts.required">Off (password only)</option>
+      </select>
+      <input class="form-control form-control-sm w-32 font-mono" inputmode="numeric" autocomplete="one-time-code" placeholder="Current code" x-model="security.ts.code">
+      <button class="btn btn-primary btn-sm" @click="saveTwoStepMode()" :disabled="!security.ts.code || security.ts.newMode === security.ts.mode">Save</button>
+    </div>
+    <p class="text-[11px]" style="color:var(--warn)" x-show="security.ts.newMode === 'code' && !security.ts.code_only_here">Code only isn't accepted from the address you're on now (not a trusted network); here you'd still need your password and code.</p>
+    {{ dialog_msg('security.ts.msg') }}
+  </div>
+
+  <!-- Two-step setup dialog (#1037): results stay inside; it closes only with Close. -->
+  <div x-show="security.ts.dlg" x-cloak class="fixed inset-0 z-[110] flex items-center justify-center p-4" data-testid="two-step-dialog">
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
+    <div class="relative w-full max-w-md rounded-xl border shadow-2xl max-h-[90vh] overflow-auto"
+         style="background:var(--surface-0,#0f172a);border-color:var(--border)">
+      <div class="px-5 py-3 border-b flex items-center justify-between" style="border-color:var(--border)">
+        <div class="text-sm font-semibold" style="color:var(--text-primary)">Set up two-step sign-in</div>
+        <button class="text-slate-400 hover:text-slate-200" @click="closeTwoStepSetup()" aria-label="Close"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="px-5 py-4" x-ref="twoStepBody"></div>
+    </div>
   </div>
 
   <div class="card space-y-3" id="settings-trusted-networks" data-testid="security-section">

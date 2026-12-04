@@ -22,7 +22,7 @@ Security** (a phone has no sidebar: open **Settings → Admin** and scroll).
 |---|---|
 | **Overview and model** (this page) | Who gets in and as what, the three gates (trusted networks, the Security switch, roles), Home Assistant users, roles and custom roles, how a request is decided. **Start here.** |
 | [Sign-in by install](sign-in-by-install.md) | The add-on, Docker and pip, each with Security off and on: which port, which sign-in, what is redirected. The first admin, accounts, upgrading vs new installs. |
-| [Sign-in by device](sign-in-by-device.md) | The Companion app, a desktop, tablet or phone browser, and API clients: the address at home and away. Signing in and out. |
+| [Sign-in by device](sign-in-by-device.md) | The Companion app, a desktop, tablet or phone browser, and API clients: the address at home and away. Signing in and out, and two-step sign-in. |
 | [TLS and certificates](tls-and-certificates.md) | 8101 vs 8102, what plain HTTP exposes, the self-signed certificate vs your own, trusting it on iOS and Android. |
 | [API access](api-access.md) | The api role, the token lifecycle, curl and Home Assistant REST sensor examples. |
 | [Best practices](best-practices.md) | A short checklist. |

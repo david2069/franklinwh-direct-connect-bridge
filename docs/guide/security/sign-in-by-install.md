@@ -177,7 +177,9 @@ franklinwh-direct-connect-bridge reset-password <name>
 (`fwh-dcb reset-password <name>` is the same command.)
 
 It prints a new password once, and unlocks and enables the account, and removes its
-expiry date. A name that doesn't exist yet is created as an admin.
+expiry date. It also turns off the account's
+[two-step sign-in](sign-in-by-device.md#two-step-sign-in), for an admin who lost their
+phone and their recovery codes. A name that doesn't exist yet is created as an admin.
 
 ## First start of a new install
 
