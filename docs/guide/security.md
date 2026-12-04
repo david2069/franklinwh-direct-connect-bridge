@@ -100,6 +100,9 @@ The switch is under **Settings → Admin → Security**, with the users, roles, 
 trusted networks and the certificate. Only an admin sees it. The steps:
 
 1. Create an admin account for the HTTPS port (see [The first admin](#the-first-admin)).
+   While Security is off, this is the only account change the bridge allows: the
+   **Accounts** card offers just **+ Add admin**, and only while no admin exists (see
+   [Accounts while Security is off](#accounts-while-security-is-off)).
 2. Check **Trusted networks**. Narrow *any* to the networks your browsers and API callers
    actually use.
 3. Open the bridge on the HTTPS port and sign in, so you know the login works.
@@ -188,6 +191,20 @@ The HTTPS port needs a bridge account.
 Accounts are managed under **Settings → Admin → Security → Accounts**: add, change the
 role, set an expiry date, disable, reset the password, delete. Signed in, you can change
 your own password there.
+
+#### Accounts while Security is off
+
+With Security off nobody signs in, so accounts do nothing. The **Accounts** card says:
+"Security is off: accounts aren't used. Anyone on a trusted network gets in without
+signing in." Existing accounts stay listed, read-only, and are kept as they are; every
+add, role, expiry, disable, reset-password and delete control is greyed out. The bridge
+refuses those changes too (409), whatever sends them.
+
+The one exception is the first admin: turning Security on needs an enabled admin account
+with a password, so while there is none the card offers **+ Add admin**, labelled as the
+first step to turn Security on, with the role fixed to admin. After that, turn Security on
+to manage accounts. `ADMIN_USERNAME`/`ADMIN_PASSWORD`, the `setup` command and
+`reset-password` still work while Security is off.
 
 The last enabled admin can't be deleted, disabled, demoted or given a past expiry date.
 If you lose the password, run this where the bridge runs (in the add-on's or container's
