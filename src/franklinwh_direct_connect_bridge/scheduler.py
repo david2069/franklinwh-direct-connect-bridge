@@ -1254,7 +1254,7 @@ def _run_window_min(entry: dict) -> int | None:
 
 #: An Actionable notification's own fields on its notify row (#576); its question is the
 #: row's message, its title the row's title.
-ACTIONABLE_KEYS = ("timeout_min", "if_no_reply", "choices", "send_to")
+ACTIONABLE_KEYS = ("timeout_min", "if_no_reply", "choices", "send_to", "on_tap")
 
 
 def entry_ask(entry: dict) -> dict:
@@ -1383,8 +1383,11 @@ def _ha_action_errors(ha: Any) -> list[str]:
                 _json.loads(data)
             except ValueError:
                 out.append("data is not valid JSON")
-    elif not ha.get("device_id") and not ha.get("actionable"):   # actionable: its Send to
-        out.append("notify needs a device")
+    else:
+        if not ha.get("device_id") and not ha.get("actionable"):   # actionable: its Send to
+            out.append("notify needs a device")
+        from . import notify_links
+        out += notify_links.on_tap_errors(ha.get("on_tap"))
     guard = ha.get("guard")
     if guard:
         nodes = [guard] if not (isinstance(guard, dict) and "conditions" in guard) \
@@ -3023,7 +3026,7 @@ def _run_action_body(action: dict, *, settings, client, store, snapshot: dict,
             # Through the one Notifier: the Push notifications switch applies (#171), the
             # gateway is named (#361) and the send is recorded.
             res = actionable.send(store, "schedule_notify", gateway=actionable.gateway_name(gateway_id),
-                                  device_ids=[dev["id"]],
+                                  device_ids=[dev["id"]], on_tap=action.get("on_tap") or {},
                                   title=substitute(action.get("title", ""), snapshot),
                                   message=substitute(action.get("message", ""), snapshot))
             if res is None:
@@ -4049,17 +4052,19 @@ def _ask_targets(store, send_to: dict | None = None) -> list[Target]:
 
 
 async def _ask(targets: list[Target], buttons: list[Button], timeout_s: int, gateway: str,
-               *, remember=None, run: str | None = None, **values):
+               *, remember=None, run: str | None = None, on_tap: dict | None = None,
+               **values):
     """Ask, record the request on the run (``remember(request_id)``), then wait.
     Returns ``(answer, delivered)``. ``run`` names the run on the request (its meta),
-    so a restart before ``remember`` still finds it (:func:`_open_question`)."""
+    so a restart before ``remember`` still finds it (:func:`_open_question`). ``on_tap``:
+    the row's "On tap, open"."""
     from . import notify_links
     n = actionable.notifier()
-    # A tap, or Open Scheduler after the choices, opens the bridge's Scheduler.
-    req = await n.ask(ASK_EVENT, targets, notify_links.with_link(buttons, ASK_EVENT),
+    # By default a tap, or Open Scheduler after the choices, opens the bridge's Scheduler.
+    kw, links = notify_links.scheduled(ASK_EVENT, on_tap, button=True)
+    req = await n.ask(ASK_EVENT, targets, [*buttons, *links],
                       ttl_s=timeout_s, gateway=gateway,
-                      meta={"run": run} if run else None, **notify_links.url_kw(ASK_EVENT),
-                      **values)
+                      meta={"run": run} if run else None, **kw, **values)
     if req is None:
         return Answer(None, timed_out=True), False
     if remember is not None:
@@ -4167,7 +4172,7 @@ def _ask_step(entry: dict, *, store, gateway_id: str | None,
             timeout_min * 60, getattr(gw, "label", None) or gid,
             remember=(None if occ_id is None else
                       lambda rid: store.set_occurrence_ask(occ_id, request_id=rid)),
-            run=run, schedule=entry.get("name") or "",
+            run=run, on_tap=ask.get("on_tap"), schedule=entry.get("name") or "",
             question=f"{question} (reply within {timeout_min} min)"))
         held = _asks[dkey] = {"wkey": wkey, "fut": fut, "open": True, "decided": None,
                               "answer": None}

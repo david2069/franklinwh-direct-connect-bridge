@@ -251,10 +251,12 @@ Under **Home Assistant actions (optional)**:
 | Kind | NOTIFY, ENTITY (guided), SERVICE (raw) | |
 | Notify device | a saved device | **Settings → Integrations → Notifications** (Companion Devices) |
 | Title, Message (notify) | text | no length limit, no required field |
+| On tap, open (notify) | **Default (Scheduler)**, **A bridge tab** (pick a **Tab**), **A Home Assistant page** (a **Page** such as `/energy`), **None**; **Add an Open button** | where a tap on the notification goes; see [On tap, open](../ha-setup-and-notifications.md#a-schedules-notification-on-tap-open). A Home Assistant page that is not a relative path is refused on save |
 | When | **On entry**, **On exit**, **Entry & exit** | |
 | Guard (**+ guard**) | sensor, operator, Value or Lookup | runs the action only if it holds at that moment |
 
-The API and the form do not check HA actions. An incomplete row is saved as it is. When it
+The API and the form do not check HA actions, except **On tap, open**. An incomplete row
+is saved as it is. When it
 runs it is skipped with the reason: *"service skipped: no HA instance selected"*, *"…domain
 and service are required"*, *"notify skipped: device no longer exists"*, or *"…is switched
 off"*. <!-- @b HAA-01 ;; src: scheduler.py:1801-1827, app.py:629-688 ;; tested: tests/test_scheduler.py::test_ha_service_requires_instance_and_fields ;; write: no ;; b: HA actions are not validated at save; at run time a missing instance or domain/service is skipped with the reason ;; test: — -->

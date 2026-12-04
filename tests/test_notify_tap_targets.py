@@ -31,7 +31,9 @@ def st(tmp_path, monkeypatch):
     from franklinwh_direct_connect_bridge import db
     s = MetricsStore(str(tmp_path / "m.db"))
     monkeypatch.setattr(db, "get_store", lambda _s: s)
-    s.create_ha_instance(ha_id="ha1", name="Home", base_url="http://ha.test", token="t")
+    # "This Home Assistant": the add-on's own, through the Supervisor (the bridge's
+    # page is only on it).
+    s.create_ha_instance(ha_id="ha1", name="Home", base_url="http://supervisor/core", token="t")
     s.create_notify_device(dev_id="d1", alias="Phone", instance_id="ha1",
                            service="notify.mobile_app_phone")
     gw = state.GatewayState(id="gw-shed", label="Shed", configured_host="h1", active_host="h1")

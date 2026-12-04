@@ -14,13 +14,23 @@ The page: on the Home Assistant add-on, ``/app/<slug>`` (the slug read once from
 Supervisor, :func:`load`), with the tab as its ``#fragment``; the bridge's page reads it
 on load (``openFromHash`` in ``app.js``). Off the add-on there is no setting for the
 bridge's own address, so nothing is added: no ``url`` and no link button.
+
+That page exists only on the Home Assistant that hosts the add-on ("This Home Assistant",
+the instance reached through the Supervisor), so the tap target and the link button go
+only to Companion targets there (:func:`here`); a phone on another instance gets the rest
+of the notification without them.
+
+A Scheduler Notify or Ask chooses its own with "On tap, open" (:func:`scheduled`): the
+default above, another bridge tab (this instance only), a Home Assistant page (a relative
+path, opened on every instance) or nothing, and whether to add an Open button.
 """
 from __future__ import annotations
 
 import logging
+import re
 import urllib.parse
 
-from franklinwh_ha_notify import Button
+from franklinwh_ha_notify import SUPERVISOR_CORE, Button
 
 log = logging.getLogger(__name__)
 
@@ -133,13 +143,104 @@ def target(event: str, *, code: str | None = None,
     return f"{b}#{frag}", label
 
 
+def here() -> list[str]:
+    """The ids of the HA instances the bridge's page is on: "This Home Assistant", the
+    running Notifier's instance reached through the Supervisor. Empty without one."""
+    from . import actionable
+    n = actionable.notifier()
+    if n is None:
+        return []
+    return [i.id for i in list(n.instances.values())
+            if i.base_url.rstrip("/") == SUPERVISOR_CORE]
+
+
+def _url_kw(url: str) -> dict:
+    ids = here()
+    return {"url": {i: url for i in ids}} if ids else {}
+
+
+def _link(label: str, url: str) -> list[Button]:
+    ids = here()
+    return [Button.link(label, url, instances=ids)] if ids else []
+
+
 def url_kw(event: str, **kw) -> dict:
-    """``{"url": ...}`` for a send, or ``{}`` (nothing added) off the add-on."""
+    """``{"url": {instance: page}}`` for a send, only for "This Home Assistant"; or ``{}``
+    (nothing added) off the add-on."""
     t = target(event, **kw)
-    return {"url": t[0]} if t else {}
+    return _url_kw(t[0]) if t else {}
 
 
 def with_link(buttons: list[Button], event: str, **kw) -> list[Button]:
-    """``buttons`` and, last, the **Open <tab>** link button; unchanged off the add-on."""
+    """``buttons`` and, last, the **Open <tab>** link button for "This Home Assistant"
+    only; unchanged off the add-on."""
     t = target(event, **kw)
-    return [*buttons, Button.link(t[1], t[0])] if t else list(buttons)
+    return [*buttons, *_link(t[1], t[0])] if t else list(buttons)
+
+
+# ── Scheduler Notify / Ask: "On tap, open" ─────────────────────────────────────────
+#: The choices of ``on_tap.open``; absent means ``default``.
+ON_TAP_OPEN = ("default", "tab", "ha", "none")
+#: An Open button's title for a Home Assistant page.
+HA_PAGE_LABEL = "Open in Home Assistant"
+#: The longest Home Assistant page path accepted.
+HA_PATH_MAX = 200
+_HA_PATH = re.compile(r"^/[A-Za-z0-9._~!$&'()*+,;=:@%/?#-]*$")
+
+
+def on_tap_errors(on_tap) -> list[str]:
+    """What is wrong with a Notify or Ask row's ``on_tap``; empty when it is fine (or
+    absent). Each message starts ``on tap, open: ``."""
+    if on_tap is None:
+        return []
+    if not isinstance(on_tap, dict):
+        return ["on tap, open: must be an object"]
+    out = []
+    to = on_tap.get("open", "default")
+    if to not in ON_TAP_OPEN:
+        out.append(f"on tap, open: '{to}' is not default, tab, ha or none")
+    elif to == "tab" and on_tap.get("tab") not in TAB_TITLES:
+        out.append(f"on tap, open: '{on_tap.get('tab') or ''}' is not a bridge tab")
+    elif to == "ha":
+        out += [f"on tap, open: {e}" for e in _ha_path_errors(on_tap.get("path"))]
+    if "button" in on_tap and not isinstance(on_tap["button"], bool):
+        out.append("on tap, open: Add an Open button must be true or false")
+    return out
+
+
+def _ha_path_errors(path) -> list[str]:
+    p = path if isinstance(path, str) else ""
+    if not p.startswith("/"):
+        return ["a Home Assistant page must start with / (a page of Home Assistant, "
+                "e.g. /energy or /lovelace/0)"]
+    if p.startswith("//") or p.startswith("/\\"):
+        return ["a Home Assistant page is a path only: no host"]
+    if len(p) > HA_PATH_MAX:
+        return [f"a Home Assistant page must be {HA_PATH_MAX} characters or fewer"]
+    if "javascript:" in p.lower():
+        return ["a Home Assistant page cannot contain javascript:"]
+    if not _HA_PATH.match(p):
+        return ["a Home Assistant page cannot contain spaces or other special characters"]
+    return []
+
+
+def scheduled(event: str, on_tap: dict | None, *, button: bool) -> tuple[dict, list[Button]]:
+    """``(url kwargs, link buttons)`` for a Scheduler Notify or Ask row's "On tap, open".
+    ``button``: whether the row adds an Open button when it doesn't say (an Ask does, a
+    Notify doesn't: as before the choice existed). A bridge tab goes to "This Home
+    Assistant" only; a Home Assistant page to every instance."""
+    o = on_tap if isinstance(on_tap, dict) else {}
+    to = o.get("open", "default")
+    add = o.get("button", button) is True
+    if to == "none":
+        return {}, []
+    if to == "ha" and not _ha_path_errors(o.get("path")):
+        return {"url": o["path"]}, ([Button.link(HA_PAGE_LABEL, o["path"])] if add else [])
+    if to == "tab" and o.get("tab") in TAB_TITLES and base() is not None:
+        url, label = f"{base()}#{o['tab']}", f"Open {TAB_TITLES[o['tab']]}"
+    else:
+        t = target(event)
+        if t is None:
+            return {}, []
+        url, label = t
+    return _url_kw(url), (_link(label, url) if add else [])

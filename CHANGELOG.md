@@ -14,6 +14,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ### Added
 
 - Settings → Integrations → Modbus client (this bridge): **Pause for…** 15 min, 30 min, 1 h or until a time, with a reason, and **Resume now** (#1024). While paused nothing connects to the Modbus TCP Server (aGate :502); it resumes by itself at the time, and a restart stays paused. Refused while a force is running, with **Release and pause**. Scheduled forces that come due are recorded as missed, not run later. Each pause and resume is in the Audit trail. API: `GET /api/modbus/client`, `POST /api/modbus/client/pause`, `POST /api/modbus/client/resume`, and the same under `/api/gateways/{id}/`. See [Pause the Modbus client](docs/guide/control.md#pause-the-modbus-client-this-bridge)
+- Scheduler → a notify action or Actionable notification: **On tap, open**. **Default (Scheduler)** as before, **A bridge tab** (on This Home Assistant only), **A Home Assistant page** (a relative path such as `/energy` or `/lovelace/0`, on every Home Assistant instance and with any install) or **None**, and **Add an Open button** (**Open &lt;tab&gt;**, or **Open in Home Assistant** for a page). Schedules saved without it behave as before; Export and Import carry it. A Home Assistant page that is not a relative path (an address, `//…`, spaces, `javascript:`, over 200 characters) is refused on save, with the reason in the editor. franklinwh-ha-notify 0.3.0 → 0.4.0. See [A schedule's notification: On tap, open](docs/guide/ha-setup-and-notifications.md#a-schedules-notification-on-tap-open)
+
+### Fixed
+
+- The bridge's tap target and **Open &lt;tab&gt;** button reached phones on other Home Assistant instances, where they lead nowhere: the bridge's page exists only on the Home Assistant the add-on runs in. They now go only to phones on **This Home Assistant**; phones on other instances get the rest of the notification. See [Opening the bridge from a notification](docs/guide/ha-setup-and-notifications.md#opening-the-bridge-from-a-notification)
 
 ### Changed
 
