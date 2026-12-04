@@ -59,6 +59,7 @@ ALERT_LINKS: dict[str, tuple[str, str | None, str]] = {
     "RESTART_DURING_COMMAND": ("control", None, "Open Control"),
     "EXTERNAL_SETPOINT": ("control", None, "Open Control"),
     "INTERNAL_ERROR": ("logs", None, "Open Logs"),
+    "GRID_CHARGE_SELF_CONSUMPTION": ("logs", "appmsg", "Open FranklinWH app messages"),
 }
 #: The link button's title on a notification with answer buttons; it opens the bridge.
 LINK_LABEL = "Open bridge"
@@ -99,6 +100,8 @@ EVENT_LINKS: dict[str, str] = {
     "mode_change": "control",
     "agate_on_4g": "alert:AGATE_ON_4G", "agate_on_wifi": "alert:AGATE_ON_4G",
     "wifi_auto_started": "alert:AGATE_STILL_ON_4G", "wifi_auto_paused": "alert:AGATE_STILL_ON_4G",
+    # #1047
+    "cloud_message": "logs", "grid_charge_self": "alert:GRID_CHARGE_SELF_CONSUMPTION",
     # notify_buttons asks
     "force_running": "control",
     "test_buttons": "settings", "test_alert": "settings",

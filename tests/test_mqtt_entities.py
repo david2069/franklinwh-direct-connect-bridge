@@ -16,8 +16,9 @@ def test_discovery_configs_filter_by_group():
     # core = soc + mode + grid status + active reserve (#386) + VPP active, off-grid
     # reason and duration (#704), plus the bridge-health pair that every group set
     # carries (#271), and the five TOU entities (#421), and #1030's Emergency Backup
-    # reserve, Off-grid Reconnect SoC and the three Battery Command feedback sensors
-    assert len(core_cfgs) == 12 + len(entities.TOU_KEYS) + len(entities.BRIDGE_ENTITIES) and len(all_cfgs) > len(core_cfgs)
+    # reserve, Off-grid Reconnect SoC and the three Battery Command feedback sensors, and
+    # #1047's Storm Hedge Active, Last FranklinWH Message and FranklinWH App Messages
+    assert len(core_cfgs) == 15 + len(entities.TOU_KEYS) + len(entities.BRIDGE_ENTITIES) and len(all_cfgs) > len(core_cfgs)
     # controls only appear when the controls group is enabled
     no_ctrl, _, _ = entities.discovery_configs("n", {}, "p", "d", ["power"])
     assert not any("/switch/" in t or "/select/" in t for t, _ in no_ctrl)

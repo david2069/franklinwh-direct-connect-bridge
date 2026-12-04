@@ -456,6 +456,8 @@ off-grid reminder an interval in minutes.
 | Operating mode changed | on | The operating mode read from the aGate changes, between two readings that both name a mode, including modes beyond the classic three such as Smart Energy Dispatch (the app's Energy Optimiser). Button: **Turn off**. | "Operating mode changed [gateway]: Self-Consumption → Time-of-Use." |
 | aGate on 4G mobile / off 4G | off | The **aGate is using 4G** alert opens or clears (both held 5 minutes, see [Alerts](#alerts)). Button: **Turn off**. | "aGate is using 4G mobile [gateway]: Wi-Fi is on standby." / "aGate is no longer on 4G [gateway]." |
 | Automatic Wi-Fi tries: still on 4G, paused | on | The first [automatic Wi-Fi try](#automatic-wi-fi-tries) of a run, while the aGate is still on 4G. Buttons: **Reconnect now** (one try at once) and **Not today** (no more tries until midnight). Then once when the tries pause, with the reason. | "aGate still on 4G: On 4G for 30 min [gateway]. Trying to reconnect to Wi-Fi Home-2G now, …" / "Wi-Fi tries paused: Automatic Wi-Fi tries paused: Home-2G not seen in 3 scans [gateway]. …" |
+| FranklinWH app messages | on | A new message appears in the FranklinWH app (Emergency Backup activated or deactivated, storm events and the rest), read from the FranklinWH cloud. Shown only while the FranklinWH cloud is signed in. See [FranklinWH app messages and Storm Hedge](#franklinwh-app-messages-and-storm-hedge). | "FWH Direct Bridge · App: Emergency Backup Activated" and the app's text. |
+| Battery charging from the grid in Self-Consumption | on | The `GRID_CHARGE_SELF_CONSUMPTION` alert opens (see [Alerts](#alerts)). Once per episode. | "FWH Direct Bridge · Battery charging from the grid in Self-Consumption": "The battery is charging at 5.0 kW with 5.47 kW from the grid in Self-Consumption, and no TOU charge window, force, VPP or bridge schedule explains it. This is possibly Storm Hedge or a remote command. [gateway]" |
 | Still off-grid: remind every | off, 15 min | While off-grid, every interval after **Off-grid started** (5 minutes to a day). It says why, as Off-grid started does: **user requested** (simulated off-grid you asked for) or **grid outage**, how long so far, and the same figures. Button: **Stop reminders**: none for that gateway until it is back on-grid. A restart keeps the count. | "Still OFF-GRID [gateway] (user requested) for 30 min — running on battery: SoC 80%, …" |
 
 **Operating mode changed** is on by default from 0.5.69 (it was off). An install that
@@ -547,6 +549,7 @@ What raises one today:
 | `COMMAND_REFUSED` | event | critical | The Audit Trail records a control as failed or refused. Cloud sign-ins are not counted. | Acknowledged |
 | `SCHEDULE_FAILED` | event | critical | A scheduled action fails | Acknowledged |
 | `SCHEDULE_MISSED` | event | warning | A schedule's window closes without a successful run (#581) | Acknowledged |
+| `GRID_CHARGE_SELF_CONSUMPTION` | condition | warning | For 10 minutes the mode is Self-Consumption and the battery charges at more than 1 kW while more than 1 kW comes from the grid, and no TOU charge window, force from this bridge, VPP (1707 programme 9) or bridge schedule explains it. The message gives both figures and says this is possibly Storm Hedge or a remote command; when the FranklinWH cloud reports an active storm it says so instead. Works without the cloud | It stops for 2 minutes |
 | `FIRMWARE_CHANGED` | event | critical | The aGate's firmware version differs from the last one seen on this gateway, including an update while the bridge was stopped or restarting. The message gives both versions. | Acknowledged |
 
 The same event again within 10 minutes is added to the open alert (its count goes up)
@@ -613,6 +616,30 @@ platform, integrations in use and library versions as attributes
 ([the bridge's own device](home-assistant.md#the-bridges-own-device)).
 
 Closed alerts are kept 90 days; open ones are never removed.
+
+### FranklinWH app messages and Storm Hedge
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.74</span>
+
+Storm Hedge can put the aGate into Emergency Backup charging while its operating mode
+still reads Self-Consumption: on 2026-12-04 a site charged at about 5 kW from the grid for
+over two hours, and only the FranklinWH app said why (#420, #1047). Two things cover it:
+
+- **With the FranklinWH cloud signed in** (Settings → Integrations → FranklinWH Cloud API),
+  the bridge reads the app's message log and the storms in progress with each cloud status
+  check (every 5 minutes by default), on the same sign-in and with the same back-off. A new
+  message is sent as **FranklinWH app messages** (title "FWH Direct Bridge · App: …"
+  and the app's text) and listed in **Logs → FranklinWH app messages**, newest first.
+  Messages are kept by the app's message id, so a restart never sends one again; the
+  first read only records the messages already in the app. A storm in progress turns on
+  **Storm Hedge Active** in Home Assistant ([entities](ha-entities.md#storm-hedge-and-franklinwh-app-messages)).
+  A read FranklinWH answers with 400 is not tried again until the bridge restarts.
+- **Without the cloud**, the `GRID_CHARGE_SELF_CONSUMPTION` alert above notices the grid
+  charge itself, and **Battery charging from the grid in Self-Consumption** sends it once
+  per episode. It names Storm Hedge or a remote command as possible causes, not as fact.
+
+Both triggers are on by default; turn either off under **Auto-notify triggers**. The
+switch stops the notification; the alert and the Logs list stay.
 
 ### Troubleshoot
 
