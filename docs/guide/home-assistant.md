@@ -512,6 +512,27 @@ new entity to it. History and long-term statistics follow the id.
 
 ![The Home Assistant tab on a phone](../images/home-assistant/12-ha-tab-390.png){ width="320" }
 
+### In the sidebar
+
+**Home Assistant** in the sidebar opens into the tab's parts, one click each, like
+Settings, Scheduler, Network, Solar and Control. Click the arrow beside it to open or close
+the list; with the sidebar collapsed, hover the icon. A phone has no sidebar: open
+**More** → **HA**, then use the tabs at the top of the page.
+
+| Sidebar entry | What it does | Use it when |
+|---|---|---|
+| **Instances** | The Home Assistants the bridge reads from and sends notifications through. | You add a Home Assistant, change its token, or one stops answering. [Instances](#instances) |
+| **Browse entities** | Lists a Home Assistant's entities, and exposes the ones the Scheduler may use. | A schedule should read or control a Home Assistant entity. [Exposing entities](#exposing-entities) |
+| **Published by bridge** | What the bridge publishes into Home Assistant over MQTT, with the Dashboard card on top. | You want to see which entities the bridge sends, and under which prefix. [Published by bridge](#published-by-bridge) |
+| **Dashboard card** | Opens **Published by bridge** at the Dashboard card. | You want a ready-made Home Assistant card for this gateway. [Dashboard card](#dashboard-card) |
+
+![Sidebar: Home Assistant opened into Instances, Browse entities, Published by bridge and Dashboard card (mock gateway)](../images/home-assistant/17-sidebar-group.png)
+
+![On a phone: More, then HA (mock gateway)](../images/home-assistant/17-sidebar-group-390.png){ width="320" }
+
+Which notifications work on which phone and Home Assistant setup:
+[What works where](ha-setup-and-notifications.md#what-works-where-support-matrix).
+
 ### Instances
 
 ![Add instance: Name, Base URL, Long-lived token, Default and Enabled, with Test](../images/home-assistant/13-instances.png)
@@ -523,6 +544,9 @@ checks the connection before you **Save**. Each instance card has **Edit**, **Di
 delivery history, and stops using it until you enable it again. In the HA add-on the
 Supervisor provides the token and URL automatically, so notifications work without
 configuring anything.
+
+Use it first: Browse entities, the Scheduler's Home Assistant values and actions, the
+Dashboard card and notifications all need an enabled instance.
 
 When that Home Assistant also runs richo's FranklinWH integration (`franklin_wh`), the
 setup wizard's Home Assistant check says so and how to turn it off when you're ready:
@@ -538,6 +562,21 @@ you want. Exposing is what makes an entity available to the Scheduler as
 [Scheduler → Conditions](scheduler/conditions.md#home-assistant-entities). Only exposed
 entities are offered and evaluated. (Each scheduler tick still fetches the instance's state
 list and keeps the exposed ones.)
+
+Sidebar: **Home Assistant → Browse entities**. What exposing an entity gives the Scheduler:
+
+- **Conditions:** the entity is a value in the condition picker (entry, exit and **Only
+  if** guard rows), in a group named after the instance. See
+  [Home Assistant entities](scheduler/conditions.md#home-assistant-entities).
+- **{x} values in messages:** the **Insert a value** dialog offers it, as
+  `%ha:<instance>:<entity_id>%`, with the same formats as the bridge's values. See
+  [Placeholders in notifications](scheduler/actions.md#placeholders-in-notifications).
+- **Entity actions:** **+ entity** lists the exposed entities that can be controlled
+  (switch, input_boolean, light, select, input_select, number, input_number, button,
+  scene, script). See [Home Assistant actions](scheduler/actions.md#home-assistant-actions).
+
+An entity that isn't exposed is in none of these pickers. With nothing exposed, the
+pickers link here.
 
 ### Notification devices
 
@@ -555,9 +594,20 @@ opposed to a schedule's notify action — lives under
 Step by step, with what each event sends and what is not yet available:
 [Home Assistant setup and notifications](ha-setup-and-notifications.md).
 
+### Published by bridge
+
+Sidebar: **Home Assistant → Published by bridge**. The entities this bridge publishes into
+Home Assistant over MQTT: each one's name, key and unit, and whether MQTT is on, with its
+prefix and discovery prefix. The [Dashboard card](#dashboard-card) is at the top. Use it to
+check what the bridge sends before you look for an entity in Home Assistant. Turning
+publishing and entity groups on or off is on the **MQTT** tab:
+[Entity groups](#entity-groups).
+
 ### Dashboard card
 
 ![Published by bridge → Dashboard card, after Build](../images/home-assistant/16-dashboard-card.png)
+
+Sidebar: **Home Assistant → Dashboard card**: opens **Published by bridge** at this card.
 
 A ready-made Home Assistant card with this gateway's entities. The bridge reads Home
 Assistant to put in the entity ids Home Assistant gave them, so the card works whatever
