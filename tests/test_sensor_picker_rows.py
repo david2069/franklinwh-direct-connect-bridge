@@ -12,11 +12,14 @@ from pathlib import Path
 from franklinwh_direct_connect_bridge import scheduler
 
 HTML = (Path(scheduler.__file__).parent / "templates/tabs/scheduler.html").read_text()
+# Every picker draws its rows from one shared component (values phase 2).
+MACRO = (Path(scheduler.__file__).parent / "templates/partials/value_picker.html").read_text()
 
 
 def _picker_blocks():
-    blocks = re.findall(r'<template x-for="it in pickerItems\(q\)".*?</template>', HTML, re.S)
-    assert len(blocks) >= 6
+    assert HTML.count("{{ value_picker(") >= 7
+    blocks = re.findall(r'<template x-for="it in pkSlice\.rows".*?</template>', MACRO, re.S)
+    assert len(blocks) == 1
     return blocks
 
 

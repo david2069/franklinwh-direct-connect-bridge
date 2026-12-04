@@ -101,10 +101,10 @@ def test_the_pickers_offer_them_where_they_apply():
     use = scheduler.DATETIME_USE
     assert use["time.hour"] == "condition" and use["date.month_name"] == "message" == use["date.month_full"]
     assert "time.hhmm" not in use                         # both
-    js = (PKG / "static/js/scheduler_tab.js").read_text()
-    assert "x.use && x.use !== use" in js
+    js = (PKG / "static/js/value_picker.js").read_text()
+    assert "o.use && r.use && r.use !== o.use" in js
     html = (PKG / "templates/tabs/scheduler.html").read_text()
-    assert "pickerItems(varPick.q, 'message')" in html
+    assert "valuePicker({ place: 'message' })" in html
     app = (PKG / "app.py").read_text()
     assert "scheduler.DATETIME_SENSORS" in app
 

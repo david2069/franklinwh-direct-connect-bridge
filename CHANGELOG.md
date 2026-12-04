@@ -25,6 +25,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ### Changed
 
 - Docs: notification support matrix. Each notification the bridge sends against what it carries (push, Home Assistant notification, answer buttons, text reply, tap target, **Open &lt;tab&gt;**, critical), and where each feature works (Companion iOS and Android, other `notify.*` services, Home Assistant notifications, add-on or pip / Docker), marked tested on a phone, supported but not phone-tested, or not supported. See [What works where](docs/guide/ha-setup-and-notifications.md#what-works-where-support-matrix)
+- Scheduler → the condition fields (entry, exit and guard rows), the {x} **Insert a value** dialog and the **+ entity** action share one picker made for long lists: **filter chips** for the source (**Bridge** or a Home Assistant instance), the kind (**Number**, **On-off**, **Text**; **On-off** and **Control** in the action list), the group and **Used in this schedule**; **Recent** (the last 10 picked) and **Favourites** (a star on each row) first, kept in this browser; search on the name, id and current value; only the rows near the screen drawn, so 3,000 values scroll smoothly. With no Home Assistant values exposed, the chips and the action list's note link to the Home Assistant tab. API: an exposed Home Assistant value's row in `GET /api/schedules` names its `instance_id` and `domain`. See [Finding a value in the picker](docs/guide/scheduler/conditions.md#finding-a-value-in-the-picker)
 
 ## Releases
 

@@ -10,6 +10,8 @@ document.addEventListener('alpine:init', () => {
   // The field the variable picker (#462) inserts into. Kept outside Alpine's reactive
   // state: a proxied DOM element cannot be focused or have its selection set.
   let varTarget = null;
+  // The value picker's rows, rebuilt only when their source list changes (#values phase 2).
+  let valueRowsMemo = null, haRowsMemo = null;
   Alpine.data('schedulerTab', () => ({
     ...importWindowMixin('importText'),
     schedules: [], actions: {}, unavailable: {}, force_available: false, force_reason: '',
@@ -63,7 +65,8 @@ document.addEventListener('alpine:init', () => {
            max: 500, tick_s: 15, err: '' },
     _monTimer: null,
     // Variable picker (#462): one modal shared by every {x} button.
-    varPick: { open: false, q: '', live: {}, liveOk: false, liveMsg: '' },
+    varPick: { open: false, q: '', live: {}, liveOk: false, liveMsg: '', at: 0 },
+    haStates: {},     // exposed HA "instance:entity" -> state, for the picker's kind and value
     // Condition rows (owner, 2026-11-04): the sensor column's width and the sensor drop
     // list's size, once dragged; remembered in this browser. Null until then.
     condW: (() => { try { return Number(localStorage.getItem('fwh-sched-cond-w')) || null; } catch { return null; } })(),
@@ -642,13 +645,19 @@ document.addEventListener('alpine:init', () => {
         // non-controllable domains (binary_sensor, sensor, …), so this is broader
         // than the controllable action list below.
         const names = {};
-        for (const e of all) if (e.name && e.name !== e.entity_id) names[e.entity_id] = e.name;
+        const states = {};
+        for (const e of all) {
+          if (e.name && e.name !== e.entity_id) names[e.entity_id] = e.name;
+          states[e.instance_id + ':' + e.entity_id] = e.state;
+        }
         this.haNames = names;
+        this.haStates = states;
         this._enrichHaSensorLabels();
         this.haEntities = all
           .filter(e => CTRL.includes(e.domain))
           .map(e => ({ instance_id: e.instance_id, instance: e.instance, entity_id: e.entity_id,
                        domain: e.domain, options: e.options || null, min: e.min, max: e.max, step: e.step,
+                       state: e.state,
                        label: `${e.name || e.entity_id} (${e.entity_id})` }));
       } catch { this.haEntities = []; }
     },
@@ -665,11 +674,25 @@ document.addEventListener('alpine:init', () => {
       }
       if (changed) this.sensors = [...this.sensors];
     },
-    /** Controllable entities grouped by HA instance, for <optgroup>s. */
-    get haEntityGroups() {
+    /** The entity action's picker rows: controllable entities, grouped by HA instance. */
+    get haPickRows() {
+      const ents = this.haEntities;
+      if (haRowsMemo && haRowsMemo.src === ents) return haRowsMemo.rows;
       const g = {};
-      for (const e of this.haEntities) (g[e.instance || 'HA'] ||= []).push(e);
-      return Object.entries(g).map(([instance, entities]) => ({ instance, entities }));
+      for (const e of ents) (g[e.instance || 'HA'] ||= []).push(e);
+      const rows = [];
+      for (const [instance, list] of Object.entries(g)) {
+        for (const e of list) rows.push({ id: e.instance_id + '::' + e.entity_id, label: e.label, group: instance,
+                                          source: 'ha', instance_id: e.instance_id, instance,
+                                          domain: e.domain, state: e.state });
+      }
+      haRowsMemo = { src: ents, rows };
+      return rows;
+    },
+    /** The label of the entity an action has chosen, for its picker button. */
+    haEntityLabel(a) {
+      const m = this.haEntityMeta(a);
+      return m ? m.label : (a.entity_id || '');
     },
     haEntityMeta(a) {
       return this.haEntities.find(e => e.instance_id === a.instance_id && e.entity_id === a.entity_id) || null;
@@ -1611,21 +1634,29 @@ document.addEventListener('alpine:init', () => {
         return x.inactive_gw[this.form.gateway_id] || '';
       return '';
     },
-    /** Flat, filtered list for the styled sensor dropdown: interleaved group headers
-     *  and sensors, matched against the filter text on label OR id. One x-for, so no
-     *  nested-x-for fragility. */
-    pickerItems(q, use = 'condition') {
-      const t = (q || '').trim().toLowerCase();
-      const out = [];
-      for (const g of this.sensorGroups) {
-        // A value only for conditions or only for messages (date & time, #958).
-        const ss = g.sensors.filter(x => !(x.use && x.use !== use) && (!t
-          || (x.label || '').toLowerCase().includes(t) || (x.id || '').toLowerCase().includes(t)));
-        if (!ss.length) continue;
-        out.push({ kind: 'group', name: g.name, key: 'g:' + g.name });
-        for (const x of ss) out.push({ kind: 'sensor', id: x.id, label: x.label, inactive: this.sensorInactive(x), key: 's:' + x.id });
+    /** The value picker's rows (conditions and {x}), in group order, with where each comes
+     *  from: the bridge, or an HA instance (its domain and state for the kind chips). */
+    get valuePickRows() {
+      const groups = this.sensorGroups, states = this.haStates;
+      if (valueRowsMemo && valueRowsMemo.src === this.sensors && valueRowsMemo.states === states) return valueRowsMemo.rows;
+      const rows = [];
+      for (const g of groups) {
+        for (const x of g.sensors) {
+          const ha = String(x.id || '').startsWith('ha:');
+          const eid = ha ? x.id.split(':').slice(2).join(':') : '';
+          rows.push({ ...x, group: g.name, source: ha ? 'ha' : 'bridge',
+                      instance: ha ? g.name : '',
+                      domain: ha ? (x.domain || eid.split('.')[0]) : '',
+                      state: ha ? states[(x.instance_id || '') + ':' + eid] : undefined });
+        }
       }
-      return out;
+      valueRowsMemo = { src: this.sensors, states, rows };
+      return rows;
+    },
+    /** Current values for a condition picker: read once, again when a minute old. */
+    loadPickLive() {
+      if (this.varPick.at && Date.now() - this.varPick.at < 60000) return;
+      this.loadVarLive();
     },
 
     /** Sensors grouped for the <optgroup> picker: Gateway, then each HA instance —
@@ -1652,10 +1683,7 @@ document.addEventListener('alpine:init', () => {
       this.varPick.q = '';
       this.varPick.open = true;
       this.loadVarLive();
-      // On a phone the keyboard would cover the list; focus the search on wider screens.
-      if (window.matchMedia('(min-width: 640px)').matches) {
-        this.$nextTick(() => this.$refs.varQ && this.$refs.varQ.focus());
-      }
+      // The search box is the picker's own; it takes focus on wider screens (value_picker.js).
     },
     closeVarPicker() {
       this.varPick.open = false;
@@ -1684,6 +1712,7 @@ document.addEventListener('alpine:init', () => {
      *  sensor, read back from the trace. None when there is no gateway to read. */
     async loadVarLive() {
       this.varPick.liveMsg = '';
+      this.varPick.at = Date.now();
       try {
         const conditions = this.sensors.map((x, i) => ({ sensor: x.id, op: '==', value: null, cid: 'var' + i }));
         const r = await fetch('api/schedules/evaluate' + this._formGwQuery(), {
@@ -1700,12 +1729,6 @@ document.addEventListener('alpine:init', () => {
         this.varPick.liveOk = false;
         this.varPick.liveMsg = `Live values unavailable: ${e.message}`;
       }
-    },
-    varLive(id) {
-      if (!this.varPick.liveOk) return '';
-      const v = this.varPick.live[id];
-      if (v === null || v === undefined) return 'no value';
-      return this.fmtLive(id, v);
     },
     /** A live number as a message prints it without a format (scheduler.format_value):
      *  % and W 0 decimals, kW and kWh 1; other numbers up to 3. Conditions use the raw value. */

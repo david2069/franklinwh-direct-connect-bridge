@@ -1790,7 +1790,8 @@ def ha_snapshot(store) -> dict[str, Any]:
 
 def ha_sensor_options(store) -> list[dict[str, Any]]:
     """Exposed HA entities as scheduler sensor options, grouped by instance —
-    the picker the Modbus Bridge shows under 'HA Live: …'."""
+    the picker the Modbus Bridge shows under 'HA Live: …'. Each row names its instance
+    and the entity's domain, for the picker's Source and Kind chips."""
     exposed = store.ha_exposed_ids()
     if not exposed:
         return []
@@ -1800,7 +1801,8 @@ def ha_sensor_options(store) -> list[dict[str, Any]]:
         inst, eid = e.split(":", 1)
         out.append({"id": ha_sensor_id(inst, eid),
                     "label": f"{names.get(inst, inst)}: {eid}",
-                    "group": names.get(inst, inst)})
+                    "group": names.get(inst, inst),
+                    "instance_id": inst, "domain": eid.split(".", 1)[0]})
     return out
 
 

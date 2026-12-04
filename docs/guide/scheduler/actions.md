@@ -243,7 +243,10 @@ Under **Home Assistant actions (optional)**:
   The guided picker lists the controllable entities you **exposed** on the Home Assistant
   tab (switch, input_boolean, light, select, input_select, number, input_number, button,
   scene, script) and offers the control for the domain: Turn On / Turn Off / Toggle, an
-  option, a value, press, or run. **Advanced (raw service)…** takes any domain, service,
+  option, a value, press, or run. It has the same search, filter chips, Recent and
+  Favourites as the condition picker (see [Finding a value in the
+  picker](conditions.md#finding-a-value-in-the-picker)). With none exposed, its note links
+  to the Home Assistant tab. **Advanced (raw service)…** takes any domain, service,
   entity and a JSON data payload.
 
 | Field | Values | Notes |
@@ -322,7 +325,8 @@ SoC %battery.soc_pct%%, mode %mode.name%, grid %grid.power_w%W
   kW with 1 decimal and the unit (`%grid.power_w|kw%` → `2.3 kW`); `|kwh` is 1 decimal and
   ` kWh`; `|pct` is 0 decimals and `%`. They work on Home Assistant values too
   (`%ha:<instance>:<entity>|1%`). An unknown format, or a format on text, leaves the value
-  as it is. The {x} picker inserts a plain `%id%`.
+  as it is. The {x} picker inserts a plain `%id%`; it finds values as the condition picker
+  does ([Finding a value in the picker](conditions.md#finding-a-value-in-the-picker)).
 - Without a format a number prints with its unit's usual decimals: % and W none, kW and kWh
   one (`%battery.soc_pct%` → `63`, not `63.368416`). Other numbers, and Home Assistant
   values, print as stored. The editor's condition row and the {x} picker show live values
