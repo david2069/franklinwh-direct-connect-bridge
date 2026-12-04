@@ -1414,6 +1414,8 @@
                      ? 'A page of Home Assistant, as a path: /energy, /lovelace/0. Opens on every Home Assistant instance.'
                      : ha.on_tap_open === 'none' ? 'A tap opens the Companion app only.'
                      : 'Opens the bridge, on This Home Assistant only (the add-on). Phones on other instances get the notification without it.'"></p>
+                <p x-show="ha.on_tap_open === 'tab'" class="text-xs" style="color:var(--text-secondary)"
+                   data-testid="notify-on-tap-tab-note">Home Assistant opens the bridge on its start page; the tab is not passed on.</p>
               </div>
             </div>
             <div x-show="ha.ha_kind!=='service' && ha.actionable" class="space-y-2 pl-2 border-l" style="border-color:var(--border)">

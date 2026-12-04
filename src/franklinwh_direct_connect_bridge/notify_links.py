@@ -1,34 +1,39 @@
 """Where a tap on a bridge notification goes (franklinwh-ha-notify#15).
 
-Every Companion notification the bridge sends carries a tap target (``url``): a tap opens
-the bridge on the tab that notification is about. One that already has answer buttons
-also gets a link button, **Open <tab>**, named as the UI names it.
+A Companion notification the bridge sends without answer buttons carries a tap target
+(``url``): a tap opens the bridge. One with answer buttons carries none, so that the
+Companion app's "Show actions when tapped" (iOS) shows its buttons on a tap; it gets a
+link button, **Open bridge** (:data:`LINK_LABEL`), after them instead.
+
+The page: on the Home Assistant add-on, ``/app/<slug>`` (the slug read once from the
+Supervisor, :func:`load`). It is the bridge's start page, never a tab: Home Assistant
+loads an add-on's ingress frame at its root whatever follows ``/app/<slug>`` (``#tab``,
+``/tab/...``, ``?tab=``), so the tab never reaches the bridge (measured 2026-12-04).
+``openFromHash`` in ``app.js`` still opens a tab when the page is opened directly. Off the
+add-on there is no setting for the bridge's own address, so nothing is added: no ``url``
+and no link button.
 
 The tabs are the ones the UI already uses. :data:`ALERT_LINKS` is the alert bar's own
 mapping (``HELP`` in ``static/js/alerts.js``: tab, Logs view and link text per alert
 code) and :data:`TAB_TITLES` is ``tabTitles`` in ``static/js/app.js``; a test keeps each
-equal to its JavaScript. :data:`EVENT_LINKS` says which of them each notification event
-opens.
-
-The page: on the Home Assistant add-on, ``/app/<slug>`` (the slug read once from the
-Supervisor, :func:`load`), with the tab as its ``#fragment``; the bridge's page reads it
-on load (``openFromHash`` in ``app.js``). Off the add-on there is no setting for the
-bridge's own address, so nothing is added: no ``url`` and no link button.
+equal to its JavaScript. :data:`EVENT_LINKS` says which tab each notification event is
+about; none of them is passed on under Home Assistant.
 
 That page exists only on the Home Assistant that hosts the add-on ("This Home Assistant",
 the instance reached through the Supervisor), so the tap target and the link button go
 only to Companion targets there (:func:`here`); a phone on another instance gets the rest
-of the notification without them.
+of the notification without them. The Companion app opens a relative ``url`` on the server
+currently selected in the app, not necessarily the one that sent the notification.
 
 A Scheduler Notify or Ask chooses its own with "On tap, open" (:func:`scheduled`): the
-default above, another bridge tab (this instance only), a Home Assistant page (a relative
-path, opened on every instance) or nothing, and whether to add an Open button.
+default above, a bridge tab (this instance only; the bridge opens on its start page), a
+Home Assistant page (a relative path, opened on every instance) or nothing, and whether to
+add an Open button. An Ask has answer buttons, so it gets no tap target either way.
 """
 from __future__ import annotations
 
 import logging
 import re
-import urllib.parse
 
 from franklinwh_ha_notify import SUPERVISOR_CORE, Button
 
@@ -55,6 +60,9 @@ ALERT_LINKS: dict[str, tuple[str, str | None, str]] = {
     "EXTERNAL_SETPOINT": ("control", None, "Open Control"),
     "INTERNAL_ERROR": ("logs", None, "Open Logs"),
 }
+#: The link button's title on a notification with answer buttons; it opens the bridge.
+LINK_LABEL = "Open bridge"
+
 #: ``help(a)``'s fallback for a code not in ``HELP``.
 ALERT_DEFAULT: tuple[str, str | None, str] = ("logs", None, "Open Logs")
 
@@ -116,31 +124,13 @@ def base() -> str | None:
     return f"/app/{_slug}" if _slug else None
 
 
-def _resolve(event: str, code: str | None = None) -> tuple[str, str | None, str]:
-    if code is not None:
-        return ALERT_LINKS.get(code, ALERT_DEFAULT)
-    to = EVENT_LINKS.get(event)
-    if to is None:
-        return ALERT_DEFAULT
-    if to.startswith("alert:"):
-        return ALERT_LINKS[to.removeprefix("alert:")]
-    return to, None, f"Open {TAB_TITLES[to]}"
-
-
 def target(event: str, *, code: str | None = None,
            gateway_id: str | None = None) -> tuple[str, str] | None:
-    """``(url, link text)`` for ``event`` (an alert: its ``code``), or None off the add-on.
-    Troubleshoot names its gateway; the Audit trail is a Logs view."""
+    """``(url, link text)`` for ``event`` (an alert: its ``code``), or None off the add-on:
+    the bridge's start page and **Open bridge**, for every event. Home Assistant doesn't
+    pass a tab on (module docstring), so none is added."""
     b = base()
-    if b is None:
-        return None
-    tab, view, label = _resolve(event, code)
-    frag = tab
-    if tab == "troubleshoot" and gateway_id:
-        frag += "/" + urllib.parse.quote(gateway_id, safe="")
-    elif view:
-        frag += "/" + view
-    return f"{b}#{frag}", label
+    return (b, LINK_LABEL) if b is not None else None
 
 
 def here() -> list[str]:
@@ -164,15 +154,23 @@ def _link(label: str, url: str) -> list[Button]:
     return [Button.link(label, url, instances=ids)] if ids else []
 
 
-def url_kw(event: str, **kw) -> dict:
+def answers(buttons) -> bool:
+    """Whether ``buttons`` has an answer button (anything but a link button)."""
+    return any(b.uri is None for b in buttons or ())
+
+
+def url_kw(event: str, *, buttons=None, **kw) -> dict:
     """``{"url": {instance: page}}`` for a send, only for "This Home Assistant"; or ``{}``
-    (nothing added) off the add-on."""
+    (nothing added) off the add-on, and for a notification with answer buttons
+    (``buttons``): a tap on it shows them ("Show actions when tapped")."""
+    if answers(buttons):
+        return {}
     t = target(event, **kw)
     return _url_kw(t[0]) if t else {}
 
 
 def with_link(buttons: list[Button], event: str, **kw) -> list[Button]:
-    """``buttons`` and, last, the **Open <tab>** link button for "This Home Assistant"
+    """``buttons`` and, last, the **Open bridge** link button for "This Home Assistant"
     only; unchanged off the add-on."""
     t = target(event, **kw)
     return [*buttons, *_link(t[1], t[0])] if t else list(buttons)
@@ -224,23 +222,24 @@ def _ha_path_errors(path) -> list[str]:
     return []
 
 
-def scheduled(event: str, on_tap: dict | None, *, button: bool) -> tuple[dict, list[Button]]:
+def scheduled(event: str, on_tap: dict | None, *, button: bool,
+              answers: bool = False) -> tuple[dict, list[Button]]:
     """``(url kwargs, link buttons)`` for a Scheduler Notify or Ask row's "On tap, open".
     ``button``: whether the row adds an Open button when it doesn't say (an Ask does, a
-    Notify doesn't: as before the choice existed). A bridge tab goes to "This Home
-    Assistant" only; a Home Assistant page to every instance."""
+    Notify doesn't: as before the choice existed). ``answers``: the notification has
+    answer buttons (an Ask), so no tap target, only the Open button. A bridge tab goes to
+    "This Home Assistant" only, as the bridge's start page (the tab is not passed on); a
+    Home Assistant page to every instance."""
     o = on_tap if isinstance(on_tap, dict) else {}
     to = o.get("open", "default")
     add = o.get("button", button) is True
     if to == "none":
         return {}, []
     if to == "ha" and not _ha_path_errors(o.get("path")):
-        return {"url": o["path"]}, ([Button.link(HA_PAGE_LABEL, o["path"])] if add else [])
-    if to == "tab" and o.get("tab") in TAB_TITLES and base() is not None:
-        url, label = f"{base()}#{o['tab']}", f"Open {TAB_TITLES[o['tab']]}"
-    else:
-        t = target(event)
-        if t is None:
-            return {}, []
-        url, label = t
-    return _url_kw(url), (_link(label, url) if add else [])
+        return ({} if answers else {"url": o["path"]},
+                [Button.link(HA_PAGE_LABEL, o["path"])] if add else [])
+    t = target(event)
+    if t is None:
+        return {}, []
+    url, label = t
+    return ({} if answers else _url_kw(url)), (_link(label, url) if add else [])

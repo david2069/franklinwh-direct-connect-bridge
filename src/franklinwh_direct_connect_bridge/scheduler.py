@@ -4232,8 +4232,8 @@ async def _ask(targets: list[Target], buttons: list[Button], timeout_s: int, gat
     the row's "On tap, open"."""
     from . import notify_links
     n = actionable.notifier()
-    # By default a tap, or Open Scheduler after the choices, opens the bridge's Scheduler.
-    kw, links = notify_links.scheduled(ASK_EVENT, on_tap, button=True)
+    # By default Open bridge after the choices; no tap target (it has answer buttons).
+    kw, links = notify_links.scheduled(ASK_EVENT, on_tap, button=True, answers=True)
     req = await n.ask(ASK_EVENT, targets, [*buttons, *links],
                       ttl_s=timeout_s, gateway=gateway,
                       meta={"run": run} if run else None, **kw, **values)
