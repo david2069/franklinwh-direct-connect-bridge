@@ -16,9 +16,11 @@ log = logging.getLogger("franklinwh_direct_connect_bridge.publish.mqtt_publisher
 
 class MqttPublisher:
     def __init__(self, settings: Settings, node: str, device: dict,
-                 command_handler=None, groups=None, skip=frozenset()):
+                 command_handler=None, groups=None, skip=frozenset(), apowers=None):
         self.s = settings
         self.skip = frozenset(skip)       # entity keys this gateway has no source for
+        #: aPower id -> {"serial", "model"}: each aPower's own device (entities.discovery_configs)
+        self.apowers = dict(apowers or {})
         self.groups = groups              # the publish groups switched on
         self.node = node
         self.device = device
@@ -30,7 +32,7 @@ class MqttPublisher:
         self.controls_on = "controls" in entities._enabled(groups)
         self.configs, self.state_topic, self.avail_topic = entities.discovery_configs(
             node, device, identity.prefix(settings), settings.ha_discovery_prefix, groups,
-            skip=self.skip,
+            skip=self.skip, apowers=self.apowers,
         )
         self.client = mqtt.Client(
             mqtt.CallbackAPIVersion.VERSION2, client_id=f"franklinwh-direct-connect-bridge-{node}"
@@ -89,7 +91,7 @@ class MqttPublisher:
         self.groups = groups
         self.configs, self.state_topic, self.avail_topic = entities.discovery_configs(
             self.node, self.device, identity.prefix(self.s), self.s.ha_discovery_prefix, groups,
-            skip=self.skip)
+            skip=self.skip, apowers=self.apowers)
         self.publish_discovery()
         was, self.controls_on = self.controls_on, "controls" in entities._enabled(groups)
         if self.command_handler and self.controls_on != was:
@@ -98,23 +100,28 @@ class MqttPublisher:
             else:
                 self.client.unsubscribe(self.cmd_filter)
 
-    def set_skip(self, skip) -> None:
+    def set_skip(self, skip, apowers=None) -> None:
         """Follow a source turning on or off (#711): publish the entities that now have a
         source and clear (empty retained config) those that lost theirs, so HA drops them
-        rather than showing them unavailable. Nothing is sent when nothing changed."""
+        rather than showing them unavailable. An aPower that leaves the gateway's list is
+        cleared the same way, and its device with it. ``apowers`` (None: as before) updates
+        what is known of each aPower; the configs that changed are re-sent. Nothing is sent
+        when nothing changed."""
         skip = frozenset(skip)
-        if skip == self.skip:
+        apowers = self.apowers if apowers is None else dict(apowers)
+        if skip == self.skip and apowers == self.apowers:
             return
-        self.skip = skip
+        self.skip, self.apowers = skip, apowers
         old = dict(self.configs)
         self.configs, self.state_topic, self.avail_topic = entities.discovery_configs(
             self.node, self.device, identity.prefix(self.s), self.s.ha_discovery_prefix,
-            self.groups, skip=self.skip)
+            self.groups, skip=self.skip, apowers=self.apowers)
         new = dict(self.configs)
         for topic in old.keys() - new.keys():
             self.client.publish(topic, "", qos=entities.qos(), retain=True)
-        for topic in new.keys() - old.keys():
-            self.client.publish(topic, json.dumps(new[topic]), qos=entities.qos(), retain=True)
+        for topic, cfg in new.items():
+            if old.get(topic) != cfg:
+                self.client.publish(topic, json.dumps(cfg), qos=entities.qos(), retain=True)
 
     def clear_discovery(self) -> None:
         """Remove the entities from Home Assistant by publishing an empty retained

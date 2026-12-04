@@ -50,6 +50,8 @@ class GatewayState:
     #: The aPower ids (1105) the last good device read listed, kept through a failed read
     #: so Home Assistant's per-aPower entities don't come and go (#1030); None until read.
     apower_ids: list | None = None
+    #: Their serials (1105 devSN) by id, read with them, for each aPower's HA device.
+    apower_serials: dict | None = None
     #: When the poller last read the aGate's network (1118), so the Troubleshoot verdict
     #: can say how old the aGate's own 4G report is (#728); None until read.
     net_read_ts: float | None = None

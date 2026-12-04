@@ -8,6 +8,12 @@ page groups them: **Controls**, **Sensors** and **Diagnostic** on the gateway's 
 (**FranklinWH Direct &lt;last 8 of the serial&gt;**), then the bridge's own device. The
 tables are generated from `publish/entities.py`, so they match what the bridge publishes.
 
+The devices nest as the system does: **Bridge → aGate → aPower**. Each gateway's device
+is connected via the bridge's own device, and each aPower has a device of its own,
+**aPower &lt;last 4 of its serial&gt;**, connected via its gateway's device
+([Each aPower's device](#each-apowers-device)). Home Assistant shows the link on the device
+page.
+
 Which ones appear depends on the [entity groups](home-assistant.md#entity-groups) that are
 on, and on each entity's [Source](#source).
 
@@ -242,11 +248,11 @@ gateway's **Bridge problem**, which is published whatever the groups.
 | `relay_generator` | Generator Relay (binary sensor) | `binary_sensor.franklinwh_direct_<id>_generator_relay` | — | diagnostic | 10 min | local |
 | `serial_number` | Serial Number | `sensor.franklinwh_direct_<id>_serial_number` | — | diagnostic | Each poll | local |
 | `apower_count` | aPower Count | `sensor.franklinwh_direct_<id>_apower_count` | — | diagnostic | Each poll | local |
-| `apower_1_soh_pct` … `apower_15_soh_pct` | aPower 1–15 SoH | `sensor.franklinwh_direct_<id>_apower_<n>_soh` | % | diagnostic | 60 s | local |
-| `apower_1_temp_max_c` … `apower_15_temp_max_c` | aPower 1–15 Max Cell Temperature | `sensor.franklinwh_direct_<id>_apower_<n>_max_cell_temperature` | °C | diagnostic | 60 s | local |
-| `apower_1_temp_min_c` … `apower_15_temp_min_c` | aPower 1–15 Min Cell Temperature | `sensor.franklinwh_direct_<id>_apower_<n>_min_cell_temperature` | °C | diagnostic | 60 s | local |
-| `apower_1_voltage_v` … `apower_15_voltage_v` | aPower 1–15 Voltage | `sensor.franklinwh_direct_<id>_apower_<n>_voltage` | V | diagnostic | 60 s | local |
-| `apower_1_current_a` … `apower_15_current_a` | aPower 1–15 Current | `sensor.franklinwh_direct_<id>_apower_<n>_current` | A | diagnostic | 60 s | local |
+| `apower_1_soh_pct` … `apower_15_soh_pct` | SoH, on aPower N's device | `sensor.apower_<sn4>_soh` | % | diagnostic | 60 s | local |
+| `apower_1_temp_max_c` … `apower_15_temp_max_c` | Max Cell Temperature, on aPower N's device | `sensor.apower_<sn4>_max_cell_temperature` | °C | diagnostic | 60 s | local |
+| `apower_1_temp_min_c` … `apower_15_temp_min_c` | Min Cell Temperature, on aPower N's device | `sensor.apower_<sn4>_min_cell_temperature` | °C | diagnostic | 60 s | local |
+| `apower_1_voltage_v` … `apower_15_voltage_v` | Voltage, on aPower N's device | `sensor.apower_<sn4>_voltage` | V | diagnostic | 60 s | local |
+| `apower_1_current_a` … `apower_15_current_a` | Current, on aPower N's device | `sensor.apower_<sn4>_current` | A | diagnostic | 60 s | local |
 | `max_charge_w` | Max Charge Power | `sensor.franklinwh_direct_<id>_max_charge_power` | W | diagnostic | Each poll (the rating is kept 1 h) | modbus |
 | `max_discharge_w` | Max Discharge Power | `sensor.franklinwh_direct_<id>_max_discharge_power` | W | diagnostic | Each poll (the rating is kept 1 h) | modbus |
 | `bridge_problem` | Bridge problem (binary sensor) | `binary_sensor.franklinwh_direct_<id>_bridge_problem` | — | any | When an alert opens or closes, and every minute | bridge |
@@ -279,16 +285,38 @@ open; its attributes list them.
   not every poll, and again after the gateway reconnects.
 - **Serial Number** and **aPower Count** come from the login every poll makes (1101
   `IBG_SN`, `FHP_NUM`).
-- **aPower N SoH, Max Cell Temperature, Min Cell Temperature, Voltage and Current** are
-  each aPower's 1705 battery read (`batSoh`, the hottest and coolest of `batTemp`,
-  `batTotalVolt`, `currGrp`) in the 60-second device read, named by its id in the aGate's
-  device list (1105), as the Battery tab names it. They are published only for the aPowers
-  the gateway lists, and appear after its first device read. **Current** is the current's
-  size, as System view shows it: which way it flows is not established from its sign.
+- **SoH, Max Cell Temperature, Min Cell Temperature, Voltage and Current** are each
+  aPower's 1705 battery read (`batSoh`, the hottest and coolest of `batTemp`,
+  `batTotalVolt`, `currGrp`) in the 60-second device read, by its id in the aGate's device
+  list (1105) (`apower_<n>_…`, *n* as the Battery tab numbers them). They are on the
+  aPower's own device ([Each aPower's device](#each-apowers-device)), published only for
+  the aPowers the gateway lists, and appear after its first device read. **Current** is the
+  current's size, as System view shows it: which way it flows is not established from its
+  sign.
 - **Max Charge Power** and **Max Discharge Power** are the ratings the Modbus client
   (this bridge) reads (SunSpec 702, kept for an hour), the same as the Grid tab's
   inverter maximums. They are published only while the Modbus client is on, and are
   unknown when it can't reach the Modbus TCP Server (aGate :502).
+
+### Each aPower's device
+
+Each aPower the gateway lists (1105) has its own device, connected via the gateway's
+device, with its SoH, Max Cell Temperature, Min Cell Temperature, Voltage and Current:
+
+| Field | Value |
+|---|---|
+| Name | **aPower &lt;last 4 of its serial&gt;** (1105 `devSN`), or **aPower &lt;n&gt;** while the serial is unknown |
+| Model | The aPower model from **System Setup** (yours, or read from the gateway); left out while unknown |
+| Manufacturer | FranklinWH Technologies Co., Ltd, as the gateway's device |
+| Serial number | Its 1105 `devSN` |
+| Connected via | The gateway's device |
+
+The device is identified by the aPower's serial, so it stays the same device when the
+gateway lists its aPowers in another order. The entity ids above use `<sn4>`, the last 4
+characters of that serial in lower case. Each entity's unique id is unchanged
+(`<gateway>_apower_<n>_…`), so the [dashboard card](ha-dashboard-card.md) still finds it.
+When an aPower leaves the gateway's list, its entities are removed from Home Assistant,
+and its device with them. Mock gateways get the same devices for their mock aPowers.
 
 ---
 
@@ -314,7 +342,9 @@ real gateways only.
 ## The bridge's own device
 
 A separate device, **FranklinWH Direct Connect Bridge**, holds what belongs to the bridge
-rather than to a gateway. Its entities are diagnostic and don't depend on the groups:
+rather than to a gateway. Each gateway's device is connected via it, and each aPower's
+device via its gateway's (Bridge → aGate → aPower). Its entities are diagnostic and don't
+depend on the groups:
 
 | Key | Name | Entity id | HA type | State |
 |---|---|---|---|---|

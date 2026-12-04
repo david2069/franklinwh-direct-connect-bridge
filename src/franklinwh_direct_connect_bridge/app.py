@@ -4637,7 +4637,10 @@ def create_app() -> FastAPI:
                 current = {i for g in (get_gateways() or []) if g.serial
                            for i in _identity.own_idents((g.serial or '').lower())}
                 if current:
-                    ours = sum(n for idents, n in rows if current & set(idents))
+                    # an aPower device (…_apower_…) counts with its gateway's
+                    ours = sum(n for idents, n in rows if current & set(idents) or any(
+                        i.startswith(c + _identity.APOWER_MARK)
+                        for i in idents for c in current))
                     leftovers = sum(n for _i, n in rows) - ours
             except Exception:  # noqa: BLE001 — a count is not worth failing the page for
                 ours = leftovers = None
