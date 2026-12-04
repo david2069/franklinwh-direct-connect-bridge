@@ -34,9 +34,11 @@ theme:
     repo: fontawesome/brands/github
 
 # docs/guide/README.md is kept only so GitHub links to it still work; the guide's index
-# is docs/guide/index.md.
+# is docs/guide/index.md. docs/guide/security.md likewise points GitHub readers to the
+# Security and access section (docs/guide/security/), which has the same URL.
 exclude_docs: |
   guide/README.md
+  guide/security.md
 
 plugins:
   - search
@@ -147,7 +149,13 @@ nav:
       - guide/ha-dashboard-card.md
       - guide/ha-setup-and-notifications.md
       - guide/phone-and-remote-access.md
-      - guide/security.md
+      - Security and access:
+          - guide/security/index.md
+          - guide/security/sign-in-by-install.md
+          - guide/security/sign-in-by-device.md
+          - guide/security/tls-and-certificates.md
+          - guide/security/api-access.md
+          - guide/security/best-practices.md
       - guide/multi-gateway.md
       - guide/health-report.md
       - guide/energy-and-costs.md

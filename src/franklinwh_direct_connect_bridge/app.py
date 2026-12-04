@@ -622,7 +622,23 @@ class TrustedNetworksBody(BaseModel):
 
 class LoginBody(BaseModel):
     username: str
-    password: str
+    password: str | None = None
+    # Two-step sign-in (#1037): the authenticator code or a recovery code. With no
+    # password, a "code only" account's code (trusted networks only).
+    code: str | None = None
+
+
+class TwoStepCodeBody(BaseModel):
+    code: str
+
+
+class TwoStepModeBody(BaseModel):
+    mode: str
+    code: str
+
+
+class TwoStepRequireBody(BaseModel):
+    require_admins: bool
 
 
 class PasswordBody(BaseModel):
@@ -1678,6 +1694,15 @@ def create_app() -> FastAPI:
             return RedirectResponse("/signin?next=" + quote(nxt, safe="/"), status_code=303)
         request.state.principal = {"username": user["username"], "role": user["role"],
                                    "via": via}
+        # An admin who must set up two-step sign-in (#1037) reaches only their own
+        # account (/api/auth/...) and the sign-in page, where the setup is, until done.
+        if user.get("setup_only") and not (
+                path in security.OPEN_PATHS or path.startswith("/static/")
+                or security._under(path, ("/api/auth/",))):
+            if path.startswith("/api/"):
+                return JSONResponse({"detail": "Set up two-step sign-in first: admins must "
+                                     "use it (Settings → Admin → Security)."}, status_code=403)
+            return RedirectResponse("/signin?setup=1", status_code=303)
         if not security.role_can(store, user["role"], request.method, path):
             return JSONResponse({"detail": f"Your role ({user['role']}) can't do this."},
                                 status_code=403)
@@ -1868,6 +1893,7 @@ def create_app() -> FastAPI:
                 "enabled": security.enabled(store),
                 "quick_start": security.quick_start(store),
                 "has_admin": store is not None and auth.has_admin(store),
+                "two_step_admins": auth.two_step_required(store),
                 "on_addon": environment.IS_HA_ADDON,
                 "accounts_mode": environment.accounts_mode(),
                 "account_features": list(environment.ACCOUNT_FEATURES[
@@ -1914,12 +1940,19 @@ def create_app() -> FastAPI:
         store = _auth_store()
         host = request.client.host if request.client else None
         try:
-            user = auth.authenticate(store, body.username, body.password, ip=host)
+            user = auth.authenticate(
+                store, body.username, body.password, ip=host, code=body.code,
+                code_only_ok=security.code_only_allowed(host, security.trusted_networks(store)))
+        except auth.CodeNeeded:
+            # The password is right; the sign-in page asks for the code (#1037).
+            return JSONResponse({"code_required": True})
         except auth.AuthError as e:
             raise HTTPException(401, str(e)) from None
-        resp = JSONResponse({"user": user})
-        resp.set_cookie(auth.COOKIE, auth.new_session(store, user["id"]), max_age=auth.SESSION_S,
-                        secure=True, httponly=True, samesite="lax", path="/")
+        setup = user.pop("two_step_setup", False)
+        resp = JSONResponse({"user": user, "two_step_setup": setup})
+        resp.set_cookie(auth.COOKIE, auth.new_session(store, user["id"], setup_only=setup),
+                        max_age=auth.SESSION_S, secure=True, httponly=True, samesite="lax",
+                        path="/")
         return resp
 
     @app.post("/api/auth/logout")
@@ -1953,7 +1986,7 @@ def create_app() -> FastAPI:
             raise HTTPException(400, "Sign in with an account on the HTTPS port first.")
         host = request.client.host if request.client else None
         try:
-            user = auth.authenticate(store, p["username"], body.current, ip=host)
+            user = auth.authenticate(store, p["username"], body.current, ip=host, two_step=False)
             auth.update_user(store, user["id"], password=body.new)
         except auth.AuthError as e:
             raise HTTPException(422, str(e)) from None
@@ -1961,6 +1994,77 @@ def create_app() -> FastAPI:
         resp.set_cookie(auth.COOKIE, auth.new_session(store, user["id"]), max_age=auth.SESSION_S,
                         secure=True, httponly=True, samesite="lax", path="/")
         return resp
+
+    # ── two-step sign-in (#1037): your own, on a session ─────────────────────────
+    def _my_account(request: Request) -> tuple:
+        store = _auth_store()
+        p = getattr(request.state, "principal", None)
+        if not p or p.get("via") != "session":
+            raise HTTPException(400, "Sign in with an account on the HTTPS port first.")
+        u = next((x for x in auth.users(store) if x["username"] == p["username"]), None)
+        if u is None:
+            raise HTTPException(404, "no such account")
+        return store, u
+
+    @app.get("/api/auth/two-step")
+    def api_two_step(request: Request):
+        """Your two-step sign-in: its mode, recovery codes left, whether it is required,
+        and whether a code only would be accepted from where you are. Never the secret."""
+        store, u = _my_account(request)
+        host = request.client.host if request.client else None
+        return {**auth.two_step_status(store, u["id"]), "username": u["username"],
+                "code_only_here": security.code_only_allowed(host, security.trusted_networks(store))}
+
+    @app.post("/api/auth/two-step/setup")
+    def api_two_step_setup(request: Request):
+        """Start setup: the secret, its otpauth URI and QR code, shown this once."""
+        store, u = _my_account(request)
+        try:
+            out = auth.two_step_begin(store, u["id"])
+        except auth.AuthError as e:
+            raise HTTPException(422, str(e)) from None
+        return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/auth/two-step/confirm")
+    def api_two_step_confirm(request: Request, body: TwoStepCodeBody):
+        """Finish setup with a code; the ten recovery codes are in this answer only."""
+        store, u = _my_account(request)
+        try:
+            codes = auth.two_step_confirm(store, u["id"], body.code)
+        except auth.AuthError as e:
+            raise HTTPException(422, str(e)) from None
+        return JSONResponse({"recovery_codes": codes, **auth.two_step_status(store, u["id"])},
+                            headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/auth/two-step/mode")
+    def api_two_step_mode(request: Request, body: TwoStepModeBody):
+        """Password + code, code only, or off (``password``), with a current code."""
+        store, u = _my_account(request)
+        try:
+            return auth.two_step_set_mode(store, u["id"], body.mode, body.code)
+        except auth.AuthError as e:
+            raise HTTPException(422, str(e)) from None
+
+    @app.put("/api/security/two-step")
+    def api_security_two_step(request: Request, body: TwoStepRequireBody):
+        """Require two-step sign-in for admins: one without it is sent to set it up at
+        their next sign-in."""
+        store = _auth_store()
+        _accounts_writable(store)
+        p = getattr(request.state, "principal", None) or {}
+        auth.set_two_step_required(store, body.require_admins, by=p.get("username") or "admin")
+        return {"require_admins": auth.two_step_required(store)}
+
+    @app.post("/api/security/users/{user_id}/two-step/reset")
+    def api_security_two_step_reset(request: Request, user_id: int):
+        """Turn an account's two-step sign-in off, e.g. after a lost phone."""
+        store = _auth_store()
+        _accounts_writable(store)
+        p = getattr(request.state, "principal", None) or {}
+        try:
+            return auth.two_step_reset(store, user_id, by=p.get("username") or "admin")
+        except auth.AuthError as e:
+            raise HTTPException(422, str(e)) from None
 
     @app.get("/api/security/users")
     def api_security_users():

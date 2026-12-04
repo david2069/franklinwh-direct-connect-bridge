@@ -63,7 +63,7 @@ now serves `/docs` and `/redoc` itself, with the schema URL taken from `_base_pa
 ## Authentication
 
 From 0.5.32 (#457) one middleware in `app.py` (`_security`) decides every request; see
-the User Guide's [Security](../guide/security.md) page.
+the User Guide's [Security and access](../guide/security/index.md) section.
 
 - **Trusted networks** apply always: another address gets **403**.
 - **Security off** (an upgraded install keeps it off): no sign-in, on 8101 or the HTTPS

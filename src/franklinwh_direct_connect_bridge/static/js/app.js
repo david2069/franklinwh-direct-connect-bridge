@@ -1877,6 +1877,25 @@ document.addEventListener('alpine:init', () => {
                 { id: 'control-battery', label: 'Battery Control' }, { id: 'control-gateway', label: 'Gateway' },
                 { id: 'control-offgrid', label: 'Off-grid' }],
     },
+    //: Settings → Admin → Security (#1036): the Security section's cards, nested under
+    //  Admin's entry. Settings' own list stays its sub-tabs; each entry opens Admin at
+    //  its card (the Settings tab scrolls to detail.card).
+    navSecurity: [{ id: 'settings-accounts', label: 'Accounts' }, { id: 'settings-roles', label: 'Custom roles' },
+                  { id: 'settings-tokens', label: 'API tokens' }, { id: 'settings-trusted-networks', label: 'Trusted networks' },
+                  { id: 'settings-https', label: 'HTTPS port' }],
+    //: Whether this install has custom roles (standalone); settings_tab sets it.
+    securityRolesOn: false,
+    navSecurityKids() {
+      // As the cards show: Accounts, Custom roles and API tokens to admins (anyone while
+      // Security is off), Custom roles on standalone installs only.
+      const admin = !this.me || this.me.role === 'admin';
+      return this.navSecurity.filter(c => (c.id !== 'settings-roles' || this.securityRolesOn)
+        && (admin || !['settings-accounts', 'settings-roles', 'settings-tokens'].includes(c.id)));
+    },
+    openSecurityCard(c) {
+      this.setActiveTab('settings');
+      setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-settings', { detail: { sub: 'admin', card: c.id } })), 50);
+    },
     //: The groups the user has opened, remembered in this browser.
     navOpen: (function () { try { return JSON.parse(localStorage.getItem('fwh-nav-open') || '[]'); } catch (e) { return []; } })(),
     navGroupKids(key) {

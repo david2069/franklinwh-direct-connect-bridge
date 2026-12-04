@@ -357,7 +357,7 @@ To find a scheduler decision, the Scheduler's **History** view is usually quicke
 
 Accounts, roles and sign-in are under **Settings → Admin → Security** (from 0.5.32). New
 installs have it on; an upgraded install keeps it off until you turn it on. See
-[Security](security.md).
+[Security and access](security/index.md).
 
 ### Settings, by sub-tab
 

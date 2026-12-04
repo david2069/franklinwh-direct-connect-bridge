@@ -8,16 +8,29 @@ expire. Home Assistant sidebar users have no account here.
 An API token belongs to an account and carries its role; it is shown once and kept as a
 SHA-256 hash, has an expiry and a last-used time, and can be revoked. ``api`` accounts
 have no password: they only call the REST API, with a token.
+
+Two-step sign-in (#1037): an account can add an authenticator-app code (TOTP, RFC 6238:
+SHA-1, 6 digits, 30 s, one step either side) to its password, or, from a trusted network
+only, sign in with the code alone. The secret is kept encrypted with a key in
+``DATA_DIR/two_step.key``, never logged and never returned after setup; each code is used
+once. Ten one-time recovery codes are kept as argon2id hashes. Wrong codes count towards
+the lockout; with a code only, 5 wrong codes lock the account for an hour.
 """
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import hmac
 import json
 import logging
+import os
 import re
 import secrets
+import struct
 import time
+from pathlib import Path
+from urllib.parse import quote
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
@@ -40,9 +53,24 @@ _NAME = re.compile(r"^[A-Za-z0-9._@-]{1,64}$")
 _ph = PasswordHasher()           # argon2id, the library's defaults
 _DUMMY = _ph.hash("not a password")
 
+# Two-step sign-in (#1037)
+TOTP_STEP = 30
+TOTP_DIGITS = 6
+TOTP_SKEW = 1                    # steps either side
+TWO_STEP_MODES = ("password", "password_code", "code")
+RECOVERY_CODES = 10
+CODE_ONLY_LOCK_S = 3600
+_RECOVERY_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
+_REQUIRE_KEY = "security_two_step_admins"
+ISSUER = "FranklinWH Direct Connect Bridge"
+
 
 class AuthError(ValueError):
     """A refusal to show the user as it is."""
+
+
+class CodeNeeded(AuthError):
+    """The password is right and the account also needs a code (two-step sign-in)."""
 
 
 def ensure_tables(store) -> None:
@@ -81,7 +109,22 @@ def ensure_tables(store) -> None:
                 created_at REAL NOT NULL,
                 expires_at REAL NOT NULL,
                 last_used REAL);
+            CREATE TABLE IF NOT EXISTS auth_recovery(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                code_hash TEXT NOT NULL,
+                used_at REAL);
         """)
+        # Two-step sign-in (#1037): columns added to an older database's tables.
+        for table, col, ddl in (
+                ("auth_users", "totp_mode", "TEXT NOT NULL DEFAULT 'password'"),
+                ("auth_users", "totp_secret", "TEXT NOT NULL DEFAULT ''"),
+                ("auth_users", "totp_pending", "TEXT NOT NULL DEFAULT ''"),
+                ("auth_users", "totp_step", "INTEGER NOT NULL DEFAULT 0"),
+                ("auth_sessions", "setup_only", "INTEGER NOT NULL DEFAULT 0")):
+            have = {r[1] for r in store._conn.execute(f"PRAGMA table_info({table})")}
+            if col not in have:
+                store._conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
         store._conn.commit()
 
 
@@ -181,7 +224,14 @@ def _public(u: dict, now: float) -> dict:
             "enabled": bool(u["enabled"]), "expires_at": u["expires_at"],
             "expired": bool(u["expires_at"] and u["expires_at"] <= now),
             "locked": u["locked_until"] > now, "created_at": u["created_at"],
-            "last_login": u["last_login"], "has_password": bool(u["pw_hash"])}
+            "last_login": u["last_login"], "has_password": bool(u["pw_hash"]),
+            "two_step": _mode(u)}
+
+
+def _mode(u: dict) -> str:
+    """The account's two-step mode; ``password`` unless a confirmed secret exists."""
+    m = u.get("totp_mode") or "password"
+    return m if m in TWO_STEP_MODES and u.get("totp_secret") else "password"
 
 
 def users(store, now: float | None = None) -> list[dict]:
@@ -292,16 +342,40 @@ def activity(store, limit: int = 50) -> list[dict]:
                  (max(1, min(limit, 500)),))
 
 
-def authenticate(store, username: str, password: str, ip: str | None = None,
-                 now: float | None = None) -> dict:
+def _fail(store, u: dict, now: float, ip, what: str, lock_s: int = LOCK_S) -> None:
+    """Count a failed password or code towards the lockout."""
+    since = u["fail_since"] if now - u["fail_since"] < LOCK_WINDOW_S else now
+    count = (u["fail_count"] if since == u["fail_since"] else 0) + 1
+    locked = now + lock_s if count >= LOCK_AFTER else 0
+    _exec(store, "UPDATE auth_users SET fail_count=?, fail_since=?, locked_until=? WHERE id=?",
+          (0 if locked else count, since, locked, u["id"]))
+    record(store, u["username"], what + (f": locked for {lock_s} s" if locked else ""), ip)
+
+
+def authenticate(store, username: str, password: str | None, ip: str | None = None,
+                 now: float | None = None, *, code: str | None = None,
+                 two_step: bool = True, code_only_ok: bool = False) -> dict:
     """The account, or AuthError. The same message for an unknown name and a wrong
-    password, so names can't be probed."""
+    password, so names can't be probed.
+
+    Two-step sign-in (#1037): an account with it on needs ``code`` (a 6-digit code or a
+    recovery code) after the right password, and raises ``CodeNeeded`` without one. With
+    no password, ``code`` alone signs in a "code only" account, and only when
+    ``code_only_ok`` (the caller is on a trusted network). ``two_step=False`` checks the
+    password only, for a signed-in account confirming it. The account returned carries
+    ``two_step_setup``: an admin without two-step sign-in while it is required."""
     now = time.time() if now is None else now
-    bad = AuthError("wrong username or password")
+    code_only = not password and bool(code)
+    if code_only and not code_only_ok:
+        record(store, str(username or "")[:64], "sign-in refused: code only from an untrusted "
+                                                "network", ip)
+        raise AuthError("signing in with a code only works from a trusted network; "
+                        "use your password and code")
+    bad = AuthError("wrong username or code" if code_only else "wrong username or password")
     r = _rows(store, "SELECT * FROM auth_users WHERE username=?", (username or "",))
     if not r:
         try:
-            _ph.verify(_DUMMY, password or "")     # the same time as a real check
+            _ph.verify(_DUMMY, password or code or "")     # the same time as a real check
         except VerificationError:
             pass
         record(store, str(username or "")[:64], "sign-in failed: unknown name", ip)
@@ -310,18 +384,32 @@ def authenticate(store, username: str, password: str, ip: str | None = None,
     if u["locked_until"] > now:
         record(store, u["username"], "sign-in refused: locked", ip)
         raise AuthError(f"too many failed sign-ins; try again in {int(u['locked_until'] - now) + 1} s")
-    try:
-        ok = bool(u["pw_hash"]) and _ph.verify(u["pw_hash"], password or "")
-    except (VerificationError, InvalidHashError):
-        ok = False
-    if not ok:
-        since = u["fail_since"] if now - u["fail_since"] < LOCK_WINDOW_S else now
-        count = (u["fail_count"] if since == u["fail_since"] else 0) + 1
-        locked = now + LOCK_S if count >= LOCK_AFTER else 0
-        _exec(store, "UPDATE auth_users SET fail_count=?, fail_since=?, locked_until=? WHERE id=?",
-              (0 if locked else count, since, locked, u["id"]))
-        record(store, u["username"], "sign-in failed" + (": locked for 60 s" if locked else ""), ip)
-        raise bad
+    how = ""
+    if code_only:
+        if _mode(u) != "code":
+            _fail(store, u, now, ip, "sign-in failed: code only")
+            raise bad
+        how = _use_code(store, u, code, now)
+        if not how:
+            _fail(store, u, now, ip, "sign-in failed: wrong code", CODE_ONLY_LOCK_S)
+            raise bad
+        how = " with a code only" + (" (recovery code)" if how == "recovery" else "")
+    else:
+        try:
+            ok = bool(u["pw_hash"]) and _ph.verify(u["pw_hash"], password or "")
+        except (VerificationError, InvalidHashError):
+            ok = False
+        if not ok:
+            _fail(store, u, now, ip, "sign-in failed")
+            raise bad
+        if two_step and _mode(u) != "password" and u["enabled"] and u["role"] != "api":
+            if not code:
+                raise CodeNeeded("enter the code from your authenticator app")
+            how = _use_code(store, u, code, now)
+            if not how:
+                _fail(store, u, now, ip, "sign-in failed: wrong code")
+                raise AuthError("wrong or already used code")
+            how = " with a recovery code" if how == "recovery" else " with a code"
     if not u["enabled"]:
         record(store, u["username"], "sign-in refused: disabled", ip)
         raise AuthError("this account is disabled")
@@ -332,20 +420,27 @@ def authenticate(store, username: str, password: str, ip: str | None = None,
         raise bad
     _exec(store, "UPDATE auth_users SET fail_count=0, locked_until=0, last_login=? WHERE id=?",
           (now, u["id"]))
-    record(store, u["username"], "signed in", ip)
-    return _public(_get(store, u["id"]), now)
+    record(store, u["username"], "signed in" + how, ip)
+    out = _public(_get(store, u["id"]), now)
+    out["two_step_setup"] = bool(two_step and u["role"] == "admin" and _mode(u) == "password"
+                                 and two_step_required(store))
+    return out
 
 
 def _h(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def new_session(store, user_id: int, now: float | None = None) -> str:
+def new_session(store, user_id: int, now: float | None = None, *,
+                setup_only: bool = False) -> str:
+    """A session cookie's token. ``setup_only``: an admin who must set up two-step
+    sign-in first (#1037) reaches only their own account until they have."""
     now = time.time() if now is None else now
     token = secrets.token_urlsafe(32)
     _exec(store, "DELETE FROM auth_sessions WHERE expires_at<=?", (now,))
-    _exec(store, "INSERT INTO auth_sessions(token_hash, user_id, created_at, expires_at) "
-                 "VALUES (?,?,?,?)", (_h(token), user_id, now, now + SESSION_S))
+    _exec(store, "INSERT INTO auth_sessions(token_hash, user_id, created_at, expires_at, "
+                 "setup_only) VALUES (?,?,?,?,?)",
+          (_h(token), user_id, now, now + SESSION_S, 1 if setup_only else 0))
     return token
 
 
@@ -354,11 +449,12 @@ def session_user(store, token: str | None, now: float | None = None) -> dict | N
     if not token:
         return None
     now = time.time() if now is None else now
-    r = _rows(store, "SELECT u.* FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id "
+    r = _rows(store, "SELECT u.*, s.setup_only AS s_setup FROM auth_sessions s "
+                     "JOIN auth_users u ON u.id=s.user_id "
                      "WHERE s.token_hash=? AND s.expires_at>?", (_h(token), now))
     if not r or not r[0]["enabled"] or (r[0]["expires_at"] and r[0]["expires_at"] <= now):
         return None
-    return _public(r[0], now)
+    return {**_public(r[0], now), "setup_only": bool(r[0]["s_setup"])}
 
 
 def end_session(store, token: str | None) -> None:
@@ -407,10 +503,217 @@ def reset_password(store, username: str) -> str:
     r = _rows(store, "SELECT id FROM auth_users WHERE username=?", (username,))
     if r:
         update_user(store, r[0]["id"], password=pw, enabled=True, expires_at=None)
+        _two_step_clear(store, r[0]["id"])      # a lost authenticator can lock you out too
     else:
         create_user(store, username, pw, "admin")
-    record(store, username, "password reset from the command line")
+    record(store, username, "password reset from the command line (two-step sign-in off)"
+           if r else "password reset from the command line")
     return pw
+
+
+# ── two-step sign-in (#1037) ──────────────────────────────────────────────────────
+def hotp(key: bytes, counter: int, digits: int = TOTP_DIGITS, algo: str = "sha1") -> str:
+    """RFC 4226 HOTP; RFC 6238 TOTP is this with ``counter`` = the 30-second step."""
+    mac = hmac.new(key, struct.pack(">Q", counter), getattr(hashlib, algo)).digest()
+    off = mac[-1] & 0x0F
+    n = struct.unpack(">I", mac[off:off + 4])[0] & 0x7FFFFFFF
+    return str(n % 10 ** digits).zfill(digits)
+
+
+def _b32(secret: str) -> bytes:
+    s = secret.strip().replace(" ", "").upper()
+    return base64.b32decode(s + "=" * (-len(s) % 8))
+
+
+def totp(secret: str, step: int) -> str:
+    """The 6-digit code for a base32 secret at a 30-second step."""
+    return hotp(_b32(secret), step)
+
+
+def _fernet():
+    """The key that encrypts two-step secrets, made on first use in ``DATA_DIR``: a
+    copy of the database alone (a backup) doesn't carry the secrets."""
+    from cryptography.fernet import Fernet
+    from . import environment
+    p = Path(environment.DATA_DIR) / "two_step.key"
+    if not p.exists():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "wb") as f:
+                f.write(Fernet.generate_key())
+        except FileExistsError:
+            pass
+    return Fernet(p.read_bytes().strip())
+
+
+def _seal(secret: str) -> str:
+    return _fernet().encrypt(secret.encode()).decode()
+
+
+def _open(sealed: str) -> str | None:
+    from cryptography.fernet import InvalidToken
+    if not sealed:
+        return None
+    try:
+        return _fernet().decrypt(sealed.encode()).decode()
+    except (InvalidToken, ValueError, OSError):
+        log.warning("Two-step sign-in: a secret can't be decrypted (DATA_DIR/two_step.key "
+                    "missing or changed); reset that account's two-step sign-in.")
+        return None
+
+
+def _match(secret: str | None, code: str, now: float, last_step: int) -> int | None:
+    """The step a 6-digit code belongs to, within one step either side and later than
+    the last one used; else None."""
+    if not secret or not re.fullmatch(r"\d{6}", code):
+        return None
+    t = int(now // TOTP_STEP)
+    for step in range(t - TOTP_SKEW, t + TOTP_SKEW + 1):
+        if step > last_step and hmac.compare_digest(totp(secret, step), code):
+            return step
+    return None
+
+
+def _norm_recovery(code: str) -> str:
+    return re.sub(r"[\s-]", "", code or "").lower()
+
+
+def _use_code(store, u: dict, code, now: float) -> str:
+    """Check and use up a code: ``totp`` or ``recovery``, or ``""`` when wrong."""
+    code = str(code or "").strip()
+    if re.fullmatch(r"\d{6}", code.replace(" ", "")):
+        step = _match(_open(u["totp_secret"]), code.replace(" ", ""), now, u["totp_step"])
+        if step is None:
+            return ""
+        _exec(store, "UPDATE auth_users SET totp_step=? WHERE id=?", (step, u["id"]))
+        return "totp"
+    norm = _norm_recovery(code)
+    if len(norm) != 10:
+        return ""
+    for r in _rows(store, "SELECT id, code_hash FROM auth_recovery WHERE user_id=? AND "
+                          "used_at IS NULL", (u["id"],)):
+        try:
+            if _ph.verify(r["code_hash"], norm):
+                _exec(store, "UPDATE auth_recovery SET used_at=? WHERE id=?", (now, r["id"]))
+                return "recovery"
+        except (VerificationError, InvalidHashError):
+            continue
+    return ""
+
+
+def two_step_required(store) -> bool:
+    """Whether admins must use two-step sign-in."""
+    return store is not None and store.get_config(_REQUIRE_KEY) == "1"
+
+
+def set_two_step_required(store, on: bool, *, by: str) -> None:
+    store.set_config(_REQUIRE_KEY, "1" if on else "0")
+    record(store, by, "two-step sign-in required for admins" if on
+           else "two-step sign-in no longer required for admins")
+
+
+def two_step_status(store, user_id: int) -> dict:
+    """An account's own view: its mode and recovery codes left. Never the secret."""
+    u = _get(store, user_id)
+    left = _rows(store, "SELECT COUNT(*) AS n FROM auth_recovery WHERE user_id=? AND "
+                        "used_at IS NULL", (user_id,))[0]["n"]
+    return {"mode": _mode(u), "recovery_left": left,
+            "required": u["role"] == "admin" and two_step_required(store)}
+
+
+def _qr_svg(uri: str) -> str:
+    import segno
+    return segno.make(uri, error="m").svg_inline(scale=5, border=2, dark="#000",
+                                                 light="#fff")
+
+
+def two_step_begin(store, user_id: int) -> dict:
+    """Start setup: a new secret, its ``otpauth://`` URI and QR code (SVG). Returned
+    here only; it takes effect once a code from it is confirmed."""
+    u = _get(store, user_id)
+    if u["role"] not in PASSWORD_ROLES and u["role"] in ROLES:
+        raise AuthError("an api account signs in with tokens only")
+    if _mode(u) != "password":
+        raise AuthError("two-step sign-in is already on; turn it off first to set up "
+                        "another authenticator")
+    secret = base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
+    _exec(store, "UPDATE auth_users SET totp_pending=? WHERE id=?", (_seal(secret), user_id))
+    label = quote(f"{ISSUER}:{u['username']}")
+    uri = (f"otpauth://totp/{label}?secret={secret}&issuer={quote(ISSUER)}"
+           f"&algorithm=SHA1&digits={TOTP_DIGITS}&period={TOTP_STEP}")
+    return {"secret": secret, "uri": uri, "qr_svg": _qr_svg(uri)}
+
+
+def _new_recovery(store, user_id: int) -> list[str]:
+    _exec(store, "DELETE FROM auth_recovery WHERE user_id=?", (user_id,))
+    codes = []
+    for _ in range(RECOVERY_CODES):
+        c = "".join(secrets.choice(_RECOVERY_ALPHABET) for _ in range(10))
+        codes.append(c[:5] + "-" + c[5:])
+        _exec(store, "INSERT INTO auth_recovery(user_id, code_hash) VALUES (?,?)",
+              (user_id, _ph.hash(c)))
+    return codes
+
+
+def two_step_confirm(store, user_id: int, code: str, now: float | None = None) -> list[str]:
+    """Finish setup with a code from the new secret: two-step sign-in is on (password +
+    code), and the ten recovery codes are returned, once."""
+    now = time.time() if now is None else now
+    u = _get(store, user_id)
+    secret = _open(u["totp_pending"])
+    if secret is None:
+        raise AuthError("start the setup again: no new authenticator is waiting")
+    step = _match(secret, str(code or "").replace(" ", ""), now, -1)
+    if step is None:
+        raise AuthError("that code doesn't match; check the time on your phone and try the "
+                        "next code")
+    _exec(store, "UPDATE auth_users SET totp_secret=totp_pending, totp_pending='', "
+                 "totp_mode='password_code', totp_step=? WHERE id=?", (step, user_id))
+    _exec(store, "UPDATE auth_sessions SET setup_only=0 WHERE user_id=?", (user_id,))
+    record(store, u["username"], "two-step sign-in turned on")
+    return _new_recovery(store, user_id)
+
+
+def _two_step_clear(store, user_id: int) -> None:
+    _exec(store, "UPDATE auth_users SET totp_mode='password', totp_secret='', totp_pending='', "
+                 "totp_step=0 WHERE id=?", (user_id,))
+    _exec(store, "DELETE FROM auth_recovery WHERE user_id=?", (user_id,))
+
+
+def two_step_set_mode(store, user_id: int, mode: str, code: str,
+                      now: float | None = None) -> dict:
+    """Switch between password + code and code only, or turn it off (``password``),
+    with a current code. Off is refused for an admin while admins must use it."""
+    now = time.time() if now is None else now
+    if mode not in TWO_STEP_MODES:
+        raise AuthError(f"the mode must be one of {', '.join(TWO_STEP_MODES)}")
+    u = _get(store, user_id)
+    if _mode(u) == "password":
+        raise AuthError("two-step sign-in is off; set it up first")
+    if mode == "password" and u["role"] == "admin" and two_step_required(store):
+        raise AuthError("two-step sign-in is required for admins")
+    if u["locked_until"] > now:
+        raise AuthError(f"too many failed sign-ins; try again in {int(u['locked_until'] - now) + 1} s")
+    if _use_code(store, u, code, now) != "totp":
+        _fail(store, u, now, None, "two-step change failed: wrong code")
+        raise AuthError("wrong or already used code")
+    if mode == "password":
+        _two_step_clear(store, user_id)
+        record(store, u["username"], "two-step sign-in turned off")
+    else:
+        _exec(store, "UPDATE auth_users SET totp_mode=? WHERE id=?", (mode, user_id))
+        record(store, u["username"], "two-step sign-in: " + ("code only" if mode == "code"
+                                                              else "password and code"))
+    return two_step_status(store, user_id)
+
+
+def two_step_reset(store, user_id: int, *, by: str) -> dict:
+    """An admin turns an account's two-step sign-in off (a lost phone)."""
+    u = _get(store, user_id)
+    _two_step_clear(store, user_id)
+    record(store, u["username"], f"two-step sign-in reset by {by}")
+    return _public(_get(store, user_id), time.time())
 
 
 # ── API tokens (phase 4) ──────────────────────────────────────────────────────────
