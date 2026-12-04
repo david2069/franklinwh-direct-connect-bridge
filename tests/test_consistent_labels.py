@@ -63,8 +63,9 @@ def test_no_new_variant_spellings():
 
 def test_ha_entity_names_are_title_case():
     small = {"of", "to", "in", "on", "and", "or", "for", "the", "a", "at", "by", "via", "per"}
+    proper = {"aPower", "aGate"}        # FranklinWH's own names keep their spelling (#1030)
     bad = [e["name"] for e in entities.ENTITIES
-           if any(w[:1].islower() and not (i and w in small)
+           if any(w[:1].islower() and not (i and w in small) and w not in proper
                   for i, w in enumerate(e["name"].split()))]
     assert bad == []
 

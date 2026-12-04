@@ -158,5 +158,7 @@ def _fresh_der_comms_cache():
     """summary() keeps der_comms (1205) per host for 10 minutes; no test inherits another's."""
     from franklinwh_direct_connect_bridge import client
     client.forget_der_comms()
+    client.forget_slow_reads()        # and the 1701 / 1709 slow reads (#1030)
     yield
     client.forget_der_comms()
+    client.forget_slow_reads()

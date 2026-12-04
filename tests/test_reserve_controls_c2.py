@@ -20,7 +20,9 @@ def _modes():
 def test_each_modes_reserve_comes_from_the_poll():
     st = entities.state_payload(_modes())
     assert (st["reserve_tou_pct"], st["reserve_self_pct"]) == (15, 8)
-    assert "reserve_backup_pct" not in st
+    # Emergency Backup's reserve is a read-only sensor (#1030), never a control
+    assert st["reserve_backup_pct"] == 100
+    assert not any(c.get("reserve_mode") == "backup" for c in entities.CONTROLS)
 
 
 def test_reserve_numbers_are_published_unless_skipped():

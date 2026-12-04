@@ -205,7 +205,12 @@ adds the names the discovery templates read. So the payload carries more keys th
 are entities. Raw keys such as `kwh_sun` sit beside their entity-named copies such as
 `solar_today_kwh`. The bridge's own UI reads the raw ones back. On a real aGate the
 `net_*` diagnostic keys are merged in too. They are read every 600 seconds, not every
-poll (`NET_EVERY_S` in `poller.py`), and never for a mock.
+poll (`NET_EVERY_S` in `poller.py`), and never for a mock. The 1701 grid limits and the
+1709 generator relay (#1030) are read every 600 seconds too, in the poll's own session
+(`SLOW_READS_EVERY_S` and `_slow_reads()` in `client.py`), and afresh after a reconnect.
+Each aPower's sensors come from the 60-second device read (`apower_payload()`), and
+`poller.ha_skip()` leaves out those of every aPower id the gateway does not list
+(`entities.apower_skip()`).
 
 `battery_status` is derived: negative `battery_w` is `charging`, positive is
 `discharging`, zero is `standby`.
