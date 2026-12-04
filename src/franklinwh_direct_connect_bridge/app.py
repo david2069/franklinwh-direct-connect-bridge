@@ -4938,7 +4938,11 @@ def create_app() -> FastAPI:
         _sensors = [
             {**row, "inactive": scheduler.sensor_inactive(row["id"], _features)}
             for row in [{"id": i, "label": l, "group": "Gateway"}
-             for i, l in scheduler.SENSORS]
+             for i, l in scheduler.SENSORS + scheduler.SETTINGS_SENSORS]
+            + [{"id": i, "label": l, "group": "Identity"}
+               for i, l in scheduler.IDENTITY_SENSORS]
+            + [{"id": i, "label": l, "group": "This schedule", "use": "message"}
+               for i, l in scheduler.SCHEDULE_SENSORS]
             + [{"id": i, "label": l, "group": "Weather & Solar"}
                for i, l in scheduler.SOLAR_SENSORS]
             + [{"id": i, "label": l, "group": "Network"}
@@ -4973,6 +4977,9 @@ def create_app() -> FastAPI:
             + scheduler.device_sensor_rows(_circuit_names())
             + scheduler.ha_sensor_options(_ha_store())
         ]
+        for _row in _sensors:                 # text: no numeric operator in the picker
+            if _row["id"] in scheduler.TEXT_VALUES:
+                _row["text"] = True
         # An accessory a gateway doesn't have is greyed out for it (#698, owner
         # 2026-11-17); for every gateway when none has it. Still listed, so a schedule
         # that uses one keeps it.
@@ -4999,6 +5006,7 @@ def create_app() -> FastAPI:
                          for g in get_gateways()],
             "ops": list(scheduler.OPERATORS),
             "text_rhs_ops": list(scheduler.TEXT_RHS_OPERATORS),
+            "numeric_ops": list(scheduler.NUMERIC_OPERATORS),
         }
 
     def _normalized_action(action):

@@ -43,6 +43,7 @@ document.addEventListener('alpine:init', () => {
     traceByCid: {},
     _cidSeq: 0,
     text_rhs_ops: [],
+    numeric_ops: [],
     presets: [],
     presetOpen: false,
     importReport: null,
@@ -98,6 +99,7 @@ document.addEventListener('alpine:init', () => {
         this.loadGatewayZones();
         this.ops = d.ops || [];
         this.text_rhs_ops = d.text_rhs_ops || [];
+        this.numeric_ops = d.numeric_ops || [];
         try {
           this.devices = (await (await fetch('api/ha/notify-devices')).json()).devices || [];
         } catch { this.devices = []; }
@@ -1060,6 +1062,11 @@ document.addEventListener('alpine:init', () => {
     // ─── Condition tree (nestable ALL/ANY groups + Value|Lookup) ───
     isGroup(c) { return !!(c && c.conditions); },
     isTextRhs(op) { return this.text_rhs_ops.includes(op); },
+    /** The operators for a value: a text value gets no numeric comparison. */
+    opsFor(sid) {
+      const s = this.sensors.find(x => x.id === sid);
+      return s && s.text ? this.ops.filter(o => !this.numeric_ops.includes(o)) : this.ops;
+    },
     _newLeaf() {
       return { sensor: this.sensors[0]?.id || '', op: '<', value: 0, value2: 0,
                value_kind: 'value', value_sensor: '', _cid: ++this._cidSeq };
@@ -1556,7 +1563,8 @@ document.addEventListener('alpine:init', () => {
     condVerdict(c) {
       if (!this.condTested(c)) return '';
       if (this._condNoValue(c)) return `no value`;
-      return this.condPassed(c) ? `live ${this.condLive(c)} (pass)` : `live ${this.condLive(c)} (fail)`;
+      const v = this.fmtLive(c.sensor, this.condLive(c));
+      return this.condPassed(c) ? `live ${v} (pass)` : `live ${v} (fail)`;
     },
     condVerdictClass(c) {
       if (this._condNoValue(c)) return 'text-amber-400';
@@ -1697,8 +1705,17 @@ document.addEventListener('alpine:init', () => {
       if (!this.varPick.liveOk) return '';
       const v = this.varPick.live[id];
       if (v === null || v === undefined) return 'no value';
-      if (typeof v === 'number' && !Number.isInteger(v)) return String(+v.toFixed(3));
-      return String(v);
+      return this.fmtLive(id, v);
+    },
+    /** A live number as a message prints it without a format (scheduler.format_value):
+     *  % and W 0 decimals, kW and kWh 1; other numbers up to 3. Conditions use the raw value. */
+    fmtLive(id, v) {
+      if (typeof v !== 'number') return String(v);
+      const n = String(id || '').startsWith('ha:') ? null
+        : /_(pct|w)$/.test(id) ? 0 : /_(kw|kwh)$/.test(id) ? 1 : null;
+      if (n === null) return Number.isInteger(v) ? String(v) : String(+v.toFixed(3));
+      const out = v.toFixed(n);
+      return Number(out) === 0 ? (0).toFixed(n) : out;
     },
   }));
 });
