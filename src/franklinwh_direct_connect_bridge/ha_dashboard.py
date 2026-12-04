@@ -38,9 +38,14 @@ DIAGNOSTIC_GROUPS = {"diagnostic"}
 _SUFFIXED = re.compile(r"^(?P<base>.+?)(?:_(?P<n>\d+))?$")
 
 
-def rows_for_node(node: str, groups=None) -> list[dict[str, Any]]:
+def rows_for_node(node: str, groups=None, *, apowers: dict | None = None) -> list[dict[str, Any]]:
     """What this bridge publishes for ``node``, as {domain, key, object_id, unique_ids, name,
     group} rows. ``unique_ids`` is this identity's spelling first, then the other one (#252).
+
+    ``apowers`` (poller.ha_apowers: id -> {"serial", …}): only those aPowers' rows, the same
+    rule as publishing, so a one-aPower site has no aPower 2–15 rows "not found". Each
+    aPower row carries ``device_entity_id``, the id HA gives it on the aPower's own device
+    (its device name + the published entity name), to look for. None: every aPower's rows.
 
     Built from the ENTITY DEFINITIONS rather than from the rendered discovery configs: the
     configs do not carry the group, and re-deriving it from the topic would mean a second
@@ -61,7 +66,16 @@ def rows_for_node(node: str, groups=None) -> list[dict[str, Any]]:
         g = e.get("group", "core")
         if g not in enabled:
             continue
-        rows.append(row(e.get("ha_type", "sensor"), e["key"], e["name"], g))
+        n = e.get("apower")
+        if n and apowers is not None and n not in apowers:
+            continue
+        r = row(e.get("ha_type", "sensor"), e["key"], e["name"], g)
+        if n:
+            dev = ents.apower_device_info(node, n, {}, ((apowers or {}).get(n) or {}).get("serial"))
+            r["apower"] = n
+            r["device_entity_id"] = (f"{r['domain']}.{slug(dev['name'])}_"
+                                     f"{slug(e['name'].removeprefix(f'aPower {n} '))}")
+        rows.append(r)
     if "controls" in enabled:
         for c in ents.CONTROLS:
             rows.append(row(c["ha_type"], c["key"], c["name"], "controls"))
@@ -132,7 +146,9 @@ def resolve_ids(rows: list[dict], ha_entity_ids: set[str],
     found, missing = [], []
     for i, r in enumerate(rows):
         eid = by_uid.get(i)
-        if not eid and prefix:
+        if not eid and r.get("device_entity_id"):     # on the aPower's own device
+            eid = _with_suffix(r["device_entity_id"], ha_entity_ids, taken)
+        if not eid and prefix and not r.get("apower"):
             eid = _with_suffix(f"{r['domain']}.{prefix}_{slug(r['name'])}", own, taken)
         if not eid:
             eid = _with_suffix(f"{r['domain']}.{r['object_id']}", ha_entity_ids, taken)

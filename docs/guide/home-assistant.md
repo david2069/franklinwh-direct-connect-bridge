@@ -208,6 +208,13 @@ a line in the app log (**Logs**) with the groups switched on and off and who cha
 Its **Bridge heartbeat**, **Bridge problem** and **Bridge Version** are listed in
 [Home Assistant entities → The bridge's own device](ha-entities.md#the-bridges-own-device).
 
+The devices nest as the system does: **Bridge → aGate → aPower**. Each gateway's device is
+connected via the bridge's own device, and each aPower has a device of its own,
+**aPower &lt;last 4 of its serial&gt;**, connected via its gateway's device, with its SoH,
+cell temperatures, voltage and current
+([Each aPower's device](ha-entities.md#each-apowers-device)). Device and entity ids that
+were already in Home Assistant don't change.
+
 ### MQTT actions
 
 ![The MQTT actions menu on the MQTT tab](../images/home-assistant/08-republish-clear-ha.png)

@@ -336,10 +336,14 @@ def heartbeat_topic(prefix: str) -> str:
     return f"{prefix}/{BRIDGE_NODE}/heartbeat"
 
 
+#: The bridge's own device identifier: each aGate device is "via" it in Home Assistant.
+BRIDGE_IDENT = f"franklinwh_{BRIDGE_NODE}"
+
+
 def bridge_device_info() -> dict[str, Any]:
     from .. import __version__
     # sw_version keeps the "Direct Connect Bridge" prefix: mqtt_scan decides ownership by it.
-    return {"identifiers": [f"franklinwh_{BRIDGE_NODE}"],
+    return {"identifiers": [BRIDGE_IDENT],
             "name": "FranklinWH Direct Connect Bridge", "manufacturer": MANUFACTURER,
             "model": "Direct Connect Bridge",
             "sw_version": f"Direct Connect Bridge v{__version__}"}
@@ -704,11 +708,40 @@ def device_info(node: str, serial: str, firmware: str | None = None, *,
         "manufacturer": MANUFACTURER,
         "model": "aGate (mock)" if is_mock else (model or "aGate"),
         "sw_version": f"Direct Connect Bridge v{__version__}",
+        # Bridge → aGate → aPower in Home Assistant: the aGate sits under the bridge's own
+        # device. A link only, not identity.
+        "via_device": BRIDGE_IDENT,
     }
     if firmware:
         d["hw_version"] = f"aGate {firmware}"
     if serial:
         d["serial_number"] = serial
+    return d
+
+
+def apower_device_info(node: str, n: int, agate: dict, serial: str | None = None,
+                       model: str | None = None) -> dict[str, Any]:
+    """Each aPower's own Home Assistant device, under its aGate's (``via_device``).
+
+    Identified by the aPower's serial (1105 ``devMap[].devSN``), so it follows the battery;
+    while the serial is unknown, by its 1105 id (see identity.apower_ident). It takes the
+    aGate device's identity spelling, both while that moves (#252). Named as the Battery
+    tab shows it: "aPower <last 4 of serial>", or "aPower <n>"."""
+    agate_ids = list(agate.get("identifiers") or [])
+    spellings = [i[:-len(node) - 1] for i in agate_ids if i.endswith(f"_{node}")] or [None]
+    d: dict[str, Any] = {
+        "identifiers": [identity.apower_ident(node, n, serial, ns) for ns in spellings],
+        "name": f"aPower {str(serial)[-4:]}" if serial else f"aPower {n}",
+        "manufacturer": MANUFACTURER,
+    }
+    if model:
+        d["model"] = model
+    if agate.get("sw_version"):          # mqtt_scan decides ownership by its prefix
+        d["sw_version"] = agate["sw_version"]
+    if serial:
+        d["serial_number"] = str(serial)
+    if agate_ids:
+        d["via_device"] = agate_ids[0]
     return d
 
 
@@ -730,8 +763,11 @@ OFF_GRID_ONLY_KEYS = frozenset({"offgrid_reason", "offgrid_min"})
 
 
 def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: str, groups=None,
-                      *, skip: frozenset | set = frozenset()):
-    """Return (list[(config_topic, config_payload)], state_topic, availability_topic)."""
+                      *, skip: frozenset | set = frozenset(), apowers: dict | None = None):
+    """Return (list[(config_topic, config_payload)], state_topic, availability_topic).
+
+    ``apowers``: aPower id -> {"serial", "model"}, what is known of each aPower the
+    gateway lists; its entities go on its own device (apower_device_info)."""
     tnode = identity.topic_node(node)
     state_topic = f"{prefix}/{node}/state"
     avail_topic = f"{prefix}/{node}/availability"
@@ -749,6 +785,13 @@ def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: st
             "availability_topic": avail_topic,
             "device": device,
         }
+        n = e.get("apower")
+        if n:
+            # On the aPower's own device, which HA puts before the entity name, so the
+            # "aPower N " the definition carries (for the Entities tab and the card) goes.
+            a = (apowers or {}).get(n) or {}
+            cfg["device"] = apower_device_info(node, n, device, a.get("serial"), a.get("model"))
+            cfg["name"] = e["name"].removeprefix(f"aPower {n} ")
         if e.get("topic"):              # its own topic, with attributes (#713)
             cfg["state_topic"] = f"{prefix}/{node}/{e['topic']}"
             cfg["value_template"] = "{{ value_json.%s }}" % e["value_key"]

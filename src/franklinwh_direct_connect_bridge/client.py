@@ -1174,10 +1174,18 @@ def _apower_reads(c) -> list[dict[str, Any]]:
     is its size; the BMS state says which way. A read that fails leaves its values None."""
     from franklinwh_direct_connect_api import catalog as _cat
     out = []
+    # Each aPower's serial (1105 devMap[].devSN), for its own Home Assistant device.
+    serials: dict[int, str] = {}
+    try:
+        for d in (c.device_check() or {}).get("devMap") or []:
+            if isinstance(d, dict) and isinstance(d.get("id"), int) and d.get("devSN"):
+                serials[d["id"]] = str(d["devSN"])
+    except Exception:  # noqa: BLE001 — the serial is a label; its absence is the fallback
+        pass
     for dev_id in c.device_ids():
-        u: dict[str, Any] = {"id": dev_id, "soc_pct": None, "soh_pct": None,
-                             "current_a": None, "status": None, "voltage_v": None,
-                             "temp_max_c": None, "temp_min_c": None}
+        u: dict[str, Any] = {"id": dev_id, "serial": serials.get(dev_id), "soc_pct": None,
+                             "soh_pct": None, "current_a": None, "status": None,
+                             "voltage_v": None, "temp_max_c": None, "temp_min_c": None}
         try:
             cells = c.battery_cells(dev_id) or {}
             for key, src in (("soc_pct", "batSoc"), ("soh_pct", "batSoh"), ("current_a", "currGrp"),

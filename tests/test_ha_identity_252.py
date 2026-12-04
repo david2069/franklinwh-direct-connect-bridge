@@ -43,7 +43,12 @@ def test_new_ids_topics_and_prefix():
         "n1", entities.device_info("n1", "SN1"), identity.prefix(S), "homeassistant")
     assert all(c["unique_id"].startswith("fwh_dc_n1_") for _, c in cfgs)
     assert all(t.split("/")[2] == "fwh_dc_n1" for t, _ in cfgs)
-    assert all(c["device"]["identifiers"] == ["fwh_dc_n1"] for _, c in cfgs)
+    # the gateway's entities on its device; each aPower's on its own, under the same node
+    assert all(c["device"]["identifiers"] == ["fwh_dc_n1"] for t, c in cfgs
+               if "/apower_" not in t or "/apower_count/" in t)
+    assert all(c["device"]["identifiers"][0].startswith("fwh_dc_n1_apower_")
+               and c["device"]["via_device"] == "fwh_dc_n1"
+               for t, c in cfgs if "/apower_" in t and "/apower_count/" not in t)
     assert state_t == "fwh_dc/n1/state" and avail_t == "fwh_dc/n1/availability"
     # entity ids are not part of the move: object_id is unchanged
     assert all(c["object_id"].startswith("franklinwh_n1_") for _, c in cfgs)

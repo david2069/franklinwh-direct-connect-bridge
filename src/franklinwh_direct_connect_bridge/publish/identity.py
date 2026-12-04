@@ -90,11 +90,25 @@ def topic_node(node: str) -> str:
     return node if mode() == "legacy" else f"{CURRENT}_{node}"
 
 
+#: An aPower device's identifier is its gateway's plus this and the aPower's serial (or
+#: its 1105 id), so scans and purges file it under its gateway's node.
+APOWER_MARK = "_apower_"
+
+
+def apower_ident(node: str, n: int, serial: str | None = None, ns_: str | None = None) -> str:
+    """The aPower device's identifier: ``<ns>_<node>_apower_<serial>``, by the 1105
+    ``devSN`` so it follows the battery. When the serial is unknown, ``…_apower_<n>`` (its
+    1105 id) — a fallback only: it would change once the serial is read."""
+    tail = str(serial).strip().lower() if serial else str(n)
+    return f"{ns_ or ns()}_{node}{APOWER_MARK}{tail}"
+
+
 def node_of(identifier: str) -> str:
-    """The node of one of our device identifiers, either spelling; "" if neither."""
+    """The node of one of our device identifiers, either spelling; "" if neither. An aPower
+    device's identifier gives its gateway's node."""
     for p in (f"{CURRENT}_", f"{LEGACY}_"):
         if identifier.startswith(p):
-            return identifier[len(p):]
+            return identifier[len(p):].split(APOWER_MARK, 1)[0]
     return ""
 
 
@@ -164,7 +178,7 @@ def legacy_nodes(settings, *, collect: Callable | None = None) -> set[str]:
         if any(i.startswith(f"{CURRENT}_") for i in idents):
             continue                                             # already moved
         for i in idents:
-            n = i[len(f"{LEGACY}_"):] if i.startswith(f"{LEGACY}_") else ""
+            n = node_of(i) if i.startswith(f"{LEGACY}_") else ""     # aPower: its gateway
             if n and n != "fwh_dc_bridge":
                 out.add(n)
     return out

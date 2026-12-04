@@ -89,6 +89,24 @@ def test_leftover_entities_are_counted_and_explained(ctx, monkeypatch):
     assert "MQTT" in c["entities"]["remedy"]
 
 
+def test_apower_devices_count_with_their_gateway(ctx, monkeypatch):
+    """Each aPower's own device (Bridge → aGate → aPower) is this gateway's, not a leftover."""
+    ctx.create_ha_instance(ha_id="self", name="HA", base_url="http://supervisor/core",
+                           token="t", is_default=True)
+    gw = state.register_gateway("g1", "192.0.2.110", "aGate")
+    gw.serial = "SNLIVE"
+    monkeypatch.setattr(ha_instances, "probe", lambda u, t: {"ok": True})
+    monkeypatch.setattr(ha_instances, "components", lambda u, t: ["mqtt"])
+    monkeypatch.setattr(ha_instances, "bridge_entity_counts", lambda u, t: [
+        (["fwh_dc_snlive"], 2),
+        (["fwh_dc_snlive_apower_testapower0001"], 5),
+        (["fwh_dc_oldnode_apower_1"], 1),   # an aPower of a gateway that is gone
+    ])
+    c = _checks(TestClient(app_module.create_app()))
+    assert "7 entities" in c["entities"]["state"]
+    assert "1 left over" in c["entities"]["state"]
+
+
 def test_publishing_off_is_stated_as_such_not_as_a_broker_fault(ctx, monkeypatch):
     """"Not publishing" and "broker unreachable" are different problems."""
     monkeypatch.setattr(app_module, "discover_mqtt",

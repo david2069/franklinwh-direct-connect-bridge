@@ -70,6 +70,28 @@ def ha_skip(settings: Settings, gw: GatewayState) -> frozenset:
     return skip | (entities.MOCK_ABSENT_KEYS if mock else frozenset())
 
 
+def _apower_model(settings: Settings, gw: GatewayState) -> str | None:
+    """The aPower model as System Setup has it (yours, else read): no I/O."""
+    from . import system_setup
+    return system_setup.cached_apower_model(get_store(settings), gw.id,
+                                            gw.active_host or gw.configured_host)
+
+
+def ha_apowers(settings: Settings, gw: GatewayState) -> dict:
+    """What is known of each aPower the gateway lists, for its own Home Assistant device:
+    id -> {"serial", "model"}. Empty before the first device read. No I/O."""
+    ids = [i for i in (getattr(gw, "apower_ids", None) or [])
+           if isinstance(i, int) and not isinstance(i, bool)]
+    if not ids:
+        return {}
+    try:
+        model = _apower_model(settings, gw)
+    except Exception:  # noqa: BLE001 — the model is a label; without it, it is left out
+        model = None
+    serials = getattr(gw, "apower_serials", None) or {}
+    return {n: {"serial": serials.get(n), "model": model} for n in ids}
+
+
 def _fmt_outage(seconds: float | None) -> str:
     """An outage length in words. '4920s' is a number; '1h 22m' is an answer."""
     if seconds is None:
@@ -274,7 +296,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
 
         pub = MqttPublisher(settings, node, device, command_handler=_on_control,
                             groups=entities.enabled_from_store(get_store(settings)),
-                            skip=ha_skip(settings, gw))
+                            skip=ha_skip(settings, gw), apowers=ha_apowers(settings, gw))
         pub.start()
         if _move:
             _session = _identity.ha_session(_store)
@@ -404,7 +426,8 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                     # sign-in or sign-out, the Modbus client on or off. Adds or clears
                     # just those entities; nothing is sent when nothing changed.
                     if not gw.unpublish_requested:
-                        await asyncio.to_thread(pub.set_skip, ha_skip(settings, gw))
+                        await asyncio.to_thread(pub.set_skip, ha_skip(settings, gw),
+                                                ha_apowers(settings, gw))
                         gw.published_entities = len(pub.configs)
                     if gw.unpublish_requested:
                         await asyncio.to_thread(pub.clear_discovery)
@@ -460,6 +483,11 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                     _ids = [u.get("id") for u in (gw.device_extras or {}).get("apowers") or []]
                     if _ids:
                         gw.apower_ids = _ids           # #1030: kept through a failed read
+                        # their serials too, a serial once read kept through a failed
+                        # 1105: the aPower's HA device is identified by it
+                        gw.apower_serials = {**(gw.apower_serials or {}), **{
+                            u.get("id"): u.get("serial")
+                            for u in gw.device_extras["apowers"] if u.get("serial")}}
                 if summ.get("ok") and not await _identity_ok(
                         str((summ.get("firmware") or {}).get("IBG_SN") or "")):
                     break
