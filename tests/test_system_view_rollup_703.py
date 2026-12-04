@@ -66,6 +66,8 @@ def test_each_apower_is_read_in_the_device_read():
                   "status": a1["status"],
                   # #1030: read for Home Assistant; this stub reports none
                   "voltage_v": None, "temp_max_c": None, "temp_min_c": None,
+                  # its 1105 devSN, for its own HA device; this stub has no device_check
+                  "serial": None,
                   } and isinstance(a1["status"], str) and a1["status"]
 
 
