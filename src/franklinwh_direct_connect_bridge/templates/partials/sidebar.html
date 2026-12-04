@@ -56,11 +56,38 @@
       </div>
       <div x-show="!$store.app.sidebarCollapsed && $store.app.navGroupOpen(tab.key)" class="space-y-0.5 mt-0.5">
         <template x-for="c in $store.app.navGroupKids(tab.key)" :key="c.id">
+          <div class="space-y-0.5">
           <button type="button" @click="$store.app.openNavChild(tab.key, c)"
                   :data-testid="'nav-' + tab.key + '-' + c.id"
                   class="nav-item w-full text-[13px] py-1.5 pl-11"
                   :class="$store.app.navChildActive(tab.key, c) ? 'text-emerald-300' : 'text-slate-400'"
                   x-text="c.label"></button>
+          <!-- Settings → Admin → Security (#1036): the Security section's cards. -->
+          <template x-if="tab.key === 'settings' && c.id === 'admin'">
+            <div class="space-y-0.5">
+              <div class="relative">
+                <button type="button" data-testid="nav-settings-security"
+                        @click="$store.app.openSecurityCard({ id: 'settings-security' })"
+                        class="nav-item w-full text-[13px] py-1.5 pl-14 pr-8 text-slate-400">Security</button>
+                <button type="button" data-testid="nav-security-toggle"
+                        @click.stop="$store.app.toggleNavGroup('settings/security')"
+                        :aria-expanded="$store.app.navGroupOpen('settings/security')"
+                        :aria-label="($store.app.navGroupOpen('settings/security') ? 'Hide' : 'Show') + ' Security parts'"
+                        class="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500 hover:text-slate-200 hover:bg-white/[0.06]">
+                  <svg class="w-3.5 h-3.5 transition-transform" :class="$store.app.navGroupOpen('settings/security') ? 'rotate-90' : ''"
+                       fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                </button>
+              </div>
+              <template x-for="s in $store.app.navSecurityKids()" :key="s.id">
+                <button type="button" x-show="$store.app.navGroupOpen('settings/security')"
+                        @click="$store.app.openSecurityCard(s)"
+                        :data-testid="'nav-settings-security-' + s.id"
+                        class="nav-item w-full text-[12px] py-1 pl-[4.25rem] text-slate-400"
+                        x-text="s.label"></button>
+              </template>
+            </div>
+          </template>
+          </div>
         </template>
       </div>
       </div>
@@ -161,6 +188,18 @@
               class="block w-full text-left px-3 py-1.5 text-xs hover:bg-white/[0.06]"
               :class="$store.app.navChildActive(hoverGroup, c) ? 'text-emerald-300' : 'text-slate-200'"
               x-text="c.label"></button>
+    </template>
+    <!-- Settings → Admin → Security (#1036) -->
+    <template x-if="hoverGroup === 'settings'">
+      <div>
+        <button type="button" @click="$store.app.openSecurityCard({ id: 'settings-security' }); hoverGroup = ''"
+                class="block w-full text-left pl-6 pr-3 py-1.5 text-xs text-slate-200 hover:bg-white/[0.06]">Security</button>
+        <template x-for="s in $store.app.navSecurityKids()" :key="s.id">
+          <button type="button" @click="$store.app.openSecurityCard(s); hoverGroup = ''"
+                  class="block w-full text-left pl-9 pr-3 py-1 text-[11px] text-slate-300 hover:bg-white/[0.06]"
+                  x-text="s.label"></button>
+        </template>
+      </div>
     </template>
   </div>
 

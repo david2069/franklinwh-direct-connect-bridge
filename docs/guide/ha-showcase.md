@@ -95,7 +95,7 @@ The bridge runs as a Home Assistant app (Home Assistant 2026.10 and later call a
     Assistant user can open it, and their Home Assistant group sets their role: admin,
     user or viewer.
 
-    [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> Security](security.md#home-assistant-add-on-or-standalone-two-separate-ways)
+    [<span class="twemoji"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-arrow"/></svg></span> Security](security/sign-in-by-install.md#home-assistant-add-on-or-standalone-two-separate-ways)
 
 -   <span class="twemoji lg middle"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fwh-c-link-variant"/></svg></span> **Linked for you**
 

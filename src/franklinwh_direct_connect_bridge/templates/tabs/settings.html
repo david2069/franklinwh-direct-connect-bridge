@@ -1194,7 +1194,7 @@
   </div>
 
   <!-- Custom roles (standalone only, owner 2026-11-20): tabs a role may open, actions it may take. -->
-  <div class="card space-y-3" data-testid="roles-section" x-show="security.loaded && securityAdmin() && security.rolesOn" x-cloak>
+  <div class="card space-y-3" id="settings-roles" data-testid="roles-section" x-show="security.loaded && securityAdmin() && security.rolesOn" x-cloak>
     <div>
       <div class="text-sm" style="color:var(--text-primary)">Custom roles</div>
       <div class="text-xs text-slate-500">Your own roles for accounts: pick the tabs it can open and what it can change. The bridge refuses everything else, not just hides it. Every role can open what every page needs (the top bar, alerts, the gateway list) and change its own password. admin, user, viewer and api stay as they are.</div>
@@ -1249,7 +1249,7 @@
   </div>
 
   <!-- API tokens (#457 phase 4) -->
-  <div class="card space-y-3" data-testid="tokens-section" x-show="security.loaded && securityAdmin()" x-cloak>
+  <div class="card space-y-3" id="settings-tokens" data-testid="tokens-section" x-show="security.loaded && securityAdmin()" x-cloak>
     <div>
       <div class="text-sm" style="color:var(--text-primary)">API tokens</div>
       <div class="text-xs text-slate-500">For scripts and other systems: send <span class="font-mono">Authorization: Bearer &lt;token&gt;</span> to the HTTPS port. A token has its account's role; use an <b>api</b> account for most uses. Port 8101 ignores tokens.</div>
@@ -1297,7 +1297,7 @@
     {{ dialog_msg('security.myPw.msg') }}
   </div>
 
-  <div class="card space-y-3" data-testid="security-section">
+  <div class="card space-y-3" id="settings-trusted-networks" data-testid="security-section">
     <div>
       <div class="text-sm" style="color:var(--text-primary)">Trusted networks</div>
       <div class="text-xs text-slate-500">Only browsers and API callers on these networks can reach the bridge; others get "not trusted" (403).
@@ -1322,7 +1322,7 @@
     </div>
   </div>
   <!-- The HTTPS port (#457 phase 2). -->
-  <div class="card space-y-2" data-testid="https-section" x-show="security.loaded" x-cloak>
+  <div class="card space-y-2" id="settings-https" data-testid="https-section" x-show="security.loaded" x-cloak>
     <div class="flex items-center justify-between gap-2 flex-wrap">
       <div>
         <div class="text-sm" style="color:var(--text-primary)">HTTPS port</div>

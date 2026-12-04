@@ -331,6 +331,7 @@ function settingsTab(opts = {}) {
         const rl = await (await fetch('api/security/roles')).json();
         Object.assign(this.security, { roles: rl.roles || [], roleTabs: rl.tabs || [],
           roleActions: rl.actions || [], rolesOn: !!rl.available });
+        Alpine.store('app').securityRolesOn = !!rl.available;   // the sidebar's Custom roles entry (#1036)
       } catch (e) { /* leave last-known */ }
     },
     roleNew() { this.security.roleEdit = { name: '', tabs: ['dashboard'], actions: [], isNew: true }; this.security.roleMsg = null; },
