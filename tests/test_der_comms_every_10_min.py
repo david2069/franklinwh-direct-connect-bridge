@@ -14,6 +14,10 @@ PF = {"result": 0, "soc": 50, "p_sun": 0, "p_fhp": 0, "p_uti": 0, "p_load": 0}
 class _Fake:
     def __init__(self):
         self.der_reads = 0
+
+    # the 1701 / 1709 slow reads (#1030): nothing to report here
+    def install_profile(self): return {}
+    def relay_status(self): return {}
     def __enter__(self): return self
     def __exit__(self, *a): return False
     def login(self): return dict(LOGIN)
