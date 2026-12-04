@@ -1,6 +1,8 @@
 # Home Assistant setup and notifications
 
-[Back to the guide index](index.md) · [Home Assistant and MQTT](home-assistant.md)
+[Back to the guide index](index.md) · [Home Assistant and MQTT](home-assistant.md) ·
+[Home Assistant entities](ha-entities.md) · [Energy dashboard](ha-energy-dashboard.md) ·
+[Dashboard card](ha-dashboard-card.md)
 
 This page covers the bridge's link **into** Home Assistant: how to connect it, how to
 add your phone as a notification device, what the bridge notifies you about, and the
@@ -223,6 +225,11 @@ own persistent notifications. One switch, **Push notifications** at the top of
 **Settings → Integrations → Notifications**, covers both.
 
 ### What works where: support matrix
+
+This matrix covers notifications. What the bridge publishes into Home Assistant over MQTT
+is in [Home Assistant entities](ha-entities.md), with
+[Energy dashboard](ha-energy-dashboard.md) for the Energy dashboard's slots and
+[Dashboard card](ha-dashboard-card.md) for the ready-made card.
 
 Each notification the bridge sends, and what it carries:
 

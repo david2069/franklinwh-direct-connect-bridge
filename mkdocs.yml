@@ -142,6 +142,9 @@ nav:
           - guide/scheduler/tou-dispatch-reference.md
       - guide/ha-showcase.md
       - guide/home-assistant.md
+      - guide/ha-entities.md
+      - guide/ha-energy-dashboard.md
+      - guide/ha-dashboard-card.md
       - guide/ha-setup-and-notifications.md
       - guide/phone-and-remote-access.md
       - guide/security.md
