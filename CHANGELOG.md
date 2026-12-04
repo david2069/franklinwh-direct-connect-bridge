@@ -18,6 +18,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 - **Open the bridge from a notification** (franklinwh-ha-notify#15): on the Home Assistant add-on, a tap on a bridge notification opens the bridge in Home Assistant on the tab it is about, and a notification with buttons also gets **Open <tab>**, named as the bridge names the tab (**Open Network** on Reconnect now / Not today, **Open Control** on Release / Keep, an alert's own link such as **Troubleshoot**). The tabs are the alert bar's. With pip or a container nothing changes: there is no setting for the bridge's own address. franklinwh-ha-notify 0.1.4 → 0.3.0. See [Opening the bridge from a notification](docs/guide/ha-setup-and-notifications.md#opening-the-bridge-from-a-notification)
 - Troubleshoot → Reconnect to Wi-Fi shows its **Route**: your LAN (Direct Connect) when the aGate answers there, with **Choose another network…**, or the FranklinWH cloud, as before, when it doesn't
 
+### Changed
+
+- Docs: notification support matrix. Each notification the bridge sends against what it carries (push, Home Assistant notification, answer buttons, text reply, tap target, **Open &lt;tab&gt;**, critical), and where each feature works (Companion iOS and Android, other `notify.*` services, Home Assistant notifications, add-on or pip / Docker), marked tested on a phone, supported but not phone-tested, or not supported. See [What works where](docs/guide/ha-setup-and-notifications.md#what-works-where-support-matrix)
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
