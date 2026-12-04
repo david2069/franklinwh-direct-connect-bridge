@@ -305,6 +305,8 @@ open; its attributes list them.
 
 ### Each aPower's device
 
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+
 Each aPower the gateway lists (1105) has its own device, connected via the gateway's
 device, with its SoH, Max Cell Temperature, Min Cell Temperature, Voltage and Current:
 
