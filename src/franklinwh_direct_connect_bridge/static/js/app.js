@@ -1003,6 +1003,10 @@ document.addEventListener('alpine:init', () => {
       this._loadNavPrefs();
       this._loadRoleTabs();
       this.initSidebar();
+      // A tap on a bridge notification opens it on a tab: #<tab>, #logs/<view> or
+      // #troubleshoot/<gateway> (notify_links.py). After the other stores have registered.
+      setTimeout(() => this.openFromHash(), 0);
+      window.addEventListener('hashchange', () => this.openFromHash());
       // Static labelling metadata — fetch once (no device I/O, cheap, cached).
       this.loadFieldSchema();
       this.loadCatalog();
@@ -1909,6 +1913,18 @@ document.addEventListener('alpine:init', () => {
         if (this.startPage === 'systemview') localStorage.setItem('fwh-system-view:start', '1');
         else localStorage.removeItem('fwh-system-view:start');
       } catch (e) { /* private mode */ }
+    },
+
+    /** Open what the page's #fragment names, as the alert bar's go() does; then clear it,
+     *  so a reload stays where you are. Anything else in the fragment is left alone. */
+    openFromHash() {
+      const [tab, view] = decodeURIComponent((location.hash || '').slice(1)).split('/');
+      if (tab === 'troubleshoot') Alpine.store('troubleshoot').open(view || undefined);
+      else if (this.tabTitles[tab]) {
+        if (tab === 'logs') this.logsView = view || 'log';
+        this.setActiveTab(tab);
+      } else return;
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* sandboxed */ }
     },
 
     setActiveTab(name) {

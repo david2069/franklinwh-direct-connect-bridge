@@ -4027,9 +4027,13 @@ async def _ask(targets: list[Target], buttons: list[Button], timeout_s: int, gat
     """Ask, record the request on the run (``remember(request_id)``), then wait.
     Returns ``(answer, delivered)``. ``run`` names the run on the request (its meta),
     so a restart before ``remember`` still finds it (:func:`_open_question`)."""
+    from . import notify_links
     n = actionable.notifier()
-    req = await n.ask(ASK_EVENT, targets, buttons, ttl_s=timeout_s, gateway=gateway,
-                      meta={"run": run} if run else None, **values)
+    # A tap, or Open Scheduler after the choices, opens the bridge's Scheduler.
+    req = await n.ask(ASK_EVENT, targets, notify_links.with_link(buttons, ASK_EVENT),
+                      ttl_s=timeout_s, gateway=gateway,
+                      meta={"run": run} if run else None, **notify_links.url_kw(ASK_EVENT),
+                      **values)
     if req is None:
         return Answer(None, timed_out=True), False
     if remember is not None:
