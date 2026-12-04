@@ -285,6 +285,7 @@ open; its attributes list them.
   device list (1105), as the Battery tab names it. They are published only for the aPowers
   the gateway lists, and appear after its first device read. **Current** is the current's
   size, as System view shows it: which way it flows is not established from its sign.
+  **SoH** shows one decimal (a real aGate reports values such as 94.699997).
 - **Max Charge Power** and **Max Discharge Power** are the ratings the Modbus client
   (this bridge) reads (SunSpec 702, kept for an hour), the same as the Grid tab's
   inverter maximums. They are published only while the Modbus client is on, and are
