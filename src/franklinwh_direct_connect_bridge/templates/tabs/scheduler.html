@@ -1391,6 +1391,40 @@
                     title="Insert a value" aria-label="Insert a value" data-testid="var-picker-btn"
                     @click="openVarPicker($el)">{x}</button>
               </div>
+              <!-- On tap, open (notify_links.scheduled): where a tap on the notification goes,
+                   and an optional Open button. A bridge tab is on This Home Assistant only. -->
+              <div class="space-y-1" data-testid="notify-on-tap">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label class="block text-xs" style="color:var(--text-secondary)">On tap, open
+                    <select class="form-control form-control-sm w-full mt-1" x-model="ha.on_tap_open"
+                            x-init="$nextTick(() => { $el.value = ha.on_tap_open })"
+                            data-testid="notify-on-tap-open">
+                      <option value="default">Default (Scheduler)</option>
+                      <option value="tab">A bridge tab</option>
+                      <option value="ha">A Home Assistant page</option>
+                      <option value="none">None</option>
+                    </select></label>
+                  <label x-show="ha.on_tap_open === 'tab'" class="block text-xs" style="color:var(--text-secondary)">Tab
+                    <select class="form-control form-control-sm w-full mt-1" x-model="ha.on_tap_tab"
+                            x-init="$nextTick(() => { $el.value = ha.on_tap_tab })"
+                            data-testid="notify-on-tap-tab">
+                      <template x-for="[k, t] in onTapTabs" :key="k">
+                        <option :value="k" x-text="t" :selected="k === ha.on_tap_tab"></option>
+                      </template>
+                    </select></label>
+                  <label x-show="ha.on_tap_open === 'ha'" class="block text-xs" style="color:var(--text-secondary)">Page
+                    <input class="form-control form-control-sm w-full mt-1 font-mono" type="text" maxlength="200"
+                           placeholder="/energy" x-model="ha.on_tap_path" data-testid="notify-on-tap-path"></label>
+                </div>
+                <label x-show="ha.on_tap_open !== 'none'" class="flex items-center gap-2 text-xs" style="color:var(--text-secondary)">
+                  <input type="checkbox" x-model="ha.on_tap_button" data-testid="notify-on-tap-button">
+                  <span>Add an Open button (<span x-text="onTapButtonTitle(ha)"></span>)</span></label>
+                <p class="text-xs" style="color:var(--text-secondary)"
+                   x-text="ha.on_tap_open === 'ha'
+                     ? 'A page of Home Assistant, as a path: /energy, /lovelace/0. Opens on every Home Assistant instance.'
+                     : ha.on_tap_open === 'none' ? 'A tap opens the Companion app only.'
+                     : 'Opens the bridge, on This Home Assistant only (the add-on). Phones on other instances get the notification without it.'"></p>
+              </div>
             </div>
             <div x-show="ha.ha_kind!=='service' && ha.actionable" class="space-y-2 pl-2 border-l" style="border-color:var(--border)">
               <div class="space-y-1">

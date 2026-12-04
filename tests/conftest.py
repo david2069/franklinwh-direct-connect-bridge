@@ -71,18 +71,23 @@ def fake_notifier(monkeypatch):
     import types
 
     from franklinwh_ha_notify import notifier as _n
-    from franklinwh_ha_notify.send import Delivery, SendResult, payload
+    from franklinwh_ha_notify.send import Delivery, SendResult, for_instance, payload
 
     from franklinwh_direct_connect_bridge import actionable
 
     sends: list[dict] = []
 
+    def _for(t, buttons, url, request_id):
+        b, u = for_instance(t.instance_id, buttons, url)    # per HA instance, as send() does
+        return b, request_id, t.buttons, u
+
     async def fake_send(instances, targets, title, message, buttons=None, request_id=None,
                         url=None):
         sends.append({"targets": [t.key for t in targets], "title": title, "message": message,
                       # what each target is sent, as the package builds it
-                      "payloads": {t.key: payload(title, message, buttons, request_id,
-                                                  t.buttons, url) for t in targets}})
+                      "payloads": {t.key: payload(title, message,
+                                                  *_for(t, buttons, url, request_id))
+                                   for t in targets}})
         return SendResult([Delivery(t.key, t.instance_id in instances,
                                           "" if t.instance_id in instances else "unknown HA instance")
                               for t in targets])
