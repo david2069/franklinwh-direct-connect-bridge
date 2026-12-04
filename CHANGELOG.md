@@ -21,7 +21,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
   - **Model the next 48 h** on Prices and on Solar opens it.
   - API: `GET /api/smart-dispatch/model`.
   - hems 0.3.4 → 0.4.0 (`hems.model`, `hems.solar_pv`; Open-Meteo's forecast now carries the cloud cover). The solar forecast's hourly rows gain `cloud_pct`.
-  - New optional extra `pv` (`hems[pv]`, pvlib): with it, the solar forecast is adjusted for the weather. The Docker image and the Home Assistant add-on install it; pip users add `[pv]`.
+  - New optional extra `pv` (`hems[pv]`, pvlib): with it, the solar forecast is adjusted for the weather. pip users can add `[pv]`; the Docker image and the Home Assistant add-on leave it out for now (it adds about 360 MB).
 
   See [Next 48 hours](docs/guide/hems/forecast-model.md)
 - Docs: HEMS is spelled out as Home Energy Management System (HEMS) at the top of every HEMS page and in the glossary. See [HEMS](docs/guide/hems/index.md)

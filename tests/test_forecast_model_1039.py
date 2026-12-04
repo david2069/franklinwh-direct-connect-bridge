@@ -209,8 +209,9 @@ def test_the_model_view_never_toasts():
     assert "toast" not in js.lower()
 
 
-def test_pv_extra_and_the_image_installs_it():
+def test_pv_extra_exists_and_the_image_stays_lean():
     pp = (ROOT / "pyproject.toml").read_text()
     assert '"hems==0.4.0"' in pp
     assert re.search(r'^pv = \["hems\[pv\]==0\.4\.0"\]', pp, re.M)
-    assert '.[cloud,pv]' in (ROOT / "Dockerfile").read_text()
+    docker = (ROOT / "Dockerfile").read_text()
+    assert '.[cloud,pv]' not in docker and '-e ".[cloud]"' in docker

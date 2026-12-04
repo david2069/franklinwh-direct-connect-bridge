@@ -81,8 +81,10 @@ The forecast's own sunlight already includes the cloud, so it isn't reduced agai
 
 **Who has it:**
 
-- The Home Assistant add-on and the Docker image install pvlib.
-- A pip install doesn't. Add it with:
+- The Home Assistant add-on and the Docker image don't include it for now: it would add about
+  360 MB to the image. It's planned for them with the next phase (array orientation, tilt
+  and age).
+- A pip install can add it with:
 
 ```
 pip install "franklinwh-direct-connect-bridge[pv]"
