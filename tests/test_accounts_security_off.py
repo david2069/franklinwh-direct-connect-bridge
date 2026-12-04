@@ -99,5 +99,5 @@ def test_the_card_says_so_and_disables_its_controls_while_off():
     assert add.count('acctAddLocked()') >= 4                       # username, password, role, button
     js = (root / "static/js/settings_tab.js").read_text()
     assert "acctLocked()" in js and "acctAddLocked()" in js and "acctFirstAdmin()" in js
-    guide = (root.parents[1] / "docs/guide/security.md").read_text()
+    guide = (root.parents[1] / "docs/guide/security/sign-in-by-install.md").read_text()
     assert "Security is off: accounts aren't used" in guide
