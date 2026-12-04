@@ -13,10 +13,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Added
 
-- Network → **Wi-Fi** (#999): the link the aGate is using (aGate → Wi-Fi, Ethernet or 4G → Internet, with a tick or cross for each side), Ethernet, Wi-Fi and 4G in the same four states as the Topology and the Home Assistant entities, and the saved network with what takes over if Wi-Fi fails. Admins get **Reconnect to <network>**, which puts the aGate back on its saved network over your LAN (Direct Connect, no cloud account needed), and **Choose another network…**: an aGate scan, the network's password and the check before sending; **Connect** stays off until the check passes. Progress and the result stay in the dialog; an attempt is sent once and never resent by itself. Each attempt is in the Audit trail. The saved password is read from the aGate and sent straight back, and a typed one is sent once; neither is stored, logged, audited or shown
-- Network → Wi-Fi → **Reconnect automatically** (#999), on for each real gateway: while the aGate is still on 4G and answers on your LAN, the bridge puts it back on its saved network. Every try scans first and sends nothing when the network isn't seen, is under 30 % or no networks are found; tries wait 30 min, 1 h, 2 h, then 4 h, at most 4 a day. After 3 failed scans in a row, or 2 sends in a row that didn't connect, they pause until someone acts (never reset at midnight), with one notification and **Resume automatic tries** on the card; they start over when the aGate is back on Wi-Fi, a manual reconnect succeeds or the saved network changes. The first try sends "aGate still on 4G" with **Reconnect now** and **Not today**. Never on a site set as "This site uses 4G only", or without a saved network. **Recent** and the Audit trail list each try
 - **Open the bridge from a notification** (franklinwh-ha-notify#15): on the Home Assistant add-on, a tap on a bridge notification opens the bridge in Home Assistant on the tab it is about, and a notification with buttons also gets **Open <tab>**, named as the bridge names the tab (**Open Network** on Reconnect now / Not today, **Open Control** on Release / Keep, an alert's own link such as **Troubleshoot**). The tabs are the alert bar's. With pip or a container nothing changes: there is no setting for the bridge's own address. franklinwh-ha-notify 0.1.4 → 0.3.0. See [Opening the bridge from a notification](docs/guide/ha-setup-and-notifications.md#opening-the-bridge-from-a-notification)
-- Troubleshoot → Reconnect to Wi-Fi shows its **Route**: your LAN (Direct Connect) when the aGate answers there, with **Choose another network…**, or the FranklinWH cloud, as before, when it doesn't
 - Scheduler → a notify action or Actionable notification: **On tap, open**. **Default (Scheduler)** as before, **A bridge tab** (on This Home Assistant only), **A Home Assistant page** (a relative path such as `/energy` or `/lovelace/0`, on every Home Assistant instance and with any install) or **None**, and **Add an Open button** (**Open &lt;tab&gt;**, or **Open in Home Assistant** for a page). Schedules saved without it behave as before; Export and Import carry it. A Home Assistant page that is not a relative path (an address, `//…`, spaces, `javascript:`, over 200 characters) is refused on save, with the reason in the editor. franklinwh-ha-notify 0.3.0 → 0.4.0. See [A schedule's notification: On tap, open](docs/guide/ha-setup-and-notifications.md#a-schedules-notification-on-tap-open)
 
 ### Fixed
@@ -30,6 +27,51 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
+
+## 2026-12-04
+
+### [0.5.72](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.72.md)
+
+Added 4
+
+- Network → **Wi-Fi** (#999)
+- Network → Wi-Fi → **Reconnect automatically** (#999), on for each real gateway
+- Open the bridge from a notification
+- Troubleshoot → Reconnect to Wi-Fi shows its **Route**
+
+### [0.5.71](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.71.md)
+
+Changed 4 · Fixed 3
+
+- Scheduler
+- Control → Operating mode left out Smart Energy Dispatch (the app's Energy…
+- Mock gateways stopped after upgrading to 0.5.70 with "locked to aGate MOCK……
+- Docs
+- Docs
+- Docs tooling
+
+### [0.5.70](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.70.md)
+
+Changed 1
+
+- Dependencies
+
+### [0.5.69](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.69.md)
+
+Added 2 · Changed 1 · Fixed 7
+
+- MQTT
+- Docs
+- Network
+- The aGate's DER-comms switches (1205
+- aGate firmware updates went unnoticed when they happened while the bridge was…
+- Scheduler → **Import**
+
+### [0.5.68](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.68.md)
+
+Changed 1
+
+- `franklinwh-direct-connect-api` 0.6.2 → 0.7.0, under the library update policy…
 
 ## 2026-12-04
 
