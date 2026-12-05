@@ -349,6 +349,12 @@ def test_the_cloud_pass_gives_mppt_and_remote_solar_in_watts():
         "dc_solar_enabled": "ON", "mppt_export_enabled": "OFF",
         "remote_solar_pv1_w": 800, "remote_solar_pv2_w": 0}
     assert cloud_status.solar_hw(types.SimpleNamespace()) == {}
+    # a non-aPower S site: runtimeData's mppt*/remoteSolar* are null, never published as 0
+    nulls = types.SimpleNamespace(mppt_active_power=None, mppt_all_power=None, mppt_status=None,
+                                  remote_solar_pv1=None, remote_solar_pv2=None)
+    assert cloud_status.solar_hw(nulls) == {}
+    assert entities.cloud_solar_payload(cloud_status.solar_hw(nulls), 0.0, 1.0, 900) == \
+        dict.fromkeys(entities.CLOUD_SOLAR_KEYS)
 
 
 def test_poll_returns_the_solar_fields_from_the_same_get_stats(monkeypatch):
