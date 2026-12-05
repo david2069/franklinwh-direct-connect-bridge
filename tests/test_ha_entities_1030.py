@@ -309,7 +309,8 @@ def test_the_poller_publishes_them():
     src = (PKG / "poller.py").read_text()
     assert "entities.apower_payload(" in src and "_bc.force_feedback(" in src
     assert "_bc.ha_ratings" in src and "client.forget_slow_reads(" in src
-    assert src.count("_bc.force_feedback(") >= 2          # and after a Battery Command
+    # ...and after a Battery Command, now in ha_commands (2026-12-05)
+    assert "_bc.force_feedback(" in (PKG / "ha_commands.py").read_text()
 
 
 def test_smart_circuit_switches_keep_their_names():

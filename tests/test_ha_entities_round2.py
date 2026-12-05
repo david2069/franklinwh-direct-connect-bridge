@@ -269,8 +269,11 @@ def test_sed_is_refused_not_silently_ignored(caplog):
 
 
 def test_the_poller_republishes_the_state_after_a_refusal():
-    src = open(poller.__file__).read()
-    assert 'key == "operating_mode" and ": refused: " in result' in src
+    # Moved to ha_commands.run (2026-12-05): a refused mode republishes the reported state;
+    # test_ha_command_feedback checks it by behaviour.
+    from franklinwh_direct_connect_bridge import ha_commands
+    src = open(ha_commands.__file__).read()
+    assert 'if key in ("operating_mode", "off_grid")' in src
 
 
 # ── 4. prices ───────────────────────────────────────────────────────────────────────────

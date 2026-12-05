@@ -135,6 +135,13 @@ when the action came from the scheduler rather than from you. That includes swit
 aGate Modbus TCP Server (:502) on or off (`der_comms`) and an operating-mode change from the
 Home Assistant select (`set_mode`, source `ha`) (#130).
 
+Every Home Assistant command is recorded too (source `ha`): smart circuits
+(`smart_circuit`), Go Off-Grid (`go_off_grid`, `reconnect_grid`), the reserves
+(`set_reserve`) and Battery Command (`battery_command`), and a command a
+[Control Lock](ha-entities.md#control-locks) refused. So are the scheduler's commands to the
+aGate (source `scheduler`, the schedule named in the detail). These rows are also Home
+Assistant's **Last Command** and **Last Command Result**.
+
 A change in Settings is recorded too (`settings_change`), one row per setting: **Push
 notifications** and **Log level** show old → new (e.g. *Log level: info → warning*), as does
 `allow_writes` when it is set through the REST API; the Home Assistant token shows only
