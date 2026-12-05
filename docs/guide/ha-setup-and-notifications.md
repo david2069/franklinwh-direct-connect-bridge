@@ -770,7 +770,7 @@ back on Wi-Fi.
 When the aGate falls back to 4G it often still answers on your LAN: its Wi-Fi is joined but
 has no route out. The bridge can then put it back on Wi-Fi over the LAN itself, through the
 Direct Connect library (franklinwh-direct-connect-api 0.10.0 `network`), with no FranklinWH
-cloud account. This is on **Network → Wi-Fi**, and in Troubleshoot when its Route is **Your LAN
+cloud account. This is on **Network → Gateway to cloud**, and in Troubleshoot when its Route is **Your LAN
 (Direct Connect)**.
 
 - **The strip** — aGate → the link in use (Wi-Fi, Ethernet or 4G, from the aGate's 1118
@@ -803,7 +803,7 @@ itself.
 
 #### Automatic Wi-Fi tries
 
-**Reconnect automatically** on Network → Wi-Fi is on for each real gateway (off for a mock).
+**Reconnect automatically** on Network → Gateway to cloud is on for each real gateway (off for a mock).
 When **aGate still on 4G** holds (the threshold under Network → Interfaces → Link history, 30
 minutes by default) and the aGate answers on your LAN, the bridge tries to put it back on
 its saved network:
