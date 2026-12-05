@@ -24,6 +24,12 @@ Full notes for each release are on the [docs site](https://david2069.github.io/f
 
 ## 2026-12-06
 
+### [0.5.77](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.77.md)
+
+Fixed 1
+
+- Web UI → phone bottom navigation bar and dialogs missing after 0.5.76 (hotfix)
+
 ### [0.5.76](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.76.md)
 
 Added 8 · Changed 3 · Fixed 8
