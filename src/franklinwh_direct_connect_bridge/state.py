@@ -40,6 +40,8 @@ class GatewayState:
     #: NOT the last sample. One timed-out login used to flip the UI to Offline
     #: while Modbus was up and the data fresh (RUNTIME_DESIGN §6.9).
     link_state: str = "unknown"
+    #: Failed polls in a row, as the poller counts them (the top bar's pill, 2026-12-05).
+    fail_streak: int = 0
     state_ts: float = 0.0               # when last_state was written — the scheduler
                                         # reads this snapshot, so its AGE decides whether
                                         # a schedule may be evaluated against it at all

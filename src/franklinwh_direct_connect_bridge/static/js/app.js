@@ -1165,6 +1165,7 @@ document.addEventListener('alpine:init', () => {
     },
     selectGateway(id) {
       this.selectedGateway = id;
+      this.linkState = null; this.status.rows = []; this.status.loaded = 0;   // the pill's
       this.poll();
       this._loadGeneratorInstalled();   // generator presence is per-gateway
       this._loadSolarInstalled();       // so is solar
@@ -1400,6 +1401,77 @@ document.addEventListener('alpine:init', () => {
     // ── Getters ────────────────────────────────────────────
     get isOnline() {
       return this.summary && this.summary.ok === true;
+    },
+
+    // ── Connection pill + Status dialog (owner 2026-12-05) ──────────────────
+    //: The pill's state from /api/status (link_state, worked out by the bridge from the
+    //  poller), set by the alerts poll. Until it has answered, the summary decides.
+    linkState: null,
+    linkLabels: { starting: 'Starting up', online: 'Online', reconnecting: 'Reconnecting',
+                  offline: 'Offline', paused: 'Paused' },
+    linkLevels: { starting: 'warn', online: 'ok', reconnecting: 'warn', offline: 'error',
+                  paused: 'warn' },
+    get linkKey() {
+      if (this.linkState) return this.linkState;
+      return this.isOnline ? 'online' : (this.summary && this.summary.ok === false ? 'offline' : 'starting');
+    },
+    get linkLabel() { return this.linkLabels[this.linkKey] || 'Offline'; },
+    get linkLevel() { return this.linkLevels[this.linkKey] || 'error'; },
+    get linkDot() {
+      return { ok: 'bg-emerald-400', warn: 'bg-amber-400', error: 'bg-red-400' }[this.linkLevel] || 'bg-slate-400';
+    },
+    //: The Status dialog's rows (/api/status/connections): last results only, read when the
+    //  pill is hovered or opened, so nothing here starts a probe against the aGate.
+    status: { open: false, rows: [], loaded: 0, msg: null },
+    async loadStatusRows(force = false) {
+      if (!force && Date.now() - this.status.loaded < 5000) return;
+      this.status.loaded = Date.now();
+      try {
+        const r = await fetch('api/status/connections' + this.gwQuery('?'), { cache: 'no-store' });
+        if (!r.ok) { this.status.msg = { kind: 'danger', text: `The bridge answered ${r.status}` }; return; }
+        const d = await r.json();
+        this.status.rows = d.rows || [];
+        if (d.link_state !== undefined) this.linkState = d.link_state;
+        this.status.msg = null;
+      } catch (e) { this.status.msg = { kind: 'danger', text: 'The bridge is not answering' }; }
+    },
+    async openStatus() {
+      this.status.open = true;
+      await this.loadStatusRows(true);   // api/status/connections only: read-only
+    },
+    closeStatus() { this.status.open = false; },
+    //: "Connected · last OK 14:02 (2 min ago)", in the site zone.
+    statusRowText(r) {
+      // The aGate line follows the pill, which the alerts poll keeps current.
+      let t = r.key === 'agate' ? this.linkLabel : r.state;
+      if (r.key === 'agate' && r.latency_ms != null) {
+        t += ` · ${r.latency_ms < 10 ? Number(r.latency_ms).toFixed(1) : Math.round(r.latency_ms)} ms`;
+      }
+      if (r.last_ok_ts) {
+        const when = this._fmtSiteTime(r.last_ok_ts, { hour: '2-digit', minute: '2-digit', hour12: false });
+        t += ` · ${r.key === 'transport' ? 'read' : 'last OK'} ${when} (${this.agoText(r.last_ok_ts)})`;
+      }
+      return t;
+    },
+    //: The pill's hover text: one line per row, or the state alone before the rows load.
+    get linkTitle() {
+      const rows = this.status.rows || [];
+      if (!rows.length) return `aGate: ${this.linkLabel}. Click for the status of each connection.`;
+      return rows.map(r => `${r.label}: ${this.statusRowText(r)}`).join('\n') + '\nClick for details.';
+    },
+    //: Open the page that holds a row, and close the dialog.
+    statusGo(r) {
+      this.closeStatus();
+      const [tab, part] = String(r.page || '').split('/');
+      if (tab === 'settings') {
+        this.setActiveTab('settings');
+        setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-settings',
+          { detail: { sub: 'integrations', card: part } })), 50);
+      } else if (part) {
+        this.openNavChild(tab, { id: part });
+      } else if (tab) {
+        this.setActiveTab(tab);
+      }
     },
     //: The aGate is offline and the summary is the poller's last-good copy (#615). The
     //  values are kept on screen, greyed, with when they were read; the battery state
