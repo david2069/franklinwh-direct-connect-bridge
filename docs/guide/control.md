@@ -31,7 +31,12 @@ with Advanced tools on), Off-grid. The sidebar's Control entry opens to each of 
   bridge) isn't ready, the card's **Set up** link opens its settings in **Settings →
   Integrations**.
 - **Gateway** — **Reboot gateway**. An advanced tool: the card shows only when **Advanced
-  tools** is on.
+  tools** is on. <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.79</span>
+  After **OK** the dialog stays open: **Sent to the aGate**, then **aGate offline** while it
+  restarts, **aGate online again** and **Reboot complete**, with the time it took (up to 10
+  minutes; "Not back after 10 min" otherwise). A link that drops as the restart begins counts
+  as sent. There is no **Try again**: a reboot is never sent twice by the dialog. **Hide** or
+  **Close** at any time; the reboot is in the Audit trail either way.
 - **Off-grid** — island the gateway or reconnect it. **Reconnect SoC**: an off-grid you
   request returns to the grid when the battery reaches it (default 5%); it is not a floor the
   battery holds, and an outage does not use it. While the aGate switches (it can take over a
