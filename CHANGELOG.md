@@ -11,15 +11,17 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
-### Fixed
-
-- **Web UI:** on a phone the bottom navigation bar was missing, and the troubleshoot, Wi-Fi, Modbus client pause and Status dialogs did not open, after updating to 0.5.76. A stray closing tag in the Open alerts dialog (added with Recent notifications) cut the rest of the page off from the app. A test now checks every template closes what it opens
-
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
 
 ## 2026-12-06
+
+### [0.5.77](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.77.md)
+
+Fixed 1
+
+- Web UI → phone bottom navigation bar and dialogs missing after 0.5.76 (hotfix)
 
 ### [0.5.76](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.76.md)
 
