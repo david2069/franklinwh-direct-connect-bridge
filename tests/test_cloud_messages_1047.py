@@ -266,7 +266,7 @@ def test_the_ha_payload(st, gw, monkeypatch):
     gw.cloud_storm_active, gw.cloud_storm_ts = False, 100.0
     assert cm.ha_payload(st, gw, now=110.0) == {
         "storm_active": "OFF", "last_message": None, "time": None, "type": None,
-        "content": None, "message_count": 0, "new_since_start": 0}
+        "category": None, "content": None, "message_count": 0, "new_since_start": 0}
     cm.ingest(st, "gw1", [_msg(1)], now=100.0)
     gw.cloud_storm_active = True
     p = cm.ha_payload(st, gw, now=110.0)

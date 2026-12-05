@@ -3364,6 +3364,8 @@ class MetricsStore:
     # ── FranklinWH app messages (#1047) ─────────────────────────────────────────
     #: Rows kept per gateway; older ones are dropped.
     CLOUD_MESSAGES_CAP = 500
+    #: Message id -> event code entries kept per gateway (cloud_tables).
+    CLOUD_MESSAGE_EVENTS_CAP = 2000
 
     def _migrate_control_locks(self) -> None:
         """Home Assistant's Control Locks (control_lock), per gateway: each lock's state and
@@ -3414,6 +3416,20 @@ class MetricsStore:
         cols = [r[1] for r in self._conn.execute("PRAGMA table_info(cloud_messages)")]
         if "msg_ts" not in cols:
             self._conn.execute("ALTER TABLE cloud_messages ADD COLUMN msg_ts REAL")
+        # The app's category (cloud_tables) and whether the message had no gateway (a
+        # promotion): rows stored before them are Other until the next categorise.
+        if "category" not in cols:
+            self._conn.execute("ALTER TABLE cloud_messages ADD COLUMN category TEXT")
+        if "account_wide" not in cols:
+            self._conn.execute("ALTER TABLE cloud_messages ADD COLUMN account_wide INTEGER")
+        # Message id -> the cloud's event code (NULL: looked up, not found), per gateway.
+        self._conn.execute(
+            """CREATE TABLE IF NOT EXISTS cloud_message_events(
+                   gateway_id TEXT NOT NULL,
+                   msg_id TEXT NOT NULL,
+                   event INTEGER,
+                   seen_ts REAL NOT NULL,
+                   PRIMARY KEY(gateway_id, msg_id))""")
         self._conn.commit()
 
     def add_cloud_messages(self, gateway_id: str, rows: list[dict], now: float) -> list[dict]:
@@ -3423,9 +3439,11 @@ class MetricsStore:
             for r in rows:
                 cur = self._conn.execute(
                     "INSERT OR IGNORE INTO cloud_messages(gateway_id, msg_id, title, content, "
-                    "type, sub_type, msg_time, msg_ts, seen_ts) VALUES (?,?,?,?,?,?,?,?,?)",
+                    "type, sub_type, msg_time, msg_ts, seen_ts, account_wide) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?)",
                     (gateway_id, r["msg_id"], r.get("title"), r.get("content"), r.get("type"),
-                     r.get("sub_type"), r.get("time"), r.get("ts"), float(now)))
+                     r.get("sub_type"), r.get("time"), r.get("ts"), float(now),
+                     None if r.get("account_wide") is None else int(bool(r["account_wide"]))))
                 if cur.rowcount:
                     new.append(r)
             if new:
@@ -3447,7 +3465,7 @@ class MetricsStore:
         """Stored app messages, newest first: by when the bridge first saw them, then by
         the cloud's id (one page arrives at once)."""
         q = ("SELECT gateway_id, msg_id, title, content, type, sub_type, msg_time AS time, "
-             "msg_ts AS ts, seen_ts FROM cloud_messages")
+             "msg_ts AS ts, seen_ts, category FROM cloud_messages")
         args: list = []
         if gateway_id:
             q += " WHERE gateway_id=?"
@@ -3463,6 +3481,43 @@ class MetricsStore:
             if r["ts"] is None:
                 r["ts"] = utc_epoch(r["time"])
         return rows
+
+    def cloud_message_events(self, gateway_id: str) -> dict:
+        """Message id -> the cloud's event code (None: looked up, not found)."""
+        with self._lock:
+            return {r[0]: r[1] for r in self._conn.execute(
+                "SELECT msg_id, event FROM cloud_message_events WHERE gateway_id=?",
+                (gateway_id,))}
+
+    def set_cloud_message_events(self, gateway_id: str, events: dict, now: float) -> None:
+        """Keep event codes by message id; a found code is never replaced by None."""
+        with self._lock:
+            for msg_id, event in (events or {}).items():
+                self._conn.execute(
+                    "INSERT INTO cloud_message_events(gateway_id, msg_id, event, seen_ts) "
+                    "VALUES (?,?,?,?) ON CONFLICT(gateway_id, msg_id) DO UPDATE SET "
+                    "event=COALESCE(excluded.event, cloud_message_events.event), "
+                    "seen_ts=excluded.seen_ts",
+                    (gateway_id, str(msg_id), event, float(now)))
+            self._conn.execute(
+                "DELETE FROM cloud_message_events WHERE gateway_id=? AND msg_id NOT IN "
+                "(SELECT msg_id FROM cloud_message_events WHERE gateway_id=? "
+                "ORDER BY seen_ts DESC, CAST(msg_id AS INTEGER) DESC LIMIT ?)",
+                (gateway_id, gateway_id, self.CLOUD_MESSAGE_EVENTS_CAP))
+            self._conn.commit()
+
+    def set_cloud_message_categories(self, gateway_id: str, fn) -> None:
+        """Set each stored message's category to ``fn(msg_id, account_wide)``."""
+        with self._lock:
+            rows = self._conn.execute("SELECT msg_id, account_wide, category FROM "
+                                      "cloud_messages WHERE gateway_id=?",
+                                      (gateway_id,)).fetchall()
+            for msg_id, aw, cat in rows:
+                new = fn(msg_id, bool(aw))
+                if new != cat:
+                    self._conn.execute("UPDATE cloud_messages SET category=? WHERE "
+                                       "gateway_id=? AND msg_id=?", (new, gateway_id, msg_id))
+            self._conn.commit()
 
     def _migrate_app_config(self) -> None:
         self._conn.execute(

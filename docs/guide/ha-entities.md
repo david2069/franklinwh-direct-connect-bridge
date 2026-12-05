@@ -348,8 +348,9 @@ from the Audit trail, so after a restart they show the last command it holds.
 **Storm Hedge Active** is on while the FranklinWH cloud lists a storm in progress for the
 aGate (franklinwh-cloud `get_progressing_storm_list`), off when it lists none, and unknown
 when the cloud has not answered for 15 minutes. **Last FranklinWH Message** is the title of
-the newest message in the FranklinWH app (`get_notifications`), with its time, type and text
-as attributes. The `time` attribute is on the aGate's clock with its offset
+the newest message in the FranklinWH app (`get_notifications`), with its time, type, category
+and text as attributes. `category` <span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span> is the app's category for the message, such as
+*Grid outage* or *Storm* (see [categories](ha-setup-and-notifications.md#message-categories)). The `time` attribute is on the aGate's clock with its offset
 (`2026-12-05T15:57:12+11:00`); the cloud gives it in UTC. <span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.76</span> **FranklinWH App Messages** is how many app messages the bridge holds for
 the aGate (a plain count: the oldest are dropped past 500, so it can go down), with
 `new_since_start`, the new ones announced since the bridge started, as an attribute. All
@@ -529,7 +530,7 @@ device, with its SoH, Max Cell Temperature, Min Cell Temperature, Voltage and Cu
 | Field | Value |
 |---|---|
 | Name | **aPower &lt;last 4 of its serial&gt;** (1105 `devSN`), or **aPower &lt;n&gt;** while the serial is unknown |
-| Model | The aPower model from **System Setup** (yours, or read from the gateway); left out while unknown |
+| Model | The aPower model from **System Setup**: yours, else named by the FranklinWH cloud's aPower table, else read from the gateway (to confirm); left out while unknown |
 | Manufacturer | FranklinWH Technologies Co., Ltd, as the gateway's device |
 | Serial number | Its 1105 `devSN` |
 | Firmware | The aPower's own firmware (1833 `bms_ver`, as the Battery tab shows it, e.g. V11R50B03D00), read at start and then hourly; left out while unknown, never the bridge's version |

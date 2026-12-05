@@ -656,6 +656,37 @@ over two hours, and only the FranklinWH app said why (#420, #1047). Two things c
 Both triggers are on by default; turn either off under **Auto-notify triggers**. The
 switch stops the notification; the alert and the Logs list stay.
 
+#### Message categories
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+Each message has the FranklinWH app's category, shown in **Logs → FranklinWH app messages**
+and as the `category` attribute of **Last FranklinWH Message**. The names are the app's own,
+from its notification settings (franklinwh-cloud `get_notification_settings`): for example
+*Grid outage*, *Generator*, *Storm* and *High load*, each with its event codes. The bridge
+finds each message's event code with `get_messages_by_type`, whose message ids are the same
+as the app's message log:
+
+- When the cloud is signed in, and then daily, it reads the category list and asks for the
+  messages of event codes 1 to 60, newest first, 20 a page, until a page holds only
+  messages it already knows. Usually one or two requests each.
+- In between, only a new message it doesn't know yet is looked up (one request).
+- A message with no gateway (a promotion) is a **FranklinWH announcement**; a message the
+  cloud doesn't place in a category is **Other**. The message's `type` is kept too.
+
+Both lists are kept in the bridge's database, so a restart doesn't read them again until
+the next sign-in or day. The messages are only ever read.
+
+#### The aPower model table
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+On the same sign-in, and then daily, the bridge reads the FranklinWH cloud's aPower model
+table (`get_power_cap_config_list`): each model code (`peHwVersion`) with the model's name,
+rated capacity and charge and discharge power. It names each aPower from its model code and
+sets the battery capacity and limits from it; see
+[System Setup](tour.md#settings-by-sub-tab) for how the model is chosen without the cloud.
+
 From 0.5.75 a schedule can use them too: `storm.active`, `app_message.last`,
 `app_message.last_time`, `app_message.age_min`, `app_messages.new` and `alert.grid_charge_self` (see
 [Scheduler values](scheduler/conditions.md#franklinwh-cloud)), and the **Storm Hedge:

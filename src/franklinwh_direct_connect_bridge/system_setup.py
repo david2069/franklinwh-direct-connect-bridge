@@ -34,7 +34,8 @@ _FIELDS: dict[str, dict] = {
     "load_shedding":     {"default": False,          "derived": True,  "kind": "bool"},
     "non_backup_loads":  {"default": False,          "derived": False, "kind": "bool"},
     "battery_label":     {"default": "FranklinWH",   "derived": False, "kind": "text"},
-    # #496: the aPower family, read from PE_HW_VER via the catalogue; asked only when unknown.
+    # The aPower model: the cloud's aPower table when signed in, else yours; the local
+    # PE_HW_VER catalogue value only pre-fills it, to confirm (owner, 2026-12-05).
     "apower_model":      {"default": "",             "derived": True,  "kind": "enum",
                           "options": ["", *APOWER_SPECS]},
     "v2l":               {"default": False,          "derived": True,  "kind": "bool"},
@@ -94,17 +95,78 @@ def reported_solar_kwp(host) -> float | None:
     return float(kwp) if isinstance(kwp, (int, float)) and kwp > 0 else None
 
 
-def cached_capacity_kwh(store, gateway_id, host) -> float | None:
-    """This gateway's usable battery kWh (aPower count × the model's usable kWh), from the
-    derive cache and the user's aPower model: no read (#358). None until both are known."""
-    hit = _derive_cache.get(host) if host else None
-    derived = hit[1] if hit else {}
+def _spec_for(store, model: str) -> dict | None:
+    """kWh and kW per aPower for a model name: the cloud's aPower table when it names the
+    model with one rating, else the datasheet table."""
+    from . import cloud_tables
+    rows = [r for r in cloud_tables.power_cap(store).values() if r.get("model") == model]
+    if rows and len({(r["rated_kwh"], r["charge_kw"], r["discharge_kw"]) for r in rows}) == 1:
+        r = rows[0]
+        return {"usable_kwh": r["rated_kwh"], "charge_kw": r["charge_kw"],
+                "discharge_kw": r["discharge_kw"]}
+    return APOWER_SPECS.get(model or "")
+
+
+def apower(store, gateway_id, host, derived: dict | None = None) -> dict:
+    """This gateway's aPowers, resolved (owner, 2026-12-05), from the derive cache and the
+    stored cloud table: no read.
+
+    1. Your System Setup answer, when you gave one.
+    2. The cloud's aPower table (``get_power_cap_config_list``), by each aPower's local
+       ``PE_HW_VER`` code, while the cloud is signed in.
+    3. Otherwise the local catalogue's model for the code, as a pre-fill to confirm.
+
+    ``{source: user|cloud|local|None, model, units, count, rated_kwh, charge_kw,
+    discharge_kw (the gateway's totals), note, confirm}``."""
+    from . import cloud_tables
+    if derived is None:
+        hit = _derive_cache.get(host) if host else None
+        derived = hit[1] if hit else {}
+    codes = derived.get("_apower_codes")
     units = derived.get("_apower_models")
-    model = _overrides(store, gateway_id).get("apower_model") or derived.get("apower_model")
-    spec = APOWER_SPECS.get(model or "")
-    if not spec or not isinstance(units, list) or not units:
-        return None
-    return round(len(units) * spec["usable_kwh"], 2)
+    count = (len(units) if isinstance(units, list) and units
+             else len(codes) if isinstance(codes, list) and codes else None)
+    out = {"source": None, "model": None, "units": units, "count": count, "rated_kwh": None,
+           "charge_kw": None, "discharge_kw": None, "note": None, "confirm": False}
+
+    def totals(spec):
+        if spec and count:
+            out.update({k: round(count * float(spec[s]), 2) if spec.get(s) is not None
+                        else None for k, s in (("rated_kwh", "usable_kwh"),
+                                               ("charge_kw", "charge_kw"),
+                                               ("discharge_kw", "discharge_kw"))})
+
+    user = _overrides(store, gateway_id).get("apower_model") if gateway_id else None
+    if user:
+        out.update(source="user", model=user, note="Your answer in System Setup")
+        totals(_spec_for(store, user))
+        return out
+    rows = cloud_tables.apowers(store, codes)
+    if rows:
+        names = [r["model"] for r in rows]
+
+        def total(k):
+            vals = [r.get(k) for r in rows]
+            return round(sum(vals), 2) if all(v is not None for v in vals) else None
+        out.update(source="cloud", model=names[0] if len(set(names)) == 1 else None,
+                   units=names, rated_kwh=total("rated_kwh"), charge_kw=total("charge_kw"),
+                   discharge_kw=total("discharge_kw"),
+                   note=("Read from the FranklinWH cloud's aPower table (model code "
+                         + ", ".join(str(c) for c in codes) + ")"))
+        return out
+    local = derived.get("apower_model")
+    if local:
+        src = (derived.get("_sources") or {}).get("apower") or "Read from the gateway"
+        out.update(source="local", model=local, confirm=True,
+                   note=f"{src}; please confirm")
+        totals(APOWER_SPECS.get(local))
+    return out
+
+
+def cached_capacity_kwh(store, gateway_id, host) -> float | None:
+    """This gateway's usable battery kWh, from :func:`apower`: no read (#358). None until
+    the model and the aPower count are known."""
+    return apower(store, gateway_id, host)["rated_kwh"]
 
 
 def cached_solar_type(store, gateway_id, host) -> str | None:
@@ -116,11 +178,8 @@ def cached_solar_type(store, gateway_id, host) -> str | None:
 
 
 def cached_apower_model(store, gateway_id, host) -> str | None:
-    """This gateway's aPower model, yours else read, from the derive cache: no read. None
-    until known."""
-    hit = _derive_cache.get(host) if host else None
-    derived = hit[1] if hit else {}
-    return _overrides(store, gateway_id).get("apower_model") or derived.get("apower_model") or None
+    """This gateway's aPower model, from :func:`apower`: no read. None until known."""
+    return apower(store, gateway_id, host)["model"] or None
 
 
 def _derive(settings, host) -> dict:
@@ -143,6 +202,7 @@ def _derive(settings, host) -> dict:
                 from . import devicedb
                 units = devicedb.apowers(manifest)
                 if units:
+                    out["_apower_codes"] = list(manifest.get("PE_HW_VER"))
                     out["_apower_models"] = [u["model"] if u else None for u in units]
                     fams = {u["family"] if u else None for u in units}
                     if len(fams) == 1 and None not in fams:
@@ -279,6 +339,18 @@ def values(store, settings=None, gateway_id=None, host=None) -> dict:
     out["_circuit_count"] = derived.get("_circuit_count")
     out["_apower_models"] = derived.get("_apower_models")
     out["_confirmed"] = dict(ov.get(_CONFIRMED) or {})
+    # The aPower model (owner, 2026-12-05): see apower().
+    ap = apower(store, gateway_id, host, derived)
+    if not out["_overridden"]["apower_model"]:
+        out["apower_model"] = ap["model"] or _FIELDS["apower_model"]["default"]
+        if ap["source"] == "cloud":
+            out["_derived"]["apower_model"] = ap["model"]
+        else:
+            out["_derived"].pop("apower_model", None)
+    if ap["source"] == "cloud":
+        out["_apower_models"] = ap["units"]
+        out["_sources"]["apower"] = ap["note"]
+    out["_prefill"] = {"apower_model": True} if ap["confirm"] else {}
     return out
 
 
