@@ -6296,6 +6296,14 @@ def create_app() -> FastAPI:
         host = _gw_host(gateway)
         gw = _gw_or_404(gateway)
         nb = client.network_bundle(s, host=host)
+        # A fresh 1118 read: the 4G facts and the cached network state from it at once,
+        # not at the poller's next 10-minute read. Never for a mock, as the poller.
+        if (nb.get("reachability") or {}).get("sendmqtt_9000") and \
+                isinstance(nb.get("interfaces_raw"), dict) and not getattr(gw, "is_mock", False):
+            try:
+                troubleshoot.note_fresh_network(gw, troubleshoot.net_state_from_reads(nb))
+            except Exception as e:  # noqa: BLE001 — never fails the Network tab
+                log.debug("[%s] network probe not noted: %s", gw.id, e)
         raw_if = nb.pop("interfaces_raw", None)
         nb["interfaces"] = cloud_compat.network_from_interfaces(raw_if) if isinstance(raw_if, dict) else None
         nb["cloud"] = _redact_cloud_config(nb.get("cloud"))

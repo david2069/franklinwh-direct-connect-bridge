@@ -39,6 +39,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Fixed
 
+- The **aGate is using 4G** and **aGate still on 4G** alerts stayed open up to about 12 minutes after the aGate was back on Wi-Fi: only the 10-minute network read counted. Now Network's interfaces read (when the tab opens, **Run probes**, **Re-run probes**) and one read about 45 seconds after a reconnect reports connected (Reconnect to Wi-Fi on either route, automatic Wi-Fi tries, Choose another network) update them at once, with Home Assistant's network entities and Link history's "On 4G since". The 2-minute hold before an alert clears is unchanged and starts from that reading; the reconnect's own result never clears one, and the link comes only from the aGate's `currentNetType`. See [When the 4G alerts clear](docs/guide/ha-setup-and-notifications.md#when-the-4g-alerts-clear)
 - Home Assistant → each aPower's device showed the bridge's version as its firmware. It now has no firmware field: the aPower's own firmware is not in what the bridge reads. A device Home Assistant already has may keep the old value until it is removed. See [Each aPower's device](docs/guide/ha-entities.md#each-apowers-device)
 
 ## Releases
