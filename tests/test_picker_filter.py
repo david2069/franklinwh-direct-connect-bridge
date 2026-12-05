@@ -6,10 +6,12 @@ The sideways-scrolling chip row is replaced by one **Filter** button that shows 
 section, AND across sections. Favourites shows only starred rows (no Recent / Favourites
 sections then); with no filter the list is as before.
 
-And the list that stopped drawing: the visible rows came from a view height measured once,
-when the picker opened. Measured before the list had its height (8 px of padding), only the
-first ~300 px of rows were drawn and the rest of the list stayed blank until a scroll. The
-picker now follows the list's real height (ResizeObserver).
+And the list that stopped drawing: only the rows within the view height (+300 px) are drawn,
+and that height was read at opening and on scroll events only. On a wide screen the {x}
+dialog is as tall as its list, so a filter with few rows (Used in this schedule, say) shrank
+it, and the scroll back to the top that a filter change makes read that small height. Back on
+All the dialog grew again but kept the small height: Favourites, the Gateway heading, a row,
+then blank until a scroll. The picker now follows the list's real height (ResizeObserver).
 """
 import json
 import pathlib
@@ -63,7 +65,7 @@ def test_the_panel_closes_on_outside_click_and_escape_and_fits_the_dialog():
     tag = MACRO[MACRO.rindex("<div", 0, i):MACRO.index(">", i)]
     assert 'x-show="pkFOpen"' in tag and "@click.outside=" in tag
     assert "@keydown.escape" in MACRO and "stopPropagation()" in MACRO   # not the editor too
-    assert "pkFit(" in MACRO
+    assert "pkFilter($refs.pkPanel)" in MACRO and "this.pkFit(panel)" in PICK_JS
 
 
 SETUP = """

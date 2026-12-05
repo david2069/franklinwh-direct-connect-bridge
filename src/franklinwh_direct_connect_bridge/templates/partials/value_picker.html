@@ -3,34 +3,48 @@
     caller wraps it in x-data="valuePicker({...})" (static/js/value_picker.js).
 
     search_ph:   the search box's placeholder
-    head_class:  classes of the box around the search and the chips
+    head_class:  classes of the box around the search and the Filter drop-down
     scroll_class / scroll_attrs: the scrolling list's classes and extra attributes
     search_attrs / row_attrs:    extra attributes on the search box and each row's button
     (the arguments are this template's own literals, so they go in unescaped) -#}
 {% macro value_picker(search_ph, head_class, scroll_class, scroll_attrs='', search_attrs='', row_attrs='') -%}
-<div class="{{ head_class }} space-y-1.5" style="border-color:var(--border)" @click.stop>
-  <input x-ref="pkQ" x-model="q" type="text" class="form-control form-control-sm w-full"
-         placeholder="{{ search_ph|safe }}" {{ search_attrs|safe }}>
-  <div class="pick-chips" data-testid="pick-chips" role="toolbar" aria-label="Filters">
-    <button type="button" class="pick-chip" :class="pkAll && 'on'" @click="chip('all')" data-testid="pick-chip">All</button>
-    <template x-for="c in pkChips.sources" :key="c.key">
-      <button type="button" class="pick-chip" :class="chipOn('source', c.key) && 'on'"
-              @click="chip('source', c.key)" x-text="c.label" data-testid="pick-chip"></button>
-    </template>
-    <button x-show="!pkChips.hasHa" type="button" class="pick-chip-link" data-testid="pick-expose-ha"
-            @click="pkOpenHa()">Expose entities in the Home Assistant tab</button>
-    <span class="pick-sep" aria-hidden="true"></span>
-    <template x-for="c in pkChips.kinds" :key="c.key">
-      <button type="button" class="pick-chip" :class="chipOn('kind', c.key) && 'on'"
-              @click="chip('kind', c.key)" x-text="c.label" data-testid="pick-chip"></button>
-    </template>
-    <button type="button" class="pick-chip" :class="fUsed && 'on'" @click="chip('used')"
-            data-testid="pick-chip">Used in this schedule</button>
-    <span x-show="pkChips.groups.length" class="pick-sep" aria-hidden="true"></span>
-    <template x-for="g in pkChips.groups" :key="g">
-      <button type="button" class="pick-chip" :class="chipOn('group', g) && 'on'"
-              @click="chip('group', g)" x-text="g" data-testid="pick-chip"></button>
-    </template>
+<div class="{{ head_class }} relative" style="border-color:var(--border)" @click.stop
+     @keydown.escape="if (pkFOpen) { pkFOpen = false; $event.stopPropagation(); $refs.pkFBtn && $refs.pkFBtn.focus() }">
+  <div class="flex items-center gap-1.5">
+    <input x-ref="pkQ" x-model="q" type="text" class="form-control form-control-sm flex-1 min-w-0"
+           placeholder="{{ search_ph|safe }}" {{ search_attrs|safe }}>
+    <button x-ref="pkFBtn" type="button" class="pick-filter" :class="!pkAll && 'on'" data-testid="pick-filter"
+            aria-haspopup="true" :aria-expanded="pkFOpen ? 'true' : 'false'" @click="pkFilter($refs.pkPanel)"
+            :title="'Filter: ' + pkSummary">
+      <span class="pick-filter-k">Filter</span> <span class="truncate" x-text="pkSummary"></span> <span aria-hidden="true">&#9662;</span>
+    </button>
+  </div>
+  <div x-ref="pkPanel" x-show="pkFOpen" x-cloak class="pick-panel" data-testid="pick-filter-panel" role="group"
+       aria-label="Filters" @click.outside="pkFOpen = false">
+    <fieldset class="pick-sec"><legend>Show</legend>
+      <label class="pick-opt"><input type="checkbox" :checked="fFav" @change="pkToggle('fav')"> Favourites</label>
+      <label class="pick-opt"><input type="checkbox" :checked="fUsed" @change="pkToggle('used')"> Used in this schedule</label>
+    </fieldset>
+    <fieldset class="pick-sec"><legend>Source</legend>
+      <template x-for="c in pkChips.sources" :key="c.key">
+        <label class="pick-opt"><input type="checkbox" :checked="pkOn('source', c.key)" @change="pkToggle('source', c.key)"> <span x-text="c.label"></span></label>
+      </template>
+      <button x-show="!pkChips.hasHa" type="button" class="pick-chip-link" data-testid="pick-expose-ha"
+              @click="pkOpenHa()">Expose entities in the Home Assistant tab</button>
+    </fieldset>
+    <fieldset x-show="pkChips.kinds.length" class="pick-sec"><legend>Kind</legend>
+      <template x-for="c in pkChips.kinds" :key="c.key">
+        <label class="pick-opt"><input type="checkbox" :checked="pkOn('kind', c.key)" @change="pkToggle('kind', c.key)"> <span x-text="c.label"></span></label>
+      </template>
+    </fieldset>
+    <fieldset x-show="pkChips.groups.length" class="pick-sec"><legend>Group</legend>
+      <template x-for="g in pkChips.groups" :key="g">
+        <label class="pick-opt"><input type="checkbox" :checked="pkOn('group', g)" @change="pkToggle('group', g)"> <span x-text="g"></span></label>
+      </template>
+    </fieldset>
+    <div class="pick-foot">
+      <button type="button" class="btn btn-secondary btn-sm" data-testid="pick-filter-clear" @click="pkClear()">Clear</button>
+    </div>
   </div>
 </div>
 <div x-ref="pkScroll" class="{{ scroll_class }}" {{ scroll_attrs|safe }} @scroll="pkOnScroll($el)">
