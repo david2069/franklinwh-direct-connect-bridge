@@ -25,19 +25,6 @@ Full notes for each release are on the [docs site](https://david2069.github.io/f
 
 ## 2026-12-05
 
-### [0.5.73](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.73.md)
-
-Added 9 · Changed 7 · Fixed 5
-
-- Home Assistant device hierarchy **Bridge → aGate → aPower**
-- Smart Dispatch → **Next 48 h** (#1039 phase 1), a sub-tab beside **Plan** and…
-- Docs
-- Settings → Admin → Security
-- Home Assistant
-- Scheduler → new values for conditions and messages
-
-## 2026-12-05
-
 ### [0.5.74](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.74.md)
 
 Added 7 · Fixed 1
