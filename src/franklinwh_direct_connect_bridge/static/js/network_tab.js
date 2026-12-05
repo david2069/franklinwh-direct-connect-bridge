@@ -651,6 +651,7 @@ function networkTab() {
       const a = this.auto || {};
       const count = ' (' + Math.min(a.tries_today + 1, a.max_per_day) + ' of ' + a.max_per_day + ' today)';
       if (a.state === 'trying') return 'Trying now';
+      if (a.state === 'checking') return a.text;          // #1079: the hold after a connected try
       if (a.state === 'limit') return a.text;
       if (a.state === 'waiting') return 'When still on 4G';
       if (!a.next_ts || a.next_ts * 1000 <= Date.now()) return 'Now' + count;

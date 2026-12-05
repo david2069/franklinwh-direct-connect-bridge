@@ -2439,22 +2439,38 @@ document.addEventListener('alpine:init', () => {
         + 'the restart triggers a switch to 4G.\n\nReboot the gateway?',
         { title: 'Reboot gateway', danger: true });
       if (!ok) return;
-      try {
-        const r = await fetch('api/reboot' + this.gwQuery('?'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ confirm: true }),
-        });
-        if (r.status === 403) { this.toast('Control writes are disabled (read-only)', 'error'); return; }
-        const d = await r.json();
-        // The gateway drops the link as it restarts, so a transport error here is the
-        // expected outcome, not a failure — report the request, not a guessed result.
-        this.toast(r.ok ? 'Reboot sent — the gateway will be offline for a minute or two'
-                        : `Reboot failed: ${d.detail || 'error'}`,
-                   r.ok ? 'info' : 'error');
-      } catch (e) {
-        this.toast('Reboot sent — the connection dropped, which is expected', 'info');
-      }
+      // The dialog stays until the aGate has gone offline and answered again, or 10 min
+      // (#1076, owner 2026-12-06), as Off-grid does (#288): no toast while it is open.
+      const gw = this.selectedGatewayLabel;
+      let wentDown = false;
+      await this.trackCommand({
+        title: `Rebooting — ${gw}`,
+        waitLabel: 'Reboot complete',
+        send: async (signal) => {
+          const r = await fetch('api/reboot' + this.gwQuery('?'), {
+            method: 'POST', signal,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ confirm: true }),
+          });
+          // The link drops as the aGate restarts (the API answers 502): that is the reboot
+          // starting, recorded as sent in the Audit trail, not a refusal.
+          if (r.status === 502) {
+            return new Response(JSON.stringify({ ok: true, detail: 'link dropped as it restarted' }),
+                                { status: 200, headers: { 'Content-Type': 'application/json' } });
+          }
+          return r;
+        },
+        // Done once the aGate was seen offline and then answered again.
+        confirmed: () => {
+          if (this.summary.ok === false) wentDown = true;
+          return wentDown && this.summary.ok === true;
+        },
+        doneText: 'The aGate is back online',
+        limitS: 600,
+        retry: false,                    // Try again would re-send the reboot: never offered
+        timeoutText: 'Not back after 10 min. Check Network for its link, or the FranklinWH app.',
+      });
+      this.loadControlLog();
     },
 
     // Reserve SoC is CLOUD-OWNED — the local API silently discards the write. Editable only
@@ -2791,12 +2807,14 @@ document.addEventListener('alpine:init', () => {
     cmdProgress: { open: false, title: '', steps: [], result: '', level: '', elapsed: 0, done: false, limit: 0 },
     CMD_POLL_MS: 3000,
     async trackCommand({ title, waitLabel, send, confirmed, doneText, limitS = 120,
-                         notifyWhenDone = false }) {
-      const args = { title, waitLabel, send, confirmed, doneText, limitS, notifyWhenDone };
+                         notifyWhenDone = false, retry = true, timeoutText = '' }) {
+      const args = { title, waitLabel, send, confirmed, doneText, limitS, notifyWhenDone,
+                     retry, timeoutText };
       this.cmdProgress = { open: true, title, result: '', level: '', elapsed: 0, done: false,
                            note: '', limit: limitS,
-                           // Try again (#847): only the user's press re-sends it.
-                           retry: args,
+                           // Try again (#847): only the user's press re-sends it. Never for
+                           // a command that must not be repeated (a reboot, #1076).
+                           retry: retry === false ? null : args,
                            steps: [{ label: 'Sent to the aGate', state: 'wait' },
                                    { label: waitLabel, state: 'pending' }] };
       const p = this.cmdProgress;
@@ -2859,8 +2877,8 @@ document.addEventListener('alpine:init', () => {
       }
       p.note = '';
       p.steps[p.steps.length - 1].state = 'fail';
-      finish('warn', `No confirmation after ${Math.round(limitS / 60)} min. The aGate may still `
-        + `switch: watch the top bar.`);
+      finish('warn', timeoutText || (`No confirmation after ${Math.round(limitS / 60)} min. `
+        + `The aGate may still switch: watch the top bar.`));
     },
     closeCmdProgress() { this.cmdProgress.open = false; },
     retryCommand() {
