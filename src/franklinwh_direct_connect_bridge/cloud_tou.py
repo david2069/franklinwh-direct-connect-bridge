@@ -263,6 +263,12 @@ def ha_payload(copy: dict | None, now: dt.datetime) -> dict | None:
             if kind == "tariff":
                 out[f"{key}_buy"] = r["buy"] if r else None
                 out[f"{key}_sell"] = r["sell"] if r else None
+    # Minutes until the dispatch changes (round 3): to the next different block's start, or
+    # the end of the block now when the copy has no change ahead. None with no block now.
+    change = (dt.datetime.fromisoformat(out["dispatch_next_start"])
+              if out.get("dispatch_next_start") else (cur["_e"] if cur else None))
+    out["dispatch_remaining_min"] = (max(0, round((change - now).total_seconds() / 60))
+                                     if change is not None else None)
     return out
 
 

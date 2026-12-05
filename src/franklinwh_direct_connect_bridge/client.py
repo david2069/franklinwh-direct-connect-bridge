@@ -1469,7 +1469,7 @@ def summary(s: Settings, host: str | None = None, *, mock: bool = False,
                     out["power"]["grid_leg_v"] = [round(float(v), 1) for v in gv
                                                   if v is not None]
                 for k in ("mainRelay1Status", "mainRelay2Status", "gridRelay2",
-                          "solarRelayStatus", "blackStartRelay"):
+                          "solarRelayStatus", "pvRelay2", "blackStartRelay"):
                     if run.get(k) is not None:
                         out.setdefault("relays", {})[k] = run[k]
             except (OSError, TransportError, TimeoutError, ValueError) as e:

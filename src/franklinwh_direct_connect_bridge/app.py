@@ -1472,6 +1472,9 @@ def create_app() -> FastAPI:
                             target.cloud_mode = data.get("effective_mode") or ""
                             target.cloud_programme = data.get("programme")
                             target.cloud_ts = data["ts"]
+                            if data.get("solar_hw") is not None:     # MPPT, remote solar
+                                target.cloud_solar = data["solar_hw"]
+                                target.cloud_solar_ts = data["ts"]
                             if data.get("alarms") is not None:
                                 target.cloud_alarms = data["alarms"]
                                 target.cloud_alarms_ts = data["ts"]
