@@ -268,6 +268,26 @@ The dialog only shows what the bridge already has (`GET /api/status/connections`
 it sends nothing to the aGate, the broker, Home Assistant or the cloud. Network's probes
 still run only from the Network tab.
 
+#### "Session ended"
+
+<span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+When the bridge's page can't reach the bridge it shows **Connection Lost — Reconnecting** and
+retries. An answer of HTTP 401 is different: the bridge is fine, but this browser's session
+ended, and retrying can't bring it back. After two 401s in a row the page stops retrying,
+the bar turns amber and reads **Session ended**, and the System Status dialog says why, with
+one button:
+
+| Where you opened the bridge | Why the session ended | Press |
+|---|---|---|
+| Home Assistant sidebar (add-on) | Home Assistant's session for the app lapses 15 minutes after the last request. The page stops polling while its tab is in the background, so a tab or device left asleep comes back to a 401. | **Reload**: reloads the Home Assistant page, which starts a new session. |
+| The add-on's page opened in its own tab | As above, and nothing in that tab can start a new session. | Open the app from the Home Assistant sidebar, then reload the tab. |
+| The HTTPS port with Security on | Your sign-in ended. | **Sign in**: the sign-in page, then back to where you were. |
+
+In the Home Assistant sidebar, if the page comes back from the background and the session has
+already ended, it reloads the Home Assistant page by itself, at most once a minute.
+**Dismiss** closes the dialog and leaves the page as it is.
+
 **System view** (its top-bar button, System view in the sidebar, or Dashboard ▸ System view) opens a picture of the
 site over the page: grid, aGate,
 home, solar, batteries and circuits, with the power flowing between them. **Options** is a
