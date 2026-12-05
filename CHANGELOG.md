@@ -11,42 +11,29 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
-### Added
-
-- **Home Assistant:** more entities on the gateway's device: **Grid Charging Battery**, **Solar Charging Battery**, **Solar Export to Grid** and **Battery Export to Grid** (W, split as the Energy Flow view splits them); **Available Capacity** and **Total Capacity** (System Setup's usable kWh, × SoC for Available); **TOU Dispatch Remaining**, **Next Start** and **Next End**; **Site Timezone** (attribute `utc_offset`); **Solar PV Relay 1** and **2** (1707 `solarRelayStatus`, `pvRelay2`). For an aPower S with the FranklinWH cloud set up, **MPPT Active Power**, **MPPT Total Power** and **MPPT Status**, and on a remote solar site **Remote Solar PV1** and **PV2**, from the `get_stats` the cloud status check already makes (no new cloud call). On the bridge's own device: **Bridge Warnings (24h)**, **Bridge Errors (24h)**, **Most Frequent Problem** (normalised: no numbers, addresses or serials) and **Last Restart**. Unknown values are unavailable, never 0.
-- **Home Assistant:** **Last Command** and **Last Command Result** on the aGate device: the last command sent to the aGate (from Home Assistant, the web UI or the scheduler), with `time` and `source`, and what came of it as a short sentence ("Confirmed: Self-Consumption"), with `result` (sent, accepted, confirmed, refused, failed) and `detail`. From the Audit trail, which now also records every Home Assistant command and the scheduler's commands to the aGate.
-- **Home Assistant:** **Control Lock** switches on the aGate device, as the FranklinWH HA Integrator's: **Control Lock**, **Lock Grid Disconnect** (on by default; reconnecting is never locked), **Lock Operating Mode** and **Lock Battery Dispatch**. A locked command writes nothing and Last Command Result says which switch to turn off; Control Lock turned off allows locked commands for 5 minutes, then turns itself back on. Per gateway, kept across restarts, each with a `last_updated` attribute.
-- **Alerts:** a grid outage is now the critical alert **Off-grid: grid outage** (`OFF_GRID_OUTAGE`), from the same off-grid reading as the off-grid notification. It opens while the aGate is off-grid with no off-grid request and clears 2 minutes after the grid is back. An off-grid you requested stays a notification only, and one whose reason wasn't read raises nothing.
-- **Open alerts:** the dialog ends with **Recent notifications**, what the bridge sent in the last 24 hours (newest first, one row per send, failed sends marked), with **All in Logs** for the full log. Read-only; the badge still counts open alerts only. `GET /api/notify/recent` returns it.
-- **FranklinWH app messages:** each message has the FranklinWH app's category (such as Grid outage, Generator, Storm or High load, named as the app's notification settings name them), a **FranklinWH announcement** when it has no gateway (a promotion), else **Other**. Shown in **Logs → FranklinWH app messages** and as the `category` attribute of **Last FranklinWH Message** (`type` stays). With the cloud signed in, the bridge reads the category list (`get_notification_settings`) and each message's event code (`get_messages_by_type`, event codes 1 to 60, stopping at messages it knows) at sign-in and then daily, and in between looks up only new messages. Both are kept in the database.
-- **aPower model:** with the FranklinWH cloud signed in, the cloud's aPower model table (`get_power_cap_config_list`, read at sign-in and then daily, kept in the database) names each aPower from its model code (`peHwVersion`), with its rated capacity and charge and discharge power.
-- **Prices used:** a strip at the top of Smart Dispatch → Next 48 h, Plan and the Prices tab says which prices the view uses: the source (Dynamic tariff from AEMO NEM or a Home Assistant entity, the FranklinWH TOU rates with the copy's date, or the billing plan), the meter, the retailer and plan, the tariff type, the last update and how many hours are priced. A meter or plan not set says so; **Change** opens Billing & Utilities at that meter's plan or Dynamic tariff. The model, plan and prices endpoints return it as `prices_used`.
-
-### Changed
-
-- **Scheduler value picker:** the filter chips, one row that scrolled sideways, are now one **Filter** button beside the search (the {x} **Insert a value** dialog, the condition fields and the **+ entity** action). It shows what is filtered ("All", "Favourites", "Bridge · Number", "3 filters") and opens tick boxes: **Show** (**Favourites**, new, and **Used in this schedule**), **Source**, **Kind** and **Group**, and **Clear**. Tick several: a value shows when it matches one ticked box in each section. **Favourites** lists only the starred values.
-- **Home Assistant:** Every Home Assistant entity has its own icon (matched to FWHAI's where the entity is the same). The Smart Circuit switches show an AU socket on an AU aGate, else a US socket; the battery SoCs and Bridge problem keep Home Assistant's level and problem icons.
-- **aPower model:** where it comes from. Your System Setup answer first; then the FranklinWH cloud's aPower table, which also sets the battery capacity and limits; without the cloud, the model read from the gateway's code via the catalogue now only pre-fills **System Setup → aPower model**, marked **Please confirm**, and the setup card asks to confirm it. System Setup shows the aPower model field.
-
 ### Fixed
 
-- **Notifications:** Repeated 'Operating mode changed' notifications between Time-of-Use and the TOU plan's name while the mode hadn't changed. A poll whose mode list (1726) did not name the active mode showed the power-flow name, which for TOU is the plan's name; it now keeps the last mode list reading, never shows that name as a mode, and the notification fires only when the mode itself (its mode list id or type) changes.
-- **Web UI:** left open for a long time, the page showed "Reconnecting" with HTTP 401 forever; it now says the session ended and offers Reload / Sign in. Under Home Assistant ingress, Reload reloads the Home Assistant page (a new ingress session); with Security on, Sign in goes to the sign-in page. Two 401s in a row stop the retries; shown again after the background, the add-on page reloads Home Assistant by itself at most once a minute.
-- **Scheduler value picker:** on a wide screen the {x} **Insert a value** list could stop drawing after a few rows, leaving blank space below until you scrolled: a filter with few values shrank the dialog and the list kept that small height when the filter was cleared. The list now follows its real height.
-- **FranklinWH app messages:** FranklinWH app message times were the cloud's UTC time shown as local (11 hours early at a UTC+11 site). The cloud's `creationTime` is now read as UTC (text or epoch ms) and shown on the aGate's clock in **Logs → FranklinWH app messages**, the **Last FranklinWH Message** `time` attribute (ISO with the offset) and the scheduler's `app_message.last_time`; `app_message.age_min` counts minutes since that instant. Messages already stored are converted when read.
-- **Home Assistant:** controls reverted until the next poll, prompting a second tap that ran twice. After an operating mode, smart circuit or Go Off-Grid write the bridge republishes the control's state at once, with the value the read-back proved or else the one the aGate reported, and polls again a couple of seconds later. Commands run off the MQTT thread, one at a time per gateway and in order; a second identical command while the first is waiting or running is ignored, and Last Command Result says so.
-- **Home Assistant:** each aPower's device shows the aPower's own firmware (1833 `bms_ver`, the Firmware the Battery tab shows), read at start and then hourly, not on each poll; left out while unknown, never the bridge's version. 0.5.74 had removed it, saying the bridge did not read it. An existing aPower device updates to it.
-- **Battery tab:** the cell telemetry's spread (Δ) and the snapshot comparison's Δ mV show at most one decimal instead of float noise such as "6.899999999999636mV".
-- **Changelog:** `tools/changelog_index.py release` adds the new release's index entry and leaves every released entry as it is; cutting 0.5.75 had rebuilt 0.5.74's entry from its notes page. Docs pills on a notes page's bullets no longer appear in highlights (#1060).
-- **Scheduler:** **Edit** on a force schedule showed "No gateway action (HA only)" and "— choose —" for Direction and Power unit, although the schedule's action underneath was right. Edit now shows the action and its choices as saved (#1008)
-- **Dashboard:** the Reserve SoC note, and the message when no cloud provider is set up, named a Settings → Cloud page that no longer exists; they now say Settings → Integrations → FranklinWH Cloud API (#1011)
-- **System Setup:** **Solar type** and **Solar size (kWp)** show the **derived** tag when the value is read from the aGate, as the toggles below them do; hover it for where it came from, such as "Read from the gateway's PV settings: PV port 1 (3.8 kW)" (#1013)
 - **Scheduler:** adding a **+ entity** Home Assistant action logged errors in the browser console (`ha.choices` / `ha.send_to` undefined), and again on opening **{x}**; nothing visible changed (#1029)
-
+- **System Setup:** **Solar type** and **Solar size (kWp)** show the **derived** tag when the value is read from the aGate, as the toggles below them do; hover it for where it came from, such as "Read from the gateway's PV settings: PV port 1 (3.8 kW)" (#1013)
+- **Dashboard:** the Reserve SoC note, and the message when no cloud provider is set up, named a Settings → Cloud page that no longer exists; they now say Settings → Integrations → FranklinWH Cloud API (#1011)
+- **Scheduler:** **Edit** on a force schedule showed "No gateway action (HA only)" and "— choose —" for Direction and Power unit, although the schedule's action underneath was right. Edit now shows the action and its choices as saved (#1008)
 
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
+
+## 2026-12-06
+
+### [0.5.76](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.76.md)
+
+Added 8 · Changed 3 · Fixed 8
+
+- Home Assistant → more entities on the gateway's device
+- Home Assistant → **Last Command** and **Last Command Result**
+- Home Assistant → **Control Lock** switches
+- Alerts → **Off-grid: grid outage**
+- Open alerts → **Recent notifications**
+- Fixed → FranklinWH app message times; Home Assistant controls reverting
 
 ## 2026-12-05
 
