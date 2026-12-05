@@ -181,3 +181,40 @@ def test_release_rewrites_repo_links_so_the_notes_work_from_docs_changelog(tmp_p
     assert "[the guide](../guide/x.md#how)" in doc
     assert f"[install]({ci.REPO_URL}/blob/main/INSTALL.md)" in doc
     assert "[web](https://example.com/a.md)" in doc and "[here](#top)" in doc
+
+
+PILL_NOTES = """Summary paragraph.
+
+- <span class="fwh-pill fwh-pill--added">Added</span> Home Assistant: each aPower's SoC
+- <span class="fwh-pill fwh-pill--fixed">Fixed</span> **Billing:** one bill; more.
+
+### Added
+- **Alpha** one.
+
+### Fixed
+- **Beta** two.
+"""
+
+
+def test_release_leaves_released_blocks_unchanged(tmp_path):
+    """#1060: releasing 0.5.75 rebuilt the released 0.5.74 block from its notes page,
+    whose intro bullets carry docs pills. `release X` adds X's block only."""
+    root = make(tmp_path)
+    notes = root / "docs" / "changelog" / "1.2.0.md"
+    version, date, _ = ci.read_doc(notes)
+    notes.write_text(ci.doc_text(version, date, PILL_NOTES))  # pills added after release
+    p = root / "CHANGELOG.md"
+    released = p.read_text().split(ci.INTRO)[1]
+    ci.release(root, "1.3.0", "2026-03-03")
+    after = p.read_text().split(ci.INTRO)[1]
+    assert after.startswith("## 2026-03-03\n\n### [1.3.0]")
+    assert after.split("### [1.3.0]", 1)[1].split("\n", 1)[1].split("\n## 2026-02-02\n", 1)[1] \
+        == released.split("## 2026-02-02\n", 1)[1]
+    assert "fwh-pill" not in after
+
+
+def test_highlights_never_contain_html():
+    counts, highlights = ci.summarise(PILL_NOTES)
+    assert highlights == ["Home Assistant", "Billing: one bill"]
+    assert not any("<" in h or ">" in h for h in highlights)
+    assert counts == {"Added": 1, "Fixed": 1}
