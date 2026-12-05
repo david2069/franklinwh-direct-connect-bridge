@@ -7056,8 +7056,13 @@ def create_app() -> FastAPI:
         an unreachable source: its values are null."""
         from . import dynamic_price
         store, meter, tz, basis = _prices_context(gateway)
-        return dynamic_price.days(get_settings(), store, time.time(), tz,
-                                  meter_id=(meter or {}).get("id"), basis=basis)
+        now = time.time()
+        d = dynamic_price.days(get_settings(), store, now, tz,
+                               meter_id=(meter or {}).get("id"), basis=basis)
+        # Prices used (owner approved 2026-12-05): from what was just read, nothing more
+        gw = gateway or getattr(state.default_gateway(), "id", None)
+        d["prices_used"] = dynamic_price.prices_used(get_settings(), store, gw, now, 48, days=d)
+        return d
 
     @app.get("/api/solar/export-value")
     def api_solar_export_value(gateway: str | None = Depends(_gateway_opt)):

@@ -83,10 +83,32 @@ def _solar(store, settings, gateway_id: str) -> tuple[dict | None, list[dict], d
     return fc, rows, array
 
 
-def _prices(settings, store, gateway_id: str, now: float, starts: list[int]
+def _dynamic_hours(s: dict, starts: list[int], now: float) -> dict[str, dict[int, float]]:
+    """``{buy, sell}``: {hour start: currency per kWh} from a Dynamic tariff summary
+    (``dynamic_price.summary``), each hour its forecast intervals' time-weighted average, the
+    hour now the price now when no interval covers it. An hour without a price is left out."""
+    sides = {}
+    for side in ("buy", "sell"):
+        ivs = s["forecast"][side]
+        cur = s["now"][f"{side}_c_kwh"]
+        vals = {}
+        for t in starts:
+            hit = [(min(i["end"], t + 3600) - max(i["start"], t), i["c_kwh"]) for i in ivs
+                   if i["end"] > t and i["start"] < t + 3600 and i.get("c_kwh") is not None]
+            w = sum(d for d, _ in hit)
+            if w > 0:
+                vals[t] = round(sum(d * c for d, c in hit) / w / 100, 6)
+            elif t <= now < t + 3600 and cur is not None:
+                vals[t] = round(cur / 100, 6)
+        sides[side] = vals
+    return sides
+
+
+def _prices(settings, store, gateway_id: str, now: float, starts: list[int], seen: dict | None = None
             ) -> tuple[dict[int, tuple[float | None, float | None]], str | None, list[str]]:
     """{hour start: (buy, sell)} in currency per kWh from the Prices tab's source, its kind,
-    and notes. An hour the source has no price for is left out."""
+    and notes. An hour the source has no price for is left out. ``seen`` gets the Dynamic
+    tariff summary read (``summary``), so Prices used needn't read it again."""
     from zoneinfo import ZoneInfo
 
     from . import billing_page, cloud_tou, dynamic_price, scheduler
@@ -108,20 +130,9 @@ def _prices(settings, store, gateway_id: str, now: float, starts: list[int]
             out[t] = (vals[0], vals[1])
     elif kind == "dynamic":
         s = dynamic_price.summary(settings, store, now, hours=HOURS + 1)
-        sides = {}
-        for side in ("buy", "sell"):
-            ivs = s["forecast"][side]
-            cur = s["now"][f"{side}_c_kwh"]
-            vals = {}
-            for t in starts:
-                hit = [(min(i["end"], t + 3600) - max(i["start"], t), i["c_kwh"]) for i in ivs
-                       if i["end"] > t and i["start"] < t + 3600 and i.get("c_kwh") is not None]
-                w = sum(d for d, _ in hit)
-                if w > 0:
-                    vals[t] = round(sum(d * c for d, c in hit) / w / 100, 6)
-                elif t <= now < t + 3600 and cur is not None:
-                    vals[t] = round(cur / 100, 6)
-            sides[side] = vals
+        if seen is not None:
+            seen["summary"] = s
+        sides = _dynamic_hours(s, starts, now)
         sell_missing = not sides["sell"]
         for t in starts:
             buy = sides["buy"].get(t)
@@ -153,7 +164,7 @@ def view(store, settings, gateway_id: str, now: float | None = None) -> dict:
     """The tab's Next 48 h: ``hours`` from hems.model (each with ``action``), ``totals``,
     ``assumptions`` (what was used, what was missing, whether pvlib was active), ``mode``,
     ``reserve_pct``, ``pvlib``, ``currency``; ``missing`` when it can't be modelled."""
-    from . import load_forecast, smart_dispatch, wear
+    from . import dynamic_price, load_forecast, smart_dispatch, wear
     now = time.time() if now is None else now
     if settings is None:
         from .config import get_settings
@@ -168,7 +179,7 @@ def view(store, settings, gateway_id: str, now: float | None = None) -> dict:
     plan_today = smart_dispatch._plan(store, gateway_id, dt.datetime.fromtimestamp(now, tz).date())
     out = {"generated_at": int(now), "timezone": str(tz), "hours": [], "totals": None,
            "assumptions": [], "missing": [], "mode": None, "mode_label": None,
-           "reserve_pct": reserve, "pvlib": False,
+           "reserve_pct": reserve, "pvlib": False, "prices_used": None,
            "currency": (plan_today or {}).get("currency")}
     if not battery.get("capacity_kwh"):
         out["missing"].append({"key": "capacity", "todo": "Set your aPower model in System Setup",
@@ -222,7 +233,10 @@ def view(store, settings, gateway_id: str, now: float | None = None) -> dict:
         notes.append("No live reading yet: this hour is the forecast")
 
     # Prices.
-    prices, kind, pnotes = _prices(settings, store, gateway_id, now, starts)
+    seen: dict = {}
+    prices, kind, pnotes = _prices(settings, store, gateway_id, now, starts, seen=seen)
+    out["prices_used"] = dynamic_price.prices_used(settings, store, gateway_id, now, HOURS,
+                                                   dyn=seen.get("summary"))
     notes += pnotes
     for r in rows:
         r["import_price"], r["export_price"] = prices.get(r["start"], (None, None))
