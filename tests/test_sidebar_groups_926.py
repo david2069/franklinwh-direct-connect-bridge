@@ -46,7 +46,7 @@ def test_groups_open_close_and_are_remembered():
 def test_each_child_opens_its_place():
     body = APP[APP.index("openNavChild(group, c) {"):]
     body = body[:body.index("\n    },\n")]
-    assert "FWHSystemView.open()" in body
+    assert "setActiveTab('systemview')" in body           # a page since #1084 (was the overlay)
     assert "fwh-open-settings" in body and "fwh-open-scheduler" in body and "scrollIntoView" in body
     sched = (PKG / "static/js/scheduler_tab.js").read_text()
     assert "fwh-open-scheduler" in sched
@@ -67,7 +67,7 @@ def test_start_page_is_one_preference_with_the_overlays_own():
 
 def test_nothing_was_removed():
     top = (PKG / "templates/partials/topbar.html").read_text()
-    assert "FWHSystemView.open()" in top                       # the top-bar button
+    assert "setActiveTab('systemview')" in top                 # the top-bar button (a page, #1084)
     assert ">System view</span>" in SIDE                       # the sidebar's own entry
     assert "openTou()" in APP and "fwh-open-tou" in APP
 
