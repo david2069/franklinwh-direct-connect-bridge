@@ -46,7 +46,8 @@ Reviewed by the franklinwh-modbus-bridge session on 2026-10-16. Its review is fo
   summary. The full notes are `docs/changelog/X.Y.Z.md`: a `# X.Y.Z — date` heading, then the section
   exactly as written. Released notes are never reworded or reordered. **Every release writes both**:
   `tools/changelog_index.py release X.Y.Z YYYY-MM-DD` moves `[Unreleased]` into its docs file, adds the
-  index entry, updates the docs-site nav and leaves an empty `[Unreleased]`. `tools/changelog_index.py
+  index entry, updates the docs-site nav and leaves an empty `[Unreleased]`; released index entries are
+  left as they are (#1060). Highlights leave out docs pills. `tools/changelog_index.py
   rebuild` regenerates the index and nav from `docs/changelog/`. `tests/test_changelog_index.py` checks
   the layout.
 - **Version and kind pills (#1044).** In the release run, mark the release's headline changes in the docs:

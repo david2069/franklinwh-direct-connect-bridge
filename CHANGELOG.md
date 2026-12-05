@@ -11,6 +11,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Fixed
+- **Changelog:** `tools/changelog_index.py release` adds the new release's index entry and leaves every released entry as it is; cutting 0.5.75 had rebuilt 0.5.74's entry from its notes page. Docs pills on a notes page's bullets no longer appear in highlights (#1060).
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
