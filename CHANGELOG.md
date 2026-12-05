@@ -38,6 +38,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 - **Home Assistant:** each aPower's device shows the aPower's own firmware (1833 `bms_ver`, the Firmware the Battery tab shows), read at start and then hourly, not on each poll; left out while unknown, never the bridge's version. 0.5.74 had removed it, saying the bridge did not read it. An existing aPower device updates to it.
 - **Battery tab:** the cell telemetry's spread (Δ) and the snapshot comparison's Δ mV show at most one decimal instead of float noise such as "6.899999999999636mV".
 - **Changelog:** `tools/changelog_index.py release` adds the new release's index entry and leaves every released entry as it is; cutting 0.5.75 had rebuilt 0.5.74's entry from its notes page. Docs pills on a notes page's bullets no longer appear in highlights (#1060).
+- **Scheduler:** **Edit** on a force schedule showed "No gateway action (HA only)" and "— choose —" for Direction and Power unit, although the schedule's action underneath was right. Edit now shows the action and its choices as saved (#1008)
+- **Dashboard:** the Reserve SoC note, and the message when no cloud provider is set up, named a Settings → Cloud page that no longer exists; they now say Settings → Integrations → FranklinWH Cloud API (#1011)
+- **System Setup:** **Solar type** and **Solar size (kWp)** show the **derived** tag when the value is read from the aGate, as the toggles below them do; hover it for where it came from, such as "Read from the gateway's PV settings: PV port 1 (3.8 kW)" (#1013)
+- **Scheduler:** adding a **+ entity** Home Assistant action logged errors in the browser console (`ha.choices` / `ha.send_to` undefined), and again on opening **{x}**; nothing visible changed (#1029)
+
 
 ## Releases
 

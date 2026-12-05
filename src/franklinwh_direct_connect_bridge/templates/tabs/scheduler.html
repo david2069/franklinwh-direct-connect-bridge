@@ -1037,7 +1037,10 @@
             </select>
           </div>
         </div>
+        <!-- x-init $nextTick (#1008): the options come from x-for, so x-model alone
+             showed the first option on Edit while the action underneath was right. -->
         <select class="form-control form-control-sm w-full" x-model="form.action.kind"
+                x-init="$nextTick(() => { $el.value = form.action.kind || '' })"
                 @change="onActionKind()">
           <option value="">No gateway action (HA only)</option>
           <template x-for="[k, a] in Object.entries(actions)" :key="k">
@@ -1062,7 +1065,8 @@
               <!-- A picker, not a text box: the operating work modes are a fixed
                    set of three, read from the gateway. -->
               <template x-if="paramChoices(p)">
-                <select class="form-control form-control-sm w-full mt-1" x-model="form.action[p]">
+                <select class="form-control form-control-sm w-full mt-1" x-model="form.action[p]"
+                        x-init="$nextTick(() => { $el.value = form.action[p] ?? '' })">
                   <option value="">— choose —</option>
                   <template x-for="c in paramChoices(p)" :key="c.value">
                     <option :value="c.value" x-text="c.label"></option>
@@ -1423,6 +1427,9 @@
                    data-testid="notify-on-tap-tab-note">Home Assistant opens the bridge on its start page; the tab is not passed on.</p>
               </div>
             </div>
+            <!-- x-if, not x-show (#1029): an entity row has no choices or send_to, and a
+                 hidden block's expressions still run, logging Alpine errors. -->
+            <template x-if="ha.ha_kind!=='service'">
             <div x-show="ha.ha_kind!=='service' && ha.actionable" class="space-y-2 pl-2 border-l" style="border-color:var(--border)">
               <div class="space-y-1">
                 <div class="flex items-center justify-between gap-2">
@@ -1507,6 +1514,7 @@
                   skipped too when the answer skips this run.</p>
               </div>
             </div>
+            </template>
             <!-- service GUIDED: domain-aware control widget -->
             <div x-show="ha.ha_kind==='service' && !ha.raw" class="space-y-2">
               <div x-show="!ha.entity_id && !haEntities.length" class="text-[11px]" style="color:var(--text-faint)">

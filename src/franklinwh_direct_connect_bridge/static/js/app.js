@@ -2477,7 +2477,7 @@ document.addEventListener('alpine:init', () => {
         });
         let d = {}; try { d = await r.json(); } catch (e) { /* non-JSON error body */ }
         if (r.status === 403) return { ok: false, status: 403, detail: 'Control writes are disabled (read-only).' };
-        if (r.status === 503) return { ok: false, status: 503, detail: 'No cloud provider configured — set cloud credentials in Settings → Cloud.' };
+        if (r.status === 503) return { ok: false, status: 503, detail: 'No cloud provider configured — set cloud credentials in Settings → Integrations → FranklinWH Cloud API.' };
         // #846: ok = the cloud accepted it; confirmed = the aGate reads the new value back.
         if (r.ok && d.ok) return { ok: true, status: r.status, detail: d.note || 'Accepted by the FranklinWH cloud.',
                                    confirmed: !!d.confirmed, reads: d.reads, data: d };
