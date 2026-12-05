@@ -17,6 +17,13 @@ page.
 Which ones appear depends on the [entity groups](home-assistant.md#entity-groups) that are
 on, and on each entity's [Source](#source).
 
+<span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+Every entity has its own icon, the FranklinWH HA Integrator's where the entity is the same.
+The Smart Circuit switches show an AU socket on an AU aGate and a US socket otherwise. The
+battery SoCs and **Bridge problem** keep Home Assistant's own icon, which follows the level
+or the problem state. You can change any icon in the entity's settings in Home Assistant.
+
 ![The MQTT tab: the Home Assistant ids, the filters, the published groups and the entity list](../images/home-assistant/04-entities.png)
 
 **How to read the tables**

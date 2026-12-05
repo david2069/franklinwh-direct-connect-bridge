@@ -411,6 +411,146 @@ for _e in ENTITIES + CONTROLS:
     _e.setdefault("source", "local")
 
 
+#: Each entity's and control's Home Assistant icon (owner 2026-12-06): FWHAI's where the
+#: entity is the same, else one picked to read at a glance, in families (prices cash-*,
+#: network lan / wifi / cloud, each aPower battery-* / thermometer-*, command results
+#: clipboard-check). Display only. The battery SoCs keep HA's level icon (no entry here).
+#: The Smart Circuit switches' socket follows the aGate model (discovery_configs).
+ICONS: dict[str, str] = {
+    # Sensors
+    "grid_w": "mdi:transmission-tower",
+    "solar_w": "mdi:solar-power",
+    "battery_w": "mdi:home-battery",
+    "load_w": "mdi:home-lightning-bolt",
+    "load_forecast": "mdi:chart-timeline-variant",
+    "tou_schedule": "mdi:calendar-text",
+    "tou_dispatch_now": "mdi:calendar-clock",
+    "tou_dispatch_next": "mdi:calendar-arrow-right",
+    "tou_dispatch_remaining": "mdi:timer-sand",
+    "tou_dispatch_next_start": "mdi:calendar-arrow-right",
+    "tou_dispatch_next_end": "mdi:calendar-arrow-left",
+    "tou_tariff_now": "mdi:tag-text-outline",
+    "tou_tariff_next": "mdi:tag-text-outline",
+    "import_price_now": "mdi:cash-minus",
+    "export_price_now": "mdi:cash-plus",
+    "tariff_type": "mdi:cash-clock",
+    "smart_dispatch_auto": "mdi:robot",
+    "next_dispatch_action": "mdi:robot-outline",
+    "next_dispatch_time": "mdi:clock-start",
+    "cost_today": "mdi:cash-register",
+    "credit_today": "mdi:cash-refund",
+    "storm_hedge_active": "mdi:weather-lightning",
+    "last_franklinwh_message": "mdi:message-text-outline",
+    "franklinwh_app_messages": "mdi:message-badge-outline",
+    "last_command": "mdi:console-line",
+    "last_command_result": "mdi:clipboard-check-outline",
+    "generator_w": "mdi:engine",
+    "mode": "mdi:state-machine",
+    "latency_ms": "mdi:timer-sync-outline",
+    "solar_today_kwh": "mdi:solar-power-variant",
+    "grid_import_today_kwh": "mdi:transmission-tower-import",
+    "grid_export_today_kwh": "mdi:transmission-tower-export",
+    "battery_charge_today_kwh": "mdi:battery-arrow-up",
+    "battery_discharge_today_kwh": "mdi:battery-arrow-down",
+    "load_today_kwh": "mdi:home-lightning-bolt-outline",
+    "ambient_temp_c": "mdi:thermometer",
+    "run_status": "mdi:list-status",
+    "run_status_desc": "mdi:text-short",
+    "battery_status": "mdi:battery-sync",
+    "status_grid_status": "mdi:transmission-tower",
+    "active_reserve_pct": "mdi:battery-heart-outline",
+    "grid_voltage_v": "mdi:current-ac",
+    "grid_frequency_hz": "mdi:sine-wave",
+    "status_vpp": "mdi:home-group",
+    "offgrid_reason": "mdi:transmission-tower-off",
+    "offgrid_min": "mdi:timer-off-outline",
+    "generator_today_kwh": "mdi:engine",
+    **{f"circuit_{n}_power_w": "mdi:electric-switch" for n in (1, 2, 3)},
+    **{f"circuit_{n}_today_kwh": "mdi:lightning-bolt" for n in (1, 2, 3)},
+    "v2l_power_w": "mdi:car-electric",
+    "v2l_export_kwh": "mdi:car-arrow-right",
+    "v2l_import_kwh": "mdi:car-arrow-left",
+    "generator_state": "mdi:engine",
+    "reserve_backup_pct": "mdi:battery-lock",
+    "offgrid_reconnect_soc": "mdi:power-plug-battery-outline",
+    "force_result": "mdi:clipboard-check-outline",
+    "force_elapsed_s": "mdi:timer-play-outline",
+    "force_setpoint_w": "mdi:flash-outline",
+    "grid_to_battery_w": "mdi:transmission-tower",
+    "solar_to_battery_w": "mdi:solar-panel",
+    "solar_to_grid_w": "mdi:solar-power",
+    "battery_to_grid_w": "mdi:battery-arrow-up",
+    "available_capacity_kwh": "mdi:battery-medium",
+    "mppt_active_power_w": "mdi:solar-power",
+    "mppt_total_power_w": "mdi:solar-power",
+    "remote_solar_pv1_w": "mdi:solar-panel",
+    "remote_solar_pv2_w": "mdi:solar-panel",
+    # Diagnostic
+    "net_in_use": "mdi:network",
+    "net_available": "mdi:lan",
+    "net_write_safety": "mdi:shield-check-outline",
+    "net_fallback": "mdi:swap-horizontal-bold",
+    "net_wifi_signal": "mdi:wifi",
+    "net_4g_signal": "mdi:signal-cellular-3",
+    "net_if_eth0": "mdi:ethernet",
+    "net_if_eth1": "mdi:ethernet",
+    "net_if_wifi": "mdi:access-point-network",
+    "net_if_4g": "mdi:signal-4g",
+    "net_cloud": "mdi:cloud-check-outline",
+    "net_cloud_endpoint": "mdi:cloud-cog-outline",
+    "net_cloud_via": "mdi:cloud-arrow-right-outline",
+    "device_firmware": "mdi:chip",
+    "relay_main1": "mdi:electric-switch",
+    "relay_main2": "mdi:electric-switch",
+    "relay_grid2": "mdi:electric-switch",
+    "relay_black_start": "mdi:power-plug",
+    "generator_enabled": "mdi:engine",
+    "active_alarms": "mdi:alarm-light-outline",
+    "grid_soft_limit": "mdi:speedometer-medium",
+    "grid_hard_limit": "mdi:speedometer",
+    "grid_import_limit": "mdi:transmission-tower-import",
+    "grid_export_enabled": "mdi:transmission-tower-export",
+    "pcs_discharge_enabled": "mdi:battery-arrow-down-outline",
+    "relay_generator": "mdi:engine",
+    "serial_number": "mdi:identifier",
+    "apower_count": "mdi:battery-plus-variant",
+    **{k: v for n in range(1, 16) for k, v in (
+        (f"apower_{n}_soh_pct", "mdi:battery-heart-variant"),
+        (f"apower_{n}_temp_max_c", "mdi:thermometer-chevron-up"),
+        (f"apower_{n}_temp_min_c", "mdi:thermometer-chevron-down"),
+        (f"apower_{n}_voltage_v", "mdi:alpha-v-circle-outline"),
+        (f"apower_{n}_current_a", "mdi:current-dc"),
+    )},
+    "max_charge_w": "mdi:arrow-down-bold",
+    "max_discharge_w": "mdi:arrow-up-bold",
+    "total_capacity_kwh": "mdi:battery",
+    "site_timezone": "mdi:map-clock",
+    "relay_solar_pv1": "mdi:solar-panel",
+    "relay_solar_pv2": "mdi:solar-panel-large",
+    "mppt_status": "mdi:solar-power",
+    # Controls
+    "operating_mode": "mdi:state-machine",
+    **{f"smart_circuit_{n}": "mdi:power-socket-us" for n in (1, 2, 3)},
+    "reserve_soc_tou": "mdi:battery-clock",
+    "reserve_soc_self": "mdi:battery-charging-50",
+    "off_grid": "mdi:transmission-tower-off",
+    "battery_command": "mdi:lightning-bolt",
+    "battery_command_power": "mdi:flash",
+    "battery_command_power_pct": "mdi:percent-circle-outline",
+    "battery_command_duration": "mdi:timer-outline",
+    "battery_command_target_soc": "mdi:battery-arrow-up",
+    "control_lock": "mdi:shield-lock-outline",
+    "lock_grid": "mdi:transmission-tower-off",
+    "lock_operating_mode": "mdi:cog-off-outline",
+    "lock_battery_dispatch": "mdi:battery-lock",
+}
+#: The Smart Circuit switches' icon on an AU aGate (model ending "-AU", devicedb).
+SOCKET_ICON_AU = "mdi:power-socket-au"
+for _e in ENTITIES + CONTROLS:
+    if _e["key"] in ICONS:
+        _e.setdefault("icon", ICONS[_e["key"]])
+
+
 def source_keys(source: str) -> frozenset:
     """The keys of every entity and control that come from ``source``."""
     return frozenset(e["key"] for e in ENTITIES + CONTROLS if e["source"] == source)
@@ -566,6 +706,7 @@ def heartbeat_config(prefix: str, discovery_prefix: str) -> tuple[str, dict[str,
         "state_topic": heartbeat_topic(prefix),
         "device_class": "timestamp",
         "entity_category": "diagnostic",
+        "icon": "mdi:heart-pulse",
         "device": bridge_device_info(),
     })
 
@@ -630,11 +771,11 @@ BRIDGE_STATUS_ENTITIES: list[dict[str, Any]] = [
     {"key": "cloud_api", "name": "Cloud API", "device_class": "enum",
      "options": CLOUD_API_STATES, "icon": "mdi:cloud-outline"},
     {"key": "cloud_api_last_update", "name": "Cloud API Last Update",
-     "device_class": "timestamp"},
+     "device_class": "timestamp", "icon": "mdi:cloud-clock-outline"},
     {"key": "modbus_client", "name": "Modbus Client", "device_class": "enum",
      "options": MODBUS_CLIENT_STATES, "icon": "mdi:lan-connect"},
     {"key": "modbus_client_last_update", "name": "Modbus Client Last Update",
-     "device_class": "timestamp"},
+     "device_class": "timestamp", "icon": "mdi:lan-pending"},
     # Round 3 (owner 2026-12-05): the bridge's own log, as the Logs tab reads it, over the
     # last 24 h, and when the bridge process started. On their own topic, every heartbeat.
     {"key": "bridge_warnings_24h", "name": "Bridge Warnings (24h)", "device_class": None,
@@ -645,7 +786,7 @@ BRIDGE_STATUS_ENTITIES: list[dict[str, Any]] = [
      "topic": "diagnostics", "icon": "mdi:format-list-numbered",
      "attributes": "{{ {'count': value_json.most_frequent_problem_count} | tojson }}"},
     {"key": "last_restart", "name": "Last Restart", "device_class": "timestamp",
-     "topic": "diagnostics"},
+     "topic": "diagnostics", "icon": "mdi:restart"},
 ]
 
 
@@ -1202,6 +1343,8 @@ def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: st
         if prec is not None:
             # Display only: HA keeps the full value in history and statistics (#114).
             cfg["suggested_display_precision"] = prec
+        if e.get("icon"):
+            cfg["icon"] = e["icon"]
         ha_type = e.get("ha_type", "sensor")
         configs.append((f"{discovery_prefix}/{ha_type}/{tnode}/{e['key']}/config", cfg))
 
@@ -1238,6 +1381,10 @@ def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: st
             cfg["payload_off"] = "OFF"
             cfg["state_on"] = "True"
             cfg["state_off"] = "False"
+        if c.get("icon"):
+            cfg["icon"] = c["icon"]
+            if c.get("circuit") and str(device.get("model") or "").endswith("-AU"):
+                cfg["icon"] = SOCKET_ICON_AU
         if c.get("lock"):
             # A Control Lock (control_lock): its own topic carries ON/OFF and when it last
             # changed; a config entity. State always published, so HA shows a toggle.
@@ -1263,6 +1410,8 @@ def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: st
             "entity_category": "diagnostic",
             "device": device,
         }
+        if b.get("icon"):
+            cfg["icon"] = b["icon"]
         cfg["value_template"] = "{{ 'ON' if value_json.problem else 'OFF' }}"
         cfg["json_attributes_topic"] = a_topic
         cfg["json_attributes_template"] = (

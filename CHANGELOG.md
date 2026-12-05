@@ -22,6 +22,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 - **Prices used:** a strip at the top of Smart Dispatch → Next 48 h, Plan and the Prices tab says which prices the view uses: the source (Dynamic tariff from AEMO NEM or a Home Assistant entity, the FranklinWH TOU rates with the copy's date, or the billing plan), the meter, the retailer and plan, the tariff type, the last update and how many hours are priced. A meter or plan not set says so; **Change** opens Billing & Utilities at that meter's plan or Dynamic tariff. The model, plan and prices endpoints return it as `prices_used`.
 
 ### Changed
+- **Home Assistant:** Every Home Assistant entity has its own icon (matched to FWHAI's where the entity is the same). The Smart Circuit switches show an AU socket on an AU aGate, else a US socket; the battery SoCs and Bridge problem keep Home Assistant's level and problem icons.
 - **aPower model:** where it comes from. Your System Setup answer first; then the FranklinWH cloud's aPower table, which also sets the battery capacity and limits; without the cloud, the model read from the gateway's code via the catalogue now only pre-fills **System Setup → aPower model**, marked **Please confirm**, and the setup card asks to confirm it. System Setup shows the aPower model field.
 
 ### Fixed
