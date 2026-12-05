@@ -48,8 +48,7 @@ var location = {pathname: __CFG.path, search: '', host: 'ha.local:8123', protoco
 var __top = __CFG.framed
   ? {location: {host: 'ha.local:8123', reload: function () { __calls.push('top-reload'); }}}
   : null;
-var window = {};
-window.top = __top || window;
+var window = __inert(__top ? {top: __top} : {});   // unframed: window.top is window
 """ + JS + """
 __store.toast = function () {};
 __store.selectedGateway = 'gw';
