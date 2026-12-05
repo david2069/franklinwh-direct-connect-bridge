@@ -4237,6 +4237,15 @@ def create_app() -> FastAPI:
         st = _ha_store()
         return {"events": (st.notify_log(limit=limit, event=event) if st else [])}
 
+    @app.get("/api/notify/recent")
+    def api_notify_recent(hours: int = Query(24, ge=1, le=168)):
+        """The Open alerts dialog's Recent notifications (owner 2026-12-05): the sends of
+        the last ``hours`` from the delivery log, newest first, one row per send. Read-only;
+        not counted in the alerts badge."""
+        st = _ha_store()
+        since = time.time() - hours * 3600
+        return {"hours": hours, "sends": (st.notify_recent(since) if st else [])}
+
     @app.get("/api/cloud/messages")
     def api_cloud_messages(gateway: str | None = Query(None),
                            limit: int = Query(200, ge=1, le=500)):
