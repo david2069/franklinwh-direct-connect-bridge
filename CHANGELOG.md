@@ -11,20 +11,19 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
-### Added
-
-- The top bar's connection chip shows the active gateway's link as **Starting up** (just started, no good reading yet, or the aGate's all-zero start-up frame), **Online**, **Reconnecting** (polls failing, fewer than 3 in a row), **Offline** (the link is down, 3 in a row) or **Paused** (the gateway is disabled): green, amber or red. Hover it for each connection (aGate with round-trip time and last good poll, active transport, Direct Connect, the Modbus client (this bridge), Cloud API, MQTT, Home Assistant); click it for the **Status** dialog, with a link from each row to its page. Read-only: the bridge's last results, nothing sent to the aGate. New `link_state` in `GET /api/status` (optional `?gateway=`) and `GET /api/status/connections`. See [Connection and Status](docs/guide/tour.md#connection-and-status)
-- Scheduler values (conditions and `%x%`), per gateway: **FranklinWH cloud** group with `storm.active` (Storm Hedge, 1/0, unknown when not read or older than 15 min), `app_message.last`, `app_message.last_time` and `app_message.age_min` (the last FranklinWH app message), `app_messages.new` (new since the bridge started); in **Bridge & health**, `alert.grid_charge_self` (the `GRID_CHARGE_SELF_CONSUMPTION` alert is open), `modbus.status`, `modbus.last_update` and `modbus.age_min` (the Modbus client (this bridge), as the Modbus Client entities), `cloud.last_update` (as Cloud API Last Update) and `cloud.age_min`. The `*.last_update` and `app_message.last_time` values read `HH:MM` today on the gateway's clock, `Yesterday HH:MM`, else `D Mon HH:MM`; the `*.age_min` values are whole minutes since, for conditions such as `modbus.age_min > 15`. New notify-only template **Storm Hedge: notify**. See [Scheduler values → FranklinWH cloud](docs/guide/scheduler/conditions.md#franklinwh-cloud)
-
-### Fixed
-
-- The **aGate is using 4G** and **aGate still on 4G** alerts stayed open up to about 12 minutes after the aGate was back on Wi-Fi: only the 10-minute network read counted. Now Network's interfaces read (when the tab opens, **Run probes**, **Re-run probes**) and one read about 45 seconds after a reconnect reports connected (Reconnect to Wi-Fi on either route, automatic Wi-Fi tries, Choose another network) update them at once, with Home Assistant's network entities and Link history's "On 4G since". The 2-minute hold before an alert clears is unchanged and starts from that reading; the reconnect's own result never clears one, and the link comes only from the aGate's `currentNetType`. See [When the 4G alerts clear](docs/guide/ha-setup-and-notifications.md#when-the-4g-alerts-clear)
-
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
 
 ## 2026-12-05
+
+### [0.5.75](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.75.md)
+
+Added 2 · Fixed 1
+
+- The top bar's connection chip shows the active gateway's link as **Starting…
+- Scheduler values (conditions and `%x%`), per gateway
+- The **aGate is using 4G** and **aGate still on 4G** alerts stayed open up to…
 
 ### [0.5.74](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.74.md)
 
