@@ -369,7 +369,7 @@ def test_the_wifi_subtab_follows_the_mock():
     js = (PKG / "static/js/network_tab.js").read_text()
     app_js = (PKG / "static/js/app.js").read_text()
     assert 'data-testid="network-view-wifi"' in html and "view === 'wifi'" in html
-    assert "{ id: 'wifi', label: 'Wi-Fi' }" in app_js
+    assert "{ id: 'wifi', label: 'Gateway to cloud' }" in app_js     # renamed in #1078; id kept
     assert "'overview', 'interfaces', 'wifi', 'cloud'" in js
     # The interface state is the Topology pills' and the Interfaces table's rule, reused.
     fn = js[js.index("get wifiLinks()"):]

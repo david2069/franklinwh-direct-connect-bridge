@@ -80,7 +80,9 @@ Assistant's remote access or a VPN.
 
 ### See a detailed system overview
 
-Open **System view** from the top bar, or from **Dashboard ▸ System view** in the sidebar. It draws your site: grid, aGate, home, solar,
+Open **System view** from the top bar, from **Dashboard ▸ System view** in the sidebar, or from
+**More** on a phone. It is a page under Dashboard; **Full screen** fills the window with it (Esc
+returns). It draws your site: grid, aGate, home, solar,
 batteries and circuits, with power flowing between them. Under **Options** you can add
 voltage and frequency, today's energy, the power on each wire, alarms, and solar forecast
 against actual. To open the Bridge on System view every time, set **Start page** under
@@ -90,9 +92,10 @@ against actual. To open the Bridge on System view every time, set **Start page**
 
 ### See a detailed network map and troubleshoot
 
-The **Network** tab shows the connection end to end, in three sub-tabs: **Overview** (the
+The **Network** tab shows the connection end to end, in four sub-tabs: **Overview** (the
 topology, each link coloured by its state, and a status row), **Interfaces** (Wi-Fi, Ethernet
-and 4G, latency, link history and missed polls) and **Cloud** (AWS IoT and the CloudFront edge).
+and 4G, latency, link history and missed polls), **Gateway to cloud** (the aGate's uplink and
+its saved Wi-Fi) and **Cloud info** (Gateway IoT service and the FranklinWH Cloud API).
 The **Health** tab shows each gateway's connection, and **Logs** keeps the Bridge's own log,
 searchable and with a live follow mode. To find where a value on screen comes from, use the
 **Probe** under **Settings → Integrations → Mapping**.

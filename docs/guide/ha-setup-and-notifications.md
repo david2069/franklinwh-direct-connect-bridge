@@ -236,6 +236,7 @@ Each notification the bridge sends, and what it carries:
 | Notification | Push to Companion app | HA persistent notification | Answer buttons | Text reply | Tap opens the bridge | "Open bridge" button | Critical (sound through silent) |
 |---|---|---|---|---|---|---|---|
 | aGate offline / online | Yes | Yes | — | — | Yes | — | — |
+| aGate rebooted / back | Yes | Yes | — | — | Yes | — | — |
 | Modbus TCP Server (aGate :502) down / up | — | Yes | — | — | — | — | — |
 | Off-grid started / ended | Yes | — | — | — | Yes | — | — |
 | Still off-grid: remind every | Yes | — | Stop reminders | — | — (a tap shows the buttons) | Open bridge | — |
@@ -446,6 +447,7 @@ off-grid reminder an interval in minutes.
 | Trigger | Default | Sent when | Message |
 |---|---|---|---|
 | aGate offline / online | on | The gateway stops or starts answering polls. A poll the aGate refuses (its login or power-flow read answers `result 1`) counts as not answering, and the log gives the reason. | "aGate is UNREACHABLE [gateway] — check network / WiFi / power." / "aGate is reachable again [gateway]." |
+| aGate rebooted / back <span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.79</span> | on | A reboot you asked for (Control → Gateway → **Reboot**): "aGate is rebooting … requested by &lt;user&gt; at HH:MM" when the aGate accepts it, then "aGate is back after 1 min 35 s" when it reads real values again, or "not back 10 min after a reboot". While it runs, **aGate offline / online** is not sent for it, and the top bar's connection pill says **Rebooting**. A tap opens Control (Network when it isn't back). | as described |
 | Off-grid started / ended | on | The off-grid flag changes. The message says why, in the top bar's words: **user requested** (someone asked for off-grid) or **grid outage** (no request was made); **reason unknown** when that wasn't read. It also gives the SoC, stored kWh, home load and solar, and how long the battery will last at the **current** usage: SoC × **Battery capacity** (Automation constants) ÷ (home − solar − generator). An off-grid you requested runs only to the **Reconnect SoC**, when the aGate returns to the grid, so its time is to that. The FranklinWH app estimates from historical usage instead. Without a Battery capacity there is no estimate; when solar covers the home it says so. A grid outage also opens the `OFF_GRID_OUTAGE` alert (see [Alerts](#alerts)). | "Gateway went OFF-GRID [gateway] (grid outage) — running on battery: SoC 80%, stored 10.9 kWh, home 2.0 kW — about 5 h 26 min left at current usage." / "Gateway is back ON-GRID [gateway]." |
 | Battery dispatch (VPP / force) started / ended | on | A dispatch is found active at start-up, one starts (from a VPP programme, the app, the Modbus Bridge, or a force from this bridge), or one ends. The message names the source and gives the site's power; "ended" says how long it ran when its start was seen (#173). | "FWH Direct Bridge · VPP dispatch active at startup" / "FWH Direct Bridge · Battery dispatch started (VPP)" / "FWH Direct Bridge · Battery dispatch ended" |
 | Battery SoC drops below | off, 20 % | SoC crosses the threshold downward. | "Battery SoC dropped below 20% [gateway] (now N%)." |
@@ -770,7 +772,7 @@ back on Wi-Fi.
 When the aGate falls back to 4G it often still answers on your LAN: its Wi-Fi is joined but
 has no route out. The bridge can then put it back on Wi-Fi over the LAN itself, through the
 Direct Connect library (franklinwh-direct-connect-api 0.10.0 `network`), with no FranklinWH
-cloud account. This is on **Network → Wi-Fi**, and in Troubleshoot when its Route is **Your LAN
+cloud account. This is on **Network → Gateway to cloud**, and in Troubleshoot when its Route is **Your LAN
 (Direct Connect)**.
 
 - **The strip** — aGate → the link in use (Wi-Fi, Ethernet or 4G, from the aGate's 1118
@@ -803,7 +805,7 @@ itself.
 
 #### Automatic Wi-Fi tries
 
-**Reconnect automatically** on Network → Wi-Fi is on for each real gateway (off for a mock).
+**Reconnect automatically** on Network → Gateway to cloud is on for each real gateway (off for a mock).
 When **aGate still on 4G** holds (the threshold under Network → Interfaces → Link history, 30
 minutes by default) and the aGate answers on your LAN, the bridge tries to put it back on
 its saved network:

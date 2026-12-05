@@ -187,7 +187,7 @@ window.setupWizard = function setupWizard() {
       const o = t.open || {};
       const a = (window.Alpine && Alpine.store('app')) || null;
       this.hide();
-      if (o.overlay === 'systemview') { if (window.FWHSystemView) FWHSystemView.open(); return; }
+      if (o.overlay === 'systemview') { Alpine.store('app').setActiveTab('systemview'); return; }   // a page (#1084)
       if (!a) return;
       if (o.tab) {
         a.setActiveTab(o.tab);
