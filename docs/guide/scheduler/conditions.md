@@ -601,10 +601,41 @@ Example: tell me when the aGate has been on 4G for an hour with Wi-Fi available:
 | `alerts.critical` | Open critical alerts for this gateway | a count | every poll |
 | `health.status` | The latest daily health report's verdict (Health → report) | `ok`, `warning`, `critical`; None before the first report | each daily report |
 | `cloud.connected` | The bridge is signed in to the FranklinWH cloud | `1`, `0`; None until the sign-in is checked | when the sign-in is checked |
+| `cloud.last_update` | When the bridge last read the FranklinWH cloud, as **Cloud API Last Update** in Home Assistant | `HH:MM` today on the gateway's clock, `Yesterday HH:MM`, else `D Mon HH:MM` (`3 Dec 14:05`) (*text*); None before the first good read | each cloud status check |
+| `cloud.age_min` | Minutes since the bridge last read the FranklinWH cloud | minutes; None before the first good read | each cloud status check |
+| `modbus.status` | The Modbus client (this bridge), as **Modbus Client** in Home Assistant | `Connected`, `Paused`, `Off`, `Error` (*text*); None before the first connection | each connection |
+| `modbus.last_update` | When the Modbus client (this bridge) last read the aGate, as **Modbus Client Last Update** | `HH:MM` today on the gateway's clock, `Yesterday HH:MM`, else `D Mon HH:MM` (`3 Dec 14:05`) (*text*); None before the first good read | each connection |
+| `modbus.age_min` | Minutes since the Modbus client (this bridge) last read the aGate | minutes; None before the first good read | each connection |
+| `alert.grid_charge_self` | The **Battery charging from the grid in Self-Consumption** alert (`GRID_CHARGE_SELF_CONSUMPTION`) is open for this gateway | `1`, `0` | every poll |
 
 All of them work in conditions and messages. Example: `%alerts.open% alerts open` in a
 message, or `gateway.last_poll_age_s < 120` so a schedule acts only on fresh data.
 <!-- @b SEN-944 ;; src: scheduler.py net_health_snapshot, NET_KEYS ;; tested: tests/test_net_health_values_944.py ;; write: no ;; b: net.* from the network read, None until read; net.on_4g_min from the AGATE_ON_4G fact; bridge/gateway/alerts/health values ;; test: — -->
+
+### FranklinWH cloud
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.75</span>
+
+Storm Hedge and the FranklinWH app's messages, per gateway, read with each cloud status
+check while the FranklinWH cloud is signed in (see
+[FranklinWH app messages and Storm Hedge](../ha-setup-and-notifications.md#franklinwh-app-messages-and-storm-hedge)).
+
+| Sensor id | What it is | Values | Read |
+|---|---|---|---|
+| `storm.active` | Storm Hedge is active, as **Storm Hedge Active** in Home Assistant | `1`, `0`; None when not read or older than 15 min | each cloud status check |
+| `app_message.last` | The title of the last FranklinWH app message | *text*; None before the first message | each cloud status check |
+| `app_message.last_time` | Its time, as the FranklinWH app gives it | `HH:MM` today on the gateway's clock, `Yesterday HH:MM`, else `D Mon HH:MM` (`3 Dec 14:05`) (*text*); None before the first message | each cloud status check |
+| `app_message.age_min` | Minutes since the last FranklinWH app message | minutes; None before the first message or when its time can't be read | each cloud status check |
+| `app_messages.new` | New app messages since the bridge started (not the ones already in the app) | a count | each cloud status check |
+
+The template **Storm Hedge: notify** notifies while `storm.active == 1`, with the last app
+message. It writes nothing to the gateway.
+
+The `*.age_min` values are numbers, for conditions. Example: tell me when the Modbus client
+(this bridge) hasn't read the aGate for a quarter of an hour: `modbus.age_min > 15`, with the
+message `Modbus client last read the aGate %modbus.last_update% (%modbus.age_min% min ago)`.
+`cloud.age_min > 15` does the same for the FranklinWH cloud. A value that never happened is
+None, so the condition is false until the first read.
 
 ### Date & time
 
@@ -741,6 +772,22 @@ grouped by `GET /api/schedules`. *Needs* and *without it* are per group.
     | Alerts: open critical alerts for this gateway (every poll) | `alerts.critical` |
     | Health: the latest daily health report (ok, warning, critical) | `health.status` |
     | Cloud: signed in to the FranklinWH cloud (1/0) | `cloud.connected` |
+    | Cloud: last good read of the FranklinWH cloud (HH:MM today, Yesterday HH:MM, else D Mon HH:MM; the gateway's clock) | `cloud.last_update` |
+    | Cloud: minutes since the last good read of the FranklinWH cloud | `cloud.age_min` |
+    | Modbus client (this bridge): Connected, Paused, Off, Error (text) | `modbus.status` |
+    | Modbus client (this bridge): last good read (HH:MM today, Yesterday HH:MM, else D Mon HH:MM; the gateway's clock) | `modbus.last_update` |
+    | Modbus client (this bridge): minutes since the last good read | `modbus.age_min` |
+    | Alerts: battery charging from the grid in Self-Consumption is open (1/0) | `alert.grid_charge_self` |
+
+    **FranklinWH cloud**
+
+    | Picker label | Sensor id |
+    |---|---|
+    | Storm Hedge: active (1/0; from the FranklinWH cloud) | `storm.active` |
+    | App message: title of the last FranklinWH app message (text; from the FranklinWH cloud) | `app_message.last` |
+    | App message: time of the last FranklinWH app message (HH:MM today, Yesterday HH:MM, else D Mon HH:MM; from the FranklinWH cloud) | `app_message.last_time` |
+    | App message: minutes since the last FranklinWH app message (from the FranklinWH cloud) | `app_message.age_min` |
+    | App messages: new since the bridge started (from the FranklinWH cloud) | `app_messages.new` |
 
     **Identity**
 

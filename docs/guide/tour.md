@@ -217,7 +217,7 @@ reordered, from **Topbar cog → Customise → Top bar** (Centre indicators / Ri
 | Item | What it tells you |
 |---|---|
 | **Gateway selector** | The active gateway: the one every tab shows and controls. Always shown, even with one gateway. Pick another gateway here, or **All gateways…** for every gateway at a glance (see [Multi-gateway](multi-gateway.md)). |
-| **Connection** | Online / offline for the selected gateway. |
+| **Connection** | The active gateway's link: **Starting up**, **Online**, **Reconnecting**, **Offline** or **Paused**. Hover for each connection; click for the Status dialog. See [Connection and Status](#connection-and-status). |
 | **Clock** | The gateway's time with its zone (`23:48 AEDT`) and, when your browser is in another zone, yours too (`your time 01:48 NZDT`). Before the gateway has said its zone: your time only, said as such. Charts' time axes say the same zone, as `Time (AEDT)`. |
 | **Operating mode** | The active mode. Tap to switch. |
 | **OFF-GRID** | Islanded. Distinguishes `OFF-GRID · OUTAGE` (the grid went) from `OFF-GRID · SIMULATED` (someone asked for it). Tap it for the Off-grid dialog: why, how long, time left, and Reconnect. |
@@ -231,6 +231,41 @@ reordered, from **Topbar cog → Customise → Top bar** (Centre indicators / Ri
 | **Release** | Appears *only while a force dispatch is active*, on every tab, so you can stop it from anywhere (unless you switched it off under **Customise → Top bar**). |
 | **Signed-in user** | Who is signed in. Click it for the role and **Sign out**. Shown only when someone is signed in: Security on, or Home Assistant's sidebar (which shows the HA user, without Sign out). |
 | **Refresh · theme · cog** | Re-poll, light/dark, and the cog: theme, accent and **Customise**. |
+
+### Connection and Status
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.75</span>
+
+![The connection chip reading Reconnecting in the top bar (mock bridge, state simulated)](../images/tour/11-connection-pill-1280.png)
+![The connection chip on a phone, reading Reconnecting (mock bridge, state simulated)](../images/tour/11-connection-pill-390.png){ width="260" }
+
+The connection chip is always shown and can't be moved. It names the active gateway's link,
+as the bridge works it out from its own polls (`link_state` in `GET /api/status`):
+
+| Chip | Colour | When |
+|---|---|---|
+| **Starting up** | Amber | The bridge has just started and has no good reading yet, or the aGate is answering with all zeros (its start-up frame, after a reboot or reconnect). |
+| **Online** | Green | The last poll read the aGate. |
+| **Reconnecting** | Amber | Polls are failing after a good one, but fewer than 3 in a row. |
+| **Offline** | Red | 3 failed polls in a row (the link is down), or the gateway was stopped because its aGate isn't the one it was set up with. The Dashboard keeps the last readings, greyed, with when they were read. |
+| **Paused** | Amber | The gateway is disabled in Settings → Gateways, so nothing polls it. |
+
+**Hover** the chip (on a computer) for one line per connection: the aGate (state, round-trip
+time and last good poll), the aGate's active transport (Wi-Fi, 4G or Ethernet, from its own
+report), Direct Connect, the Modbus client (this bridge), the Cloud API, MQTT and Home
+Assistant, each with when it was last OK where the bridge knows. Times are the gateway's.
+
+**Click** (or tap) the chip for the **Status** dialog: the same rows with detail, and an
+**Open** button on each that goes to the page that holds it: Network → Overview (aGate,
+Direct Connect), Network → Interfaces (active transport), Control → Battery Control (Modbus
+client), Settings → Integrations → FranklinWH Cloud API, MQTT and Home Assistant.
+
+![The Status dialog on a mock bridge](../images/tour/12-status-dialog-1280.png)
+![The Status dialog on a phone (mock bridge)](../images/tour/12-status-dialog-390.png){ width="260" }
+
+The dialog only shows what the bridge already has (`GET /api/status/connections`): opening
+it sends nothing to the aGate, the broker, Home Assistant or the cloud. Network's probes
+still run only from the Network tab.
 
 **System view** (its top-bar button, System view in the sidebar, or Dashboard ▸ System view) opens a picture of the
 site over the page: grid, aGate,

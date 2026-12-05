@@ -110,11 +110,17 @@
     </div>
 
     <!-- Connection (LOCKED) -->
-    <div class="chip" style="order:-2" :class="$store.app.isOnline ? 'ok' : 'error'">
-      <span class="w-1.5 h-1.5 rounded-full"
-            :class="$store.app.isOnline ? 'bg-emerald-400' : 'bg-red-400'"></span>
-      <span x-text="$store.app.isOnline ? 'Online' : 'Offline'"></span>
-    </div>
+    <!-- The active gateway's link state from /api/status; hover for each connection,
+         click for the Status dialog (owner 2026-12-05). -->
+    <button type="button" class="chip inline-flex items-center gap-1" style="order:-2"
+            data-testid="topbar-connection" :class="$store.app.linkLevel"
+            :title="$store.app.linkTitle" :aria-label="'Connection: ' + $store.app.linkLabel + '. Open the status of each connection'"
+            aria-haspopup="dialog"
+            @mouseenter="$store.app.loadStatusRows()" @focus="$store.app.loadStatusRows()"
+            @click="$store.app.openStatus()">
+      <span class="w-1.5 h-1.5 rounded-full" :class="$store.app.linkDot"></span>
+      <span x-text="$store.app.linkLabel"></span>
+    </button>
 
     <!-- Alerts badge (#271), from the /api/status summary. Hidden while all is well. -->
     <button class="chip inline-flex items-center gap-1" style="order:-2" x-show="$store.alerts.summary.open > 0" x-cloak

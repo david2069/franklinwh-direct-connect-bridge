@@ -17,6 +17,14 @@ Full notes for each release are on the [docs site](https://david2069.github.io/f
 
 ## 2026-12-05
 
+### [0.5.75](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.75.md)
+
+Added 2 · Fixed 1
+
+- The top bar's connection chip shows the active gateway's link as **Starting…
+- Scheduler values (conditions and `%x%`), per gateway
+- The **aGate is using 4G** and **aGate still on 4G** alerts stayed open up to…
+
 ### [0.5.74](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.74.md)
 
 Added 7 · Fixed 1

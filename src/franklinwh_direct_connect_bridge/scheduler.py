@@ -679,6 +679,17 @@ PRESETS: list[dict[str, Any]] = [
               "ha_actions": [{"device_id": "", "when": "both", "title": "Peak window",
                               "message": "Peak %mode.name% — SoC %battery.soc_pct%%, "
                                          "grid %grid.power_w%W"}]}},
+    {"id": "storm_hedge_notify", "name": "Storm Hedge: notify",
+     "description": "Notify when the FranklinWH cloud reports Storm Hedge active, with the "
+                    "last FranklinWH app message. No battery action. Needs the FranklinWH "
+                    "cloud signed in.",
+     "spec": {"fire_at": "00:00", "duration_min": 1439, "match": "all",
+              "conditions": [{"sensor": "storm.active", "op": "==", "value": 1}],
+              "action": {"kind": ""},
+              "ha_actions": [{"device_id": "", "title": "Storm Hedge",
+                              "message": "Storm Hedge active: %app_message.last% "
+                                         "(%app_message.last_time%), SoC "
+                                         "%battery.soc_pct%%"}]}},
     {"id": "tou_if_charged", "name": "Time-of-Use at peak (only if charged)",
      "description": "Switch to Time-of-Use at 16:00 — but only if SoC is above 50%, so "
                     "a near-empty battery is left in Self-Consumption. Shows a condition gate.",
@@ -1447,7 +1458,8 @@ def known_sensor_ids() -> set[str]:
                             CONST_SENSORS, DERIVED_SENSORS, ASK_SENSORS,
                             CIRCUIT_SENSORS, GENERATOR_SENSORS, V2L_SENSORS,
                             NET_SENSORS, HEALTH_SENSORS, DATETIME_SENSORS,
-                            IDENTITY_SENSORS, SETTINGS_SENSORS, SCHEDULE_SENSORS)
+                            IDENTITY_SENSORS, SETTINGS_SENSORS, SCHEDULE_SENSORS,
+                            CLOUD_SENSORS)
             for i, _ in group}
 
 
@@ -1871,6 +1883,30 @@ HEALTH_SENSORS = [
     ("alerts.critical", "Alerts: open critical alerts for this gateway (every poll)"),
     ("health.status", "Health: the latest daily health report (ok, warning, critical)"),
     ("cloud.connected", "Cloud: signed in to the FranklinWH cloud (1/0)"),
+    ("cloud.last_update", "Cloud: last good read of the FranklinWH cloud (HH:MM today, "
+                          "Yesterday HH:MM, else D Mon HH:MM; the gateway's clock)"),
+    ("cloud.age_min", "Cloud: minutes since the last good read of the FranklinWH cloud"),
+    ("modbus.status", "Modbus client (this bridge): Connected, Paused, Off, Error (text)"),
+    ("modbus.last_update", "Modbus client (this bridge): last good read (HH:MM today, "
+                           "Yesterday HH:MM, else D Mon HH:MM; the gateway's clock)"),
+    ("modbus.age_min", "Modbus client (this bridge): minutes since the last good read"),
+    ("alert.grid_charge_self", "Alerts: battery charging from the grid in Self-Consumption "
+                               "is open (1/0)"),
+]
+
+#: Storm Hedge and the FranklinWH app's messages (#1047), per gateway, read with each cloud
+#: status check. A separate "FranklinWH cloud" group.
+CLOUD_SENSORS = [
+    ("storm.active", "Storm Hedge: active (1/0; from the FranklinWH cloud)"),
+    ("app_message.last", "App message: title of the last FranklinWH app message (text; "
+                         "from the FranklinWH cloud)"),
+    ("app_message.last_time", "App message: time of the last FranklinWH app message (HH:MM "
+                              "today, Yesterday HH:MM, else D Mon HH:MM; from the "
+                              "FranklinWH cloud)"),
+    ("app_message.age_min", "App message: minutes since the last FranklinWH app message "
+                            "(from the FranklinWH cloud)"),
+    ("app_messages.new", "App messages: new since the bridge started (from the FranklinWH "
+                         "cloud)"),
 ]
 
 #: Who and what this is: the gateway, its site, the bridge, the aGate's firmware and its
@@ -1902,7 +1938,9 @@ SCHEDULE_SENSORS = [
 #: Text values: the condition picker offers them no numeric operator.
 TEXT_VALUES: frozenset[str] = frozenset(
     {i for i, _ in IDENTITY_SENSORS if i != "apower.count"}
-    | {"vpp.programme"} | {i for i, _ in SCHEDULE_SENSORS})
+    | {"vpp.programme"} | {i for i, _ in SCHEDULE_SENSORS}
+    | {"app_message.last", "app_message.last_time", "modbus.status", "modbus.last_update",
+       "cloud.last_update"})
 #: The operators that compare numbers (or times), not offered for a text value.
 NUMERIC_OPERATORS: tuple[str, ...] = ("<", "<=", ">", ">=", "between")
 
@@ -1981,6 +2019,106 @@ def net_health_snapshot(store, gateway_id: str | None, now_ts: float,
         try:
             rep = store.latest_health_report("daily")
             out["health.status"] = _HEALTH_LEVEL.get((rep or {}).get("level"))
+        except Exception:  # noqa: BLE001
+            pass
+    return out
+
+
+def _msg_when(text: str | None, now: dt.datetime) -> dt.datetime | None:
+    """The cloud's message time (``2026-12-05 06:42:10``, the gateway's wall clock as the
+    app gives it) as an aware time on ``now``'s clock; None when missing or unparseable."""
+    if not text:
+        return None
+    try:
+        when = dt.datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    tz = now.tzinfo or dt.timezone.utc
+    return when.replace(tzinfo=tz) if when.tzinfo is None else when.astimezone(tz)
+
+
+def _when_text(when: dt.datetime | None, now: dt.datetime) -> str | None:
+    """An event's time for a message: ``HH:MM`` today on ``now``'s clock (the gateway's),
+    ``Yesterday HH:MM`` yesterday, else ``D Mon HH:MM`` (``3 Dec 14:05``)."""
+    if when is None:
+        return None
+    local = when.astimezone(now.tzinfo or dt.timezone.utc)
+    hhmm = local.strftime("%H:%M")
+    days = (now.date() - local.date()).days
+    if days == 0:
+        return hhmm
+    if days == 1:
+        return f"Yesterday {hhmm}"
+    return f"{local.day} {local.strftime('%b')} {hhmm}"
+
+
+def _ts_when(ts: float | None, now: dt.datetime) -> dt.datetime | None:
+    if ts is None:
+        return None
+    return dt.datetime.fromtimestamp(float(ts), now.tzinfo or dt.timezone.utc)
+
+
+def _age_min(when: dt.datetime | None, now: dt.datetime) -> int | None:
+    """Whole minutes from ``when`` to ``now`` (real elapsed time, so DST-safe); 0 for a
+    time ahead of now; None without one."""
+    if when is None:
+        return None
+    return max(0, int((now.timestamp() - when.timestamp()) // 60))
+
+
+def cloud_link_snapshot(settings, store, gateway_id: str | None,
+                        now: dt.datetime) -> dict[str, Any]:
+    """The "FranklinWH cloud" values (Storm Hedge, the app's messages), the
+    GRID_CHARGE_SELF_CONSUMPTION alert, and the bridge's links as the Cloud API and Modbus
+    Client entities have them (#1051's helpers). Never raises: a value it can't work out
+    is None."""
+    out: dict[str, Any] = {k: None for k, _ in CLOUD_SENSORS}
+    out.update({"cloud.last_update": None, "cloud.age_min": None, "modbus.status": None,
+                "modbus.last_update": None, "modbus.age_min": None,
+                "alert.grid_charge_self": None})
+    try:
+        from . import cloud_status
+        ok_ts = (cloud_status.api_state(settings, now=now.timestamp())[1] if settings
+                 else cloud_status.LAST_OK_TS)
+        when = _ts_when(ok_ts, now)
+        out["cloud.last_update"], out["cloud.age_min"] = (_when_text(when, now),
+                                                          _age_min(when, now))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from . import battery_control
+        mb, mb_ts = battery_control.ha_client_status()
+        when = _ts_when(mb_ts, now)
+        out["modbus.status"] = mb
+        out["modbus.last_update"], out["modbus.age_min"] = (_when_text(when, now),
+                                                            _age_min(when, now))
+    except Exception:  # noqa: BLE001
+        pass
+    gw = _state.get_gateway(gateway_id) if gateway_id else None
+    try:
+        from . import cloud_messages
+        storm = cloud_messages.storm_now(gw, now.timestamp())
+        out["storm.active"] = None if storm is None else int(storm)
+        out["app_messages.new"] = cloud_messages.new_since_start(gateway_id or "")
+    except Exception:  # noqa: BLE001
+        pass
+    if store is not None and gateway_id:
+        try:
+            last = (store.cloud_messages(gateway_id, limit=1) or [None])[0] or {}
+            out["app_message.last"] = last.get("title") or None
+            when = _msg_when(last.get("time"), now)
+            # The text as is when it doesn't parse.
+            out["app_message.last_time"] = (_when_text(when, now) if when is not None
+                                            else (last.get("time") or None))
+            out["app_message.age_min"] = _age_min(when, now)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            from . import grid_charge_watch
+            rows = store.alerts(open_only=True, gateway_id=gateway_id, limit=500)
+            out["alert.grid_charge_self"] = int(any(
+                r.get("code") == grid_charge_watch.CODE and not r.get("resolved_ts")
+                for r in rows))
         except Exception:  # noqa: BLE001
             pass
     return out
@@ -3343,6 +3481,7 @@ def build_snapshot(settings, store, state: dict, *, host: str | None, gateway_id
     snapshot.update(net_health_snapshot(store, gateway_id, now.timestamp(),
                                         (state or {}).get("net_in_use") is not None))   # #944
     snapshot.update(identity_snapshot(store, gateway_id))   # gateway, site, bridge, reserve
+    snapshot.update(cloud_link_snapshot(settings, store, gateway_id, now))   # Storm Hedge, app messages, links
     snapshot.update(ha_snapshot(store))     # exposed HA entities are conditions too
     snapshot.update(solar_snapshot(settings, store, gateway_id, tick=tick,
                                    now_ts=now.timestamp()))   # weather + solar forecast, the site's

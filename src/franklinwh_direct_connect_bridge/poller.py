@@ -377,6 +377,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
 
     net_state: dict = {}
     net_last = 0.0
+    net_seen = 0.0                   # the reading time of the net_state in use
     alarm_last = events_last = 0.0   # System view → Alarms (slow device reads)
     extras_last = 0.0                # scheduler's circuit/V2L/generator read (#698)
     load_fc_last = 0.0               # Load Forecast to HA (#713)
@@ -551,18 +552,18 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         nb = await asyncio.wait_for(asyncio.to_thread(
                             client.network_light, settings,
                             gw.active_host or gw.configured_host), timeout=_poll_timeout)
-                        from .cloud_compat import network_from_interfaces as _nfi
-                        from .publish.network import network_state as _ns
-                        raw = nb.get("interfaces_raw")
-                        net_state = _ns(nb.get("connectivity"),
-                                        _nfi(raw) if isinstance(raw, dict) else None,
-                                        nb.get("switches"), nb.get("cloud"))
+                        net_state = troubleshoot.net_state_from_reads(nb)
                         # On 4G while the LAN works (#614): only the aGate's own
                         # report shows it, since :9000 keeps answering.
+                        gw.net_state = dict(net_state)
                         gw.net_read_ts = time.time()   # the 4G verdict's reading time (#728)
                         troubleshoot.note_local_network(gw.id, True, net_state)
                     except Exception as e:  # noqa: BLE001 — a network read never breaks the poll
                         log.debug("[%s] network read failed: %s", gw.id, e)
+                # A fresher read made elsewhere (the Network tab's probe, the read after a
+                # reconnect) replaces this loop's copy, so HA stops showing the old link.
+                if getattr(gw, "net_state", None) and (gw.net_read_ts or 0) > net_seen:
+                    net_state, net_seen = dict(gw.net_state), float(gw.net_read_ts or 0)
                 st.update(net_state)
                 # System view → Alarms: aPower alarm levels every APOWER_ALARM_EVERY_S, the
                 # aGate's event count every EVENTS_EVERY_S, in one session; never a mock.
@@ -711,6 +712,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         log.warning("[%s] poll failed (%d in a row): %s — recording paused, "
                                     "last-good cached", gw.id, fail_streak,
                                     summ.get("error") or "unreachable")
+                gw.fail_streak = fail_streak     # the top bar's pill reads it
                 _cache_summary(gw, summ)
                 if pub:
                     # A failed poll publishes no state (#176): it would be built from the

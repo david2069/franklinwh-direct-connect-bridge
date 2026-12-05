@@ -40,6 +40,8 @@ class GatewayState:
     #: NOT the last sample. One timed-out login used to flip the UI to Offline
     #: while Modbus was up and the data fresh (RUNTIME_DESIGN §6.9).
     link_state: str = "unknown"
+    #: Failed polls in a row, as the poller counts them (the top bar's pill, 2026-12-05).
+    fail_streak: int = 0
     state_ts: float = 0.0               # when last_state was written — the scheduler
                                         # reads this snapshot, so its AGE decides whether
                                         # a schedule may be evaluated against it at all
@@ -55,6 +57,9 @@ class GatewayState:
     #: When the poller last read the aGate's network (1118), so the Troubleshoot verdict
     #: can say how old the aGate's own 4G report is (#728); None until read.
     net_read_ts: float | None = None
+    #: The ``net_*`` keys of the latest network read, whoever made it (the poller, the
+    #: Network tab's probe, the read after a reconnect); the poller publishes these.
+    net_state: dict = field(default_factory=dict)
     republish_requested: bool = False   # UI → poller: re-publish HA discovery
     unpublish_requested: bool = False   # UI → poller: clear entities from HA
     mqtt_restart_requested: bool = False   # UI → poller: reconnect + re-publish (QoS, #880)

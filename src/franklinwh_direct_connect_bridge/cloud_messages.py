@@ -172,6 +172,11 @@ def run_pass(store, settings, gw, now: float | None = None) -> dict | None:
     return {"messages": got["messages"], "storm": storm}
 
 
+def new_since_start(gateway_id: str) -> int:
+    """New messages announced for the gateway since the bridge started."""
+    return _NEW_SINCE_START.get(gateway_id, 0)
+
+
 def storm_now(gw, now: float | None = None) -> bool | None:
     """The gateway's Storm Hedge state, or None when unread or stale."""
     if gw is None or gw.cloud_storm_active is None or not gw.cloud_storm_ts:

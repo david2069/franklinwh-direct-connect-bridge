@@ -42,6 +42,7 @@ GLOSSARY = {
     "System Setup": ["System setup"],
     "Home Energy Management System": ["Home energy management system"],   # HEMS (#1039)
     "Next 48 h": ["Next 48h"],                      # Smart Dispatch's sub-tab (#1039)
+    "Starting up": ["Starting Up"],                 # the top bar's connection pill
 }
 
 #: Variants in the code on 2026-12-01. No sweep: a change that touches one fixes it and lowers

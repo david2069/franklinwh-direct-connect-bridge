@@ -162,3 +162,12 @@ def _fresh_der_comms_cache():
     yield
     client.forget_der_comms()
     client.forget_slow_reads()
+
+
+@pytest.fixture(autouse=True)
+def _no_confirm_read_timer(monkeypatch):
+    """A reconnect that reports connected schedules one network read 45 s later. No test
+    leaves that timer running to reach a test address after it ends; the tests of the read
+    put the real scheduler back themselves."""
+    from franklinwh_direct_connect_bridge import troubleshoot
+    monkeypatch.setattr(troubleshoot, "schedule_confirm_read", lambda gid, delay_s=None: None)

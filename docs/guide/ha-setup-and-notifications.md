@@ -641,6 +641,11 @@ over two hours, and only the FranklinWH app said why (#420, #1047). Two things c
 Both triggers are on by default; turn either off under **Auto-notify triggers**. The
 switch stops the notification; the alert and the Logs list stay.
 
+From 0.5.75 a schedule can use them too: `storm.active`, `app_message.last`,
+`app_message.last_time`, `app_message.age_min`, `app_messages.new` and `alert.grid_charge_self` (see
+[Scheduler values](scheduler/conditions.md#franklinwh-cloud)), and the **Storm Hedge:
+notify** template.
+
 ### Troubleshoot
 
 Troubleshoot opens from the bar and from a `GATEWAY_UNREACHABLE` or `AGATE_ON_4G` alert. A
@@ -694,6 +699,25 @@ together:
 The bridge also watches for 4G by itself: every 10 minutes its network read asks the aGate
 which link it uses (1118 `currentNetType`), and raises `AGATE_ON_4G` when that is 4G while
 the LAN works.
+
+#### When the 4G alerts clear
+
+<span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.75</span>
+
+`AGATE_ON_4G` and `AGATE_STILL_ON_4G` follow the aGate's own report of the link it uses
+(1118 `currentNetType`). Besides the 10-minute read, the bridge takes that report:
+
+- whenever **Network** reads the aGate's interfaces (when the tab opens, **Run probes**, **Re-run probes**);
+- about 45 seconds after a reconnect reports *connected*: **Reconnect to Wi-Fi** (either
+  route), an [automatic Wi-Fi try](#automatic-wi-fi-tries), or **Choose another network**.
+  The reconnect's own result never clears an alert; only this reading does.
+
+When the reading says Wi-Fi or Ethernet, the alerts are held for their usual 2 minutes from
+that reading, then clear, and **Link history** stops showing "On 4G since". A reading that
+still says 4G keeps them open, timed from the start of the 4G run. The bridge never decides
+the link from the aGate's cloud, network or router status flags. Before 0.5.75 only the
+10-minute read counted, so the alerts could stay open about 12 minutes after the aGate was
+back on Wi-Fi.
 
 ### Getting the aGate back on Wi-Fi
 
