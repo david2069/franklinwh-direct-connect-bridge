@@ -1883,11 +1883,13 @@ HEALTH_SENSORS = [
     ("alerts.critical", "Alerts: open critical alerts for this gateway (every poll)"),
     ("health.status", "Health: the latest daily health report (ok, warning, critical)"),
     ("cloud.connected", "Cloud: signed in to the FranklinWH cloud (1/0)"),
-    ("cloud.last_update", "Cloud: last good read of the FranklinWH cloud (HH:MM, the "
-                          "gateway's clock)"),
+    ("cloud.last_update", "Cloud: last good read of the FranklinWH cloud (HH:MM today, "
+                          "Yesterday HH:MM, else D Mon HH:MM; the gateway's clock)"),
+    ("cloud.age_min", "Cloud: minutes since the last good read of the FranklinWH cloud"),
     ("modbus.status", "Modbus client (this bridge): Connected, Paused, Off, Error (text)"),
-    ("modbus.last_update", "Modbus client (this bridge): last good read (HH:MM, the "
-                           "gateway's clock)"),
+    ("modbus.last_update", "Modbus client (this bridge): last good read (HH:MM today, "
+                           "Yesterday HH:MM, else D Mon HH:MM; the gateway's clock)"),
+    ("modbus.age_min", "Modbus client (this bridge): minutes since the last good read"),
     ("alert.grid_charge_self", "Alerts: battery charging from the grid in Self-Consumption "
                                "is open (1/0)"),
 ]
@@ -1898,8 +1900,11 @@ CLOUD_SENSORS = [
     ("storm.active", "Storm Hedge: active (1/0; from the FranklinWH cloud)"),
     ("app_message.last", "App message: title of the last FranklinWH app message (text; "
                          "from the FranklinWH cloud)"),
-    ("app_message.last_time", "App message: time of the last FranklinWH app message (HH:MM; "
-                              "from the FranklinWH cloud)"),
+    ("app_message.last_time", "App message: time of the last FranklinWH app message (HH:MM "
+                              "today, Yesterday HH:MM, else D Mon HH:MM; from the "
+                              "FranklinWH cloud)"),
+    ("app_message.age_min", "App message: minutes since the last FranklinWH app message "
+                            "(from the FranklinWH cloud)"),
     ("app_messages.new", "App messages: new since the bridge started (from the FranklinWH "
                          "cloud)"),
 ]
@@ -2019,15 +2024,46 @@ def net_health_snapshot(store, gateway_id: str | None, now_ts: float,
     return out
 
 
-def _msg_hhmm(text: str | None) -> str | None:
-    """The cloud's message time (``2026-12-05 06:42:10``) as HH:MM, as the app gives it;
-    the text as is when it doesn't parse."""
+def _msg_when(text: str | None, now: dt.datetime) -> dt.datetime | None:
+    """The cloud's message time (``2026-12-05 06:42:10``, the gateway's wall clock as the
+    app gives it) as an aware time on ``now``'s clock; None when missing or unparseable."""
     if not text:
         return None
     try:
-        return dt.datetime.fromisoformat(str(text).replace("Z", "+00:00")).strftime("%H:%M")
+        when = dt.datetime.fromisoformat(str(text).replace("Z", "+00:00"))
     except ValueError:
-        return str(text)
+        return None
+    tz = now.tzinfo or dt.timezone.utc
+    return when.replace(tzinfo=tz) if when.tzinfo is None else when.astimezone(tz)
+
+
+def _when_text(when: dt.datetime | None, now: dt.datetime) -> str | None:
+    """An event's time for a message: ``HH:MM`` today on ``now``'s clock (the gateway's),
+    ``Yesterday HH:MM`` yesterday, else ``D Mon HH:MM`` (``3 Dec 14:05``)."""
+    if when is None:
+        return None
+    local = when.astimezone(now.tzinfo or dt.timezone.utc)
+    hhmm = local.strftime("%H:%M")
+    days = (now.date() - local.date()).days
+    if days == 0:
+        return hhmm
+    if days == 1:
+        return f"Yesterday {hhmm}"
+    return f"{local.day} {local.strftime('%b')} {hhmm}"
+
+
+def _ts_when(ts: float | None, now: dt.datetime) -> dt.datetime | None:
+    if ts is None:
+        return None
+    return dt.datetime.fromtimestamp(float(ts), now.tzinfo or dt.timezone.utc)
+
+
+def _age_min(when: dt.datetime | None, now: dt.datetime) -> int | None:
+    """Whole minutes from ``when`` to ``now`` (real elapsed time, so DST-safe); 0 for a
+    time ahead of now; None without one."""
+    if when is None:
+        return None
+    return max(0, int((now.timestamp() - when.timestamp()) // 60))
 
 
 def cloud_link_snapshot(settings, store, gateway_id: str | None,
@@ -2037,19 +2073,25 @@ def cloud_link_snapshot(settings, store, gateway_id: str | None,
     Client entities have them (#1051's helpers). Never raises: a value it can't work out
     is None."""
     out: dict[str, Any] = {k: None for k, _ in CLOUD_SENSORS}
-    out.update({"cloud.last_update": None, "modbus.status": None,
-                "modbus.last_update": None, "alert.grid_charge_self": None})
+    out.update({"cloud.last_update": None, "cloud.age_min": None, "modbus.status": None,
+                "modbus.last_update": None, "modbus.age_min": None,
+                "alert.grid_charge_self": None})
     try:
         from . import cloud_status
         ok_ts = (cloud_status.api_state(settings, now=now.timestamp())[1] if settings
                  else cloud_status.LAST_OK_TS)
-        out["cloud.last_update"] = _hhmm(ok_ts, now)
+        when = _ts_when(ok_ts, now)
+        out["cloud.last_update"], out["cloud.age_min"] = (_when_text(when, now),
+                                                          _age_min(when, now))
     except Exception:  # noqa: BLE001
         pass
     try:
         from . import battery_control
         mb, mb_ts = battery_control.ha_client_status()
-        out["modbus.status"], out["modbus.last_update"] = mb, _hhmm(mb_ts, now)
+        when = _ts_when(mb_ts, now)
+        out["modbus.status"] = mb
+        out["modbus.last_update"], out["modbus.age_min"] = (_when_text(when, now),
+                                                            _age_min(when, now))
     except Exception:  # noqa: BLE001
         pass
     gw = _state.get_gateway(gateway_id) if gateway_id else None
@@ -2064,7 +2106,11 @@ def cloud_link_snapshot(settings, store, gateway_id: str | None,
         try:
             last = (store.cloud_messages(gateway_id, limit=1) or [None])[0] or {}
             out["app_message.last"] = last.get("title") or None
-            out["app_message.last_time"] = _msg_hhmm(last.get("time"))
+            when = _msg_when(last.get("time"), now)
+            # The text as is when it doesn't parse.
+            out["app_message.last_time"] = (_when_text(when, now) if when is not None
+                                            else (last.get("time") or None))
+            out["app_message.age_min"] = _age_min(when, now)
         except Exception:  # noqa: BLE001
             pass
         try:

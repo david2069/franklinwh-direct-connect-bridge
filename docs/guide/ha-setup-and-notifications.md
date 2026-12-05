@@ -642,7 +642,7 @@ Both triggers are on by default; turn either off under **Auto-notify triggers**.
 switch stops the notification; the alert and the Logs list stay.
 
 From 0.5.75 a schedule can use them too: `storm.active`, `app_message.last`,
-`app_message.last_time`, `app_messages.new` and `alert.grid_charge_self` (see
+`app_message.last_time`, `app_message.age_min`, `app_messages.new` and `alert.grid_charge_self` (see
 [Scheduler values](scheduler/conditions.md#franklinwh-cloud)), and the **Storm Hedge:
 notify** template.
 
