@@ -434,7 +434,7 @@
                       :disabled="autoSaving" @click="resumeAuto()" data-testid="wifi-auto-resume">Resume automatic tries</button>
             </div>
             <div class="flex items-center justify-between gap-3"
-                 x-show="auto.enabled && ['waiting', 'scheduled', 'trying', 'limit'].includes(auto.state)">
+                 x-show="auto.enabled && ['waiting', 'scheduled', 'trying', 'checking', 'limit'].includes(auto.state)">
               <span style="color:var(--text-secondary)">Next try</span>
               <span class="text-xs text-right" x-text="autoNext()"></span>
             </div>

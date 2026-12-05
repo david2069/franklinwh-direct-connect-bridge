@@ -35,6 +35,11 @@ SCAN_FAILS_TO_PAUSE = 3
 SEND_FAILS_TO_PAUSE = 2
 #: No saved network, or the aGate didn't answer the try: look again after this.
 RECHECK_S = 30 * 60
+#: A try that connected counts only once the aGate is still on Wi-Fi this long after
+#: (#1079: it went back to 4G minutes after a "connected" try). Then one confirm read.
+HOLD_S = 5 * 60
+#: The confirm read after the hold: wait this long for an answer, then "couldn't confirm".
+CONFIRM_WAIT_S = 10 * 60
 HISTORY = 10
 CONFIG_KEY = "wifi_auto"
 SCAN_KINDS = ("not_seen", "too_weak", "no_networks")
@@ -84,7 +89,8 @@ def _gw(store, gid: str) -> dict:
     for k, v in (("enabled", None), ("tries", 0), ("next_ts", None), ("day", ""),
                  ("today", 0), ("scan_streak", []), ("send_streak", 0), ("paused", None),
                  ("not_today_until", None), ("ssid", None), ("history", []),
-                 ("asked", False), ("now", False), ("no_saved", False), ("on4g_since", None)):
+                 ("asked", False), ("now", False), ("no_saved", False), ("on4g_since", None),
+                 ("hold", None)):
         st.setdefault(k, v)
     return st
 
@@ -122,7 +128,7 @@ def _hist(st: dict, ts: float, text: str) -> None:
 def _restart_run(st: dict) -> None:
     """Back to the first step: no wait, no streaks, no pause."""
     st.update(tries=0, next_ts=None, scan_streak=[], send_streak=0, paused=None,
-              asked=False, now=False)
+              asked=False, now=False, hold=None)
 
 
 def _audit(store, gid: str, detail: str, result: str, ok: bool | None) -> None:
@@ -176,6 +182,9 @@ def status(store, gid: str) -> dict:
             code, text = "not_today", "Not today: no more tries until midnight."
         elif gid in _busy or troubleshoot.job(gid).get("state") == "running":
             code, text = "trying", "Trying now."
+        elif st["hold"]:
+            code, text = "checking", ("Connected: checking it stays on Wi-Fi for "
+                                      f"{HOLD_S // 60} min.")
         elif still and today >= MAX_PER_DAY and not st["now"]:
             code, text = "limit", f"{MAX_PER_DAY} tries today: the next is tomorrow."
         elif still:
@@ -294,6 +303,59 @@ def _pause(store, gid: str, st: dict, text: str, now: float) -> None:
         log.warning("[%s] pause notification not sent: %s", gid, e)
 
 
+# ── the hold after a connected try (#1079) ───────────────────────────────────
+def _check_hold(store, gw, st: dict, on4g: dict | None, now: float, sync: bool) -> bool:
+    """True while the hold decides this tick (nothing else runs); False once it has ended
+    without an answer, so the normal tick carries on."""
+    gid, h = gw.id, st["hold"]
+    read_ts = getattr(gw, "net_read_ts", None) or 0
+    back_on_4g = on4g is not None and on4g["bad"] and (
+        on4g["since"] >= h["since"]                                # moved after connecting
+        or (h["checked"] is not None and read_ts >= h["checked"]))  # the confirm read: 4G
+    if back_on_4g:
+        at = max(on4g["since"], h["since"])
+        mins = max(1, round(((read_ts if on4g["since"] < h["since"] else at) - h["since"]) / 60))
+        st["hold"] = None
+        st["on4g_since"] = on4g["since"]
+        st["send_streak"] = int(st["send_streak"]) + 1
+        _hist(st, now, f"Back on 4G {mins} min after connecting: counted as a failed try")
+        _audit(store, gid, h["said"] + "; connected, then back on 4G", "fell_back", False)
+        if st["send_streak"] >= SEND_FAILS_TO_PAUSE:
+            _pause(store, gid, st, f"Automatic Wi-Fi tries paused: {st['ssid']} didn't stay "
+                                   "connected twice", now)
+        _save(store)
+        return True
+    if now < h["until"]:
+        return True
+    if h["checked"] is None:
+        # One light network read (read-only) for the aGate's own currentNetType.
+        h["checked"] = now
+        _save(store)
+        from . import troubleshoot
+        if sync:
+            troubleshoot.confirm_read(gid)
+        else:
+            threading.Thread(target=troubleshoot.confirm_read, args=(gid,), daemon=True,
+                             name=f"wifi-auto-confirm-{gid}").start()
+        return True
+    if read_ts >= h["checked"] and on4g is not None and not on4g["bad"]:
+        st["hold"] = None
+        _hist(st, now, f"Stayed on Wi-Fi for {HOLD_S // 60} min: reconnected")
+        _audit(store, gid, h["said"] + "; stayed on Wi-Fi", "connected", True)
+        _restart_run(st)
+        st["on4g_since"] = None
+        _save(store)
+        return True
+    if now < h["checked"] + CONFIRM_WAIT_S:
+        return True
+    st["hold"] = None
+    _hist(st, now, "Couldn't confirm it stayed on Wi-Fi: the aGate didn't answer the "
+                   "network read")
+    _audit(store, gid, h["said"] + "; not confirmed", "unconfirmed", None)
+    _save(store)
+    return False
+
+
 # ── the tick ─────────────────────────────────────────────────────────────────
 def tick(store=None, *, sync: bool = False) -> None:
     """Look at every gateway once; start a try where one is due. Never raises."""
@@ -314,6 +376,8 @@ def _tick_one(store, gw, sync: bool) -> None:
         if st["day"] != _day(now):
             st["day"], st["today"] = _day(now), 0
         on4g = _fact(gid, "AGATE_ON_4G")
+        if st["hold"] and _check_hold(store, gw, st, on4g, now, sync):
+            return
         if on4g is not None and not on4g["bad"]:
             if st["tries"] or st["paused"] or st["scan_streak"] or st["send_streak"] \
                     or st["on4g_since"]:
@@ -448,12 +512,14 @@ def _sent_result(store, gid: str, ssid: str, said: str, res: dict) -> None:
         outcome = res.get("outcome") or "error"
         if res.get("ok"):
             secs = round(float(res.get("elapsed_s") or 0))
-            text = f"Reconnected automatically · back on Wi-Fi in {secs} s"
-            _audit(store, gid, said + "; sent", outcome, True)
-            _restart_run(st)
-            # Until the aGate's next report says Wi-Fi, "still on 4G" stands: look again later.
+            # Not a success yet (#1079): it counts once the aGate is still on Wi-Fi after
+            # HOLD_S. Until then the run's counters stand and no new try starts.
+            _audit(store, gid, said + "; sent", "connected, checking it stays", None)
+            st["hold"] = {"since": now, "until": now + HOLD_S, "secs": secs,
+                          "said": said, "checked": None}
             st["next_ts"] = now + RECHECK_S
-            _hist(st, now, text)
+            _hist(st, now, f"Connected in {secs} s · checking it stays on Wi-Fi for "
+                           f"{HOLD_S // 60} min")
             _save(store)
             return
         what = {"refused": "not sent: the check refused it",
