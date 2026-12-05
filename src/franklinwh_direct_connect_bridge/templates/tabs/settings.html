@@ -247,7 +247,7 @@
         <button type="button" class="btn btn-secondary btn-sm !py-0.5 !px-2 !text-[11px]"
                 :disabled="!apowerModel || !apowerCount" @click="fillCapacityFromModel()">Fill</button>
       </div>
-      <span class="text-[10px]" style="color:var(--text-faint)">Usable kWh: the aPower model is read from the gateway; Fill multiplies it by the count. Powers the derived Stored energy / Headroom / ETA sensors. 0 = unset.</span>
+      <span class="text-[10px]" style="color:var(--text-faint)">Usable kWh: the aPower model is read from the gateway (its rating from the FranklinWH cloud's aPower table when signed in); Fill multiplies it by the count. Powers the derived Stored energy / Headroom / ETA sensors. 0 = unset.</span>
     </label>
     <label class="flex flex-col gap-1">
       <span class="text-xs" style="color:var(--text-secondary)">Max continuous power (kW) — fallback</span>
@@ -529,6 +529,26 @@
     </div>
     <label class="flex flex-col gap-1"><span class="text-xs" style="color:var(--text-secondary)">Battery label</span>
       <input class="form-control form-control-sm" x-model="systemSetup.battery_label" placeholder="FranklinWH"></label>
+    <!-- The aPower model (owner, 2026-12-05): the FranklinWH cloud's aPower table when signed
+         in; otherwise yours, pre-filled from the gateway's model code to confirm. -->
+    <div class="flex flex-col gap-1" data-testid="system-apower-model">
+      <span class="text-xs" style="color:var(--text-secondary)">aPower model
+        <span x-show="sysApowerFrom() === 'cloud'" class="text-[9px] uppercase tracking-wide" style="color:var(--text-faint)">from the FranklinWH cloud</span>
+        <span x-show="sysApowerFrom() === 'prefill'" class="chip warn" style="font-size:.6rem">Please confirm</span></span>
+      <div class="flex items-center gap-2">
+        <select class="form-control form-control-sm" x-model="systemSetup.apower_model">
+          <option value="" :selected="!systemSetup.apower_model">Not set</option>
+          <template x-for="m in sysApowerOptions()" :key="m"><option :value="m" x-text="m" :selected="m === systemSetup.apower_model"></option></template>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm shrink-0" x-show="sysApowerFrom() === 'prefill'"
+                :disabled="!canWrite() || systemSaving || !systemCurrent || !systemSetup.apower_model"
+                @click="confirmApowerModel()">Confirm</button>
+      </div>
+      <span class="text-[10px]" style="color:var(--text-faint)"
+            x-text="sysApowerFrom() === 'cloud' ? 'Named by the FranklinWH cloud\'s aPower table from the gateway\'s model code. Sets the battery capacity and charge and discharge limits.'
+                  : sysApowerFrom() === 'prefill' ? 'Pre-filled from the gateway\'s model code; please confirm. Sign in to the FranklinWH cloud to have it named for you.'
+                  : 'Sets the battery capacity and charge and discharge limits.'"></span>
+    </div>
     <div class="space-y-1.5 text-xs pt-1">
         <div class="flex items-center justify-between gap-2"><span style="color:var(--text-secondary)">Generator input <span x-show="sysDerived('generator_input')" class="text-[9px] uppercase tracking-wide" style="color:var(--text-faint)">derived</span></span><button type="button" @click="systemSetup.generator_input = !systemSetup.generator_input" role="switch" :aria-checked="systemSetup.generator_input" class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0" :class="systemSetup.generator_input ? 'bg-emerald-500' : 'bg-slate-600'"><span class="inline-block h-5 w-5 rounded-full bg-white transition" :class="systemSetup.generator_input ? 'translate-x-5' : 'translate-x-0.5'"></span></button></div>
         <div class="flex items-center justify-between gap-2"><span style="color:var(--text-secondary)">Vehicle-to-Load (V2L) <span x-show="sysDerived('v2l')" class="text-[9px] uppercase tracking-wide" style="color:var(--text-faint)">derived</span></span><button type="button" @click="systemSetup.v2l = !systemSetup.v2l" role="switch" :aria-checked="systemSetup.v2l" class="relative inline-flex h-6 w-11 items-center rounded-full transition shrink-0" :class="systemSetup.v2l ? 'bg-emerald-500' : 'bg-slate-600'"><span class="inline-block h-5 w-5 rounded-full bg-white transition" :class="systemSetup.v2l ? 'translate-x-5' : 'translate-x-0.5'"></span></button></div>

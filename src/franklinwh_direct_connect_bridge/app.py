@@ -9285,9 +9285,11 @@ def create_app() -> FastAPI:
     def api_apower_specs(gateway: str = Depends(_gateway_q)):
         """aPower model spec table (usable/rated kWh, kW) + the selected gateway's aPower COUNT
         and model, so the UI can derive battery capacity = usable_kwh × count. Count and model
-        come from the cached firmware (FHP_SN; PE_HW_VER via the catalogue, #496)."""
+        come from the cached firmware (FHP_SN; PE_HW_VER via the catalogue, #496); the
+        model's ratings from the cloud's aPower table when it names it (owner, 2026-12-05)."""
         from . import devicedb as _ddb, system_setup
         count, family = None, None
+        models = _ddb.apower_specs()
         try:
             gw = _gw_or_404(gateway)
             # System Setup reads the aPowers from the login manifest (cached); the summary's
@@ -9295,6 +9297,18 @@ def create_app() -> FastAPI:
             v = system_setup.values(_gw_store(), get_settings(), gw.id,
                                     gw.active_host or gw.configured_host)
             units = v.get("_apower_models")
+            host = gw.active_host or gw.configured_host
+            ap = system_setup.apower(_gw_store(), gw.id, host,
+                                     system_setup._derive(get_settings(), host))   # cached
+            if ap["source"] == "cloud" and ap["model"]:
+                # The cloud's aPower table names this gateway's model (owner, 2026-12-05):
+                # its ratings replace the datasheet's for that model in the picker.
+                per = {k: round(ap[k] / ap["count"], 2) if ap[k] is not None else None
+                       for k in ("rated_kwh", "charge_kw", "discharge_kw")}
+                cloud_row = {"model": ap["model"], "usable_kwh": per["rated_kwh"],
+                             "rated_kwh": per["rated_kwh"], "charge_kw": per["charge_kw"],
+                             "discharge_kw": per["discharge_kw"], "source": "cloud"}
+                models = [cloud_row] + [m for m in models if m["model"] != ap["model"]]
             if isinstance(units, list) and units:
                 count = len(units)
                 family = v.get("apower_model") or None
@@ -9306,7 +9320,7 @@ def create_app() -> FastAPI:
                 family = fams.pop() if len(fams) == 1 else None    # mixed or unknown: not guessed
         except Exception:  # noqa: BLE001
             count = None
-        return {"models": _ddb.apower_specs(), "apower_count": count, "apower_model": family}
+        return {"models": models, "apower_count": count, "apower_model": family}
 
     @app.get("/api/support-info")
     def api_support_info():

@@ -127,6 +127,7 @@ ENTITIES: list[dict[str, Any]] = [
      "device_class": None, "state_class": None, "group": "core", "topic": "franklinwh_app",
      "source": "cloud", "value_key": "last_message",
      "attributes": "{{ {'time': value_json.time, 'type': value_json.type,"
+                   " 'category': value_json.category,"
                    " 'content': value_json.content} | tojson }}"},
     # How many app messages the bridge holds for this aGate (#1047, owner 2026-12-05): a
     # plain count, not total_increasing, since old ones are dropped past the cap.
