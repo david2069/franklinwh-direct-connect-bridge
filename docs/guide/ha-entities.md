@@ -383,8 +383,6 @@ gateway's **Bridge problem**, which is published whatever the groups.
 | `relay_solar_pv1` | Solar PV Relay 1 (binary sensor) | `binary_sensor.franklinwh_direct_<id>_solar_pv_relay_1` | — | diagnostic | Each poll | local |
 | `relay_solar_pv2` | Solar PV Relay 2 (binary sensor) | `binary_sensor.franklinwh_direct_<id>_solar_pv_relay_2` | — | diagnostic | Each poll | local |
 | `mppt_status` | MPPT Status | `sensor.franklinwh_direct_<id>_mppt_status` | — | diagnostic | 1 min, from the cloud status check's last read | cloud |
-| `dc_solar_enabled` | DC Solar Enabled (binary sensor) | `binary_sensor.franklinwh_direct_<id>_dc_solar_enabled` | — | diagnostic | 1 min, from the cloud status check's last read | cloud |
-| `mppt_export_enabled` | MPPT Export Enabled (binary sensor) | `binary_sensor.franklinwh_direct_<id>_mppt_export_enabled` | — | diagnostic | 1 min, from the cloud status check's last read | cloud |
 | `bridge_problem` | Bridge problem (binary sensor) | `binary_sensor.franklinwh_direct_<id>_bridge_problem` | — | any | When an alert opens or closes, and every minute | bridge |
 
 **Network In Use**, **Networks Available**, **Network Write Safety** (*Redundant* or
@@ -444,9 +442,8 @@ open; its attributes list them.
   poll makes; on when they conduct, as the other relays. Mock gateways don't publish them.
   There is no **aPowerBox Relay**: the aGate's local replies don't carry it (the cloud's
   `BFPVApboxRelay` only).
-- **MPPT Active Power**, **MPPT Total Power** (W), **MPPT Status** (the cloud's `mpptSta`
-  number), **DC Solar Enabled** and **MPPT Export Enabled** are the aPower S's DC solar
-  input. No local reply carries them, so they come from the FranklinWH cloud: the
+- **MPPT Active Power**, **MPPT Total Power** (W) and **MPPT Status** (the cloud's
+  `mpptSta` number) are the aPower S's DC solar input. No local reply carries them, so they come from the FranklinWH cloud: the
   `get_stats` the cloud status check already makes (every 5 minutes by default), published
   once a minute from its last read. Published only when **System Setup**'s aPower model is
   **aPower S** and the FranklinWH cloud is set up for this aGate (see [Source](#source)); an

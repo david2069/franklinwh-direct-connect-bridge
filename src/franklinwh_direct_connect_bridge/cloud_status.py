@@ -400,8 +400,9 @@ _SOLAR_KW = {"mppt_active_power": "mppt_active_power_w", "mppt_all_power": "mppt
 def solar_hw(cur) -> dict:
     """aPower S MPPT and remote solar for Home Assistant (round 3), from the ``get_stats()``
     the pass already makes: no other call. Powers in W (the library gives kW), MPPT Status
-    as the cloud's ``mpptSta`` number, the two flags as ON / OFF. A field the library's
-    model lacks is left out."""
+    as the cloud's ``mpptSta`` number. A field the library's model lacks, or null, is left
+    out. The mpptEnFlag / mpptExportEn flags are not taken: franklinwh-cloud get_stats reads
+    them from runtimeData instead of solarHaveVo and coerces null (reported to fwh-cloud-mba)."""
     out: dict = {}
     for attr, key in _SOLAR_KW.items():
         v = getattr(cur, attr, None)
@@ -410,11 +411,6 @@ def solar_hw(cur) -> dict:
     st = getattr(cur, "mppt_status", None)
     if isinstance(st, (int, float)) and not isinstance(st, bool):
         out["mppt_status"] = int(st)
-    for attr, key in (("mppt_en_flag", "dc_solar_enabled"),
-                      ("mppt_export_en", "mppt_export_enabled")):
-        v = getattr(cur, attr, None)
-        if v is not None:
-            out[key] = "ON" if bool(v) else "OFF"
     return out
 
 

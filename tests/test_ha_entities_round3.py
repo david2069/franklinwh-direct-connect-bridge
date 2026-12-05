@@ -33,8 +33,7 @@ NEW_STATE_KEYS = ("grid_to_battery_w", "solar_to_battery_w", "solar_to_grid_w",
                   "battery_to_grid_w", "available_capacity_kwh", "total_capacity_kwh",
                   "site_timezone", "relay_solar_pv1", "relay_solar_pv2")
 TOU_NEW = ("tou_dispatch_remaining", "tou_dispatch_next_start", "tou_dispatch_next_end")
-MPPT = ("mppt_active_power_w", "mppt_total_power_w", "mppt_status", "dc_solar_enabled",
-        "mppt_export_enabled")
+MPPT = ("mppt_active_power_w", "mppt_total_power_w", "mppt_status")
 REMOTE = ("remote_solar_pv1_w", "remote_solar_pv2_w")
 BRIDGE_DIAG = ("bridge_warnings_24h", "bridge_errors_24h", "most_frequent_problem",
                "last_restart")
@@ -83,8 +82,6 @@ def test_the_new_entities_and_their_definitions():
         "mppt_active_power_w": ("MPPT Active Power", "W", "power", "power", "cloud"),
         "mppt_total_power_w": ("MPPT Total Power", "W", "power", "power", "cloud"),
         "mppt_status": ("MPPT Status", None, None, "diagnostic", "cloud"),
-        "dc_solar_enabled": ("DC Solar Enabled", None, None, "diagnostic", "cloud"),
-        "mppt_export_enabled": ("MPPT Export Enabled", None, None, "diagnostic", "cloud"),
         "remote_solar_pv1_w": ("Remote Solar PV1", "W", "power", "power", "cloud"),
         "remote_solar_pv2_w": ("Remote Solar PV2", "W", "power", "power", "cloud"),
     }
@@ -92,9 +89,11 @@ def test_the_new_entities_and_their_definitions():
         e = BY_KEY[key]
         assert (e["name"], e["unit"], e["device_class"], e["group"], e["source"]) == \
             (name, unit, dc, group, source), key
-    for key in ("relay_solar_pv1", "relay_solar_pv2", "dc_solar_enabled", "mppt_export_enabled"):
+    for key in ("relay_solar_pv1", "relay_solar_pv2"):
         assert BY_KEY[key]["ha_type"] == "binary_sensor"
     assert "relay_apbox" not in BY_KEY                   # no local reply carries it
+    # not until franklinwh-cloud reads mpptEnFlag / mpptExportEn from solarHaveVo
+    assert "dc_solar_enabled" not in BY_KEY and "mppt_export_enabled" not in BY_KEY
 
 
 def test_every_new_entity_is_unavailable_while_unknown():
@@ -346,7 +345,6 @@ def test_the_cloud_pass_gives_mppt_and_remote_solar_in_watts():
                                 remote_solar_pv1=0.8, remote_solar_pv2=0.0)
     assert cloud_status.solar_hw(cur) == {
         "mppt_active_power_w": 1234, "mppt_total_power_w": 2500, "mppt_status": 3,
-        "dc_solar_enabled": "ON", "mppt_export_enabled": "OFF",
         "remote_solar_pv1_w": 800, "remote_solar_pv2_w": 0}
     assert cloud_status.solar_hw(types.SimpleNamespace()) == {}
     # a non-aPower S site: runtimeData's mppt*/remoteSolar* are null, never published as 0

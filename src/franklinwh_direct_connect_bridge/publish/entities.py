@@ -279,14 +279,9 @@ ENTITIES: list[dict[str, Any]] = [
     {"key": "mppt_status", "name": "MPPT Status", "unit": None, "device_class": None,
      "state_class": None, "group": "diagnostic", "topic": "cloud_solar", "source": "cloud",
      "requires": "mppt", "value_key": "mppt_status", "available_key": "mppt_status"},
-    {"key": "dc_solar_enabled", "name": "DC Solar Enabled", "ha_type": "binary_sensor",
-     "unit": None, "device_class": None, "state_class": None, "group": "diagnostic",
-     "topic": "cloud_solar", "source": "cloud", "requires": "mppt",
-     "value_key": "dc_solar_enabled", "available_key": "dc_solar_enabled"},
-    {"key": "mppt_export_enabled", "name": "MPPT Export Enabled", "ha_type": "binary_sensor",
-     "unit": None, "device_class": None, "state_class": None, "group": "diagnostic",
-     "topic": "cloud_solar", "source": "cloud", "requires": "mppt",
-     "value_key": "mppt_export_enabled", "available_key": "mppt_export_enabled"},
+    # No "DC Solar Enabled" / "MPPT Export Enabled" yet: franklinwh-cloud get_stats reads
+    # mpptEnFlag / mpptExportEn from runtimeData instead of solarHaveVo and coerces null to
+    # False / 0, so a real aPower S would show OFF (reported to fwh-cloud-mba, 2026-12-05).
     {"key": "remote_solar_pv1_w", "name": "Remote Solar PV1", "unit": "W", "device_class": "power",
      "state_class": "measurement", "group": "power", "topic": "cloud_solar", "source": "cloud",
      "requires": "remote_solar", "value_key": "remote_solar_pv1_w",
