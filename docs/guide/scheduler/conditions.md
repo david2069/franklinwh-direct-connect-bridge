@@ -624,7 +624,7 @@ check while the FranklinWH cloud is signed in (see
 |---|---|---|---|
 | `storm.active` | Storm Hedge is active, as **Storm Hedge Active** in Home Assistant | `1`, `0`; None when not read or older than 15 min | each cloud status check |
 | `app_message.last` | The title of the last FranklinWH app message | *text*; None before the first message | each cloud status check |
-| `app_message.last_time` | Its time, as the FranklinWH app gives it | `HH:MM` today on the gateway's clock, `Yesterday HH:MM`, else `D Mon HH:MM` (`3 Dec 14:05`) (*text*); None before the first message | each cloud status check |
+| `app_message.last_time` | Its time on the gateway's clock (the cloud gives it in UTC; <span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>) | `HH:MM` today on the gateway's clock, `Yesterday HH:MM`, else `D Mon HH:MM` (`3 Dec 14:05`) (*text*); None before the first message | each cloud status check |
 | `app_message.age_min` | Minutes since the last FranklinWH app message | minutes; None before the first message or when its time can't be read | each cloud status check |
 | `app_messages.new` | New app messages since the bridge started (not the ones already in the app) | a count | each cloud status check |
 

@@ -87,7 +87,7 @@ def test_ages_in_whole_minutes(env):
     ts = now.timestamp()
     mp.setattr(battery_control, "ha_client_status", lambda: ("Paused", ts - 16 * 60 - 59))
     mp.setattr(cloud_status, "LAST_OK_TS", ts - 119)
-    _msg(store, "2026-12-05 06:42:10", now)
+    _msg(store, "2026-12-04 19:42:10", now)   # UTC; 06:42:10 AEDT
     s = _snap(store, now)
     assert s["modbus.age_min"] == 16
     assert s["cloud.age_min"] == 1
@@ -133,9 +133,9 @@ def test_today_yesterday_older_on_the_gateway_clock(env):
 def test_app_message_time_is_on_the_gateway_clock(env):
     store, _ = env
     now = dt.datetime(2026, 12, 5, 0, 30, tzinfo=SYD)
-    for i, (when, want) in enumerate([("2026-12-05 00:10:00", "00:10"),
-                                      ("2026-12-04 23:00:00", "Yesterday 23:00"),
-                                      ("2026-12-03 14:05:09", "3 Dec 14:05")]):
+    for i, (when, want) in enumerate([("2026-12-04 13:10:00", "00:10"),   # UTC, as the cloud gives it
+                                      ("2026-12-04 12:00:00", "Yesterday 23:00"),
+                                      ("2026-12-03 03:05:09", "3 Dec 14:05")]):
         _msg(store, when, now, seen=i)
         s = _snap(store, now)
         assert s["app_message.last_time"] == want, when
@@ -148,7 +148,7 @@ def test_dst_start_counts_real_minutes(env):
     now = dt.datetime(2026, 10, 4, 10, 0, tzinfo=SYD)
     ev = dt.datetime(2026, 10, 3, 23, 30, tzinfo=SYD)
     mp.setattr(cloud_status, "LAST_OK_TS", ev.timestamp())
-    _msg(store, "2026-10-03 23:30:00", now)
+    _msg(store, "2026-10-03 13:30:00", now)   # UTC; 23:30 AEST
     s = _snap(store, now)
     assert s["cloud.last_update"] == "Yesterday 23:30"
     assert s["cloud.age_min"] == 570
