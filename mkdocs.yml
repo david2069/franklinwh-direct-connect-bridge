@@ -186,6 +186,7 @@ nav:
       - Scheduler parity: dev/scheduler-parity.md
       - Polling inventory: dev/polling-inventory.md
       - Pills: dev/pills.md
+      - HAOS test VM: dev/haos-test-vm.md
   - Policies & plans:
       - TEST_POLICY.md
       - PARITY_GAP.md
