@@ -34,9 +34,16 @@ document.addEventListener('alpine:init', () => {
 
     async poll(force = false) {
       try {
-        const r = await fetch('api/status', { cache: 'no-store' });
+        // The active gateway's connection pill state rides along (link_state, 2026-12-05).
+        const app = Alpine.store('app');
+        const gwq = app && app.gwQuery ? app.gwQuery('?') : '';
+        let r = await fetch('api/status' + gwq, { cache: 'no-store' });
+        const mine = r.ok;            // not the default gateway's state for another one
+        if (!r.ok && gwq) r = await fetch('api/status', { cache: 'no-store' });
         if (!r.ok) return;
-        const s = (await r.json()).alerts || {};
+        const body = await r.json();
+        if (app && mine && body.link_state !== undefined) app.linkState = body.link_state;
+        const s = body.alerts || {};
         this.summary = s;
         const sig = `${s.open}|${s.latest_id}|${s.changed_ts}`;
         // While a condition is open its recovery moves without changing the summary

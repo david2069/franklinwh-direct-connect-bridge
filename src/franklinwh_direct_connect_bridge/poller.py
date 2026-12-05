@@ -712,6 +712,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         log.warning("[%s] poll failed (%d in a row): %s — recording paused, "
                                     "last-good cached", gw.id, fail_streak,
                                     summ.get("error") or "unreachable")
+                gw.fail_streak = fail_streak     # the top bar's pill reads it
                 _cache_summary(gw, summ)
                 if pub:
                     # A failed poll publishes no state (#176): it would be built from the

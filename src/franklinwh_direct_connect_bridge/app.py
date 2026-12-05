@@ -8666,15 +8666,52 @@ def create_app() -> FastAPI:
             raise HTTPException(404, f"no alert {alert_id}")
         return row
 
+    def _pill_gateway(gateway: str | None):
+        """The gateway the top bar's pill describes, and whether it is enabled: the named
+        one (by id or locked serial), else the default. (None, True) with no gateway. A
+        disabled gateway is not registered, so its roster row answers."""
+        if gateway:
+            if not _GW_REF.fullmatch(gateway):
+                raise HTTPException(status_code=422,
+                                    detail=f"not a gateway id or aGate serial: {gateway!r}")
+            gw = state.get_gateway(gateway) or state.gateway_by_serial(gateway)
+            if gw is None:
+                _st = _gw_store()
+                row = _st.gateway(gateway) if _st is not None else None
+                if row is None:
+                    raise HTTPException(status_code=404, detail=f"unknown gateway {gateway!r}")
+                return None, bool(row.get("enabled")), row["id"]
+        else:
+            gw = state.default_gateway()
+        return gw, True, (gw.id if gw is not None else None)
+
     @app.get("/api/status")
-    def api_status():
+    def api_status(gateway: str | None = Query(
+            None, description="Gateway id or aGate serial (optional; default gateway)")):
         """The bridge's derived status: the alert summary the top bar and Home Assistant
         read, and the alert monitor's own liveness. A stale monitor is reported here as
-        data; it never fails /api/live (RUNTIME_DESIGN decision 4)."""
+        data; it never fails /api/live (RUNTIME_DESIGN decision 4). ``link_state`` is the
+        top bar's connection pill for the gateway (starting, online, reconnecting, offline,
+        paused; None with no gateway), from the poller's state: no device is read."""
+        from . import link_status
         st = db.get_store(get_settings())
         summary = st.alert_summary() if st else {"level": "ok", "open": 0, "latest_id": None,
                                                "changed_ts": None}
-        return {"alerts": summary, "alert_monitor": alerts.monitor_status()}
+        gw, enabled, _gid = _pill_gateway(gateway)
+        return {"alerts": summary, "alert_monitor": alerts.monitor_status(),
+                "link_state": link_status.link_state(gw, enabled=enabled)}
+
+    @app.get("/api/status/connections")
+    def api_status_connections(gateway: str | None = Query(
+            None, description="Gateway id or aGate serial (optional; default gateway)")):
+        """The top bar's Status dialog (2026-12-05): the aGate link, its transport, Direct
+        Connect, the Modbus client (this bridge), the Cloud API, MQTT and Home Assistant,
+        each with its state, when it was last OK and the page that holds it. Read-only:
+        last results only, so opening the dialog never probes the aGate."""
+        from . import link_status
+        gw, enabled, gid = _pill_gateway(gateway)
+        return {"gateway": gid, "link_state": link_status.link_state(gw, enabled=enabled),
+                "rows": link_status.rows(get_settings(), gw, _gw_store(), enabled=enabled)}
 
     def _dispatch_guard() -> str:
         """Why restarting the dispatch watchdog is unsafe right now, or "" if it is not.
