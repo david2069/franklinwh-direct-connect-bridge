@@ -60,6 +60,7 @@ ALERT_LINKS: dict[str, tuple[str, str | None, str]] = {
     "EXTERNAL_SETPOINT": ("control", None, "Open Control"),
     "INTERNAL_ERROR": ("logs", None, "Open Logs"),
     "GRID_CHARGE_SELF_CONSUMPTION": ("logs", "appmsg", "Open FranklinWH app messages"),
+    "OFF_GRID_OUTAGE": ("dashboard", None, "Open Dashboard"),
 }
 #: The link button's title on a notification with answer buttons; it opens the bridge.
 LINK_LABEL = "Open bridge"

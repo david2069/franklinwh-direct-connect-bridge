@@ -172,8 +172,8 @@ view ticked. A custom role sets:
 
 ![Signed in with the "Dashboard only" role: only Dashboard and System view](../../images/security/02-dashboard-only-account.png)
 
-Every custom role can still read what every page needs (the top bar, alerts, the gateway
-list and status) and change its own password. Pick the role when you add or edit an
+Every custom role can still read what every page needs (the top bar, alerts and the
+Open alerts list's Recent notifications, the gateway list and status) and change its own password. Pick the role when you add or edit an
 account. A role can't be deleted while an account uses it, and the setup wizard isn't
 offered to a role without the Settings tab. The built-in roles above don't change. The
 Home Assistant add-on has no custom roles: Home Assistant users get their role from their

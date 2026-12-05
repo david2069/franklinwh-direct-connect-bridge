@@ -97,6 +97,12 @@ CATALOGUE: dict[str, dict] = {
     "GRID_CHARGE_SELF_CONSUMPTION": {"kind": CONDITION, "severity": WARNING,
                                      "open_s": 600, "resolve_s": 120,
                                      "title": "Battery charging from the grid in Self-Consumption"},
+    # The aGate is islanded and nobody asked for it (owner 2026-12-05): client._off_grid_kind
+    # "outage", the same reading the off_grid notification words. A user-requested off-grid
+    # is a notification only. Opens at once, as the notification does.
+    "OFF_GRID_OUTAGE": {"kind": CONDITION, "severity": CRITICAL,
+                        "open_s": 0, "resolve_s": 120,
+                        "title": "Off-grid: grid outage"},
     # The aGate's firmware changed, also across a bridge restart (owner 2026-12-03). Critical
     # so it shows the dialog and reaches HA: behaviour can change with firmware.
     "FIRMWARE_CHANGED": {"kind": EVENT, "severity": CRITICAL,
@@ -294,6 +300,30 @@ def evaluate(store, now: float | None = None) -> list[dict]:
         except Exception as e:  # noqa: BLE001 — one bad fact must not stop the rest
             log.warning("alert %s %snot evaluated: %s", code, _gw_tag(gw), e)
     return changes
+
+
+# ── OFF_GRID_OUTAGE (from the poll's off_grid_kind) ─────────────────────────────
+def off_grid_outage(gateway_id: str, summ: dict, now: float | None = None) -> bool | None:
+    """Publish this poll's OFF_GRID_OUTAGE fact from ``off_grid_kind``, the reading the
+    notify engine's off_grid push uses: bad while it is ``"outage"``, good once the grid
+    is back or the kind is ``"simulated"``. Nothing is published when the poll could not
+    say (no reading, an aGate starting up, or off-grid with the kind unknown), so a missed
+    reading neither opens nor ends an episode."""
+    p = (summ or {}).get("power") or {}
+    if not (summ or {}).get("ok") or "off_grid" not in p or p.get("agate_starting"):
+        return None
+    if not p.get("off_grid"):
+        bad = False
+    elif p.get("off_grid_kind") == "outage":
+        bad = True
+    elif p.get("off_grid_kind") == "simulated":
+        bad = False
+    else:
+        return None
+    set_condition(gateway_id, "OFF_GRID_OUTAGE", bad, now=now,
+                  detail="The aGate is off-grid with no off-grid request: a grid outage. The "
+                         "home runs from the battery until the grid returns." if bad else "")
+    return bad
 
 
 # ── WORKER_STALLED (from the supervisor's own verdict) ─────────────────────────

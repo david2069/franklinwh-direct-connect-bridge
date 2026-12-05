@@ -744,6 +744,9 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         gw.id, "LIVE_DATA_MISSING", outcome == "ok" and not summ.get("power"),
                         detail=f"No live data from {gw.label or gw.id}: "
                                f"{err or 'the power read failed'}")
+                    # Off-grid: grid outage (owner 2026-12-05): from the off_grid_kind this
+                    # poll read, the one the off_grid push uses; nothing when it can't say.
+                    alerts.off_grid_outage(gw.id, summ)
                 if store is not None:
                     try:
                         # All THREE legs the cycle already measured. Recording one and
