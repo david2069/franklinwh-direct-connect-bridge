@@ -40,7 +40,7 @@ dependencies = [
     "franklinwh-modbus==0.15.0",      # direct-Modbus WSet force control (Battery Control widget)
     # The System view overlay (#428), shared with the Modbus Bridge. Pinned like the other
     # shared packages; move it only after G0 + G1.
-    "franklinwh-system-view==0.5.1",
+    "franklinwh-system-view==0.6.0",
     "franklinwh-ha-notify==0.4.0",    # actionable HA notifications (#374)
     "hems==0.4.0",                    # the OUTUS engine: setup steps, OUTUS plans, bills (#613); forecasts (#713); the 48 h model (#1039)
     "fastapi>=0.111",
