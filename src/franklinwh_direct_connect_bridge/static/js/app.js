@@ -2028,7 +2028,7 @@ document.addEventListener('alpine:init', () => {
       scheduler: [{ id: 'schedules', label: 'Schedules' }, { id: 'timeline', label: 'Timeline' },
                   { id: 'history', label: 'History' }, { id: 'tou', label: 'FranklinWH TOU' }],
       network: [{ id: 'overview', label: 'Overview' }, { id: 'interfaces', label: 'Interfaces' },
-                { id: 'wifi', label: 'Wi-Fi' }, { id: 'cloud', label: 'Cloud' }],
+                { id: 'wifi', label: 'Gateway to cloud' }, { id: 'cloud', label: 'Cloud info' }],   // #1078
       solar: [{ id: 'overview', label: 'Overview' }, { id: 'inputs', label: 'Inputs' },
               { id: 'relays', label: 'Relays & limits' }],
       smart_dispatch: [{ id: 'plan', label: 'Plan' }, { id: 'model', label: 'Next 48 h' }],

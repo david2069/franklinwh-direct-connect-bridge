@@ -294,7 +294,7 @@ EVENTS = (
           "On 4G for {minutes} min [{gateway}]. Trying to reconnect to Wi-Fi {ssid} now, then "
           "after 30 min, 1 h, 2 h and 4 h (at most 4 tries a day).", ("minutes", "ssid")),
     Event("wifi_auto_paused", "Wi-Fi tries paused",
-          "{reason} [{gateway}]. Resume them on the bridge's Network → Wi-Fi.", ("reason",)),
+          "{reason} [{gateway}]. Resume them on the bridge's Network → Gateway to cloud.", ("reason",)),
     Event("off_grid_reminder", "FranklinWH off-grid",
           "Still OFF-GRID [{gateway}] ({reason}) for {duration} — {metrics}.",
           ("reason", "duration", "metrics")),

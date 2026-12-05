@@ -1,7 +1,7 @@
 /**
  * aGate Wi-Fi over the LAN (#999): the progress dialog for Reconnect to the saved network,
  * and Choose another network (an aGate scan, a password, the library's check). Opened from
- * Network → Wi-Fi and from Troubleshoot. Every step and the result stay in the dialog until
+ * Network → Gateway to cloud and from Troubleshoot. Every step and the result stay in the dialog until
  * it is closed; nothing is resent unless Try again is pressed. A typed password lives only in
  * the open dialog: it is sent once and then cleared, never stored in the browser.
  */

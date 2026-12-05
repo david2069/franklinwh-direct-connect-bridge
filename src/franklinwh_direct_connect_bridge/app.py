@@ -6598,7 +6598,7 @@ def create_app() -> FastAPI:
         and ``result`` when done."""
         return troubleshoot.job(_gw_or_404(gateway).id)
 
-    # -- Network → Wi-Fi (#999): reconnect on the LAN, over Direct Connect -------------
+    # -- Network → Gateway to cloud (#999, #1078): reconnect on the LAN, over Direct Connect -------------
     def _wifi_admin(request: Request) -> bool:
         p = getattr(request.state, "principal", None)
         return security.can(p["role"] if p else "admin", "POST", "/api/network/wifi/reconnect")

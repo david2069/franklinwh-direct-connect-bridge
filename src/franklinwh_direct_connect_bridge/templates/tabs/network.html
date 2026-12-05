@@ -35,10 +35,10 @@
             :style="view === 'interfaces' ? '' : 'color:var(--text-secondary)'" @click="setView('interfaces')">Interfaces</button>
     <button type="button" role="tab" class="px-3 py-1.5 text-sm -mb-px border-b-2" data-testid="network-view-wifi"
             :aria-selected="view === 'wifi'" :class="view === 'wifi' ? 'border-emerald-400 text-emerald-300' : 'border-transparent'"
-            :style="view === 'wifi' ? '' : 'color:var(--text-secondary)'" @click="setView('wifi')">Wi-Fi</button>
+            :style="view === 'wifi' ? '' : 'color:var(--text-secondary)'" @click="setView('wifi')">Gateway to cloud</button>
     <button type="button" role="tab" class="px-3 py-1.5 text-sm -mb-px border-b-2" data-testid="network-view-cloud"
             :aria-selected="view === 'cloud'" :class="view === 'cloud' ? 'border-emerald-400 text-emerald-300' : 'border-transparent'"
-            :style="view === 'cloud' ? '' : 'color:var(--text-secondary)'" @click="setView('cloud')">Cloud</button>
+            :style="view === 'cloud' ? '' : 'color:var(--text-secondary)'" @click="setView('cloud')">Cloud info</button>
   </div>
 
   <template x-if="net && net.error && !reach.ok">
@@ -473,7 +473,7 @@
       <div class="grid grid-cols-1 gap-4" x-show="view === 'cloud'">
         <!-- AWS IoT (the aGate's cloud uplink) -->
         <div class="card">
-          <div class="card-label">AWS IoT <span class="text-[10px] normal-case" style="color:var(--text-faint)">aGate → FranklinWH cloud</span></div>
+          <div class="card-label">Gateway IoT service <span class="text-[10px] normal-case" style="color:var(--text-faint)">telemetry · aGate → FranklinWH cloud (AWS IoT)</span></div>
           <template x-if="!cloudRows || !cloudRows.length">
             <div class="text-xs text-slate-500 mt-1">Cloud config not reported by this aGate.</div>
           </template>
@@ -494,7 +494,7 @@
       <!-- CloudFront edge (FleetView / Cloud API) — PoP drill-down from the background cloud poll -->
       <div class="card" x-show="pop && view === 'cloud'">
         <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div class="card-label" style="margin-bottom:0">CloudFront edge <span class="text-[10px] normal-case" style="color:var(--text-faint)">FleetView / Cloud API</span></div>
+          <div class="card-label" style="margin-bottom:0">FranklinWH Cloud API <span class="text-[10px] normal-case" style="color:var(--text-faint)">FleetView · the CloudFront edge the bridge's cloud calls reach</span></div>
           <span class="text-[11px]" style="color:var(--text-secondary)" x-show="pop && pop.current_pop" x-text="(pop && pop.current_pop) ? ('current PoP: ' + pop.current_pop) : ''"></span>
         </div>
         <!-- Period for the tables and the map. Samples are kept 30 days, so All = all kept. -->
