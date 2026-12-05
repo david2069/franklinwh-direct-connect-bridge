@@ -38,7 +38,8 @@ DIAGNOSTIC_GROUPS = {"diagnostic"}
 _SUFFIXED = re.compile(r"^(?P<base>.+?)(?:_(?P<n>\d+))?$")
 
 
-def rows_for_node(node: str, groups=None, *, apowers: dict | None = None) -> list[dict[str, Any]]:
+def rows_for_node(node: str, groups=None, *, apowers: dict | None = None,
+                  skip=frozenset()) -> list[dict[str, Any]]:
     """What this bridge publishes for ``node``, as {domain, key, object_id, unique_ids, name,
     group} rows. ``unique_ids`` is this identity's spelling first, then the other one (#252).
 
@@ -46,6 +47,10 @@ def rows_for_node(node: str, groups=None, *, apowers: dict | None = None) -> lis
     rule as publishing, so a one-aPower site has no aPower 2–15 rows "not found". Each
     aPower row carries ``device_entity_id``, the id HA gives it on the aPower's own device
     (its device name + the published entity name), to look for. None: every aPower's rows.
+
+    ``skip``: the keys the publisher leaves out for this gateway (``poller.ha_skip``:
+    no source, no such aPower, Smart Dispatch not set up, no MPPT / remote solar, mock),
+    so they are neither expected nor reported "not found" (#1055).
 
     Built from the ENTITY DEFINITIONS rather than from the rendered discovery configs: the
     configs do not carry the group, and re-deriving it from the topic would mean a second
@@ -92,7 +97,7 @@ def rows_for_node(node: str, groups=None, *, apowers: dict | None = None) -> lis
             rows.append({"domain": "sensor", "key": b["key"], "object_id": oid,
                          "unique_ids": [oid], "name": b["name"], "group": "diagnostic",
                          "device_entity_id": f"sensor.{bdev}_{slug(b['name'])}"})
-    return rows
+    return [r for r in rows if r["key"] not in skip] if skip else rows
 
 
 def slug(text: str) -> str:

@@ -134,6 +134,10 @@ def ctx(tmp_path, monkeypatch):
     monkeypatch.setattr(ha_instances, "states",
                         lambda u, t: [{"entity_id": e} for e in IDS.values()])
     monkeypatch.setattr(ha_instances, "device_entity_ids", lambda u, t, i: list(IDS.values()))
+    # These tests are about matching ids, not about which entities are skipped (#1055):
+    # nothing skipped, so the Modbus command rows are expected as before.
+    from franklinwh_direct_connect_bridge import poller
+    monkeypatch.setattr(poller, "ha_skip", lambda s, g: frozenset())
     yield gw
     state.reset_gateways()
 
