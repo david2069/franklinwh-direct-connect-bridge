@@ -922,7 +922,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                 await asyncio.to_thread(cloud_messages.ha_payload, store, gw))
                         except Exception as e:  # noqa: BLE001
                             log.debug("[%s] FranklinWH app entities not published: %s", gw.id, e)
-                for title, msg in transitions(prev, summ, gw.label or gw.id):
+                for title, msg in transitions(prev, summ, gw.label or gw.id, gateway_id=gw.id):
                     await asyncio.to_thread(notifier.notify, title, msg)
                 # Configurable companion-push triggers + delivery log (FEAT-NOTIFY).
                 try:
@@ -930,8 +930,20 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                     if _st is not None:
                         _cfg = notify_engine.config(_st)
                         _cap = constants.values(_st).get("battery_capacity_kwh")
+                        # A requested reboot (#1077): its own end, back or not back.
+                        from . import reboot_window
+                        _rb = reboot_window.observe(
+                            gw.id, ok=bool(summ.get("ok")),
+                            starting=bool((summ.get("power") or {}).get("agate_starting")))
+                        if _rb:
+                            await asyncio.to_thread(
+                                notify_engine.fire, _st,
+                                "agate_back" if _rb[0] == "back" else "agate_not_back",
+                                gateway=gw.label or gw.id, cfg=_cfg, gateway_id=gw.id,
+                                took=reboot_window.took_text(_rb[1]))
                         for ev, vals in notify_engine.evaluate(summ, prev, _cfg,
-                                                               capacity_kwh=_cap):
+                                                               capacity_kwh=_cap,
+                                                               gateway_id=gw.id):
                             await asyncio.to_thread(notify_engine.fire, _st, ev,
                                                     gateway=gw.label or gw.id, cfg=_cfg,
                                                     gateway_id=gw.id, **vals)
