@@ -93,6 +93,7 @@ A **failed or skipped gate is stated in the PR**. It is never left out.
 ### Environment
 
 - HAOS `generic-aarch64` under QEMU (`~/dev/haos-qemu`, `start.sh`), current stable HAOS.
+- How to build, set up and use it: [HAOS test VM](dev/haos-test-vm.md).
 - **Record the HAOS, Core and Supervisor versions in every run.**
 - Mosquitto add-on installed, and the HA MQTT integration accepted.
 - HA is served on guest **:80** in HAOS 18.x; guest :8123 only redirects. Forward :80.
