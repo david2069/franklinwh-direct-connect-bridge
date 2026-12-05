@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Fixed
+
+- **Home Assistant:** the **Dashboard card** listed entities the bridge deliberately doesn't publish for your system as "published but not found in Home Assistant", such as MPPT Active Power and Remote Solar PV1 on a site without an aPower S or remote solar. It now leaves out the same entities the bridge leaves out (no source, no such aPower, Smart Dispatch not set up, no MPPT or remote solar), and lists only those it does publish (#1055)
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

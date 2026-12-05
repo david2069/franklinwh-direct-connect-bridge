@@ -7378,8 +7378,13 @@ def create_app() -> FastAPI:
         store = db.get_store(s)
         # only the aPowers this gateway reports, as publishing (#1048 VM check)
         from . import poller as _poller
+        # … and not the entities the publisher leaves out for this gateway (#1055)
+        try:
+            skip = _poller.ha_skip(s, gw)
+        except Exception:  # noqa: BLE001 — unknown: expect everything, as before
+            skip = frozenset()
         rows = ha_dashboard.rows_for_node(node, entities.enabled_from_store(store),
-                                          apowers=_poller.ha_apowers(s, gw))
+                                          apowers=_poller.ha_apowers(s, gw), skip=skip)
 
         seen: set[str] = set()
         device_ids: set[str] = set()
