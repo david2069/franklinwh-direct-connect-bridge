@@ -12,6 +12,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ## [Unreleased]
 
 ### Added
+- **Alerts:** a grid outage is now the critical alert **Off-grid: grid outage** (`OFF_GRID_OUTAGE`), from the same off-grid reading as the off-grid notification. It opens while the aGate is off-grid with no off-grid request and clears 2 minutes after the grid is back. An off-grid you requested stays a notification only, and one whose reason wasn't read raises nothing.
+- **Open alerts:** the dialog ends with **Recent notifications**, what the bridge sent in the last 24 hours (newest first, one row per send, failed sends marked), with **All in Logs** for the full log. Read-only; the badge still counts open alerts only. `GET /api/notify/recent` returns it.
 - **Prices used:** a strip at the top of Smart Dispatch → Next 48 h, Plan and the Prices tab says which prices the view uses: the source (Dynamic tariff from AEMO NEM or a Home Assistant entity, the FranklinWH TOU rates with the copy's date, or the billing plan), the meter, the retailer and plan, the tariff type, the last update and how many hours are priced. A meter or plan not set says so; **Change** opens Billing & Utilities at that meter's plan or Dynamic tariff. The model, plan and prices endpoints return it as `prices_used`.
 
 ### Fixed
