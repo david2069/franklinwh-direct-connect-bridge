@@ -337,7 +337,8 @@ from the Audit trail, so after a restart they show the last command it holds.
 aGate (franklinwh-cloud `get_progressing_storm_list`), off when it lists none, and unknown
 when the cloud has not answered for 15 minutes. **Last FranklinWH Message** is the title of
 the newest message in the FranklinWH app (`get_notifications`), with its time, type and text
-as attributes. **FranklinWH App Messages** is how many app messages the bridge holds for
+as attributes. The `time` attribute is on the aGate's clock with its offset
+(`2026-12-05T15:57:12+11:00`); the cloud gives it in UTC. <span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.76</span> **FranklinWH App Messages** is how many app messages the bridge holds for
 the aGate (a plain count: the oldest are dropped past 500, so it can go down), with
 `new_since_start`, the new ones announced since the bridge started, as an attribute. All
 three come from the bridge's cloud watcher, which reads the cloud with each

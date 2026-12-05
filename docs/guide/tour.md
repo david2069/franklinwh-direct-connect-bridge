@@ -375,6 +375,7 @@ went to and whether it was **sent** or **failed**; **Settings â†’ Integrations â
 Notifications** shows only the latest few. **FranklinWH app messages**
 <span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.74</span>
 lists the FranklinWH app's own messages for the gateway picked in the top bar, newest first,
+times on the aGate's clock (<span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>),
 read from the FranklinWH cloud while it is signed in (read-only; see
 [FranklinWH app messages and Storm Hedge](ha-setup-and-notifications.md#franklinwh-app-messages-and-storm-hedge)).
 

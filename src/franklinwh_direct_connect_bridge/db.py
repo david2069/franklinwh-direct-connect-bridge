@@ -3409,6 +3409,11 @@ class MetricsStore:
                    PRIMARY KEY(gateway_id, msg_id))""")
         self._conn.execute("CREATE INDEX IF NOT EXISTS ix_cloud_messages "
                            "ON cloud_messages(gateway_id, seen_ts DESC)")
+        # The message's UTC instant (epoch s), from creationTime; rows stored before it
+        # existed are converted on read.
+        cols = [r[1] for r in self._conn.execute("PRAGMA table_info(cloud_messages)")]
+        if "msg_ts" not in cols:
+            self._conn.execute("ALTER TABLE cloud_messages ADD COLUMN msg_ts REAL")
         self._conn.commit()
 
     def add_cloud_messages(self, gateway_id: str, rows: list[dict], now: float) -> list[dict]:
@@ -3418,9 +3423,9 @@ class MetricsStore:
             for r in rows:
                 cur = self._conn.execute(
                     "INSERT OR IGNORE INTO cloud_messages(gateway_id, msg_id, title, content, "
-                    "type, sub_type, msg_time, seen_ts) VALUES (?,?,?,?,?,?,?,?)",
+                    "type, sub_type, msg_time, msg_ts, seen_ts) VALUES (?,?,?,?,?,?,?,?,?)",
                     (gateway_id, r["msg_id"], r.get("title"), r.get("content"), r.get("type"),
-                     r.get("sub_type"), r.get("time"), float(now)))
+                     r.get("sub_type"), r.get("time"), r.get("ts"), float(now)))
                 if cur.rowcount:
                     new.append(r)
             if new:
@@ -3442,7 +3447,7 @@ class MetricsStore:
         """Stored app messages, newest first: by when the bridge first saw them, then by
         the cloud's id (one page arrives at once)."""
         q = ("SELECT gateway_id, msg_id, title, content, type, sub_type, msg_time AS time, "
-             "seen_ts FROM cloud_messages")
+             "msg_ts AS ts, seen_ts FROM cloud_messages")
         args: list = []
         if gateway_id:
             q += " WHERE gateway_id=?"
@@ -3452,7 +3457,12 @@ class MetricsStore:
         with self._lock:
             cur = self._conn.execute(q, args)
             cols = [c[0] for c in cur.description]
-            return [dict(zip(cols, r)) for r in cur.fetchall()]
+            rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+        from .cloud_messages import utc_epoch
+        for r in rows:
+            if r["ts"] is None:
+                r["ts"] = utc_epoch(r["time"])
+        return rows
 
     def _migrate_app_config(self) -> None:
         self._conn.execute(
