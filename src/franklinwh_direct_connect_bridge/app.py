@@ -7216,8 +7216,11 @@ def create_app() -> FastAPI:
         try:
             store = db.get_store(get_settings())
             if store is not None:
+                from . import command_feedback as _cf
+                _o = _cf.outcome_of(result)
                 store.log_control_event(action, gateway_id=gateway, source="ui",
-                                        detail=detail, result=str(result)[:200], ok=ok)
+                                        detail=detail, result=str(result)[:200], ok=ok,
+                                        **({"outcome": _o} if _o else {}))
                 # 3 · COMMAND_REFUSED (#271): every control_log row with ok=0. Not a
                 # worker dying (WORKER_STALLED has it) nor a cloud sign-in, which is
                 # not a command.

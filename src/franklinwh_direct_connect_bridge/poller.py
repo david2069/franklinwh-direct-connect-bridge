@@ -248,6 +248,22 @@ def _with_today(settings, gw, extras: dict | None) -> dict | None:
         log.debug("[%s] circuit energy today not worked out: %s", gw.id, e)
     return extras
 
+#: Seconds after an HA write before the early poll (ha_commands): HA catches up in seconds.
+EARLY_POLL_S = 2.0
+
+
+async def _wait_next(stop: asyncio.Event, wake: asyncio.Event, interval: float) -> None:
+    """Wait for the next poll: ``interval`` seconds, or less when ``stop`` or ``wake`` (an
+    early poll after an HA write) is set. Clears ``wake``."""
+    waits = [asyncio.ensure_future(stop.wait()), asyncio.ensure_future(wake.wait())]
+    try:
+        await asyncio.wait(waits, timeout=interval, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for w in waits:
+            w.cancel()
+        wake.clear()
+
+
 async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event) -> None:
     """Resolve THIS gateway from its firmware manifest, (optionally) connect MQTT, then
     read state every ``poll_interval`` until ``stop`` is set — publishing to MQTT when
@@ -355,29 +371,14 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                       is_mock=bool(getattr(gw, "is_mock", False)),
                                       moving=_move)
         def _on_control(key: str, payload: str) -> None:
-            """Inbound HA control. Runs on the MQTT network thread, so it is kept
-            short and every outcome is logged — a control that silently fails is
-            the thing this whole surface is trying to avoid."""
-            from .publish import handle_command
-            if not client.writes_enabled(settings):
-                log.warning("[%s] control '%s' ignored — writes are disabled", gw.id, key)
-                return
+            """Inbound HA control, on the MQTT network thread: lock switches change at
+            once, commands get "Sent" and run in this gateway's worker (ha_commands), in
+            order and once per tap. Every outcome is logged and answered."""
+            from . import ha_commands
             try:
-                result = handle_command(key, payload, settings=settings, client=client,
-                                        host=gw.active_host or gw.configured_host, gateway=gw)
-                log.info("[%s] control %s=%s -> %s", gw.id, key, payload, result)
-                if key == "operating_mode" and ": refused: " in result and pub is not None:
-                    # The select shows the mode the aGate reports again (owner 2026-12-05).
-                    pub.publish_state(dict(gw.last_state or {}))
-                if key.startswith("battery_command") and pub is not None:
-                    # Show the new value or force now, not at the next poll (#705).
-                    from . import battery_control as _bc
-                    st_now = dict(gw.last_state or {})
-                    st_now.update(_bc.ha_state(gw.active_host or gw.configured_host))
-                    for _k in _bc.FEEDBACK_KEYS:       # #1030: the force as it is now
-                        st_now.pop(_k, None)
-                    st_now.update(_bc.force_feedback(gw.active_host or gw.configured_host))
-                    pub.publish_state(st_now)
+                ha_commands.on_message(key, payload, settings=settings, gw=gw,
+                                       store=get_store(settings), worker=_cmd_worker,
+                                       writes_enabled=client.writes_enabled(settings))
             except Exception as e:  # noqa: BLE001
                 log.warning("[%s] control %s failed: %s", gw.id, key, e)
 
@@ -386,6 +387,17 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                             skip=ha_skip(settings, gw), apowers=ha_apowers(settings, gw),
                             facts=ha_facts(settings, gw))
         pub.start()
+        # Last Command and the Control Locks: their state now, retained, through this new
+        # publisher; later changes go through the listeners subscribed below.
+        try:                       # never stops the publisher starting
+            from . import command_feedback, control_lock
+            _lc = command_feedback.last(gw.id)
+            if _lc is not None:
+                pub.publish_own("last_command", _lc)
+            if getattr(pub, "controls_on", False):
+                pub.publish_own("control_lock", control_lock.payload(gw.id, _store))
+        except Exception as e:  # noqa: BLE001
+            log.warning("[%s] Last Command / Control Lock state not published: %s", gw.id, e)
         if _move:
             _session = _identity.ha_session(_store)
             if _session is not None:
@@ -399,6 +411,44 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
             else:
                 log.warning("[%s] identity: %s", gw.id, _identity.NO_HA)
         return pub
+
+    pub = None
+    # HA commands run here, off the MQTT thread, in order, once per tap (ha_commands).
+    from . import ha_commands as _hac
+    _loop = asyncio.get_running_loop()
+    _wake = asyncio.Event()           # an early poll after an HA write
+
+    def _request_poll() -> None:
+        """From the worker thread: poll again in EARLY_POLL_S, not at the next interval."""
+        def _arm():
+            _loop.call_later(EARLY_POLL_S, _wake.set)
+        try:
+            _loop.call_soon_threadsafe(_arm)
+        except RuntimeError:          # the loop has closed: the bridge is stopping
+            pass
+
+    def _run_command(key: str, payload: str) -> None:
+        _hac.run(key, payload, settings=settings, gw=gw, client=client,
+                 store=get_store(settings),
+                 publish_state=lambda st: pub.publish_state(st) if pub is not None else None,
+                 request_poll=_request_poll)
+
+    def _publish_feedback(p: dict) -> None:
+        if pub is not None:
+            pub.publish_own("last_command", p)
+
+    def _publish_locks(p: dict) -> None:
+        if pub is not None and getattr(pub, "controls_on", False):
+            pub.publish_own("control_lock", p)
+
+    from . import command_feedback as _cf, control_lock as _clk
+    try:                  # loads the saved locks and the latest command, re-arms if overdue
+        _clk.subscribe(gw.id, _publish_locks, get_store(settings))
+        _cf.subscribe(gw.id, _publish_feedback, get_store(settings))
+    except Exception as e:  # noqa: BLE001 — never stops the poller
+        log.warning("[%s] Last Command / Control Lock not set up: %s", gw.id, e)
+    _cmd_worker = _hac.CommandWorker(gw.id, _run_command,
+                                     on_duplicate=lambda k, v: _cf.refused_duplicate(gw.id))
 
     pub = None
     last_mqtt_try = 0.0
@@ -514,6 +564,9 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         gw.published_entities = len(pub.configs)
                         log.info("[%s] re-published HA discovery (UI request)", gw.id)
                         gw.republish_requested = False
+                        # The lock switches' state, if the Controls group just came on.
+                        from . import control_lock as _cl
+                        _publish_locks(_cl.payload(gw.id, get_store(settings)))
                     # A source switched on or off since the last cycle (#711): cloud
                     # sign-in or sign-out, the Modbus client on or off. Adds or clears
                     # just those entities; nothing is sent when nothing changed.
@@ -528,6 +581,12 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                 except Exception as e:  # noqa: BLE001
                     log.warning("[%s] discovery (re/un)publish failed: %s", gw.id, e)
                 gw.mqtt_connected = pub.is_connected()
+            # The Control Lock's re-arm, should its timer have been missed (it publishes).
+            try:
+                from . import control_lock as _cl
+                _cl.rearm_due(get_store(settings), gw.id)
+            except Exception as e:  # noqa: BLE001
+                log.debug("[%s] control lock re-arm check failed: %s", gw.id, e)
             # MQTT_DOWN (#271): only where this gateway is meant to publish and has an
             # identity to publish under; a deferred or switched-off publisher is not down.
             _want_mqtt = bool(settings.mqtt_enabled and getattr(gw, 'publish_ha', True)
@@ -1001,10 +1060,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                 log.warning("[%s] poll failed: %s", gw.id, e)
                 if pub:
                     pub.publish_availability(False)
-            try:
-                await asyncio.wait_for(stop.wait(), timeout=settings.poll_interval)
-            except asyncio.TimeoutError:
-                pass
+            await _wait_next(stop, _wake, settings.poll_interval)
     except asyncio.CancelledError:
         raise
     except BaseException as exc:    # noqa: BLE001
@@ -1019,6 +1075,13 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                detail=f"{type(exc).__name__}: {exc}")
         raise
     finally:
+        _cmd_worker.stop()
+        try:
+            from . import command_feedback, control_lock
+            command_feedback.unsubscribe(gw.id)
+            control_lock.unsubscribe(gw.id)
+        except Exception:  # noqa: BLE001
+            pass
         if pub:
             await asyncio.to_thread(pub.stop)
             log.info("[%s] MQTT publisher stopped", gw.id)

@@ -54,6 +54,10 @@ back every poll.
 | `battery_command_power_pct` | Command Power % | `number.franklinwh_direct_<id>_command_power_2` (see below) | `number` | 0–100 % in steps of 5 | Each poll | modbus |
 | `battery_command_duration` | Command Duration | `number.franklinwh_direct_<id>_command_duration` | `number` | 0–7200 s in steps of 60 | Each poll | modbus |
 | `battery_command_target_soc` | Target SoC | `number.franklinwh_direct_<id>_target_soc` | `number` | 0–100 % in steps of 5 | Each poll | modbus |
+| `control_lock` | Control Lock | `switch.franklinwh_direct_<id>_control_lock` | `switch` (config) | ON / OFF; off for 5 minutes, then on again | On change | bridge |
+| `lock_grid` | Lock Grid Disconnect | `switch.franklinwh_direct_<id>_lock_grid_disconnect` | `switch` (config) | ON / OFF | On change | bridge |
+| `lock_operating_mode` | Lock Operating Mode | `switch.franklinwh_direct_<id>_lock_operating_mode` | `switch` (config) | ON / OFF | On change | bridge |
+| `lock_battery_dispatch` | Lock Battery Dispatch | `switch.franklinwh_direct_<id>_lock_battery_dispatch` | `switch` (config) | ON / OFF | On change | bridge |
 
 The publisher subscribes to `…/control/+/set` and routes by the key in the topic.
 
@@ -82,6 +86,55 @@ bridge) is switched on in Settings → Integrations → Modbus client (see
 [Source](#source)); a refusal is in the bridge's log. **Battery Command** shows the force
 this bridge holds on the gateway. Mock gateways don't have these controls: they have no
 Modbus TCP Server.
+
+### Answers, once per tap
+
+<span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+A control no longer goes back to its old value until the next poll. After an operating
+mode, smart circuit or Go Off-Grid write, the bridge republishes the control's state at once
+and polls the aGate again a couple of seconds later. The state it republishes is the value
+the write's read-back proved (a changed mode, a smart circuit read back as switched), or
+else the value the aGate last reported, never an assumed one. Going off-grid takes the aGate
+a moment, so that switch follows on the early poll.
+
+Commands run one at a time per gateway, in the order they came, and no longer on the MQTT
+connection's own thread. A second identical command (the same control and value) that
+arrives while the first is still waiting or running is ignored: **Last Command Result**
+says *Already running: second tap ignored*. A different command still runs, after the
+one before it.
+
+**Last Command** and **Last Command Result** ([Sensors](#sensors)) say what was last sent
+to the aGate and what came of it, from Home Assistant, the web UI or the scheduler.
+
+### Control Locks
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+Four switches on the aGate device, under its **Configuration** card, keep an accidental
+tap from going off-grid, switching the operating mode or dispatching the battery. They
+work as the FranklinWH HA Integrator's Control Lock:
+
+| Switch | Guards | Default |
+|---|---|---|
+| **Control Lock** | Turns the locks below on or off together. Turned off, it turns itself back on after 5 minutes. | On |
+| **Lock Grid Disconnect** | **Go Off-Grid** turned on. Reconnecting to the grid is never locked. | On |
+| **Lock Operating Mode** | The **Operating Mode** select. | Off |
+| **Lock Battery Dispatch** | Running a **Battery Command**. Setting **Command Power**, **Command Duration** or **Target SoC** is not locked. | Off |
+
+A locked command writes nothing. The control goes back to the value the aGate reports,
+**Last Command Result** says which switch to turn off (for example *Operating mode locked:
+turn off Lock Operating Mode to switch*), and the Audit trail has the refusal.
+
+**To unlock:** turn off the category's switch (**Lock Grid Disconnect**, **Lock Operating
+Mode** or **Lock Battery Dispatch**), or turn off **Control Lock** to allow every locked
+command for 5 minutes. **Control Lock** turns itself back on after that, also when the
+bridge restarts in between (at once, if the 5 minutes ended while it was stopped).
+
+Each gateway has its own locks, kept in the bridge's database across restarts. Each switch
+always shows its real state and has a `last_updated` attribute: when it last changed. The
+locks apply to Home Assistant only; the web UI asks for confirmation instead. They are
+published with the rest of the **Controls (writable)** group.
 
 **Smart-circuit schedules are not published**: the gateway discards that write, and an
 HA control that silently does nothing is worse than no control.
@@ -140,6 +193,8 @@ flows** and **Energy** groups.
 | `storm_hedge_active` | Storm Hedge Active (binary sensor) | `binary_sensor.franklinwh_direct_<id>_storm_hedge_active` | — | core | 1 min, from the cloud watcher's last read | cloud |
 | `last_franklinwh_message` | Last FranklinWH Message | `sensor.franklinwh_direct_<id>_last_franklinwh_message` | — | core | 1 min, from the cloud watcher's last read | cloud |
 | `franklinwh_app_messages` | FranklinWH App Messages | `sensor.franklinwh_direct_<id>_franklinwh_app_messages` | — | core | 1 min, from the cloud watcher's last read | cloud |
+| `last_command` | Last Command | `sensor.franklinwh_direct_<id>_last_command` | — | core | On each command | bridge |
+| `last_command_result` | Last Command Result | `sensor.franklinwh_direct_<id>_last_command_result` | — | core | On each command | bridge |
 | `generator_w` | Generator Power | `sensor.franklinwh_direct_<id>_generator_power` | W | power | Each poll | local |
 | `mode` | Operating Mode | `sensor.franklinwh_direct_<id>_operating_mode` | — | core | Each poll | local |
 | `solar_today_kwh` | Solar Today | `sensor.franklinwh_direct_<id>_solar_today` | kWh | energy | Each poll | local |
@@ -279,6 +334,16 @@ when it no longer is. Worked out every 5 minutes from the plan Smart Dispatch sh
 ### Storm Hedge and FranklinWH app messages
 
 <span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.74</span>
+
+**Last Command** <span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+is the last command sent to this aGate, for example *Operating mode → Self-Consumption*,
+with the attributes `time` and `source` (`ha`, `ui` or `scheduler`). **Last Command Result**
+is what came of it, as a short sentence: *Sent: Self-Consumption…* the moment a Home
+Assistant command arrives, then *Confirmed: Self-Consumption* (read back), *Accepted: …*
+(the aGate took it; not read back as changed), *Refused: …* or *Failed: aGate not
+reachable*. Its `result` attribute is `sent`, `accepted`, `confirmed`, `refused` or
+`failed`, for automations; `detail` is the full reason and `time` when it came. Both come
+from the Audit trail, so after a restart they show the last command it holds.
 
 **Storm Hedge Active** is on while the FranklinWH cloud lists a storm in progress for the
 aGate (franklinwh-cloud `get_progressing_storm_list`), off when it lists none, and unknown

@@ -76,7 +76,8 @@ def test_every_control_state_key_is_published_except_the_unpolled_circuits(mock_
     # A mock has no Battery Command entities (#705): no Modbus TCP Server to reach.
     missing = [c["state_key"] for c in entities.CONTROLS
                if c["state_key"] not in st and c["state_key"] not in NOT_IN_POLL
-               and c["key"] not in entities.BATTERY_KEYS]
+               and c["key"] not in entities.BATTERY_KEYS
+               and c["key"] not in entities.LOCK_KEYS]     # their own topic (control_lock)
     assert not missing
 
 
