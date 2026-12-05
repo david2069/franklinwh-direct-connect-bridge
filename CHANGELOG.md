@@ -11,18 +11,20 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
-### Fixed
-
-- **Scheduler:** adding a **+ entity** Home Assistant action logged errors in the browser console (`ha.choices` / `ha.send_to` undefined), and again on opening **{x}**; nothing visible changed (#1029)
-- **System Setup:** **Solar type** and **Solar size (kWp)** show the **derived** tag when the value is read from the aGate, as the toggles below them do; hover it for where it came from, such as "Read from the gateway's PV settings: PV port 1 (3.8 kW)" (#1013)
-- **Dashboard:** the Reserve SoC note, and the message when no cloud provider is set up, named a Settings → Cloud page that no longer exists; they now say Settings → Integrations → FranklinWH Cloud API (#1011)
-- **Scheduler:** **Edit** on a force schedule showed "No gateway action (HA only)" and "— choose —" for Direction and Power unit, although the schedule's action underneath was right. Edit now shows the action and its choices as saved (#1008)
-
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
 
 ## 2026-12-06
+
+### [0.5.78](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.78.md)
+
+Fixed 4
+
+- Scheduler → **Edit** on a force schedule shows its action again
+- System Setup → **derived** tag on Solar type and Solar size
+- Dashboard → Reserve SoC note names Settings → Integrations → FranklinWH Cloud API
+- Scheduler → no console errors with a **+ entity** row
 
 ### [0.5.77](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.77.md)
 
