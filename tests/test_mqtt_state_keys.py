@@ -35,6 +35,8 @@ def _poller_state(summ: dict) -> dict:
     st.update(entities.device_payload(scheduler.device_snapshot(summ, summ.get("device_extras"))))
     st.update(entities.late_state(st, now=time.time(), alarms=0))
     st.update(entities.apower_payload((summ.get("device_extras") or {}).get("apowers")))  # #1030
+    # round 3: capacity from System Setup and the site clock, as poller._site_payload
+    st.update(entities.site_payload(st, capacity_kwh=13.6, offset_min=600))
     return st
 
 

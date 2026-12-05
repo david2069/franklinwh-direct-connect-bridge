@@ -391,6 +391,29 @@ def api_state(s: Settings, now: float | None = None) -> tuple[str, float | None]
     return ("Connected" if LAST_PASS_OK and fresh else "Not connected"), LAST_OK_TS
 
 
+#: get_stats().current field -> the Home Assistant key, for the powers the library gives in
+#: kW (models.py: mpptActPower, mpptAllPower, remoteSolar1Power, remoteSolar2Power).
+_SOLAR_KW = {"mppt_active_power": "mppt_active_power_w", "mppt_all_power": "mppt_total_power_w",
+             "remote_solar_pv1": "remote_solar_pv1_w", "remote_solar_pv2": "remote_solar_pv2_w"}
+
+
+def solar_hw(cur) -> dict:
+    """aPower S MPPT and remote solar for Home Assistant (round 3), from the ``get_stats()``
+    the pass already makes: no other call. Powers in W (the library gives kW), MPPT Status
+    as the cloud's ``mpptSta`` number. A field the library's model lacks, or null, is left
+    out. The mpptEnFlag / mpptExportEn flags are not taken: franklinwh-cloud get_stats reads
+    them from runtimeData instead of solarHaveVo and coerces null (reported to fwh-cloud-mba)."""
+    out: dict = {}
+    for attr, key in _SOLAR_KW.items():
+        v = getattr(cur, attr, None)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            out[key] = round(float(v) * 1000)
+    st = getattr(cur, "mppt_status", None)
+    if isinstance(st, (int, float)) and not isinstance(st, bool):
+        out["mppt_status"] = int(st)
+    return out
+
+
 def poll(s: Settings) -> dict | None:
     """One cloud read of the run-status / VPP truth, honouring the breaker. Returns None when
     credentials are absent, the breaker is locked, or the read fails. On success marks the
@@ -449,5 +472,6 @@ def poll(s: Settings) -> dict | None:
         "tou_mode": tou_mode,
         "programme": _programme_label(prog) if is_vpp else None,
         "alarms": alarms,
+        "solar_hw": solar_hw(cur),
         "ts": time.time(),
     }

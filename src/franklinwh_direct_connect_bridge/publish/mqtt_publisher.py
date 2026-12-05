@@ -250,6 +250,11 @@ class BridgeHeartbeat:
         self.client.publish(entities.status_topic(identity.prefix(self.s)),
                             json.dumps(payload), qos=entities.qos(), retain=True)
 
+    def publish_diagnostics(self, payload: dict) -> None:
+        """The bridge's log counts and Last Restart (round 3). Retained."""
+        self.client.publish(entities.diagnostics_topic(identity.prefix(self.s)),
+                            json.dumps(payload), qos=entities.qos(), retain=True)
+
     def stop(self) -> None:
         try:
             self.client.loop_stop()

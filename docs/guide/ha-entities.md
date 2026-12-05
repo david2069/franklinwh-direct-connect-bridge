@@ -177,6 +177,9 @@ flows** and **Energy** groups.
 | `tou_schedule` | TOU Schedule | `sensor.franklinwh_direct_<id>_tou_schedule` | — | core | 1 min, from the bridge's copy | cloud |
 | `tou_dispatch_now` | TOU Dispatch Now | `sensor.franklinwh_direct_<id>_tou_dispatch_now` | — | core | 1 min, from the bridge's copy | cloud |
 | `tou_dispatch_next` | TOU Dispatch Next | `sensor.franklinwh_direct_<id>_tou_dispatch_next` | — | core | 1 min, from the bridge's copy | cloud |
+| `tou_dispatch_remaining` | TOU Dispatch Remaining | `sensor.franklinwh_direct_<id>_tou_dispatch_remaining` | min | core | 1 min, from the bridge's copy | cloud |
+| `tou_dispatch_next_start` | TOU Dispatch Next Start | `sensor.franklinwh_direct_<id>_tou_dispatch_next_start` | timestamp | core | 1 min, from the bridge's copy | cloud |
+| `tou_dispatch_next_end` | TOU Dispatch Next End | `sensor.franklinwh_direct_<id>_tou_dispatch_next_end` | timestamp | core | 1 min, from the bridge's copy | cloud |
 | `tou_tariff_now` | TOU Tariff Now | `sensor.franklinwh_direct_<id>_tou_tariff_now` | — | core | 1 min, from the bridge's copy | cloud |
 | `tou_tariff_next` | TOU Tariff Next | `sensor.franklinwh_direct_<id>_tou_tariff_next` | — | core | 1 min, from the bridge's copy | cloud |
 | `import_price_now` | Import Price Now | `sensor.franklinwh_direct_<id>_import_price_now` | your currency/kWh | core | 1 min | bridge |
@@ -221,6 +224,15 @@ flows** and **Energy** groups.
 | `force_elapsed_s` | Battery Command Elapsed | `sensor.franklinwh_direct_<id>_battery_command_elapsed` | s | core | Each poll | modbus |
 | `force_setpoint_w` | Battery Command Setpoint | `sensor.franklinwh_direct_<id>_battery_command_setpoint` | W | core | Each poll | modbus |
 | `apower_1_soc_pct` … `apower_15_soc_pct` | SoC, on aPower N's device | `sensor.apower_<sn4>_soc` | % | core | 60 s | local |
+| `grid_to_battery_w` | Grid Charging Battery | `sensor.franklinwh_direct_<id>_grid_charging_battery` | W | power | Each poll | local |
+| `solar_to_battery_w` | Solar Charging Battery | `sensor.franklinwh_direct_<id>_solar_charging_battery` | W | power | Each poll | local |
+| `solar_to_grid_w` | Solar Export to Grid | `sensor.franklinwh_direct_<id>_solar_export_to_grid` | W | power | Each poll | local |
+| `battery_to_grid_w` | Battery Export to Grid | `sensor.franklinwh_direct_<id>_battery_export_to_grid` | W | power | Each poll | local |
+| `available_capacity_kwh` | Available Capacity | `sensor.franklinwh_direct_<id>_available_capacity` | kWh | core | Each poll | local |
+| `mppt_active_power_w` | MPPT Active Power | `sensor.franklinwh_direct_<id>_mppt_active_power` | W | power | 1 min, from the cloud status check's last read | cloud |
+| `mppt_total_power_w` | MPPT Total Power | `sensor.franklinwh_direct_<id>_mppt_total_power` | W | power | 1 min, from the cloud status check's last read | cloud |
+| `remote_solar_pv1_w` | Remote Solar PV1 | `sensor.franklinwh_direct_<id>_remote_solar_pv1` | W | power | 1 min, from the cloud status check's last read | cloud |
+| `remote_solar_pv2_w` | Remote Solar PV2 | `sensor.franklinwh_direct_<id>_remote_solar_pv2` | W | power | 1 min, from the cloud status check's last read | cloud |
 
 **Load Forecast** (#713) is the home load the bridge expects this hour, in kW, with the next
 48 hours in its `forecast` attribute for HAEO and similar optimisers. How it is learnt, its
@@ -346,6 +358,26 @@ cloud status check (every 5 minutes by default), and are published once a minute
 it last read. They need the FranklinWH cloud signed in for this aGate (#1047). See
 [FranklinWH app messages and Storm Hedge](ha-setup-and-notifications.md#franklinwh-app-messages-and-storm-hedge).
 
+### Power flows, capacity and TOU times
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+- **Grid Charging Battery**, **Solar Charging Battery**, **Solar Export to Grid** and
+  **Battery Export to Grid** are where each poll's power goes, in W, split from Solar,
+  Grid, Battery and Load Power as the Energy Flow view splits them: solar serves the house
+  first, then charges the battery, and only the rest is exported; the house draws on the
+  battery before the grid. They are worked out, not measured, so a split inside one poll
+  is not seen. Unavailable while one of the four readings is unknown.
+- **Available Capacity** is the usable capacity **System Setup** has (the aPowers the
+  gateway lists × the model's usable kWh) times the SoC; **Total Capacity** (Diagnostic)
+  is that usable capacity. Both are unavailable while System Setup doesn't know the aPower
+  model; set it there.
+- **TOU Dispatch Remaining** is the minutes until the TOU dispatch changes, and **TOU
+  Dispatch Next Start** and **Next End** are when the next one starts and ends, from the
+  same copy of the TOU schedule as **TOU Dispatch Now** and **Next** (see
+  [TOU entities](#tou-entities)). Unavailable while there is no block now or no change
+  ahead in the copy.
+
 ### Reserve, reconnect and Battery Command sensors
 
 <span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
@@ -412,6 +444,11 @@ gateway's **Bridge problem**, which is published whatever the groups.
 | `apower_1_current_a` … `apower_15_current_a` | Current, on aPower N's device | `sensor.apower_<sn4>_current` | A | diagnostic | 60 s | local |
 | `max_charge_w` | Max Charge Power | `sensor.franklinwh_direct_<id>_max_charge_power` | W | diagnostic | Each poll (the rating is kept 1 h) | modbus |
 | `max_discharge_w` | Max Discharge Power | `sensor.franklinwh_direct_<id>_max_discharge_power` | W | diagnostic | Each poll (the rating is kept 1 h) | modbus |
+| `site_timezone` | Site Timezone | `sensor.franklinwh_direct_<id>_site_timezone` | — | diagnostic | Each poll, from the site clock the scheduler last read | local |
+| `total_capacity_kwh` | Total Capacity | `sensor.franklinwh_direct_<id>_total_capacity` | kWh | diagnostic | Each poll | local |
+| `relay_solar_pv1` | Solar PV Relay 1 (binary sensor) | `binary_sensor.franklinwh_direct_<id>_solar_pv_relay_1` | — | diagnostic | Each poll | local |
+| `relay_solar_pv2` | Solar PV Relay 2 (binary sensor) | `binary_sensor.franklinwh_direct_<id>_solar_pv_relay_2` | — | diagnostic | Each poll | local |
+| `mppt_status` | MPPT Status | `sensor.franklinwh_direct_<id>_mppt_status` | — | diagnostic | 1 min, from the cloud status check's last read | cloud |
 | `bridge_problem` | Bridge problem (binary sensor) | `binary_sensor.franklinwh_direct_<id>_bridge_problem` | — | any | When an alert opens or closes, and every minute | bridge |
 
 **Network In Use**, **Networks Available**, **Network Write Safety** (*Redundant* or
@@ -457,6 +494,30 @@ open; its attributes list them.
   (this bridge) reads (SunSpec 702, kept for an hour), the same as the Grid tab's
   inverter maximums. They are published only while the Modbus client is on, and are
   unknown when it can't reach the Modbus TCP Server (aGate :502).
+
+### Site Timezone, solar relays, MPPT and remote solar
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+- **Site Timezone** is the aGate's timezone: the site's zone from the setup wizard (for
+  example *Australia/Sydney*) while it agrees with the aGate's clock, else the aGate's
+  offset (*UTC+11:00*). Attribute `utc_offset` (*+11:00*). Unavailable until the bridge has
+  read the aGate's clock.
+- **Solar PV Relay 1** and **Solar PV Relay 2** are the relays of the aGate's two AC solar
+  inputs (1707 `solarRelayStatus` and `pvRelay2`, the Solar tab's), from the read every
+  poll makes; on when they conduct, as the other relays. Mock gateways don't publish them.
+  There is no **aPowerBox Relay**: the aGate's local replies don't carry it (the cloud's
+  `BFPVApboxRelay` only).
+- **MPPT Active Power**, **MPPT Total Power** (W) and **MPPT Status** (the cloud's
+  `mpptSta` number) are the aPower S's DC solar input. No local reply carries them, so they come from the FranklinWH cloud: the
+  `get_stats` the cloud status check already makes (every 5 minutes by default), published
+  once a minute from its last read. Published only when **System Setup**'s aPower model is
+  **aPower S** and the FranklinWH cloud is set up for this aGate (see [Source](#source)); an
+  unknown model publishes none of them until you set it in System Setup. Unavailable when
+  the cloud has not answered for 15 minutes.
+- **Remote Solar PV1** and **PV2** (W) are the remote solar inputs' power, from the same
+  cloud read. Published only when System Setup's solar type is *Remote* and the cloud is
+  set up for this aGate.
 
 ### Each aPower's device
 
@@ -534,6 +595,10 @@ depend on the groups:
 | `cloud_api_last_update` | Cloud API Last Update | `sensor.franklinwh_direct_connect_bridge_cloud_api_last_update` | `sensor` (timestamp) | When the bridge last read the FranklinWH cloud |
 | `modbus_client` | Modbus Client | `sensor.franklinwh_direct_connect_bridge_modbus_client` | `sensor` (enum) | *Connected*, *Paused*, *Off* or *Error* |
 | `modbus_client_last_update` | Modbus Client Last Update | `sensor.franklinwh_direct_connect_bridge_modbus_client_last_update` | `sensor` (timestamp) | When the Modbus client last read the Modbus TCP Server (aGate :502) |
+| `bridge_warnings_24h` | Bridge Warnings (24h) | `sensor.franklinwh_direct_connect_bridge_bridge_warnings_24h` | `sensor` | Warnings in the bridge's log over the last 24 hours |
+| `bridge_errors_24h` | Bridge Errors (24h) | `sensor.franklinwh_direct_connect_bridge_bridge_errors_24h` | `sensor` | Errors in the bridge's log over the last 24 hours |
+| `most_frequent_problem` | Most Frequent Problem | `sensor.franklinwh_direct_connect_bridge_most_frequent_problem` | `sensor` | The warning or error repeated most in 24 hours, attribute `count` |
+| `last_restart` | Last Restart | `sensor.franklinwh_direct_connect_bridge_last_restart` | `sensor` (timestamp) | When the bridge process started |
 
 ![Bridge Version in Home Assistant: Details, with its attributes](../images/home-assistant/22-bridge-version-entity.png)
 
@@ -572,3 +637,17 @@ These are always published, so a link that is off shows as off:
   successfully; unknown before the first.
 
 They are sent when the bridge connects to MQTT, when one changes, and with every heartbeat.
+
+### Log counts and Last Restart
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+- **Bridge Warnings (24h)** and **Bridge Errors (24h)** count the warnings and errors (errors
+  include critical) in the bridge's log, as the Logs tab shows it, over the last 24 hours.
+- **Most Frequent Problem** is the warning or error repeated most in those 24 hours, with
+  its `count` as an attribute, or *None*. Numbers, addresses, serials, ids and e-mail
+  addresses are replaced (`<n>`, `<ip>`, `<id>`, `<email>`) and a gateway's `[…]` prefix is
+  dropped, so repeats count as one problem and nothing identifying is published.
+- **Last Restart** is when the bridge process started.
+
+They are sent with every heartbeat (every minute) while MQTT is connected.

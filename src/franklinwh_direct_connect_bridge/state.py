@@ -86,6 +86,10 @@ class GatewayState:
     cloud_alarms_ts: float = 0.0
     # Storm Hedge (#1047): the cloud's progressing storm list, read with the cloud status
     # pass. None = not read (or the read failed); see cloud_messages.storm_now for staleness.
+    # aPower S MPPT and remote solar (round 3): cloud_status.solar_hw from the same pass.
+    # None = not read; published only while fresh (cloud_status.STALE_AFTER_S).
+    cloud_solar: dict | None = None
+    cloud_solar_ts: float | None = None
     cloud_storm_active: bool | None = None
     cloud_storm_ts: float | None = None
     apower_alarms: dict | None = None   # aPower id -> alarmLevel (0 = none)

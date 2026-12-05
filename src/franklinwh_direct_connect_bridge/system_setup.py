@@ -107,6 +107,14 @@ def cached_capacity_kwh(store, gateway_id, host) -> float | None:
     return round(len(units) * spec["usable_kwh"], 2)
 
 
+def cached_solar_type(store, gateway_id, host) -> str | None:
+    """This gateway's solar type (none / ac / dc / remote), yours else read, from the derive
+    cache: no read. None until known."""
+    hit = _derive_cache.get(host) if host else None
+    derived = hit[1] if hit else {}
+    return _overrides(store, gateway_id).get("solar_type") or derived.get("solar_type") or None
+
+
 def cached_apower_model(store, gateway_id, host) -> str | None:
     """This gateway's aPower model, yours else read, from the derive cache: no read. None
     until known."""

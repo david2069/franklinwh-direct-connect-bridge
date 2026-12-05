@@ -69,7 +69,41 @@ def ha_skip(settings: Settings, gw: GatewayState) -> frozenset:
     skip |= entities.apower_skip(getattr(gw, "apower_ids", None))
     # Smart Dispatch's entities once it is set up for this gateway (one app_config read)
     skip |= entities.feature_skip(smart_dispatch=_smart_dispatch_set_up(settings, gw))
+    # aPower S MPPT and remote solar only where System Setup has them (round 3)
+    skip |= _install_skip(settings, gw)
     return skip | (entities.MOCK_ABSENT_KEYS if mock else frozenset())
+
+
+def _install_skip(settings: Settings, gw: GatewayState) -> frozenset:
+    """The MPPT and remote solar entities this install has no hardware for, from System
+    Setup's aPower model and solar type: no I/O. Unreadable: neither published."""
+    try:
+        from . import system_setup
+        host = gw.active_host or gw.configured_host
+        return entities.install_skip(
+            apower_model=_apower_model(settings, gw),
+            solar_type=system_setup.cached_solar_type(get_store(settings), gw.id, host))
+    except Exception:  # noqa: BLE001
+        return entities.CLOUD_SOLAR_KEYS
+
+
+def _site_payload(settings: Settings, gw: GatewayState, st: dict) -> dict:
+    """Total / Available Capacity and Site Timezone (round 3), from System Setup, the
+    site clock the scheduler last read and the site's zone: no I/O. Unknown: null."""
+    from . import setup_wizard, site_time, system_setup
+    host = gw.active_host or gw.configured_host
+    store = get_store(settings)
+    try:
+        cap = system_setup.cached_capacity_kwh(store, gw.id, host)
+    except Exception:  # noqa: BLE001
+        cap = None
+    try:
+        zone = setup_wizard.site_timezone(store) or None
+        zone_off = setup_wizard.tz_offset_minutes(zone) if zone else None
+    except Exception:  # noqa: BLE001
+        zone, zone_off = None, None
+    return entities.site_payload(st, capacity_kwh=cap, offset_min=site_time.last_offset(host),
+                                 zone=zone, zone_offset_min=zone_off)
 
 
 def _smart_dispatch_set_up(settings: Settings, gw: GatewayState) -> bool:
@@ -457,6 +491,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
     tou_last = 0.0                   # TOU entities to HA (#421)
     prices_last = sd_last = 0.0      # price now and Smart Dispatch to HA (owner 2026-12-05)
     app_msg_last = 0.0               # Storm Hedge / app message entities to HA (#1047)
+    cloud_solar_last = 0.0           # MPPT / remote solar entities to HA (round 3)
     next_sweep = 0.0
     sweep_gap = SWEEP_GAP_MIN_S
     prev: dict | None = None
@@ -687,6 +722,10 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                     log.debug("[%s] HA extras not worked out: %s", gw.id, e)
                     _alarm_n = None
                 st.update(entities.late_state(st, now=time.time(), alarms=_alarm_n))
+                try:            # capacity and Site Timezone (round 3); never breaks the poll
+                    st.update(_site_payload(settings, gw, st))
+                except Exception as e:  # noqa: BLE001
+                    log.debug("[%s] capacity / timezone not worked out: %s", gw.id, e)
                 # Battery Command entities (#705): the force this bridge holds on this aGate
                 # and the staged values. In memory, no Modbus.
                 from . import battery_control as _bc
@@ -859,6 +898,19 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                 pub.publish_own("smart_dispatch", sdp)
                         except Exception as e:  # noqa: BLE001
                             log.debug("[%s] Smart Dispatch entities not published: %s", gw.id, e)
+                    # aPower S MPPT and remote solar (round 3): from the cloud status pass's
+                    # last get_stats, no cloud read; only while the cloud is set up and the
+                    # install has them. Stale (15 min) is unavailable.
+                    if (time.time() - cloud_solar_last >= TOU_EVERY_S
+                            and not entities.CLOUD_SOLAR_KEYS <= ha_skip(settings, gw)):
+                        cloud_solar_last = time.time()
+                        try:
+                            from . import cloud_status
+                            pub.publish_own("cloud_solar", entities.cloud_solar_payload(
+                                gw.cloud_solar, gw.cloud_solar_ts, time.time(),
+                                cloud_status.STALE_AFTER_S))
+                        except Exception as e:  # noqa: BLE001
+                            log.debug("[%s] cloud solar entities not published: %s", gw.id, e)
                     # Storm Hedge Active and Last FranklinWH Message (#1047): from what
                     # the cloud watcher stored, no cloud read; only while the cloud is set up.
                     if (store is not None and time.time() - app_msg_last >= TOU_EVERY_S

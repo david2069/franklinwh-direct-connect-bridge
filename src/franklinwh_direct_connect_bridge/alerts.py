@@ -496,6 +496,7 @@ class AlertMonitor:
         self._problem_sig = None
         self._version_sig = None
         self._status_sig = None
+        self._diag_last = float("-inf")
 
     def heartbeat_once(self, now: float | None = None) -> bool:
         """The bridge-level "Bridge heartbeat" (spec §11), every HEARTBEAT_EVERY_S, sent
@@ -578,6 +579,22 @@ class AlertMonitor:
         self._status_sig = sig
         return True
 
+    def diagnostics_once(self, now: float | None = None) -> bool:
+        """Publish the bridge's Warnings / Errors (24h), Most Frequent Problem and Last
+        Restart (round 3) every HEARTBEAT_EVERY_S. Rides the heartbeat's connection.
+        Returns True if it published."""
+        from . import logbuffer, state as _state
+        from .publish import entities
+        if self._hb is None or not self._hb.is_connected():
+            return False
+        ts = float(now if now is not None else time.time())
+        if ts - self._diag_last < entities.HEARTBEAT_EVERY_S:
+            return False
+        self._hb.publish_diagnostics(entities.bridge_diagnostics_payload(
+            logbuffer.problem_stats(ts), _state.STARTED_AT))
+        self._diag_last = ts
+        return True
+
     def stop_heartbeat(self) -> None:
         if self._hb is not None:
             self._hb.stop()
@@ -598,6 +615,10 @@ class AlertMonitor:
             self.status_once(now=ts)
         except Exception as e:  # noqa: BLE001 — publishing never stops the monitor
             log.debug("bridge status not published: %s", e)
+        try:
+            self.diagnostics_once(now=ts)
+        except Exception as e:  # noqa: BLE001 — publishing never stops the monitor
+            log.debug("bridge diagnostics not published: %s", e)
         if store is None:
             return
         check_workers(self.registry, now=ts)

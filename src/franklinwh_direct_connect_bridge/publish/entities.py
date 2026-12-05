@@ -47,6 +47,21 @@ ENTITIES: list[dict[str, Any]] = [
      "value_key": "dispatch_next",
      "attributes": "{{ {'start': value_json.dispatch_next_start,"
                    " 'end': value_json.dispatch_next_end} | tojson }}"},
+    # Round 3 (owner 2026-12-05): from the same copy as TOU Dispatch Now and Next. Minutes
+    # until the dispatch changes, and when the next one starts and ends. Unavailable while
+    # unknown (no block now, or no change ahead in the copy).
+    {"key": "tou_dispatch_remaining", "name": "TOU Dispatch Remaining", "unit": "min",
+     "device_class": "duration", "state_class": None, "group": "core", "topic": "tou",
+     "source": "cloud", "value_key": "dispatch_remaining_min",
+     "available_key": "dispatch_remaining_min"},
+    {"key": "tou_dispatch_next_start", "name": "TOU Dispatch Next Start", "unit": None,
+     "device_class": "timestamp", "state_class": None, "group": "core", "topic": "tou",
+     "source": "cloud", "value_key": "dispatch_next_start",
+     "available_key": "dispatch_next_start"},
+    {"key": "tou_dispatch_next_end", "name": "TOU Dispatch Next End", "unit": None,
+     "device_class": "timestamp", "state_class": None, "group": "core", "topic": "tou",
+     "source": "cloud", "value_key": "dispatch_next_end",
+     "available_key": "dispatch_next_end"},
     {"key": "tou_tariff_now", "name": "TOU Tariff Now", "unit": None, "device_class": None,
      "state_class": None, "group": "core", "topic": "tou", "source": "cloud",
      "value_key": "tariff_now",
@@ -235,6 +250,58 @@ ENTITIES: list[dict[str, Any]] = [
     {"key": "force_result", "name": "Battery Command Result", "unit": None, "device_class": None, "state_class": None, "group": "core", "source": "modbus"},
     {"key": "force_elapsed_s", "name": "Battery Command Elapsed", "unit": "s", "device_class": "duration", "state_class": "measurement", "group": "core", "source": "modbus"},
     {"key": "force_setpoint_w", "name": "Battery Command Setpoint", "unit": "W", "device_class": "power", "state_class": "measurement", "group": "core", "source": "modbus"},
+    # ── Round 3 (owner 2026-12-05, from the FWHAI comparison) ──────────────────────────
+    # Which way the power goes, from each poll's four readings, split as the Energy Flow
+    # view splits them (energy_flow.split_sample). Unavailable while one is unknown.
+    *[{"key": k, "name": n, "unit": "W", "device_class": "power", "state_class": "measurement",
+       "group": "power", "available_key": k}
+      for k, n in (("grid_to_battery_w", "Grid Charging Battery"),
+                   ("solar_to_battery_w", "Solar Charging Battery"),
+                   ("solar_to_grid_w", "Solar Export to Grid"),
+                   ("battery_to_grid_w", "Battery Export to Grid"))],
+    # The usable capacity System Setup has (aPower count × the model's usable kWh,
+    # system_setup.cached_capacity_kwh) and how much of it the SoC holds. Unavailable
+    # while the model or the aPowers are unknown.
+    {"key": "available_capacity_kwh", "name": "Available Capacity", "unit": "kWh",
+     "device_class": "energy_storage", "state_class": "measurement", "group": "core",
+     "available_key": "available_capacity_kwh"},
+    {"key": "total_capacity_kwh", "name": "Total Capacity", "unit": "kWh",
+     "device_class": "energy_storage", "state_class": "measurement", "group": "diagnostic",
+     "available_key": "total_capacity_kwh"},
+    # The aGate's timezone (site_time): the site's zone name when it agrees with the
+    # aGate's clock, else the aGate's offset ("UTC+11:00").
+    {"key": "site_timezone", "name": "Site Timezone", "unit": None, "device_class": None,
+     "state_class": None, "group": "diagnostic", "available_key": "site_timezone",
+     "attributes": "{{ {'utc_offset': value_json.site_utc_offset} | tojson }}"},
+    # 1707 solarRelayStatus and pvRelay2, the aGate's two AC solar inputs' relays (the
+    # Solar tab's), from the read every poll makes. Raw 1 is ON, as for the other relays.
+    # The aPowerBox relay (cloud 211 BFPVApboxRelay) is not in any local reply: not here.
+    {"key": "relay_solar_pv1", "name": "Solar PV Relay 1", "ha_type": "binary_sensor", "unit": None, "device_class": "power", "state_class": None, "group": "diagnostic", "available_key": "relay_solar_pv1"},
+    {"key": "relay_solar_pv2", "name": "Solar PV Relay 2", "ha_type": "binary_sensor", "unit": None, "device_class": "power", "state_class": None, "group": "diagnostic", "available_key": "relay_solar_pv2"},
+    # aPower S MPPT and remote solar: the cloud only (franklinwh-cloud get_stats runtimeData,
+    # read by the cloud status pass), so on their own topic. MPPT only for an aPower S
+    # (System Setup's model, devicedb has_mppt); remote solar only where System Setup's solar
+    # type is remote. The library gives kW; published in W like the other power sensors.
+    {"key": "mppt_active_power_w", "name": "MPPT Active Power", "unit": "W", "device_class": "power",
+     "state_class": "measurement", "group": "power", "topic": "cloud_solar", "source": "cloud",
+     "requires": "mppt", "value_key": "mppt_active_power_w", "available_key": "mppt_active_power_w"},
+    {"key": "mppt_total_power_w", "name": "MPPT Total Power", "unit": "W", "device_class": "power",
+     "state_class": "measurement", "group": "power", "topic": "cloud_solar", "source": "cloud",
+     "requires": "mppt", "value_key": "mppt_total_power_w", "available_key": "mppt_total_power_w"},
+    {"key": "mppt_status", "name": "MPPT Status", "unit": None, "device_class": None,
+     "state_class": None, "group": "diagnostic", "topic": "cloud_solar", "source": "cloud",
+     "requires": "mppt", "value_key": "mppt_status", "available_key": "mppt_status"},
+    # No "DC Solar Enabled" / "MPPT Export Enabled" yet: franklinwh-cloud get_stats reads
+    # mpptEnFlag / mpptExportEn from runtimeData instead of solarHaveVo and coerces null to
+    # False / 0, so a real aPower S would show OFF (reported to fwh-cloud-mba, 2026-12-05).
+    {"key": "remote_solar_pv1_w", "name": "Remote Solar PV1", "unit": "W", "device_class": "power",
+     "state_class": "measurement", "group": "power", "topic": "cloud_solar", "source": "cloud",
+     "requires": "remote_solar", "value_key": "remote_solar_pv1_w",
+     "available_key": "remote_solar_pv1_w"},
+    {"key": "remote_solar_pv2_w", "name": "Remote Solar PV2", "unit": "W", "device_class": "power",
+     "state_class": "measurement", "group": "power", "topic": "cloud_solar", "source": "cloud",
+     "requires": "remote_solar", "value_key": "remote_solar_pv2_w",
+     "available_key": "remote_solar_pv2_w"},
 ]
 
 #: Scheduler device sensor (scheduler.device_snapshot, #698) -> its HA state key (#704).
@@ -251,6 +318,13 @@ DEVICE_KEYS = {
 #: (solar.py _relay; mainRelay1Status read 0 through a real island, docs/OFFGRID_DESIGN.md).
 RELAY_KEYS = {"mainRelay1Status": "relay_main1", "mainRelay2Status": "relay_main2",
               "gridRelay2": "relay_grid2", "blackStartRelay": "relay_black_start"}
+#: ...and the aGate's AC solar inputs' relays (round 3): in the state as null while not read,
+#: so Home Assistant shows them unavailable.
+SOLAR_RELAY_KEYS = {"solarRelayStatus": "relay_solar_pv1", "pvRelay2": "relay_solar_pv2"}
+
+#: The power-flow sensors (round 3) -> their energy_flow.split_sample arc.
+FLOW_KEYS = {"grid_to_battery_w": "grid_to_battery", "solar_to_battery_w": "solar_to_battery",
+             "solar_to_grid_w": "solar_to_grid", "battery_to_grid_w": "battery_to_grid"}
 
 #: off_grid_kind (client._off_grid_kind) -> Grid Status. FWHAI's values. "Outage" means
 #: islanded with no request we know about; a real outage has not been measured yet
@@ -355,6 +429,23 @@ SMART_DISPATCH_KEYS = frozenset(e["key"] for e in ENTITIES if e.get("feature") =
 def feature_skip(*, smart_dispatch: bool) -> frozenset:
     """The keys of the bridge's own features that aren't set up for a gateway."""
     return frozenset() if smart_dispatch else SMART_DISPATCH_KEYS
+
+
+#: aPower S MPPT (cloud) and remote solar (cloud): published only where the install has them.
+MPPT_KEYS = frozenset(e["key"] for e in ENTITIES if e.get("requires") == "mppt")
+REMOTE_SOLAR_KEYS = frozenset(e["key"] for e in ENTITIES if e.get("requires") == "remote_solar")
+#: The cloud solar entities' topic and state keys.
+CLOUD_SOLAR_KEYS = MPPT_KEYS | REMOTE_SOLAR_KEYS
+
+
+def install_skip(*, apower_model: str | None, solar_type: str | None) -> frozenset:
+    """The install-dependent keys this gateway has no hardware for, from System Setup: the
+    MPPT ones unless the aPower model has an MPPT (aPower S; an unknown model has none
+    until it is set), the remote solar ones unless the solar type is remote."""
+    from ..devicedb import APOWER_SPECS
+    mppt = bool((APOWER_SPECS.get(apower_model or "") or {}).get("has_mppt"))
+    return ((frozenset() if mppt else MPPT_KEYS)
+            | (frozenset() if solar_type == "remote" else REMOTE_SOLAR_KEYS))
 
 
 def mode_options(summary: dict | None) -> list[str] | None:
@@ -543,22 +634,53 @@ BRIDGE_STATUS_ENTITIES: list[dict[str, Any]] = [
      "options": MODBUS_CLIENT_STATES, "icon": "mdi:lan-connect"},
     {"key": "modbus_client_last_update", "name": "Modbus Client Last Update",
      "device_class": "timestamp"},
+    # Round 3 (owner 2026-12-05): the bridge's own log, as the Logs tab reads it, over the
+    # last 24 h, and when the bridge process started. On their own topic, every heartbeat.
+    {"key": "bridge_warnings_24h", "name": "Bridge Warnings (24h)", "device_class": None,
+     "state_class": "measurement", "topic": "diagnostics", "icon": "mdi:alert-outline"},
+    {"key": "bridge_errors_24h", "name": "Bridge Errors (24h)", "device_class": None,
+     "state_class": "measurement", "topic": "diagnostics", "icon": "mdi:alert-circle-outline"},
+    {"key": "most_frequent_problem", "name": "Most Frequent Problem", "device_class": None,
+     "topic": "diagnostics", "icon": "mdi:format-list-numbered",
+     "attributes": "{{ {'count': value_json.most_frequent_problem_count} | tojson }}"},
+    {"key": "last_restart", "name": "Last Restart", "device_class": "timestamp",
+     "topic": "diagnostics"},
 ]
+
+
+def diagnostics_topic(prefix: str) -> str:
+    return f"{prefix}/{BRIDGE_NODE}/diagnostics"
+
+
+def bridge_diagnostics_payload(stats: dict, started_ts: float) -> dict[str, Any]:
+    """The JSON on diagnostics_topic: logbuffer.problem_stats over 24 h, and the process
+    start (state.STARTED_AT). No problem in 24 h is "None" with a count of 0."""
+    return {"bridge_warnings_24h": int(stats.get("warnings") or 0),
+            "bridge_errors_24h": int(stats.get("errors") or 0),
+            "most_frequent_problem": stats.get("top") or "None",
+            "most_frequent_problem_count": int(stats.get("top_count") or 0),
+            "last_restart": _iso(started_ts)}
 
 
 def bridge_status_configs(prefix: str, discovery_prefix: str) -> list[tuple[str, dict[str, Any]]]:
     """(config_topic, payload) for each of the bridge's link entities, on its own device."""
-    topic = status_topic(prefix)
     out = []
     for e in BRIDGE_STATUS_ENTITIES:
+        topic = diagnostics_topic(prefix) if e.get("topic") == "diagnostics" else status_topic(prefix)
         cfg = {"name": e["name"],
                "unique_id": f"franklinwh_{BRIDGE_NODE}_{e['key']}",
                "object_id": f"franklinwh_{BRIDGE_NODE}_{e['key']}",
                "state_topic": topic,
                "value_template": "{{ value_json.%s }}" % e["key"],
-               "device_class": e["device_class"],
                "entity_category": "diagnostic",
                "device": bridge_device_info()}
+        if e.get("device_class"):
+            cfg["device_class"] = e["device_class"]
+        if e.get("state_class"):
+            cfg["state_class"] = e["state_class"]
+        if e.get("attributes"):
+            cfg["json_attributes_topic"] = topic
+            cfg["json_attributes_template"] = e["attributes"]
         if e.get("options"):
             cfg["options"] = list(e["options"])
         if e.get("icon"):
@@ -779,12 +901,71 @@ def state_payload(summary: dict) -> dict[str, Any]:
         v = (summary.get("relays") or {}).get(raw)
         if v is not None:
             st[key] = "ON" if int(v) == 1 else "OFF"
+    for raw, key in SOLAR_RELAY_KEYS.items():
+        v = (summary.get("relays") or {}).get(raw)
+        st[key] = None if v is None else ("ON" if int(v) == 1 else "OFF")
+    st.update(flow_payload(st))
     bw = st.get("battery_w")
     if bw is not None:
         # Same convention as build_state: negative battery power is charging.
         st["battery_status"] = ("Charging" if bw < 0 else "Discharging" if bw > 0
                                 else "Standby")
     return st
+
+
+def flow_payload(st: dict) -> dict[str, Any]:
+    """Grid Charging Battery, Solar Charging Battery, Solar Export to Grid and Battery
+    Export to Grid in W, split from the four readings as the Energy Flow view splits them
+    (energy_flow.split_sample, with ``home_w`` the load, as the app's flow endpoints pass
+    it). All null while any of the four is unknown: never a flow made of a missing 0."""
+    from ..energy_flow import split_sample
+    vals = {k: st.get(k) for k in ("solar_w", "grid_w", "battery_w", "load_w")}
+    if any(not isinstance(v, (int, float)) or isinstance(v, bool) for v in vals.values()):
+        return dict.fromkeys(FLOW_KEYS)
+    arcs = split_sample({"solar_w": vals["solar_w"], "grid_w": vals["grid_w"],
+                         "battery_w": vals["battery_w"], "home_w": vals["load_w"]})
+    return {k: round(arcs[arc]) for k, arc in FLOW_KEYS.items()}
+
+
+def _offset_text(minutes: int) -> str:
+    sign = "+" if minutes >= 0 else "-"
+    return f"UTC{sign}{abs(minutes) // 60:02d}:{abs(minutes) % 60:02d}"
+
+
+def site_payload(st: dict, *, capacity_kwh: float | None, offset_min: int | None,
+                 zone: str | None = None, zone_offset_min: int | None = None) -> dict[str, Any]:
+    """What the poller adds from System Setup and the site clock (round 3): Total and
+    Available Capacity (usable kWh, and that × SoC), and Site Timezone with its
+    ``utc_offset``. ``offset_min`` is the aGate's offset (site_time), ``zone`` the site's
+    IANA zone with ``zone_offset_min`` its offset now: the zone names the state only while
+    it agrees with the aGate's clock. Every key is there, null when unknown, so Home
+    Assistant shows unavailable, never 0."""
+    cap = capacity_kwh if isinstance(capacity_kwh, (int, float)) and capacity_kwh > 0 else None
+    soc = st.get("soc")
+    avail = (round(cap * float(soc) / 100, 2)
+             if cap is not None and isinstance(soc, (int, float)) and not isinstance(soc, bool)
+             else None)
+    off = offset_min if offset_min is not None else (zone_offset_min if zone else None)
+    if off is None:
+        tz = None
+    elif zone and zone_offset_min == off:
+        tz = zone
+    else:
+        tz = _offset_text(off)
+    return {"total_capacity_kwh": round(cap, 2) if cap is not None else None,
+            "available_capacity_kwh": avail, "site_timezone": tz,
+            "site_utc_offset": _offset_text(off)[3:] if off is not None else None}
+
+
+def cloud_solar_payload(hw: dict | None, ts: float | None, now: float,
+                        stale_after_s: float) -> dict[str, Any]:
+    """The MPPT and remote solar entities from the cloud status pass's last read
+    (cloud_status.solar_hw): every key, null when not read or older than ``stale_after_s``."""
+    out: dict[str, Any] = dict.fromkeys(CLOUD_SOLAR_KEYS)
+    if not hw or ts is None or now - ts > stale_after_s:
+        return out
+    out.update({k: hw.get(k) for k in CLOUD_SOLAR_KEYS if k in hw})
+    return out
 
 
 def device_payload(snap: dict) -> dict[str, Any]:
@@ -937,7 +1118,8 @@ METER_KEYS = frozenset(v for k, v in DEVICE_KEYS.items() if not k.startswith("ge
 #: ...nor the 1707 relays (#386). A mock gateway publishes none of these.
 #: ...nor the 1709 generator relay, nor the Modbus client's readings (#1030).
 MOCK_ABSENT_KEYS = (NETWORK_KEYS | frozenset(RELAY_KEYS.values()) | RESERVE_KEYS | METER_KEYS
-                    | BATTERY_KEYS | {"relay_generator"} | MODBUS_SENSOR_KEYS)
+                    | BATTERY_KEYS | {"relay_generator"} | MODBUS_SENSOR_KEYS
+                    | frozenset(SOLAR_RELAY_KEYS.values()))
 #: The TOU schedule's entities (#421), from the cloud's schedule.
 TOU_KEYS = frozenset(e["key"] for e in ENTITIES if e.get("topic") == "tou")
 #: Storm Hedge Active and Last FranklinWH Message (#1047), from the cloud watcher.
@@ -989,9 +1171,9 @@ def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: st
         if e.get("topic"):              # its own topic, with attributes (#713)
             cfg["state_topic"] = f"{prefix}/{node}/{e['topic']}"
             cfg["value_template"] = "{{ value_json.%s }}" % e["value_key"]
-            if e.get("attributes"):
-                cfg["json_attributes_topic"] = cfg["state_topic"]
-                cfg["json_attributes_template"] = e["attributes"]
+        if e.get("attributes"):         # from its topic, or the state JSON (Site Timezone)
+            cfg["json_attributes_topic"] = cfg["state_topic"]
+            cfg["json_attributes_template"] = e["attributes"]
         if e.get("available_key"):
             # Unavailable, not 0 or unknown, while the value is not known: available only
             # while the gateway is and the value is there.
