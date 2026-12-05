@@ -8510,8 +8510,26 @@ def create_app() -> FastAPI:
                result="sent (applies after a delay)" if ok else str(out), ok=ok)
         return _outcome(out, pending="Sent; the aGate applies it after a delay.")
 
+    def _reboot_started(request: Request, gateway: str) -> None:
+        """A requested reboot is running (#1077): open its window and send its push. The
+        generic offline / online pushes are held back until it ends. Never raises."""
+        try:
+            from . import notify_engine, reboot_window
+            p = getattr(request.state, "principal", None) or {}
+            who = p.get("username") or ""
+            reboot_window.start(gateway, by=who, source="ui")
+            store = db.get_store(get_settings())
+            gw = state.get_gateway(gateway)
+            if store is not None:
+                notify_engine.fire(store, "agate_rebooting",
+                                   gateway=(gw.label if gw else None) or gateway,
+                                   gateway_id=gateway, by=(f"by {who} " if who else ""),
+                                   at=time.strftime("%H:%M"))
+        except Exception as e:  # noqa: BLE001 — never fails the reboot itself
+            log.warning("reboot window not opened: %s", e)
+
     @app.post("/api/reboot")
-    def api_reboot(req: RebootReq, gateway: str = Depends(_gateway_q)):
+    def api_reboot(req: RebootReq, request: Request, gateway: str = Depends(_gateway_q)):
         """DESTRUCTIVE — reboot the aGate. Needs confirm=true. The
         gateway drops the connection while it restarts and may trigger 4G failover."""
         _guard_writes()
@@ -8522,12 +8540,15 @@ def create_app() -> FastAPI:
             res = client.reboot(get_settings(), host=host)
             _audit("reboot_gateway", gateway=gateway, detail="restart aGate", result=res,
                    ok=bool(res.get("ok", True)) if isinstance(res, dict) else True)
+            if not isinstance(res, dict) or res.get("ok", True):
+                _reboot_started(request, gateway)
             return _outcome(res, pending="Restarting; the aGate is back in a few minutes.")
         except (OSError, TransportError, TimeoutError) as e:
             # The link drops as it restarts — a transport error here is expected; record
             # the request as sent (the reboot very likely took effect).
             _audit("reboot_gateway", gateway=gateway, detail="restart aGate",
                    result=f"link dropped (expected): {e}", ok=None)
+            _reboot_started(request, gateway)
             raise HTTPException(status_code=502, detail=str(e))
 
     @app.post("/api/dispatch")

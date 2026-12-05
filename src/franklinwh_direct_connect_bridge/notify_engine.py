@@ -27,6 +27,9 @@ CONFIG_KEY = "notify_triggers"
 #: The trigger catalogue. `threshold` present → the UI shows a number field.
 DEFAULT_TRIGGERS: dict = {
     "aGate_offline": {"enabled": True, "label": "aGate offline / online"},
+    # #1077 (owner 2026-12-06): a requested reboot's own pushes; while it runs, the
+    # generic offline / online pair is held back.
+    "agate_reboot": {"enabled": True, "label": "aGate rebooted / back"},
     "off_grid": {"enabled": True, "label": "Off-grid started / ended"},
     "dispatch": {"enabled": True, "label": "Battery dispatch (VPP / force) started / ended"},
     "soc_low": {"enabled": False, "label": "Battery SoC drops below", "threshold": 20},
@@ -214,6 +217,8 @@ def _enabled(cfg: dict, key: str) -> bool:
 #: The event behind each trigger whose transition has two directions. Stats and the
 #: enable flag are per trigger.
 TRIGGER = {"aGate_online": "aGate_offline", "on_grid": "off_grid",
+           "agate_rebooting": "agate_reboot", "agate_back": "agate_reboot",
+           "agate_not_back": "agate_reboot",
            "dispatch_start": "dispatch", "dispatch_end": "dispatch", "dispatch_at_boot": "dispatch",
            "bridge_started": "bridge", "bridge_restarted": "bridge", "bridge_stopped": "bridge",
            "agate_on_wifi": "agate_on_4g",
@@ -227,6 +232,13 @@ EVENTS = (
     Event("aGate_offline", "FranklinWH aGate",
           "aGate is UNREACHABLE [{gateway}] — check network / WiFi / power."),
     Event("aGate_online", "FranklinWH aGate", "aGate is reachable again [{gateway}]."),
+    Event("agate_rebooting", "FranklinWH aGate",
+          "aGate is rebooting [{gateway}]: requested {by}at {at}.", ("by", "at")),
+    Event("agate_back", "FranklinWH aGate",
+          "aGate is back after {took} [{gateway}] (reboot).", ("took",)),
+    Event("agate_not_back", "FranklinWH aGate",
+          "aGate is not back {took} after a reboot [{gateway}]: check its network and power.",
+          ("took",)),
     Event("off_grid", "FranklinWH off-grid",
           "Gateway went OFF-GRID [{gateway}] ({reason}) — running on battery: {metrics}.",
           ("reason", "metrics")),
@@ -388,7 +400,9 @@ def _mode_key(summ: dict) -> dict | None:
 
 
 def evaluate(summ: dict, prev: dict | None, cfg: dict,
-             capacity_kwh: float | None = None) -> list[tuple[str, dict]]:
+             capacity_kwh: float | None = None,
+             gateway_id: str | None = None,
+             rebooting: bool | None = None) -> list[tuple[str, dict]]:
     """Transitions worth notifying, gated by config. Returns [(event, values), …].
     ``prev``/``summ`` are /api/summary snapshots; ``prev`` None on the first pass = no events.
     ``capacity_kwh``: the Battery capacity constant, for the off-grid runtime estimate."""
@@ -397,7 +411,11 @@ def evaluate(summ: dict, prev: dict | None, cfg: dict,
     out: list[tuple[str, dict]] = []
     p, c = prev.get("power") or {}, summ.get("power") or {}
 
-    if _enabled(cfg, "aGate_offline") and bool(prev.get("ok")) != bool(summ.get("ok")):
+    from . import reboot_window
+    if rebooting is None:          # the caller knows when this poll closed the window (#1077)
+        rebooting = reboot_window.active(gateway_id) is not None   # its own pushes instead
+    if _enabled(cfg, "aGate_offline") and not rebooting \
+            and bool(prev.get("ok")) != bool(summ.get("ok")):
         out.append(("aGate_online" if summ.get("ok") else "aGate_offline", {}))
 
     if _enabled(cfg, "off_grid") and bool(p.get("off_grid")) != bool(c.get("off_grid")):
