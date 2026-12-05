@@ -641,6 +641,11 @@ over two hours, and only the FranklinWH app said why (#420, #1047). Two things c
 Both triggers are on by default; turn either off under **Auto-notify triggers**. The
 switch stops the notification; the alert and the Logs list stay.
 
+From 0.5.75 a schedule can use them too: `storm.active`, `app_message.last`,
+`app_message.last_time`, `app_messages.new` and `alert.grid_charge_self` (see
+[Scheduler values](scheduler/conditions.md#franklinwh-cloud)), and the **Storm Hedge:
+notify** template.
+
 ### Troubleshoot
 
 Troubleshoot opens from the bar and from a `GATEWAY_UNREACHABLE` or `AGATE_ON_4G` alert. A

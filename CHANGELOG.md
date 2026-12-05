@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- Scheduler values (conditions and `%x%`), per gateway: **FranklinWH cloud** group with `storm.active` (Storm Hedge, 1/0, unknown when not read or older than 15 min), `app_message.last` and `app_message.last_time` (the last FranklinWH app message), `app_messages.new` (new since the bridge started); in **Bridge & health**, `alert.grid_charge_self` (the `GRID_CHARGE_SELF_CONSUMPTION` alert is open), `modbus.status` and `modbus.last_update` (the Modbus client (this bridge), as the Modbus Client entities) and `cloud.last_update` (as Cloud API Last Update). New notify-only template **Storm Hedge: notify**. See [Scheduler values → FranklinWH cloud](docs/guide/scheduler/conditions.md#franklinwh-cloud)
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

@@ -5110,6 +5110,8 @@ def create_app() -> FastAPI:
                for i, l in scheduler.NET_SENSORS]
             + [{"id": i, "label": l, "group": "Bridge & health"}
                for i, l in scheduler.HEALTH_SENSORS]
+            + [{"id": i, "label": l, "group": "FranklinWH cloud"}
+               for i, l in scheduler.CLOUD_SENSORS]
             + [{"id": i, "label": l, "group": "Tariff & Utility"}
                for i, l in scheduler.TARIFF_SENSORS]
             + [{"id": i, "label": l, "group": "Tariff & Utility"}
