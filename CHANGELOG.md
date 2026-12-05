@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Changed
+
+- **Reboot gateway** (Control → Gateway): the dialog no longer closes on **OK** with only a brief message. It stays open and follows the restart: sent, the aGate going offline, back online, and how long it took, up to 10 minutes ("Not back after 10 min" otherwise). A link that drops as the restart begins counts as sent, and there is no **Try again**, so a reboot is never sent twice from the dialog. See [Control](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/control/) (#1076)
+
 ### Fixed
 
 - **Network:** an automatic Wi-Fi try said "Reconnected" as soon as the aGate first reported Wi-Fi, though it could be back on 4G minutes later, and the try counted as a success. A try that connects now shows **Checking**, and counts only if the aGate is still on Wi-Fi 5 minutes later (one network read); back on 4G in that time counts as a failed try, so the back-off and the pause apply. See [Automatic Wi-Fi tries](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/ha-setup-and-notifications/#automatic-wi-fi-tries) (#1079)
