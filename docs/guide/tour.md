@@ -221,6 +221,7 @@ reordered, from **Topbar cog → Customise → Top bar** (Centre indicators / Ri
 | **Clock** | The gateway's time with its zone (`23:48 AEDT`) and, when your browser is in another zone, yours too (`your time 01:48 NZDT`). Before the gateway has said its zone: your time only, said as such. Charts' time axes say the same zone, as `Time (AEDT)`. |
 | **Operating mode** | The active mode. Tap to switch. |
 | **OFF-GRID** | Islanded. Distinguishes `OFF-GRID · OUTAGE` (the grid went) from `OFF-GRID · SIMULATED` (someone asked for it). Tap it for the Off-grid dialog: why, how long, time left, and Reconnect. |
+| **Alerts** | The badge counts open alerts; a grid outage is one (`OFF_GRID_OUTAGE`), an off-grid you requested is not. Tap it for **Open alerts**, which ends with **Recent notifications**: what was sent in the last 24 hours, not counted in the badge. See [Alerts](ha-setup-and-notifications.md#alerts). |
 | **FORCE** | This bridge is holding a force (Battery force or a schedule). |
 | **VPP** | Another remote controller has the aGate: its programme id (1707) is 9 and this bridge holds no force. With the Cloud API the tooltip also names the programme. |
 | **DEBUG MODE** | Run status 8. |

@@ -58,6 +58,7 @@
      was delivered (owner's instruction). Warnings are acknowledged here. -->
 <div x-show="$store.alerts.listOpen" x-cloak
      class="fixed inset-0 z-[100] flex items-center justify-center p-4"
+     x-effect="if ($store.alerts.listOpen) $store.alerts.loadRecent()"
      @keydown.escape.window="$store.alerts.listOpen = false">
   <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="$store.alerts.listOpen = false"></div>
   <div class="relative w-full max-w-2xl rounded-xl border shadow-2xl flex flex-col"
@@ -96,6 +97,30 @@
                   :style="{color: 'var(--accent, #34d399)'}" @click="$store.alerts.go(a)">Troubleshoot</button>
           <div class="text-[10px]" style="color:var(--text-faint)"
                x-text="$store.alerts.delivery(a) + (a.acked_ts ? ' · acknowledged ' + $store.alerts.at(a.acked_ts) + ' (' + a.acked_by + ')' : '') + (a.dismissed_ts ? ' · dismissed ' + $store.alerts.at(a.dismissed_ts) : '')"></div>
+        </div>
+      </template>
+      <!-- Recent notifications (owner 2026-12-05): what was sent in the last 24 h, from
+           the delivery log, one row per send. Read-only; the badge counts alerts only. -->
+      <div class="pt-3" data-testid="recent-notifications">
+        <div class="flex items-center justify-between gap-2 pb-1">
+          <div class="text-sm font-semibold" style="color:var(--text-primary)">Recent notifications</div>
+          <button class="underline text-[11px]" :style="{color: 'var(--accent, #34d399)'}"
+                  @click="$store.alerts.openNotifyLog()">All in Logs</button>
+        </div>
+        <div x-show="$store.alerts.recentLoaded && !$store.alerts.recent.length" class="text-xs" style="color:var(--text-secondary)">No notifications in the last 24 hours.</div>
+        <template x-for="(n, i) in $store.alerts.recent" :key="i">
+          <div class="text-xs py-2 border-b border-white/[0.06] space-y-1" data-testid="recent-notification">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-mono" style="color:var(--text-secondary)"
+                    x-text="$store.alerts.at(n.ts) + $store.alerts.tzTag(n.ts)"></span>
+              <span class="chip" :class="n.ok === 1 ? 'ok' : (n.ok === 0 ? 'error' : 'muted')" style="font-size:.55rem"
+                    :title="n.devices.join(', ')" x-text="$store.app.sentence($store.alerts.sendState(n))"></span>
+            </div>
+            <div class="text-sm font-semibold" style="color:var(--text-primary)" x-text="n.title"></div>
+            <div style="color:var(--text-secondary)" x-text="n.message"></div>
+          </div>
+        </template>
+      </div>
         </div>
       </template>
     </div>

@@ -2300,13 +2300,17 @@ class MetricsStore:
             "CREATE INDEX IF NOT EXISTS ix_notify_log ON notify_log(ts DESC)")
         self._conn.commit()
 
-    def _notify_rows(self, event: str | None = None, limit: int | None = None) -> list[dict]:
+    def _notify_rows(self, event: str | None = None, limit: int | None = None,
+                     since: float | None = None) -> list[dict]:
         """One row per device delivery, newest first: sends recorded in the ledger
         (``notify_ledger``, #374) and, for history, the rows the bridge wrote to
         ``notify_log`` before it. A send that reached no device is one row with
         ``ok`` None."""
         ev = " AND event=?" if event else ""
         args = [event] if event else []
+        if since is not None:
+            ev += " AND ts>=?"
+            args.append(float(since))
         lim = f" LIMIT {int(limit)}" if limit else ""
         with self._lock:
             sent = self._conn.execute(
@@ -2338,6 +2342,30 @@ class MetricsStore:
 
     def notify_log(self, *, limit: int = 100, event: str | None = None) -> list[dict]:
         return self._notify_rows(event, max(1, min(limit, 500)))
+
+    def notify_recent(self, since: float) -> list[dict]:
+        """Sends since ``since``, newest first, ONE row per send (the Open alerts dialog's
+        Recent notifications): its device rows grouped back together. ``devices`` lists
+        where it went, ``failed`` the devices it did not reach, and ``ok`` is 0 when any
+        delivery failed, 1 when every one went through, None when it reached no device."""
+        out: list[dict] = []
+        by_key: dict[tuple, dict] = {}
+        for r in self._notify_rows(since=since):
+            key = (r["ts"], r["event"], r["title"], r["message"])
+            g = by_key.get(key)
+            if g is None:
+                g = {"ts": r["ts"], "event": r["event"], "gateway": r["gateway"],
+                     "title": r["title"], "message": r["message"], "devices": [],
+                     "failed": [], "ok": None}
+                by_key[key] = g
+                out.append(g)
+            g["devices"].append(r["device"])
+            if r["ok"] == 0:
+                g["failed"].append(r["device"])
+                g["ok"] = 0
+            elif r["ok"] == 1 and g["ok"] is None:
+                g["ok"] = 1
+        return out
 
     def notify_stats(self) -> list[dict]:
         """Per-event delivery count + last timestamp (successful or not)."""

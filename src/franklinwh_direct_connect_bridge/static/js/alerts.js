@@ -20,6 +20,8 @@ document.addEventListener('alpine:init', () => {
     understood: {},      // alert id -> "I understand" ticked (per alert)
     listOpen: false,     // the badge's panel
     ackMsg: null,        // an acknowledge that failed, shown in the dialog (#293)
+    recent: [],          // GET /api/notify/recent: the last 24 h of sends, newest first
+    recentLoaded: false,
     busy: false,
     _sig: '',
     _timer: null,
@@ -60,6 +62,28 @@ document.addEventListener('alpine:init', () => {
         this.list = (await r.json()).alerts || [];
         return true;
       } catch (e) { return false; }
+    },
+
+    /** Recent notifications (owner 2026-12-05): read when the dialog opens. Read-only,
+     *  and not part of the badge, which counts open alerts only. */
+    async loadRecent() {
+      try {
+        const r = await fetch('api/notify/recent', { cache: 'no-store' });
+        if (r.ok) this.recent = (await r.json()).sends || [];
+      } catch (e) { /* kept as it was */ }
+      this.recentLoaded = true;
+    },
+    /** The full delivery log: Logs → Notifications. */
+    openNotifyLog() {
+      this.listOpen = false;
+      Alpine.store('app').logsView = 'notify';
+      Alpine.store('app').setActiveTab('logs');
+    },
+    /** A send's state: sent, failed (naming the devices it missed), or not sent. */
+    sendState(n) {
+      if (n.ok === 1) return 'sent';
+      if (n.ok === 0) return n.failed.length < n.devices.length ? 'failed on ' + n.failed.join(', ') : 'failed';
+      return 'not sent';
     },
 
     // ── what each part of the UI shows ──────────────────────────────────────
@@ -286,6 +310,10 @@ document.addEventListener('alpine:init', () => {
         means: 'The battery has charged from the grid for 10 minutes in Self-Consumption, and no TOU charge window, force, VPP or bridge schedule explains it. Storm Hedge or a remote command can do this.',
         todo: 'Check the FranklinWH app for a storm event or a remote command. With the FranklinWH cloud signed in, its messages are in Logs.',
         tab: 'logs', view: 'appmsg', link: 'Open FranklinWH app messages' },
+      OFF_GRID_OUTAGE: {
+        means: 'The aGate is off-grid and no off-grid was requested: the grid is out. The home runs from the battery until the grid returns. An off-grid you asked for is not an alert; it is a notification only.',
+        todo: 'Watch the battery on the Dashboard and keep the home load low. It clears 2 minutes after the grid is back.',
+        tab: 'dashboard', link: 'Open Dashboard' },
     },
     help(a) { return this.HELP[a.code] || { means: '', todo: '', tab: 'logs', link: 'Open Logs' }; },
     go(a) {
