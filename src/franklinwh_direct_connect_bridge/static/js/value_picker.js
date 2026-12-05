@@ -2,9 +2,10 @@
  * The value picker: one list shared by the scheduler's {x} "Insert a value" dialog, the
  * condition sensor fields (entry, exit and guard rows) and the Home Assistant entity action.
  *
- * Filter chips (source, kind, group, used in this schedule), Recent and Favourites first
- * (per browser), search on label, id and current value, and only the rows near the screen
- * drawn, so a few thousand exposed Home Assistant values stay smooth.
+ * One Filter drop-down (Show: Favourites, used in this schedule; source, kind, group; OR
+ * within a section, AND across), Recent and Favourites first (per browser), search on label,
+ * id and current value, and only the rows near the screen drawn, so a few thousand exposed
+ * Home Assistant values stay smooth.
  *
  * The logic is plain functions on `FwhPicker` (tested on their own); `valuePicker` is the
  * Alpine component each place wraps around the shared markup (partials/value_picker.html).
@@ -110,7 +111,7 @@
     return out;
   }
 
-  /** The chips a place shows, from its rows. HA sources only when there are HA rows. */
+  /** The filter options a place shows, from its rows. HA sources only when there are HA rows. */
   function chips(rows, place) {
     const srcs = new Map();
     const groups = [];
@@ -133,24 +134,49 @@
     };
   }
 
+  /** A filter as a list: `sources: [...]`, or the single `source: 'x'` (both accepted). */
+  function list(many, one) { return Array.isArray(many) ? many : (one ? [one] : []); }
+
+  /** The Filter button's text: "All", up to two choices by name ("Bridge · Number"),
+   *  else how many ("3 filters"). sel: {fav, used, sources, kinds, groups}. */
+  function summary(sel, ch) {
+    const names = [];
+    if (sel.fav) names.push('Favourites');
+    if (sel.used) names.push('Used in this schedule');
+    for (const k of sel.sources || []) {
+      const c = ((ch && ch.sources) || []).find(x => x.key === k);
+      names.push(c ? c.label : k);
+    }
+    for (const k of sel.kinds || []) names.push(KIND_LABEL[k] || k);
+    for (const g of sel.groups || []) names.push(g);
+    if (!names.length) return 'All';
+    return names.length <= 2 ? names.join(' · ') : names.length + ' filters';
+  }
+
   /**
    * The flat list to draw: section headings and rows, each with its pixel `top` and `h`.
    * rows: [{id, label, group, source, instance_id, instance, domain, text, state, use, inactive}]
-   * o: {place, use, q, source, kind, group, usedOnly, used:Set, recent:[], favs:[], live:{},
-   *     fmt(id, v) -> string, inactive(row) -> string, rowH, headH}
+   * o: {place, use, q, sources:[], kinds:[], groups:[], usedOnly, used:Set, favOnly,
+   *     recent:[], favs:[], live:{}, fmt(id, v) -> string, inactive(row) -> string, rowH, headH}
+   * Filters: any of the choices within a section (OR), every section (AND). Show is one
+   * section: Favourites or Used in this schedule. Favourites lists only the starred rows,
+   * without the Recent and Favourites sections.
    */
   function build(rows, o) {
     const q = String(o.q || '').trim().toLowerCase();
     const live = o.live || {};
     const fmt = o.fmt || ((id, v) => String(v));
+    const srcs = list(o.sources, o.source), kinds = list(o.kinds, o.kind), groups = list(o.groups, o.group);
+    const favs = new Set(o.favs || []);
+    const show = o.usedOnly || o.favOnly;
     const keep = [];
     for (const r of rows) {
       if (o.use && r.use && r.use !== o.use) continue;
-      if (o.source && sourceOf(r) !== o.source) continue;
-      if (o.group && r.group !== o.group) continue;
-      if (o.usedOnly && !(o.used && o.used.has(r.id))) continue;
+      if (srcs.length && !srcs.includes(sourceOf(r))) continue;
+      if (groups.length && !groups.includes(r.group)) continue;
+      if (show && !((o.usedOnly && o.used && o.used.has(r.id)) || (o.favOnly && favs.has(r.id)))) continue;
       const lv = live[r.id];
-      if (o.kind && kindOf(r, o.place, lv) !== o.kind) continue;
+      if (kinds.length && !kinds.includes(kindOf(r, o.place, lv))) continue;
       const has = lv !== undefined && lv !== null;
       const val = has ? fmt(r.id, lv)
         : (r.state !== undefined && r.state !== null && r.state !== '' ? String(r.state)
@@ -170,11 +196,12 @@
       top += rowH;
     };
     const byId = new Map(keep.map(x => [x.r.id, x]));
-    const favs = new Set(o.favs || []);
-    const rec = (o.recent || []).map(id => byId.get(id)).filter(Boolean);
-    if (rec.length) { head('Recent', 'h:recent'); rec.forEach(x => row(x, 'r:', favs.has(x.r.id))); }
-    const fv = (o.favs || []).map(id => byId.get(id)).filter(Boolean);
-    if (fv.length) { head('Favourites', 'h:fav'); fv.forEach(x => row(x, 'f:', true)); }
+    if (!o.favOnly) {
+      const rec = (o.recent || []).map(id => byId.get(id)).filter(Boolean);
+      if (rec.length) { head('Recent', 'h:recent'); rec.forEach(x => row(x, 'r:', favs.has(x.r.id))); }
+      const fv = (o.favs || []).map(id => byId.get(id)).filter(Boolean);
+      if (fv.length) { head('Favourites', 'h:fav'); fv.forEach(x => row(x, 'f:', true)); }
+    }
     let g = null;
     for (const x of keep) {
       const name = x.r.group || 'Gateway';
@@ -200,7 +227,7 @@
              bottom: last ? Math.max(0, total - last.top - last.h) : 0 };
   }
 
-  root.FwhPicker = { kindOf, sourceOf, usedIds, chips, build, slice, recent, favourites,
+  root.FwhPicker = { kindOf, sourceOf, usedIds, chips, summary, build, slice, recent, favourites,
                      pushRecent, toggleFavourite, KIND_LABEL, PLACE_KINDS, RECENT_MAX };
 
   if (!root.document || !root.document.addEventListener) return;
@@ -212,31 +239,33 @@
      */
     root.Alpine.data('valuePicker', (cfg) => {
       let memo = null;                       // per instance, outside Alpine's reactivity
+      let ro = null, roEl = null;            // follows the list's height (ResizeObserver)
       return {
         place: cfg.place,
         // Only what this place sets: an unused `ha` would hide the action row's own.
         ...(cfg.obj ? { obj: cfg.obj, key: cfg.key } : {}),
         ...(cfg.ha ? { ha: cfg.ha } : {}),
         open: false, q: '',
-        fSource: '', fKind: '', fGroup: '', fUsed: false,
+        fSources: [], fKinds: [], fGroups: [], fUsed: false, fFav: false, pkFOpen: false,
         pkTop: 0, pkView: 480,
         pkRecent: recent(cfg.place), pkFav: favourites(cfg.place),
         _raf: 0,
 
         init() {
-          for (const k of ['q', 'fSource', 'fKind', 'fGroup', 'fUsed']) this.$watch(k, () => this.pkReset());
+          for (const k of ['q', 'fSources', 'fKinds', 'fGroups', 'fUsed', 'fFav']) this.$watch(k, () => this.pkReset());
           if (this.place === 'message') {
             this.$nextTick(() => {
               this.pkMeasure();
+              this.pkObserve();
               if (root.matchMedia && root.matchMedia('(min-width: 640px)').matches && this.$refs.pkQ) this.$refs.pkQ.focus();
             });
           } else {
             this.$watch('open', (v) => {
               if (!v) return;
               this.pkRecent = recent(this.place); this.pkFav = favourites(this.place);
-              this.fSource = ''; this.fKind = ''; this.fGroup = ''; this.fUsed = false;
+              this.pkClear(); this.pkFOpen = false;
               this.pkReset();
-              this.$nextTick(() => this.pkMeasure());
+              this.$nextTick(() => { this.pkMeasure(); this.pkObserve(); });
               if (this.place === 'condition') this.loadPickLive();
             });
           }
@@ -253,13 +282,14 @@
           const used = this.fUsed ? this.pkUsed : null;
           const usedKey = used ? [...used].sort().join('|') : '';
           const gw = this.form ? (this.form.gateway_scope || '') + '/' + (this.form.gateway_id || '') : '';
-          const args = [rows, live, this.q, this.fSource, this.fKind, this.fGroup, usedKey,
-                        this.pkRecent, this.pkFav, gw];
+          const args = [rows, live, this.q, this.fSources.join('\n'), this.fKinds.join('\n'),
+                        this.fGroups.join('\n'), usedKey, this.fFav, this.pkRecent, this.pkFav, gw];
           if (memo && memo.args.every((a, i) => a === args[i])) return memo.items;
           const items = build(rows, {
             place: this.place, use: this.place === 'message' ? 'message' : (this.place === 'condition' ? 'condition' : ''),
-            q: this.q, source: this.fSource, kind: this.fKind, group: this.fGroup,
-            usedOnly: this.fUsed, used, recent: this.pkRecent, favs: this.pkFav, live: live || {},
+            q: this.q, sources: this.fSources, kinds: this.fKinds, groups: this.fGroups,
+            usedOnly: this.fUsed, used, favOnly: this.fFav,
+            recent: this.pkRecent, favs: this.pkFav, live: live || {},
             noValue: live ? 'no value' : '',
             fmt: (id, v) => this.fmtLive(id, v),
             inactive: this.place === 'action' ? null : (x) => this.sensorInactive(x),
@@ -287,21 +317,48 @@
           if (over > 0) el.style.marginLeft = -Math.min(over, Math.max(0, r.left - left)) + 'px';
         },
         pkMeasure() { const el = this.$refs.pkScroll; if (el && el.clientHeight) this.pkView = el.clientHeight; },
+        /** Draw for the list's real height whenever it changes: measured once at opening it
+         *  could be the 8 px of padding before the list had its height, which left all but
+         *  the first rows blank until a scroll. Also a taller window or a resized list. */
+        pkObserve() {
+          const el = this.$refs.pkScroll;
+          if (!el || el === roEl || !root.ResizeObserver) return;
+          if (!ro) ro = new root.ResizeObserver(() => this.pkMeasure());
+          if (roEl) ro.unobserve(roEl);
+          roEl = el; ro.observe(el);
+        },
+        destroy() { if (ro) ro.disconnect(); ro = null; roEl = null; },
         pkReset() { this.pkTop = 0; const el = this.$refs.pkScroll; if (el) el.scrollTop = 0; },
-        chipOn(kind, k) {
-          if (kind === 'source') return this.fSource === k;
-          if (kind === 'kind') return this.fKind === k;
-          if (kind === 'group') return this.fGroup === k;
-          return this.fUsed;
+        /** Is this filter choice ticked? kind: 'fav' | 'used' | 'source' | 'kind' | 'group'. */
+        pkOn(kind, k) {
+          if (kind === 'fav') return this.fFav;
+          if (kind === 'used') return this.fUsed;
+          return this[{ source: 'fSources', kind: 'fKinds', group: 'fGroups' }[kind]].includes(k);
         },
-        chip(kind, k) {
-          if (kind === 'source') this.fSource = this.fSource === k ? '' : k;
-          else if (kind === 'kind') this.fKind = this.fKind === k ? '' : k;
-          else if (kind === 'group') this.fGroup = this.fGroup === k ? '' : k;
-          else if (kind === 'all') { this.fSource = ''; this.fKind = ''; this.fGroup = ''; this.fUsed = false; }
-          else this.fUsed = !this.fUsed;
+        /** Tick or untick it (a new array, so the watchers hear it). */
+        pkToggle(kind, k) {
+          if (kind === 'fav') { this.fFav = !this.fFav; return; }
+          if (kind === 'used') { this.fUsed = !this.fUsed; return; }
+          const f = { source: 'fSources', kind: 'fKinds', group: 'fGroups' }[kind];
+          this[f] = this[f].includes(k) ? this[f].filter(x => x !== k) : [...this[f], k];
         },
-        get pkAll() { return !this.fSource && !this.fKind && !this.fGroup && !this.fUsed; },
+        /** Clear: every filter off, the whole list (All). */
+        pkClear() { this.fSources = []; this.fKinds = []; this.fGroups = []; this.fUsed = false; this.fFav = false; },
+        get pkAll() { return !this.fSources.length && !this.fKinds.length && !this.fGroups.length && !this.fUsed && !this.fFav; },
+        get pkSummary() {
+          return summary({ fav: this.fFav, used: this.fUsed, sources: this.fSources,
+                           kinds: this.fKinds, groups: this.fGroups }, this.pkChips);
+        },
+        /** Open or close the Filter panel; open, it stays inside the dialog and the first
+         *  choice takes focus. */
+        pkFilter(panel) {
+          this.pkFOpen = !this.pkFOpen;
+          if (this.pkFOpen) this.$nextTick(() => {
+            this.pkFit(panel);
+            const first = panel && panel.querySelector('input');
+            if (first) first.focus();
+          });
+        },
         pkSelected(id) {
           if (this.place === 'action') return !!this.ha && (this.ha.instance_id + '::' + this.ha.entity_id) === id;
           if (this.place === 'condition') return !!this.obj && this.obj[this.key] === id;
@@ -313,8 +370,12 @@
           if (this.place === 'action') return String(id).split('::').slice(1).join('::');
           return id;
         },
-        pkStar(id) { this.pkFav = toggleFavourite(this.place, id); },
+        pkStar(id) {
+          if (this.pkFOpen) { this.pkFOpen = false; return; }   // a tap beside the open panel
+          this.pkFav = toggleFavourite(this.place, id);
+        },
         pkPick(id) {
+          if (this.pkFOpen) { this.pkFOpen = false; return; }
           this.pkRecent = pushRecent(this.place, id);
           if (this.place === 'message') { this.insertVar(id); return; }
           if (this.place === 'action') this.onHaEntityPick(this.ha, id);
