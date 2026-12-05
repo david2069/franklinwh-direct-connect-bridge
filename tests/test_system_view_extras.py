@@ -1,6 +1,7 @@
 """System view extras (owner, 2026-11-11): today's energy and the gateway's open alerts go
 to the overlay (franklinwh-system-view 0.3.0), which shows them, with voltage and frequency
 and the power on each wire, when the user switches them on under Options."""
+import re
 import pathlib
 
 import pytest
@@ -91,7 +92,9 @@ def test_the_payload_builds_with_the_extras():
 
 def test_pins_the_overlay_with_the_extras():
     pin = (ROOT / "pyproject.toml").read_text()
-    assert '"franklinwh-system-view==0.5.1"' in pin
+    # at least the release that has it (0.5.1); a later pin keeps it (0.6.0: inline mode)
+    m = re.search(r'franklinwh-system-view==(\d+)\.(\d+)\.(\d+)', pin)
+    assert m and tuple(map(int, m.groups())) >= (0, 5, 1)
 
 
 def test_smart_circuits_can_be_hidden_and_options_is_a_drop_down():

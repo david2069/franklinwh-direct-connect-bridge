@@ -813,13 +813,21 @@ its saved network:
 - **Every try scans first.** Nothing is sent when the scan finds no Wi-Fi networks, the saved
   network isn't in it, or it is under 30 %, and the library's check runs before any send.
   A send is the same as **Reconnect to &lt;network&gt;**: once, never repeated.
+- **Connected is checked, not taken on trust** <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.79</span>:
+  a send that connects shows **Checking** ("Connected in 21 s · checking it stays on Wi-Fi
+  for 5 min"). After 5 minutes one network read asks the aGate which link it uses. Still
+  Wi-Fi: "Stayed on Wi-Fi for 5 min: reconnected", and the run starts over. Back on 4G
+  (then, or any time in the 5 minutes): "Back on 4G N min after connecting: counted as a
+  failed try", so the back-off and the pause below apply. No answer to the read within 10
+  minutes: "Couldn't confirm it stayed on Wi-Fi", counted neither way.
 - **Back-off:** 30 minutes, then 1 hour, 2 hours and 4 hours between tries, and at most 4
   tries a day. **Next try** shows when, and how many today.
 - **Pause:** after 3 tries in a row whose scan failed, or 2 sends in a row that didn't
   connect, the tries stop until someone acts. They don't start again at midnight. One
   notification says why, and the card shows **Paused** with the reason:
   "Home-2G not seen in 3 scans", "Home-2G too weak in 3 scans", "the aGate's scan found no
-  Wi-Fi networks 3 times. Is the router on?" or "Home-2G didn't connect twice".
+  Wi-Fi networks 3 times. Is the router on?", "Home-2G didn't connect twice" or "Home-2G
+  didn't stay connected twice".
   **Resume automatic tries** (admins) starts again from the first step.
 - **Starts over** from the first step when the aGate is back on Wi-Fi by any route, a
   Reconnect or Choose you press succeeds, you press Resume, or the saved network changes.

@@ -267,7 +267,9 @@ def test_a_success_stops_the_run(env):
     assert st["next_ts"] == T0 + 30 * MIN
     _tick(env, T0 + MIN)
     assert len(env["site"].sends) == 1
-    assert any("Reconnected automatically" in h["text"] for h in st["history"])
+    # Connected is held until the aGate stays on Wi-Fi (#1079), then counted.
+    assert any(h["text"].startswith("Connected in 48 s · checking it stays on Wi-Fi")
+               for h in st["history"])
 
 
 # ── Not today, Reconnect now ─────────────────────────────────────────────────

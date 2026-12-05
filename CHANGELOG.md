@@ -15,8 +15,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 - **Notifications:** **aGate rebooted / back** (on by default). A reboot you ask for sends "aGate is rebooting … requested by <user> at HH:MM", then "aGate is back after 1 min 35 s" when it reads real values again, or "not back 10 min after a reboot". While it runs, the generic **aGate is UNREACHABLE** / **reachable again** pair isn't sent for it, and the top bar's connection pill says **Rebooting** instead of Reconnecting, Offline and Starting up. See [Notifications](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/ha-setup-and-notifications/) (#1077)
 
+### Changed
+
+- **Reboot gateway** (Control → Gateway): the dialog no longer closes on **OK** with only a brief message. It stays open and follows the restart: sent, the aGate going offline, back online, and how long it took, up to 10 minutes ("Not back after 10 min" otherwise). A link that drops as the restart begins counts as sent, and there is no **Try again**, so a reboot is never sent twice from the dialog. See [Control](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/control/) (#1076)
+
 ### Fixed
 
+- **Network:** an automatic Wi-Fi try said "Reconnected" as soon as the aGate first reported Wi-Fi, though it could be back on 4G minutes later, and the try counted as a success. A try that connects now shows **Checking**, and counts only if the aGate is still on Wi-Fi 5 minutes later (one network read); back on 4G in that time counts as a failed try, so the back-off and the pause apply. See [Automatic Wi-Fi tries](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/ha-setup-and-notifications/#automatic-wi-fi-tries) (#1079)
 - **Home Assistant:** the **Dashboard card** listed entities the bridge deliberately doesn't publish for your system as "published but not found in Home Assistant", such as MPPT Active Power and Remote Solar PV1 on a site without an aPower S or remote solar. It now leaves out the same entities the bridge leaves out (no source, no such aPower, Smart Dispatch not set up, no MPPT or remote solar), and lists only those it does publish (#1055)
 
 ## Releases
