@@ -5,7 +5,8 @@ on :9000 the whole time its internet went over 4G (Wi-Fi associated, gateway 0.0
 sources together localise it:
 
 * the aGate's own report over the LAN, 1118 ``currentNetType`` — read by the poller every
-  ``NET_EVERY_S`` (:func:`note_local_network`);
+  ``NET_EVERY_S`` (:func:`note_local_network`), and at once by the Network tab's probe and
+  ``CONFIRM_READ_S`` after a reconnect reports connected (:func:`note_fresh_network`);
 * the FranklinWH cloud, asked on demand by the Troubleshoot panel
   (``cloud_status.read_connectivity`` → the library's ``get_network_state()``).
 
@@ -120,6 +121,64 @@ def note_local_network(gateway_id: str, lan_ok: bool, net_state: dict | None,
     alerts.set_condition(gateway_id, "AGATE_STILL_ON_4G", still, now=now,
                          detail=_still_on_4g_detail(gateway_id, net_state or {}, cfg["after_min"])
                          if still else "")
+
+
+def net_state_from_reads(nb: dict | None) -> dict:
+    """The ``net_*`` keys from one session's network reads (1113, 1118, 1119, 1121), as
+    ``client.network_light`` / ``network_bundle`` return them. The transport comes only
+    from 1118 ``currentNetType`` (``net_cloud_via``), never from the status flags."""
+    from .cloud_compat import network_from_interfaces as _nfi
+    from .publish.network import network_state as _ns
+    nb = nb or {}
+    raw = nb.get("interfaces_raw")
+    return _ns(nb.get("connectivity"), _nfi(raw) if isinstance(raw, dict) else None,
+               nb.get("switches"), nb.get("cloud"))
+
+
+def note_fresh_network(gw, net_state: dict | None, now: float | None = None) -> bool:
+    """A network read outside the poller's NET_EVERY_S (the Network tab's probe, the read
+    that confirms a reconnect): the same facts as the poller's read, at once, and the
+    gateway's cached network state, so the poller, Home Assistant and Link history stop
+    showing the old link. False when there is nothing to note (no reading)."""
+    if gw is None or not net_state:
+        return False
+    ts = float(now if now is not None else time.time())
+    gw.net_state = dict(net_state)       # the poller adopts it on its next cycle
+    gw.net_read_ts = ts                  # the 4G verdict's reading time (#728)
+    gw.last_state = {**(gw.last_state or {}), **net_state}
+    note_local_network(gw.id, True, net_state, now=now)
+    return True
+
+
+#: After a reconnect reports connected, one network read this long after confirms the
+#: link from the aGate's own 1118 currentNetType: the write's success never clears a fact.
+CONFIRM_READ_S = 45
+
+
+def confirm_read(gateway_id: str) -> bool:
+    """One light network read (no ping, no :502) for this gateway, noted as a fresh
+    reading. Never for a mock, as the poller's read. Never raises."""
+    from . import state
+    gw = state.get_gateway(gateway_id)
+    if gw is None or getattr(gw, "is_mock", False):
+        return False
+    try:
+        from . import client
+        from .config import get_settings
+        nb = client.network_light(get_settings(), gw.active_host or gw.configured_host)
+        return note_fresh_network(gw, net_state_from_reads(nb))
+    except Exception as e:  # noqa: BLE001 — the poller's next read still comes
+        log.debug("[%s] confirming network read failed: %s", gateway_id, e)
+        return False
+
+
+def schedule_confirm_read(gateway_id: str, delay_s: float | None = None):
+    """Read the aGate's network once, CONFIRM_READ_S after a reconnect reported connected."""
+    t = threading.Timer(CONFIRM_READ_S if delay_s is None else delay_s, confirm_read,
+                        args=(gateway_id,))
+    t.daemon = True
+    t.start()
+    return t
 
 
 def fresh(last_ok_ts, poll_interval_s: float, now: float | None = None) -> bool:
@@ -338,6 +397,13 @@ def start(gateway_id: str, run, on_done=None, route: str = "cloud") -> bool:
         with _jobs_lock:
             _jobs[gateway_id] = {**_jobs[gateway_id], "state": "done", "result": res,
                                  "ended_ts": time.time()}
+        if res["ok"]:
+            # Connected, by the write's own check: the 4G facts change only from a
+            # reading of 1118 currentNetType, so read it once shortly after.
+            try:
+                schedule_confirm_read(gateway_id)
+            except Exception as e:  # noqa: BLE001 — the poller's next read still comes
+                log.debug("[%s] confirming network read not scheduled: %s", gateway_id, e)
         if on_done is not None:
             try:
                 on_done(res)

@@ -700,6 +700,25 @@ The bridge also watches for 4G by itself: every 10 minutes its network read asks
 which link it uses (1118 `currentNetType`), and raises `AGATE_ON_4G` when that is 4G while
 the LAN works.
 
+#### When the 4G alerts clear
+
+<span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.75</span>
+
+`AGATE_ON_4G` and `AGATE_STILL_ON_4G` follow the aGate's own report of the link it uses
+(1118 `currentNetType`). Besides the 10-minute read, the bridge takes that report:
+
+- whenever **Network** reads the aGate's interfaces (when the tab opens, **Run probes**, **Re-run probes**);
+- about 45 seconds after a reconnect reports *connected*: **Reconnect to Wi-Fi** (either
+  route), an [automatic Wi-Fi try](#automatic-wi-fi-tries), or **Choose another network**.
+  The reconnect's own result never clears an alert; only this reading does.
+
+When the reading says Wi-Fi or Ethernet, the alerts are held for their usual 2 minutes from
+that reading, then clear, and **Link history** stops showing "On 4G since". A reading that
+still says 4G keeps them open, timed from the start of the 4G run. The bridge never decides
+the link from the aGate's cloud, network or router status flags. Before 0.5.75 only the
+10-minute read counted, so the alerts could stay open about 12 minutes after the aGate was
+back on Wi-Fi.
+
 ### Getting the aGate back on Wi-Fi
 
 When the aGate falls back to 4G it often still answers on your LAN: its Wi-Fi is joined but
