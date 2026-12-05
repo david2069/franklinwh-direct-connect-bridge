@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Changed
+
+- **Web UI:** **Docs** has a document icon in the sidebar and the phone's **More** sheet; it shared the house icon with **HA**
+
 ### Fixed
 
 - **Network:** an automatic Wi-Fi try said "Reconnected" as soon as the aGate first reported Wi-Fi, though it could be back on 4G minutes later, and the try counted as a success. A try that connects now shows **Checking**, and counts only if the aGate is still on Wi-Fi 5 minutes later (one network read); back on 4G in that time counts as a failed try, so the back-off and the pause apply. See [Automatic Wi-Fi tries](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/ha-setup-and-notifications/#automatic-wi-fi-tries) (#1079)
