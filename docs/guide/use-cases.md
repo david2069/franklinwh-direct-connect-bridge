@@ -80,7 +80,9 @@ Assistant's remote access or a VPN.
 
 ### See a detailed system overview
 
-Open **System view** from the top bar, or from **Dashboard ▸ System view** in the sidebar. It draws your site: grid, aGate, home, solar,
+Open **System view** from the top bar, from **Dashboard ▸ System view** in the sidebar, or from
+**More** on a phone. It is a page under Dashboard; **Full screen** fills the window with it (Esc
+returns). It draws your site: grid, aGate, home, solar,
 batteries and circuits, with power flowing between them. Under **Options** you can add
 voltage and frequency, today's energy, the power on each wire, alarms, and solar forecast
 against actual. To open the Bridge on System view every time, set **Start page** under

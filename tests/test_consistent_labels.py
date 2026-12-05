@@ -46,6 +46,7 @@ GLOSSARY = {
     "Gateway to cloud": ["Gateway To Cloud", "Gateway to Cloud"],   # Network sub-tab (#1078)
     "Cloud info": ["Cloud Info"],                   # Network sub-tab (#1078)
     "Gateway IoT service": ["Gateway IOT Service", "Gateway IoT Service"],   # Cloud info card (#1078)
+    "Rebooting": ["Re-booting", "Rebooting…"],      # the connection pill during a reboot (#1077)
 }
 
 #: Variants in the code on 2026-12-01. No sweep: a change that touches one fixes it and lowers

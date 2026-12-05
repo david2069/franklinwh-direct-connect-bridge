@@ -77,9 +77,9 @@ def test_no_gateway_is_no_state():
 def test_labels_and_levels_one_spelling():
     assert link_status.LABELS == {"starting": "Starting up", "online": "Online",
                                   "reconnecting": "Reconnecting", "offline": "Offline",
-                                  "paused": "Paused"}
+                                  "paused": "Paused", "rebooting": "Rebooting"}   # #1077
     assert link_status.LEVELS == {"starting": "warn", "online": "ok", "reconnecting": "warn",
-                                  "offline": "error", "paused": "warn"}
+                                  "offline": "error", "paused": "warn", "rebooting": "warn"}
 
 
 # -- the endpoints -------------------------------------------------------------------------

@@ -8,15 +8,15 @@ from __future__ import annotations
 
 from .db import MetricsStore
 
-STARTING, ONLINE, RECONNECTING, OFFLINE, PAUSED = (
-    "starting", "online", "reconnecting", "offline", "paused")
+STARTING, ONLINE, RECONNECTING, OFFLINE, PAUSED, REBOOTING = (
+    "starting", "online", "reconnecting", "offline", "paused", "rebooting")
 
 #: One spelling each (test_consistent_labels): the pill and the dialog show these.
 LABELS = {STARTING: "Starting up", ONLINE: "Online", RECONNECTING: "Reconnecting",
-          OFFLINE: "Offline", PAUSED: "Paused"}
+          OFFLINE: "Offline", PAUSED: "Paused", REBOOTING: "Rebooting"}
 #: The chip colour: ok green, warn amber, error red.
 LEVELS = {STARTING: "warn", ONLINE: "ok", RECONNECTING: "warn", OFFLINE: "error",
-          PAUSED: "warn"}
+          PAUSED: "warn", REBOOTING: "warn"}
 
 #: Failed polls in a row that make the link down: the link history's own rule.
 DOWN_AFTER = MetricsStore.LINK_STRIKES
@@ -39,6 +39,9 @@ def link_state(gw, *, enabled: bool = True) -> str | None:
         return None
     if getattr(gw, "identity_error", None):
         return OFFLINE
+    from . import reboot_window
+    if reboot_window.active(getattr(gw, "id", None)):
+        return REBOOTING              # a requested reboot is running (#1077)
     summ = gw.last_summary or {}
     if summ.get("ok"):
         return STARTING if (summ.get("power") or {}).get("agate_starting") else ONLINE
