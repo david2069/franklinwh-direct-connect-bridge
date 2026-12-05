@@ -1,0 +1,18 @@
+{#- Prices used (owner approved 2026-12-05): which prices a view uses, at the top of Smart
+    Dispatch → Next 48 h, Plan and the Prices tab: the source, the meter, the retailer and plan,
+    the tariff type, the last update (site zone) and the hours priced. A meter or plan not set
+    says so. Change opens Billing & Utilities at that meter's plan, or the Dynamic tariff
+    sub-tab for the Dynamic tariff source. ``pu`` is the expression holding ``prices_used``. -#}
+{% macro prices_used_strip(pu, testid) %}
+  <div x-data="pricesUsed()" x-show="{{ pu }}" x-cloak data-testid="{{ testid }}"
+       class="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-xs rounded-lg border px-3 py-2"
+       style="border-color:var(--border);background:var(--surface-1);color:var(--text-secondary)">
+    <span class="font-medium" style="color:var(--text-primary)">Prices used:</span>
+    <template x-for="(p, i) in ({{ pu }} ? ({{ pu }}).parts : [])" :key="p.key + i">
+      <span class="whitespace-nowrap"><span x-show="i" style="color:var(--text-faint)">· </span><span
+        :style="p.missing ? 'color:var(--text-faint)' : ''" x-text="partText(p)"></span></span>
+    </template>
+    <button type="button" class="underline whitespace-nowrap" style="color:var(--text-secondary)"
+            data-testid="{{ testid }}-change" @click="change({{ pu }})">Change</button>
+  </div>
+{% endmacro %}

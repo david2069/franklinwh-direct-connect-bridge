@@ -380,12 +380,13 @@ def view(store, settings, gateway_id: str, now: float | None = None, *,
 
     missing = []
     book = None
+    seen: dict = {}                      # the Dynamic tariff summary read, for Prices used
     if plan is None:
         missing.append({"key": "plan", "todo": "Add your utility plan in Billing & Utilities",
                         "tab": "energy_costs"})
     elif hdispatch.plan_facts(plan)["dynamic"]:
         from . import dynamic_price
-        book = dynamic_price.price_book(settings, store, now)
+        book = dynamic_price.price_book(settings, store, now, seen=seen)
         if book is None:
             missing.append({"key": "prices", "todo": "Choose a price source under Billing & "
                             "Utilities → Dynamic tariff", "tab": "energy_costs",
@@ -403,7 +404,8 @@ def view(store, settings, gateway_id: str, now: float | None = None, *,
            "controls": False, "result": None, "decision": None, "drafts": None,
            "auto": _auto_view(store, gateway_id),
            "inputs": _inputs(store, settings, gateway_id, now, plan, kwp, battery),
-           "plan_card": _plan_card(store, gateway_id, now)}
+           "plan_card": _plan_card(store, gateway_id, now),
+           "prices_used": _prices_used(store, settings, gateway_id, now, seen)}
     if missing or issues:
         return out
 
@@ -459,6 +461,14 @@ def view(store, settings, gateway_id: str, now: float | None = None, *,
         _cache[gateway_id] = (time.monotonic(), key, planned)
     return {**out, **planned, "decision": hdispatch.decide(result, now),
             "drafts": _drafts(store, gateway_id, result, power)}
+
+
+def _prices_used(store, settings, gateway_id: str, now: float, seen: dict) -> dict | None:
+    """Prices used (owner approved 2026-12-05) over the plan's 24 hours, from the summary
+    the plan read; nothing is read for it."""
+    from . import dynamic_price
+    return dynamic_price.prices_used(settings, store, gateway_id, now, STEPS * STEP_S // 3600,
+                                     dyn=seen.get("summary"), fetch=False)
 
 
 def _site_zone(store):

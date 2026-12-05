@@ -251,14 +251,17 @@ def summary(settings, store, now: float, hours: int = 24,
     cur = dict.fromkeys(("buy_c_kwh", "sell_c_kwh", "buy_descriptor", "sell_descriptor",
                          "renewables_pct"))
     fc: dict[str, list] = {"buy": [], "sell": []}
+    meta: dict[str, Any] = {}           # where the prices came from, for Prices used
     if src and src["source"] == "nem":
         from . import aemo_nem
+        region = None
         try:
             region = (site_nem_region(store, None) if store is not None else None) or src["region"]
             sp = aemo_nem.spot_price(region)
         except Exception:                                       # noqa: BLE001
             sp = None
         cur["buy_c_kwh"] = (sp or {}).get("price_c_kwh")
+        meta = {"region": region, "settlement": (sp or {}).get("settlement")}
     elif src and src["source"] == "ha":
         ids = {k: (getattr(settings, k, "") or "").strip() for k in (
             "tariff_price_entity", "tariff_feedin_entity", "tariff_price_forecast_entity",
@@ -278,7 +281,11 @@ def summary(settings, store, now: float, hours: int = 24,
             cur["renewables_pct"] = _value("pct", g("tariff_renewables_entity"))
         fc["buy"] = forecast_intervals(g("tariff_price_forecast_entity"), now, hours)
         fc["sell"] = forecast_intervals(g("tariff_feedin_forecast_entity"), now, hours)
-    return {"source": src["source"] if src else None, "names": names, "now": cur,
+        buy = g("tariff_price_entity") or {}
+        meta = {"entity": ids["tariff_price_entity"].split(":", 2)[-1],
+                "name": ((buy.get("attributes") or {}).get("friendly_name") or "").strip() or None,
+                "last_changed": buy.get("last_changed")}
+    return {"source": src["source"] if src else None, "names": names, "now": cur, "meta": meta,
             "forecast": fc, "has_forecast": bool(fc["buy"] or fc["sell"]),
             "stats": {"buy": forecast_stats(fc["buy"]), "sell": forecast_stats(fc["sell"])}}
 
@@ -482,18 +489,22 @@ def days(settings, store, now: float, tz, meter_id: str | None = None,
     has_fc = has_fc or rate_at is not None
     return {"source": s["source"], "basis": kind, "names": s["names"], "now": s["now"],
             "timezone": getattr(tz, "key", str(tz)), "days": out_days, "intervals": intervals,
-            "actual": actual, "has_forecast_source": has_fc, "entities": entities}
+            "actual": actual, "has_forecast_source": has_fc, "entities": entities,
+            "meta": s.get("meta") or {}}
 
 
-def price_book(settings, store, now: float):
+def price_book(settings, store, now: float, seen: dict | None = None):
     """The Dynamic tariff source's prices as a hems ``PriceBook`` for Smart Dispatch (#870
     part 2), in $/kWh: the price now (``actual``) from the start of this half hour (Smart
     Dispatch's step) until the next forecast interval, then the
     forecast's intervals (``forecast``); past them hems carries the last price forward as
     ``estimate``. A sell price the source lacks is the buy price, as billing does. None
-    without a source or a price now."""
+    without a source or a price now. ``seen`` gets the summary read (``summary``), so Prices
+    used needn't read it again."""
     from hems.prices import PriceBook
     s = summary(settings, store, now)
+    if seen is not None:
+        seen["summary"] = s
     buy = s["now"]["buy_c_kwh"]
     if s["source"] is None or buy is None:
         return None
@@ -593,13 +604,200 @@ def ha_payload(settings, store, gateway_id: str | None, now: float) -> dict[str,
         return out
     buy, sell = rate_at(now)
     out.update(import_price=_money(buy), export_price=_money(sell), source=HA_SOURCE[kind])
-    if kind == "fwh_tou":
-        out["tariff_type"] = "TOU"
-    elif meter:
+    ps = None
+    if kind == "billing" and meter:
         try:
             ps = billing_page.plan_summary(store, meter["id"],
                                            dt.datetime.fromtimestamp(now, dt.timezone.utc))
         except Exception:                                       # noqa: BLE001
             ps = None
-        out["tariff_type"] = HA_TARIFF_TYPE.get((ps or {}).get("kind"))
+    out["tariff_type"] = tariff_type(kind, ps)
+    return out
+
+
+def tariff_type(kind: str | None, plan: dict | None) -> str | None:
+    """The Tariff Type (#1051) for a price basis: Dynamic for the Dynamic tariff source, TOU
+    for the FranklinWH TOU rates, else the billing plan's rate type (``plan`` from
+    ``billing_page.plan_summary``): TOU, Dynamic, Flat or Tiered; None when not known."""
+    if kind == "dynamic":
+        return "Dynamic"
+    if kind == "fwh_tou":
+        return "TOU"
+    if kind == "billing":
+        return HA_TARIFF_TYPE.get((plan or {}).get("kind"))
+    return None
+
+
+# ── Prices used (owner approved 2026-12-05): which prices a view uses ────────────────────
+#: The price basis -> the strip's first words.
+USED_LABELS = {"dynamic": "Dynamic tariff", "fwh_tou": "FranklinWH TOU rates",
+               "billing": "Billing plan"}
+#: AEMO's settlement times are market time (AEST, no daylight saving).
+NEM_TZ = 10 * 3600
+
+
+def _when(ts: float, tz, now: float) -> str:
+    """HH:MM in ``tz`` today, else "3 Dec HH:MM"."""
+    import datetime as dt
+    t = dt.datetime.fromtimestamp(ts, tz)
+    if t.date() == dt.datetime.fromtimestamp(now, tz).date():
+        return f"{t:%H:%M}"
+    return f"{t.day} {t:%b %H:%M}"
+
+
+def _summary_from_days(d: dict) -> dict:
+    """A ``days()`` result as a ``summary()`` for its coverage (its intervals as forecast)."""
+    ivs = d.get("intervals") or []
+    return {"source": d.get("source"), "now": d.get("now") or {}, "meta": d.get("meta") or {},
+            "forecast": {side: [{"start": i["start"], "end": i["end"], "c_kwh": i[side]}
+                                for i in ivs if i.get(side) is not None]
+                         for side in ("buy", "sell")}}
+
+
+def _dynamic_updated(store, meter: dict | None, meta: dict) -> int | None:
+    """When the Dynamic tariff price was last updated: the bridge last saw it (#910's record),
+    else the HA entity's last change or AEMO's settlement time."""
+    import datetime as dt
+    if store is not None and meter:
+        try:
+            row = store.last_price_row(meter["id"])
+        except Exception:                                       # noqa: BLE001
+            row = None
+        if row and row.get("until"):
+            return int(row["until"])
+    if meta.get("last_changed"):
+        return _epoch(meta["last_changed"])
+    st = meta.get("settlement")
+    if st:
+        try:
+            t = dt.datetime.fromisoformat(str(st))
+            if t.tzinfo is None:
+                t = t.replace(tzinfo=dt.timezone(dt.timedelta(seconds=NEM_TZ)))
+            return int(t.timestamp())
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def prices_used(settings, store, gateway_id: str | None, now: float, hours: int = 48, *,
+                dyn: dict | None = None, days: dict | None = None,
+                fetch: bool = True) -> dict[str, Any]:
+    """Which prices a view uses (owner approved 2026-12-05), for the Prices used strip on
+    Smart Dispatch → Next 48 h and Plan and on the Prices tab: the Prices tab's source
+    (``basis``) with its label and detail (AEMO NEM region, the HA entity's name, the
+    FranklinWH TOU copy's date), the gateway's meter, the retailer and plan in force, the
+    Tariff Type (#1051), when the price was last updated, ``coverage`` (hours from the
+    start of this hour with a buy and a sell price, of ``hours``) and notes. ``parts`` are
+    the strip's words, a meter or plan not set saying so; ``text`` joins them.
+
+    Reads nothing new: ``dyn`` is the Dynamic tariff summary the view already read (or
+    ``days``, the Prices tab's ``days()``); without either it is read here only when
+    ``fetch``, else the coverage is not known. Never raises."""
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+    hours = int(hours)
+    meter = None
+    try:
+        from .scheduler import _meter_for_gateway
+        meter = _meter_for_gateway(store, gateway_id) if store is not None else None
+    except Exception:                                           # noqa: BLE001
+        meter = None
+    tz = None
+    try:
+        from . import billing_page, load_forecast
+        tz = (billing_page._zone(store, {}, meter) if meter else None) or (
+            load_forecast._zone(store) if store is not None else None)
+    except Exception:                                           # noqa: BLE001
+        tz = None
+    tz = tz or ZoneInfo("UTC")
+    try:
+        kind, rate_at = basis(settings, store, meter, gateway_id, now, tz)
+    except Exception:                                           # noqa: BLE001
+        kind, rate_at = None, None
+    ps = None
+    if meter:
+        try:
+            ps = billing_page.plan_summary(store, meter["id"],
+                                           dt.datetime.fromtimestamp(now, dt.timezone.utc))
+        except Exception:                                       # noqa: BLE001
+            ps = None
+    out: dict[str, Any] = {
+        "kind": kind, "label": USED_LABELS.get(kind, "No prices set up"), "detail": None,
+        "source": None, "region": None, "entity": None, "entity_name": None,
+        "meter": (meter.get("name") or "Meter") if meter else None,
+        "meter_id": meter.get("id") if meter else None,
+        "retailer": (ps or {}).get("retailer"), "plan": (ps or {}).get("name"),
+        "tariff_type": tariff_type(kind, ps), "updated_at": None,
+        "coverage": {"hours": hours, "buy": 0, "sell": 0}, "notes": [],
+        "timezone": getattr(tz, "key", str(tz)),
+        "link": {"tab": "energy_costs", "sub": "dynamic" if kind == "dynamic" else "plans",
+                 "meter": meter.get("id") if meter else None}}
+    first = int(now) // 3600 * 3600
+    starts = [first + i * 3600 for i in range(hours)]
+    try:
+        if kind == "dynamic":
+            from . import forecast_model
+            from .scheduler import shared_dynamic_provider
+            src = shared_dynamic_provider(settings) or {}
+            s = dyn if dyn is not None else _summary_from_days(days) if days is not None else \
+                summary(settings, store, now, hours=hours + 1) if fetch else None
+            meta = (s or {}).get("meta") or {}
+            out["source"] = (s or {}).get("source") or src.get("source")
+            if out["source"] == "nem":
+                out["region"] = meta.get("region") or src.get("region")
+                out["detail"] = f"NEM {out['region']} spot"
+            elif out["source"] == "ha":
+                out["entity"] = meta.get("entity") or (src.get("buy_entity") or "").split(":", 2)[-1]
+                out["entity_name"] = meta.get("name")
+                out["detail"] = f"HA entity {out['entity_name'] or out['entity']}"
+            if s is None:
+                out["coverage"] = None
+            else:
+                sides = forecast_model._dynamic_hours(s, starts, now)
+                out["coverage"].update(buy=len(sides["buy"]), sell=len(sides["sell"]))
+                if sides["buy"] and not sides["sell"]:
+                    out["notes"].append("export uses the buy price")
+            out["updated_at"] = _dynamic_updated(store, meter, meta)
+        elif rate_at is not None:
+            if kind == "fwh_tou":
+                from . import cloud_tou
+                copy = cloud_tou.latest(store, gateway_id)
+                rate_at = _tou_rate(copy, now, tz, days=hours // 24 + 2)
+                d = dt.datetime.fromtimestamp(copy["first_ts"], tz)
+                out["detail"] = f"copy dated {d.day} {d:%b %Y}"
+                out["updated_at"] = int(copy.get("checked_ts") or copy["first_ts"])
+            else:
+                from . import tariff_plans
+                tar = tariff_plans.tariff_for(store, meter,
+                                              dt.datetime.fromtimestamp(now, tz).date()) or {}
+                out["updated_at"] = int(tar["updated_at"]) if tar.get("updated_at") else None
+            for side in (0, 1):
+                out["coverage"]["buy" if side == 0 else "sell"] = sum(
+                    1 for t in starts
+                    if any(rate_at(x)[side] is not None for x in (t, t + 1800)))
+    except Exception:                                           # noqa: BLE001
+        pass
+    parts = [{"key": "source", "text": out["label"]}]
+    if out["detail"]:
+        parts.append({"key": "detail", "text": out["detail"]})
+    parts.append({"key": "meter", "text": f"Meter {out['meter']}" if meter else "Meter not set",
+                  "missing": not meter})
+    plan = " ".join(x for x in (out["retailer"], out["plan"]) if x)
+    parts.append({"key": "plan", "text": plan if out["plan"] else "Plan not set",
+                  "missing": not out["plan"]})
+    parts.append({"key": "tariff_type", "text": out["tariff_type"] or "Tariff type not set",
+                  "missing": not out["tariff_type"]})
+    if out["updated_at"]:
+        parts.append({"key": "updated", "ts": out["updated_at"],
+                      "text": f"updated {_when(out['updated_at'], tz, now)}"})
+    cov = out["coverage"]
+    if cov is None:
+        parts.append({"key": "coverage", "text": "coverage not known", "missing": True})
+    else:
+        parts.append({"key": "coverage", "text": f"priced {cov['buy']} of {hours} h"})
+        if cov["sell"] and cov["sell"] != cov["buy"]:
+            parts.append({"key": "coverage_sell", "text": f"sell {cov['sell']} of {hours} h"})
+    parts += [{"key": "note", "text": n} for n in out["notes"]]
+    out["parts"] = parts
+    out["text"] = " · ".join(p["text"] for p in parts)
     return out

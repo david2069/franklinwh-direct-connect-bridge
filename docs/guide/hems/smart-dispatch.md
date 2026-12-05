@@ -54,6 +54,15 @@ column says where each step's price came from: **Now**, **Forecast** or **Estima
 the assumptions say how many of the 48 steps the forecast covers. With no price source chosen,
 **Needed for a plan** asks for one.
 
+#### Prices used
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+The **Prices used** strip at the top of **Plan** names the prices the 24-hour plan uses: the
+source, the meter, the retailer and plan, the tariff type, the last update and how many of the
+24 hours the source prices, as on [Next 48 hours](forecast-model.md#prices-used).
+**Change** opens Billing & Utilities at that meter's plan, or at **Dynamic tariff**.
+
 ### Plan inputs
 
 The **Plan inputs** card at the top says what the plan is using, each with a dot (green:

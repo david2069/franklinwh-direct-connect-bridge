@@ -1,5 +1,6 @@
 {#- The Prices tab (#893): shown when prices are known, from the billing plan, else the
     FranklinWH TOU rates, else the Dynamic tariff source (#916). Laid out as the Solar Forecast card (owner 2026-12-02). -#}
+{% from "partials/prices_used.html" import prices_used_strip %}
 <div x-data="pricesTab()" class="space-y-4">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
@@ -17,6 +18,9 @@
       <button class="btn btn-secondary btn-sm" @click="openDynamic()">Change source</button>
     </div>
   </div>
+
+  <!-- Prices used (owner approved 2026-12-05) -->
+  {{ prices_used_strip('d && d.prices_used', 'prices-used-prices') }}
 
   <div x-show="error" x-cloak class="text-xs" style="color:#f87171" x-text="'Couldn\'t load the prices: ' + error"></div>
 

@@ -11,6 +11,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+- **Prices used:** a strip at the top of Smart Dispatch → Next 48 h, Plan and the Prices tab says which prices the view uses: the source (Dynamic tariff from AEMO NEM or a Home Assistant entity, the FranklinWH TOU rates with the copy's date, or the billing plan), the meter, the retailer and plan, the tariff type, the last update and how many hours are priced. A meter or plan not set says so; **Change** opens Billing & Utilities at that meter's plan or Dynamic tariff. The model, plan and prices endpoints return it as `prices_used`.
+
 ### Fixed
 - **Changelog:** `tools/changelog_index.py release` adds the new release's index entry and leaves every released entry as it is; cutting 0.5.75 had rebuilt 0.5.74's entry from its notes page. Docs pills on a notes page's bullets no longer appear in highlights (#1060).
 

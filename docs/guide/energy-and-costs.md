@@ -592,6 +592,14 @@ the first of these that has them, and the line under the title names it (#916):
 3. **Dynamic tariff source**: a Dynamic (live) plan, or nothing above, uses the source set
    on Billing & Utilities → Dynamic tariff, as described below.
 
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+**Prices used:** the strip at the top of the tab says which prices it shows: the source, the
+meter, the retailer and plan, the tariff type, the last update and how many of the next 48
+hours have a buy price (see [Next 48 hours](hems/forecast-model.md#prices-used)). A meter or
+plan not set says **not set**. **Change** opens Billing & Utilities at that meter's plan, or at
+**Dynamic tariff** for the Dynamic source.
+
 **Change source** opens Billing & Utilities: **Dynamic tariff** for the Dynamic source, else
 **Plans & meters**. **Model the next 48 h** opens Smart Dispatch → **Next 48 h**: these prices
 with the solar, home load and battery, hour by hour (see
