@@ -465,6 +465,7 @@ class AlertMonitor:
         self._hb_last = float("-inf")
         self._problem_sig = None
         self._version_sig = None
+        self._status_sig = None
 
     def heartbeat_once(self, now: float | None = None) -> bool:
         """The bridge-level "Bridge heartbeat" (spec §11), every HEARTBEAT_EVERY_S, sent
@@ -528,6 +529,25 @@ class AlertMonitor:
         self._version_sig = sig
         return True
 
+    def status_once(self, now: float | None = None) -> bool:
+        """Publish the bridge's Cloud API and Modbus Client entities when they change and
+        with every heartbeat. Rides the heartbeat's connection. Returns True if it published."""
+        from . import battery_control, cloud_status
+        from .publish import entities
+        if self._hb is None or not self._hb.is_connected():
+            return False
+        ts = float(now if now is not None else time.time())
+        cloud, cloud_ts = cloud_status.api_state(self.settings, now=ts)
+        modbus, modbus_ts = battery_control.ha_client_status()
+        payload = entities.bridge_status_payload(cloud=cloud, cloud_ok_ts=cloud_ts,
+                                                 modbus=modbus, modbus_ok_ts=modbus_ts)
+        sig = json.dumps(payload, sort_keys=True)
+        if sig == self._status_sig and ts - self._hb_last > 1:
+            return False
+        self._hb.publish_status(payload)
+        self._status_sig = sig
+        return True
+
     def stop_heartbeat(self) -> None:
         if self._hb is not None:
             self._hb.stop()
@@ -544,6 +564,10 @@ class AlertMonitor:
             self.version_once(store, now=ts)
         except Exception as e:  # noqa: BLE001 — publishing never stops the monitor
             log.debug("bridge version not published: %s", e)
+        try:
+            self.status_once(now=ts)
+        except Exception as e:  # noqa: BLE001 — publishing never stops the monitor
+            log.debug("bridge status not published: %s", e)
         if store is None:
             return
         check_workers(self.registry, now=ts)

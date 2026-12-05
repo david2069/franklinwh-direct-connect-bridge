@@ -16,11 +16,14 @@ log = logging.getLogger("franklinwh_direct_connect_bridge.publish.mqtt_publisher
 
 class MqttPublisher:
     def __init__(self, settings: Settings, node: str, device: dict,
-                 command_handler=None, groups=None, skip=frozenset(), apowers=None):
+                 command_handler=None, groups=None, skip=frozenset(), apowers=None,
+                 facts=None):
         self.s = settings
         self.skip = frozenset(skip)       # entity keys this gateway has no source for
         #: aPower id -> {"serial", "model"}: each aPower's own device (entities.discovery_configs)
         self.apowers = dict(apowers or {})
+        #: The mode list and currency discovery takes (entities.discovery_configs ``facts``)
+        self.facts = dict(facts or {})
         self.groups = groups              # the publish groups switched on
         self.node = node
         self.device = device
@@ -32,7 +35,7 @@ class MqttPublisher:
         self.controls_on = "controls" in entities._enabled(groups)
         self.configs, self.state_topic, self.avail_topic = entities.discovery_configs(
             node, device, identity.prefix(settings), settings.ha_discovery_prefix, groups,
-            skip=self.skip, apowers=self.apowers,
+            skip=self.skip, apowers=self.apowers, facts=self.facts,
         )
         self.client = mqtt.Client(
             mqtt.CallbackAPIVersion.VERSION2, client_id=f"franklinwh-direct-connect-bridge-{node}"
@@ -91,7 +94,7 @@ class MqttPublisher:
         self.groups = groups
         self.configs, self.state_topic, self.avail_topic = entities.discovery_configs(
             self.node, self.device, identity.prefix(self.s), self.s.ha_discovery_prefix, groups,
-            skip=self.skip, apowers=self.apowers)
+            skip=self.skip, apowers=self.apowers, facts=self.facts)
         self.publish_discovery()
         was, self.controls_on = self.controls_on, "controls" in entities._enabled(groups)
         if self.command_handler and self.controls_on != was:
@@ -100,22 +103,24 @@ class MqttPublisher:
             else:
                 self.client.unsubscribe(self.cmd_filter)
 
-    def set_skip(self, skip, apowers=None) -> None:
+    def set_skip(self, skip, apowers=None, facts=None) -> None:
         """Follow a source turning on or off (#711): publish the entities that now have a
         source and clear (empty retained config) those that lost theirs, so HA drops them
         rather than showing them unavailable. An aPower that leaves the gateway's list is
         cleared the same way, and its device with it. ``apowers`` (None: as before) updates
         what is known of each aPower; the configs that changed are re-sent. Nothing is sent
-        when nothing changed."""
+        when nothing changed. ``facts`` (None: as before) is the mode list and currency
+        discovery takes: a new mode list re-sends the operating mode select's options."""
         skip = frozenset(skip)
         apowers = self.apowers if apowers is None else dict(apowers)
-        if skip == self.skip and apowers == self.apowers:
+        facts = self.facts if facts is None else dict(facts)
+        if skip == self.skip and apowers == self.apowers and facts == self.facts:
             return
-        self.skip, self.apowers = skip, apowers
+        self.skip, self.apowers, self.facts = skip, apowers, facts
         old = dict(self.configs)
         self.configs, self.state_topic, self.avail_topic = entities.discovery_configs(
             self.node, self.device, identity.prefix(self.s), self.s.ha_discovery_prefix,
-            self.groups, skip=self.skip, apowers=self.apowers)
+            self.groups, skip=self.skip, apowers=self.apowers, facts=self.facts)
         new = dict(self.configs)
         for topic in old.keys() - new.keys():
             self.client.publish(topic, "", qos=entities.qos(), retain=True)
@@ -153,6 +158,11 @@ class MqttPublisher:
     def publish_tou(self, payload: dict) -> None:
         """The TOU entities (#421): worked out from the copy of the schedule. Retained."""
         self.client.publish(entities.tou_topic(self.node, identity.prefix(self.s)),
+                            json.dumps(payload), qos=entities.qos(), retain=True)
+
+    def publish_own(self, name: str, payload: dict) -> None:
+        """An entity group on its own topic (``prices``, ``smart_dispatch``). Retained."""
+        self.client.publish(entities.own_topic(self.node, identity.prefix(self.s), name),
                             json.dumps(payload), qos=entities.qos(), retain=True)
 
     def publish_franklinwh_app(self, payload: dict) -> None:
@@ -193,6 +203,8 @@ class BridgeHeartbeat:
             identity.prefix(settings), settings.ha_discovery_prefix)
         self.version_topic, self.version_config = entities.bridge_version_config(
             identity.prefix(settings), settings.ha_discovery_prefix)
+        self.status_configs = entities.bridge_status_configs(
+            identity.prefix(settings), settings.ha_discovery_prefix)
         self.client = mqtt.Client(
             mqtt.CallbackAPIVersion.VERSION2,
             client_id=f"franklinwh-direct-connect-bridge-{entities.BRIDGE_NODE}")
@@ -204,6 +216,8 @@ class BridgeHeartbeat:
         client.publish(self.config_topic, json.dumps(self.config), qos=entities.qos(), retain=True)
         client.publish(self.problem_topic, json.dumps(self.problem_config), qos=entities.qos(), retain=True)
         client.publish(self.version_topic, json.dumps(self.version_config), qos=entities.qos(), retain=True)
+        for topic, cfg in self.status_configs:
+            client.publish(topic, json.dumps(cfg), qos=entities.qos(), retain=True)
 
     def start(self) -> None:
         apply_tls(self.client, self.s)
@@ -229,6 +243,11 @@ class BridgeHeartbeat:
     def publish_version(self, payload: dict) -> None:
         """The bridge-level "Bridge Version" (#706). Retained, so HA has it after a restart."""
         self.client.publish(entities.version_topic(identity.prefix(self.s)),
+                            json.dumps(payload), qos=entities.qos(), retain=True)
+
+    def publish_status(self, payload: dict) -> None:
+        """The bridge's Cloud API and Modbus Client entities. Retained."""
+        self.client.publish(entities.status_topic(identity.prefix(self.s)),
                             json.dumps(payload), qos=entities.qos(), retain=True)
 
     def stop(self) -> None:

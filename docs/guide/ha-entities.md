@@ -42,7 +42,7 @@ back every poll.
 
 | Key | Name | Entity id | HA type | Options | State read every | Source |
 |---|---|---|---|---|---|---|
-| `operating_mode` | Operating Mode | `select.franklinwh_direct_<id>_operating_mode` | `select` | Time-of-Use · Self-Consumption · Emergency Backup | Each poll | local |
+| `operating_mode` | Operating Mode | `select.franklinwh_direct_<id>_operating_mode` | `select` | The modes the aGate lists: Time-of-Use · Self-Consumption · Emergency Backup · Smart Energy Dispatch (refused, see below) | Each poll | local |
 | `smart_circuit_1` | Smart Circuit 1 | `switch.franklinwh_direct_<id>_smart_circuit_1` | `switch` | ON / OFF | Each poll | local |
 | `smart_circuit_2` | Smart Circuit 2 | `switch.franklinwh_direct_<id>_smart_circuit_2` | `switch` | ON / OFF | Each poll | local |
 | `smart_circuit_3` | Smart Circuit 3 | `switch.franklinwh_direct_<id>_smart_circuit_3` | `switch` | ON / OFF | Each poll | local |
@@ -86,6 +86,21 @@ Modbus TCP Server.
 **Smart-circuit schedules are not published**: the gateway discards that write, and an
 HA control that silently does nothing is worse than no control.
 
+### Operating Mode options
+
+<span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.74</span>
+
+The **Operating Mode** select offers the modes the aGate's mode list (1726) names, in the
+app's order, as Control → Operating mode shows them: an aGate that lists only Emergency
+Backup offers only that, and **Smart Energy Dispatch** appears when the aGate lists it.
+Until the gateway's first poll the select offers Time-of-Use, Self-Consumption and
+Emergency Backup, as before. The entity and its id are unchanged.
+
+The bridge can't switch to Smart Energy Dispatch yet (#1015): choosing it is **refused**.
+Nothing is written to the aGate, the select goes back to the mode the aGate reports, and
+the refusal is in the bridge's log (a warning) and the Audit trail. Switch to it in the
+FranklinWH app. A mode the aGate doesn't list is refused the same way.
+
 There is an **Operating Mode** sensor as well as the select:
 [Why Operating Mode appears twice](home-assistant.md#why-operating-mode-appears-twice).
 
@@ -111,6 +126,14 @@ flows** and **Energy** groups.
 | `tou_dispatch_next` | TOU Dispatch Next | `sensor.franklinwh_direct_<id>_tou_dispatch_next` | — | core | 1 min, from the bridge's copy | cloud |
 | `tou_tariff_now` | TOU Tariff Now | `sensor.franklinwh_direct_<id>_tou_tariff_now` | — | core | 1 min, from the bridge's copy | cloud |
 | `tou_tariff_next` | TOU Tariff Next | `sensor.franklinwh_direct_<id>_tou_tariff_next` | — | core | 1 min, from the bridge's copy | cloud |
+| `import_price_now` | Import Price Now | `sensor.franklinwh_direct_<id>_import_price_now` | your currency/kWh | core | 1 min | bridge |
+| `export_price_now` | Export Price Now | `sensor.franklinwh_direct_<id>_export_price_now` | your currency/kWh | core | 1 min | bridge |
+| `tariff_type` | Tariff Type | `sensor.franklinwh_direct_<id>_tariff_type` | — | core | 1 min | bridge |
+| `smart_dispatch_auto` | Smart Dispatch Auto (binary sensor) | `binary_sensor.franklinwh_direct_<id>_smart_dispatch_auto` | — | core | 5 min | bridge |
+| `next_dispatch_action` | Next Dispatch Action | `sensor.franklinwh_direct_<id>_next_dispatch_action` | — | core | 5 min | bridge |
+| `next_dispatch_time` | Next Dispatch Time | `sensor.franklinwh_direct_<id>_next_dispatch_time` | timestamp | core | 5 min | bridge |
+| `cost_today` | Cost Today | `sensor.franklinwh_direct_<id>_cost_today` | your currency | core | 5 min | bridge |
+| `credit_today` | Credit Today | `sensor.franklinwh_direct_<id>_credit_today` | your currency | core | 5 min | bridge |
 | `storm_hedge_active` | Storm Hedge Active (binary sensor) | `binary_sensor.franklinwh_direct_<id>_storm_hedge_active` | — | core | 1 min, from the cloud watcher's last read | cloud |
 | `last_franklinwh_message` | Last FranklinWH Message | `sensor.franklinwh_direct_<id>_last_franklinwh_message` | — | core | 1 min, from the cloud watcher's last read | cloud |
 | `franklinwh_app_messages` | FranklinWH App Messages | `sensor.franklinwh_direct_<id>_franklinwh_app_messages` | — | core | 1 min, from the cloud watcher's last read | cloud |
@@ -142,6 +165,7 @@ flows** and **Energy** groups.
 | `force_result` | Battery Command Result | `sensor.franklinwh_direct_<id>_battery_command_result` | — | core | Each poll | modbus |
 | `force_elapsed_s` | Battery Command Elapsed | `sensor.franklinwh_direct_<id>_battery_command_elapsed` | s | core | Each poll | modbus |
 | `force_setpoint_w` | Battery Command Setpoint | `sensor.franklinwh_direct_<id>_battery_command_setpoint` | W | core | Each poll | modbus |
+| `apower_1_soc_pct` … `apower_15_soc_pct` | SoC, on aPower N's device | `sensor.apower_<sn4>_soc` | % | core | 60 s | local |
 
 **Load Forecast** (#713) is the home load the bridge expects this hour, in kW, with the next
 48 hours in its `forecast` attribute for HAEO and similar optimisers. How it is learnt, its
@@ -193,6 +217,52 @@ TOU schedule (Scheduler → FranklinWH TOU), so they cost no cloud read. The cop
 at start-up, when TOU mode is set, once a day and on **Sync now**. The cloud gives the
 rates without a unit; they're taken as your currency per kWh, so please check them
 against the FranklinWH app.
+
+### Prices now
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.74</span>
+
+**Import Price Now** and **Export Price Now** are the prices now from the
+[Prices tab](energy-and-costs.md#prices-tab)'s source: your billing plan, else the
+FranklinWH TOU schedule's rates, else the Dynamic tariff source (AEMO NEM or a Home
+Assistant entity). They are in your currency per kWh, not cents: the unit is your billing
+plan's currency (from its country), or the site's when one is set; with neither (the
+FranklinWH TOU rates and no plan) they have no unit. They are worked out once a minute with
+no device or cloud read. Their attributes:
+`source` (*TOU* the FranklinWH TOU rates, *NEM*, *HA* a Home Assistant entity, *Plan* your
+billing plan), `tariff_type` and `currency`. **Tariff Type** is *TOU*, *Dynamic*, *Flat* or
+*Tiered*: your plan's rate type, *TOU* for the FranklinWH TOU rates.
+
+The sign follows billing:
+
+- **Import price** is what you pay per kWh you import.
+- **Export price** is what you are paid per kWh you export.
+- A **negative** price is the reverse: a negative import price means you are paid to
+  import, a negative export price means you pay to export. The bridge passes either sign
+  on as the source gives it, and never flips it or drops the sign.
+
+AEMO NEM gives the spot price only, so with NEM the export price is unavailable, as on the
+Prices tab. A Home Assistant price entity is taken as it is, as billing takes it: check
+that its feed-in price is positive when you are paid. A price the bridge doesn't know is
+**unavailable**, never 0.
+
+### Smart Dispatch entities
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.74</span>
+
+Published once Smart Dispatch is set up for the gateway (its answers saved), and removed
+when it no longer is. Worked out every 5 minutes from the plan Smart Dispatch shows:
+
+- **Smart Dispatch Auto** is on while Auto is **On**; Shadow and Off are off. Attribute
+  `mode`: *off*, *shadow* or *on*.
+- **Next Dispatch Action** is the plan's next change of action (*Charge from grid*,
+  *Export from battery*, *Hold* or *Self-consumption*), and **Next Dispatch Time** when it
+  starts. Attributes: `now` (the action now), `until`, `target_soc_pct` and `reason`.
+  Unavailable while there is no plan or no change ahead in it.
+- **Cost Today** and **Credit Today** are estimates from billing for the site day so far,
+  with your plan in force: the energy charges for what was imported, and what you were paid
+  for what was exported (negative with negative prices). Daily and other fixed charges are
+  not in them. Unavailable without a plan in force.
 
 ### Storm Hedge and FranklinWH app messages
 
@@ -335,7 +405,18 @@ device, with its SoH, Max Cell Temperature, Min Cell Temperature, Voltage and Cu
 | Model | The aPower model from **System Setup** (yours, or read from the gateway); left out while unknown |
 | Manufacturer | FranklinWH Technologies Co., Ltd, as the gateway's device |
 | Serial number | Its 1105 `devSN` |
+| Firmware | Not shown: the aPower's own firmware is not in what the bridge reads (1105, 1705) |
 | Connected via | The gateway's device |
+
+<span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.74</span>
+
+In 0.5.73 the aPower's device showed the bridge's version as its firmware. It no longer
+has a firmware field. Home Assistant keeps a value it was given until the device is
+removed, so a device created by 0.5.73 may still show it.
+
+Each aPower's **SoC** is its 1705 `batSoc`, from the same 60-second device read as its
+other entities (<span class="fwh-pill fwh-pill--added">Added</span>
+<span class="fwh-pill fwh-pill--version">0.5.74</span>).
 
 The device is identified by the aPower's serial, so it stays the same device when the
 gateway lists its aPowers in another order. The entity ids above use `<sn4>`, the last 4
@@ -356,7 +437,7 @@ writes (#711):
 | `local` | The aGate's Direct Connect API, which the bridge polls | Always |
 | `cloud` | The FranklinWH cloud | Only while your FranklinWH cloud credentials are set and are for this gateway's aGate |
 | `modbus` | The Modbus client (this bridge), to the Modbus TCP Server (aGate :502) | Only while the Modbus client is on (Settings → Integrations → Modbus client) |
-| `bridge` | The bridge's own alerts | Always |
+| `bridge` | The bridge itself: its alerts, the prices now, Smart Dispatch | Always; the Smart Dispatch entities only once Smart Dispatch is set up for the gateway |
 
 The bridge checks every poll. When a source turns on, its entities appear in Home
 Assistant; when it turns off, they are removed (not left *unavailable*). Mock gateways are
@@ -377,6 +458,10 @@ depend on the groups:
 | `heartbeat` | Bridge heartbeat | `sensor.franklinwh_direct_connect_bridge_bridge_heartbeat` | `sensor` (timestamp) | Sent every minute while MQTT is connected |
 | `bridge_problem` | Bridge problem | `binary_sensor.franklinwh_direct_connect_bridge_bridge_problem` | `binary_sensor` (problem) | On while any alert is open, every gateway's included |
 | `bridge_version` | Bridge Version | `sensor.franklinwh_direct_connect_bridge_bridge_version` | `sensor` | This bridge's version, e.g. `0.5.50` (#706) |
+| `cloud_api` | Cloud API | `sensor.franklinwh_direct_connect_bridge_cloud_api` | `sensor` (enum) | *Connected*, *Not connected* or *Not set up* |
+| `cloud_api_last_update` | Cloud API Last Update | `sensor.franklinwh_direct_connect_bridge_cloud_api_last_update` | `sensor` (timestamp) | When the bridge last read the FranklinWH cloud |
+| `modbus_client` | Modbus Client | `sensor.franklinwh_direct_connect_bridge_modbus_client` | `sensor` (enum) | *Connected*, *Paused*, *Off* or *Error* |
+| `modbus_client_last_update` | Modbus Client Last Update | `sensor.franklinwh_direct_connect_bridge_modbus_client_last_update` | `sensor` (timestamp) | When the Modbus client last read the Modbus TCP Server (aGate :502) |
 
 ![Bridge Version in Home Assistant: Details, with its attributes](../images/home-assistant/22-bridge-version-entity.png)
 
@@ -393,3 +478,25 @@ depend on the groups:
 It is sent when the bridge connects, with every heartbeat, and as soon as an integration
 changes (a gateway added, the cloud signed in, the Modbus client switched on). It holds
 counts and versions only: no serial, address, account or install id.
+
+### Cloud API and Modbus Client
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.74</span>
+
+These are always published, so a link that is off shows as off:
+
+- **Cloud API** is the bridge's own sign-in to the FranklinWH cloud (your FranklinWH
+  cloud credentials in Settings), as its status check reads it every 5 minutes:
+  *Connected* while the last check read the cloud, *Not connected* when it failed or is
+  older than 15 minutes, *Not set up* without credentials. It is not the aGate's own cloud
+  link, which is the gateway's **Cloud Connection**.
+- **Modbus Client** is the Modbus client (this bridge) for all gateways: *Off* when it is
+  switched off, *Paused* during a pause for all gateways
+  ([Pause the Modbus client](control.md#pause-the-modbus-client-this-bridge)),
+  *Connected* when every gateway's last connection to the Modbus TCP Server (aGate :502)
+  answered, *Error* when one didn't, and unknown before the first connection. It opens no
+  connection of its own.
+- **Cloud API Last Update** and **Modbus Client Last Update** are when each last read
+  successfully; unknown before the first.
+
+They are sent when the bridge connects to MQTT, when one changes, and with every heartbeat.

@@ -13,6 +13,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Added
 
+- Home Assistant → the bridge's own device: **Cloud API** (*Connected*, *Not connected*, *Not set up*: the bridge's own FranklinWH cloud sign-in, not the aGate's Cloud Connection) and **Modbus Client** (*Connected*, *Paused*, *Off*, *Error*: the Modbus client (this bridge), #1024), each with a **Last Update** timestamp of its last successful read. Always published, so a link that is off shows as off. See [Cloud API and Modbus Client](docs/guide/ha-entities.md#cloud-api-and-modbus-client)
+- Home Assistant → each aPower's device: **SoC** (1705 `batSoc`), from the 60-second device read. See [Each aPower's device](docs/guide/ha-entities.md#each-apowers-device)
+- Home Assistant → **Operating Mode** offers the modes the aGate's mode list names, in the app's order: **Smart Energy Dispatch** appears when the aGate lists it, and a mode the aGate doesn't list doesn't. The bridge can't switch to Smart Energy Dispatch yet (#1015): choosing it is refused, nothing is written, the select goes back to the aGate's mode, and the refusal is in the log and the Audit trail. Same entity and id. See [Operating Mode options](docs/guide/ha-entities.md#operating-mode-options)
+- Home Assistant → **Import Price Now** and **Export Price Now**, the Prices tab's price now in your currency per kWh, with `source` (*TOU*, *NEM*, *HA*, *Plan*), and **Tariff Type** (*TOU*, *Dynamic*, *Flat*, *Tiered*), every minute. Import is what you pay per kWh, export what you are paid; either can be negative and is never flipped. Unknown is unavailable, not 0. They can go in the Energy dashboard's cost and compensation fields. See [Prices now](docs/guide/ha-entities.md#prices-now) and [Energy dashboard → Costs](docs/guide/ha-energy-dashboard.md#costs)
+- Home Assistant → Smart Dispatch, once it is set up for the gateway: **Smart Dispatch Auto** (on while Auto is On), **Next Dispatch Action** and **Next Dispatch Time** from the plan, and **Cost Today** and **Credit Today**, billing's estimates of today's import charges and export credit so far. Every 5 minutes. The dashboard card has these and the other new entities. See [Smart Dispatch entities](docs/guide/ha-entities.md#smart-dispatch-entities)
 - **FranklinWH app messages and Storm Hedge** (#1047). With the FranklinWH cloud signed in,
   the bridge reads the FranklinWH app's message log and the storms in progress with each
   cloud status check, on the same sign-in and back-off. A new message (Emergency Backup
@@ -30,6 +35,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
   force, VPP or bridge schedule explains it. It names Storm Hedge or a remote command as
   possible causes, or says the cloud reports an active storm. Its notification trigger is
   on by default.
+
+### Fixed
+
+- Home Assistant → each aPower's device showed the bridge's version as its firmware. It now has no firmware field: the aPower's own firmware is not in what the bridge reads. A device Home Assistant already has may keep the old value until it is removed. See [Each aPower's device](docs/guide/ha-entities.md#each-apowers-device)
 
 ## Releases
 

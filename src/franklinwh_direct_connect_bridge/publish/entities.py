@@ -59,6 +59,50 @@ ENTITIES: list[dict[str, Any]] = [
      "attributes": "{{ {'buy': value_json.tariff_next_buy, 'sell': value_json.tariff_next_sell,"
                    " 'start': value_json.tariff_next_start,"
                    " 'rate_unit': value_json.rate_unit} | tojson }}"},
+    # The price now (owner 2026-12-05): the Prices tab's prices (dynamic_price.ha_payload),
+    # in the configured currency per kWh, on their own topic, every minute. Import is what
+    # you pay per kWh imported, export what you are paid per kWh exported; either can be
+    # negative (the reverse), and neither is ever flipped. Unavailable while unknown, never 0.
+    {"key": "import_price_now", "name": "Import Price Now", "unit": None, "device_class": None,
+     "state_class": "measurement", "group": "core", "topic": "prices", "source": "bridge",
+     "value_key": "import_price", "available_key": "import_price", "unit_from": "price_unit",
+     "attributes": "{{ {'source': value_json.source, 'tariff_type': value_json.tariff_type,"
+                   " 'currency': value_json.currency} | tojson }}"},
+    {"key": "export_price_now", "name": "Export Price Now", "unit": None, "device_class": None,
+     "state_class": "measurement", "group": "core", "topic": "prices", "source": "bridge",
+     "value_key": "export_price", "available_key": "export_price", "unit_from": "price_unit",
+     "attributes": "{{ {'source': value_json.source, 'tariff_type': value_json.tariff_type,"
+                   " 'currency': value_json.currency} | tojson }}"},
+    {"key": "tariff_type", "name": "Tariff Type", "unit": None, "device_class": "enum",
+     "state_class": None, "group": "core", "topic": "prices", "source": "bridge",
+     "value_key": "tariff_type", "available_key": "tariff_type",
+     "options": ["TOU", "Dynamic", "Flat", "Tiered"]},
+    # Smart Dispatch (owner 2026-12-05), published only once it is set up for the gateway
+    # (its answers saved, smart_dispatch.set_up): Auto, the plan's next action and when, and
+    # today's import cost and export credit so far from billing. Every 5 minutes.
+    {"key": "smart_dispatch_auto", "name": "Smart Dispatch Auto", "ha_type": "binary_sensor",
+     "unit": None, "device_class": None, "state_class": None, "group": "core",
+     "topic": "smart_dispatch", "source": "bridge", "feature": "smart_dispatch",
+     "value_key": "auto", "attributes": "{{ {'mode': value_json.auto_mode} | tojson }}"},
+    {"key": "next_dispatch_action", "name": "Next Dispatch Action", "unit": None,
+     "device_class": None, "state_class": None, "group": "core", "topic": "smart_dispatch",
+     "source": "bridge", "feature": "smart_dispatch", "value_key": "next_action",
+     "available_key": "next_action",
+     "attributes": "{{ {'now': value_json.now_action, 'until': value_json.now_until,"
+                   " 'target_soc_pct': value_json.next_target_soc_pct,"
+                   " 'reason': value_json.next_reason} | tojson }}"},
+    {"key": "next_dispatch_time", "name": "Next Dispatch Time", "unit": None,
+     "device_class": "timestamp", "state_class": None, "group": "core",
+     "topic": "smart_dispatch", "source": "bridge", "feature": "smart_dispatch",
+     "value_key": "next_time", "available_key": "next_time"},
+    {"key": "cost_today", "name": "Cost Today", "unit": None, "device_class": None,
+     "state_class": None, "group": "core", "topic": "smart_dispatch", "source": "bridge",
+     "feature": "smart_dispatch", "value_key": "cost_today", "available_key": "cost_today",
+     "unit_from": "currency"},
+    {"key": "credit_today", "name": "Credit Today", "unit": None, "device_class": None,
+     "state_class": None, "group": "core", "topic": "smart_dispatch", "source": "bridge",
+     "feature": "smart_dispatch", "value_key": "credit_today", "available_key": "credit_today",
+     "unit_from": "currency"},
     # The FranklinWH app's messages and Storm Hedge (#1047), from the cloud watcher
     # (cloud_messages): on their own topic, while the cloud is set up for this gateway.
     {"key": "storm_hedge_active", "name": "Storm Hedge Active", "ha_type": "binary_sensor",
@@ -164,6 +208,8 @@ ENTITIES: list[dict[str, Any]] = [
     # lists (apower_skip). Current is its size, as System view shows it: which way it
     # flows is not established from currGrp's sign.
     *[e for n in range(1, 16) for e in (
+        # 1705 batSoc, the same read (owner 2026-12-05).
+        {"key": f"apower_{n}_soc_pct", "name": f"aPower {n} SoC", "unit": "%", "device_class": "battery", "state_class": "measurement", "group": "core", "apower": n},
         {"key": f"apower_{n}_soh_pct", "name": f"aPower {n} SoH", "unit": "%", "device_class": None, "state_class": "measurement", "group": "diagnostic", "apower": n},
         {"key": f"apower_{n}_temp_max_c", "name": f"aPower {n} Max Cell Temperature", "unit": "°C", "device_class": "temperature", "state_class": "measurement", "group": "diagnostic", "apower": n},
         {"key": f"apower_{n}_temp_min_c", "name": f"aPower {n} Min Cell Temperature", "unit": "°C", "device_class": "temperature", "state_class": "measurement", "group": "diagnostic", "apower": n},
@@ -199,9 +245,12 @@ RELAY_KEYS = {"mainRelay1Status": "relay_main1", "mainRelay2Status": "relay_main
 #: (docs/OFFGRID_DESIGN.md §3). "OffGrid" is islanded when 1723 could not be read.
 GRID_STATUS = {"simulated": "SimulatedOffGrid", "outage": "Outage", None: "OffGrid"}
 
-#: The three operating work modes. HA shows these names; the bridge maps the
-#: chosen one to the stable `scheduling_type` alias, never to the site-specific
-#: programme id or the tariff name.
+#: The three operating work modes the bridge can switch to. HA shows these names; the
+#: bridge maps the chosen one to the stable `scheduling_type` alias, never to the
+#: site-specific programme id or the tariff name. The select offers the modes the aGate's
+#: mode list (1726) names, in the app's order (mode_options); these three only until the
+#: list has been read. A listed mode without an alias (Smart Energy Dispatch) is offered
+#: and refused when chosen (publish.handle_command).
 MODE_OPTIONS = ["Time-of-Use", "Self-Consumption", "Emergency Backup"]
 MODE_ALIAS = {"Time-of-Use": "tou", "Self-Consumption": "self",
               "Emergency Backup": "backup"}
@@ -257,7 +306,7 @@ CONTROLS: list[dict[str, Any]] = [
 #: aGate's Direct Connect API, ``cloud`` the FranklinWH cloud, ``modbus`` this bridge's
 #: Modbus client. An entity is published only while its source is set up and active; the
 #: guide's entity tables give it as the Source column. Unmarked entries are local.
-SOURCES = ("local", "cloud", "modbus")
+SOURCES = ("local", "cloud", "modbus", "bridge")
 for _e in ENTITIES + CONTROLS:
     _e.setdefault("source", "local")
 
@@ -272,6 +321,23 @@ def source_skip(*, cloud: bool, modbus: bool) -> frozenset:
     active for a gateway (#711). The local API is the gateway itself: always active."""
     return ((frozenset() if cloud else source_keys("cloud"))
             | (frozenset() if modbus else source_keys("modbus")))
+
+
+#: Smart Dispatch's entities: published only once it is set up for the gateway.
+SMART_DISPATCH_KEYS = frozenset(e["key"] for e in ENTITIES if e.get("feature") == "smart_dispatch")
+
+
+def feature_skip(*, smart_dispatch: bool) -> frozenset:
+    """The keys of the bridge's own features that aren't set up for a gateway."""
+    return frozenset() if smart_dispatch else SMART_DISPATCH_KEYS
+
+
+def mode_options(summary: dict | None) -> list[str] | None:
+    """The operating mode select's options: the modes the aGate's mode list (1726) names,
+    in the app's order (client.modes_from_list), or None before it has been read."""
+    names = [m.get("name") for m in ((summary or {}).get("mode") or {}).get("modes") or []]
+    names = [n for n in names if isinstance(n, str) and n and n != "?"]
+    return list(dict.fromkeys(names)) or None
 
 
 #: The Battery Command entities (#705). A mock has no Modbus TCP Server, so none for it.
@@ -342,6 +408,11 @@ def load_forecast_topic(node: str, prefix: str) -> str:
 
 def tou_topic(node: str, prefix: str) -> str:
     return f"{prefix}/{node}/tou"
+
+
+def own_topic(node: str, prefix: str, name: str) -> str:
+    """An entity's own topic (``topic`` in its definition): prices, smart_dispatch …"""
+    return f"{prefix}/{node}/{name}"
 
 
 def franklinwh_app_topic(node: str, prefix: str) -> str:
@@ -426,6 +497,64 @@ def bridge_version_config(prefix: str, discovery_prefix: str) -> tuple[str, dict
                                      " 'integrations': value_json.integrations,"
                                      " 'libraries': value_json.libraries} | tojson }}"),
     })
+
+
+def status_topic(prefix: str) -> str:
+    return f"{prefix}/{BRIDGE_NODE}/status"
+
+
+#: The bridge's own links (owner 2026-12-05), on its own device, always published so "off"
+#: shows: its FranklinWH cloud sign-in (the cloud status loop, not the aGate's own cloud
+#: link, which is Cloud Connection) and the Modbus client (this bridge, #1024), each with
+#: when it last read successfully.
+CLOUD_API_STATES = ["Connected", "Not connected", "Not set up"]
+MODBUS_CLIENT_STATES = ["Connected", "Paused", "Off", "Error"]
+BRIDGE_STATUS_ENTITIES: list[dict[str, Any]] = [
+    {"key": "cloud_api", "name": "Cloud API", "device_class": "enum",
+     "options": CLOUD_API_STATES, "icon": "mdi:cloud-outline"},
+    {"key": "cloud_api_last_update", "name": "Cloud API Last Update",
+     "device_class": "timestamp"},
+    {"key": "modbus_client", "name": "Modbus Client", "device_class": "enum",
+     "options": MODBUS_CLIENT_STATES, "icon": "mdi:lan-connect"},
+    {"key": "modbus_client_last_update", "name": "Modbus Client Last Update",
+     "device_class": "timestamp"},
+]
+
+
+def bridge_status_configs(prefix: str, discovery_prefix: str) -> list[tuple[str, dict[str, Any]]]:
+    """(config_topic, payload) for each of the bridge's link entities, on its own device."""
+    topic = status_topic(prefix)
+    out = []
+    for e in BRIDGE_STATUS_ENTITIES:
+        cfg = {"name": e["name"],
+               "unique_id": f"franklinwh_{BRIDGE_NODE}_{e['key']}",
+               "object_id": f"franklinwh_{BRIDGE_NODE}_{e['key']}",
+               "state_topic": topic,
+               "value_template": "{{ value_json.%s }}" % e["key"],
+               "device_class": e["device_class"],
+               "entity_category": "diagnostic",
+               "device": bridge_device_info()}
+        if e.get("options"):
+            cfg["options"] = list(e["options"])
+        if e.get("icon"):
+            cfg["icon"] = e["icon"]
+        out.append((f"{discovery_prefix}/sensor/{BRIDGE_NODE}/{e['key']}/config", cfg))
+    return out
+
+
+def _iso(ts) -> str | None:
+    import datetime as _dt
+    if ts is None:
+        return None
+    return _dt.datetime.fromtimestamp(float(ts), _dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def bridge_status_payload(*, cloud: str, cloud_ok_ts, modbus: str | None,
+                          modbus_ok_ts) -> dict[str, Any]:
+    """The JSON on status_topic. A state not known yet (the Modbus client on but no
+    connection made) is null: Home Assistant shows unknown."""
+    return {"cloud_api": cloud, "cloud_api_last_update": _iso(cloud_ok_ts),
+            "modbus_client": modbus, "modbus_client_last_update": _iso(modbus_ok_ts)}
 
 
 def heartbeat_payload(now: float) -> str:
@@ -651,7 +780,7 @@ def apower_payload(units) -> dict[str, Any]:
         n = u.get("id")
         if n not in APOWER_KEYS:
             continue
-        for src, key in (("soh_pct", "soh_pct"), ("temp_max_c", "temp_max_c"),
+        for src, key in (("soc_pct", "soc_pct"), ("soh_pct", "soh_pct"), ("temp_max_c", "temp_max_c"),
                          ("temp_min_c", "temp_min_c"), ("voltage_v", "voltage_v"),
                          ("current_a", "current_a")):
             if u.get(src) is not None:
@@ -678,6 +807,12 @@ def display_precision(e: dict) -> int | None:
     unit = e.get("unit")
     if e["key"] == "soc" or unit == "°C":
         return 1
+    if unit == "%" and e.get("apower") and e["key"].endswith("_soc_pct"):
+        return 1
+    if e.get("unit_from") == "currency":
+        return 2                    # money: cents
+    if e.get("unit_from") == "price_unit":
+        return 4                    # a price per kWh in currency units, e.g. 0.2534
     if unit == "%" and e["key"].startswith("apower_") and e["key"].endswith("_soh_pct"):
         return 1                    # a real aGate reports SoH as 94.699997
     if unit == "W" or unit == "ms":
@@ -756,8 +891,9 @@ def apower_device_info(node: str, n: int, agate: dict, serial: str | None = None
     }
     if model:
         d["model"] = model
-    if agate.get("sw_version"):          # mqtt_scan decides ownership by its prefix
-        d["sw_version"] = agate["sw_version"]
+    # No sw_version: Home Assistant shows it as the device's firmware, and the aPower's own
+    # firmware is not in what the bridge reads (1105 devMap, 1705). It used to carry the
+    # bridge's version. Ownership follows via_device (mqtt_scan, ha_instances).
     if serial:
         d["serial_number"] = str(serial)
     if agate_ids:
@@ -785,11 +921,16 @@ OFF_GRID_ONLY_KEYS = frozenset({"offgrid_reason", "offgrid_min"})
 
 
 def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: str, groups=None,
-                      *, skip: frozenset | set = frozenset(), apowers: dict | None = None):
+                      *, skip: frozenset | set = frozenset(), apowers: dict | None = None,
+                      facts: dict | None = None):
     """Return (list[(config_topic, config_payload)], state_topic, availability_topic).
 
     ``apowers``: aPower id -> {"serial", "model"}, what is known of each aPower the
-    gateway lists; its entities go on its own device (apower_device_info)."""
+    gateway lists; its entities go on its own device (apower_device_info).
+    ``facts`` (poller.ha_facts): what discovery takes from the gateway's readings and setup:
+    ``mode_options`` (the aGate's mode list, mode_options), ``price_unit`` and ``currency``
+    (the configured currency, for the price and money entities' units)."""
+    facts = facts or {}
     tnode = identity.topic_node(node)
     state_topic = f"{prefix}/{node}/state"
     avail_topic = f"{prefix}/{node}/availability"
@@ -820,8 +961,19 @@ def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: st
             if e.get("attributes"):
                 cfg["json_attributes_topic"] = cfg["state_topic"]
                 cfg["json_attributes_template"] = e["attributes"]
-        if e["unit"]:
-            cfg["unit_of_measurement"] = e["unit"]
+        if e.get("available_key"):
+            # Unavailable, not 0 or unknown, while the value is not known: available only
+            # while the gateway is and the value is there.
+            del cfg["availability_topic"]
+            cfg["availability"] = [
+                {"topic": avail_topic},
+                {"topic": cfg["state_topic"],
+                 "value_template": ("{{ 'online' if value_json.%s is not none else 'offline' }}"
+                                    % e["available_key"])}]
+            cfg["availability_mode"] = "all"
+        unit = facts.get(e["unit_from"]) if e.get("unit_from") else e["unit"]
+        if unit:
+            cfg["unit_of_measurement"] = unit
         if e["device_class"]:
             cfg["device_class"] = e["device_class"]
         if e["state_class"]:
@@ -856,7 +1008,9 @@ def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: st
             "device": device,
         }
         if c["ha_type"] == "select":
-            cfg["options"] = c["options"]
+            cfg["options"] = list(c["options"])
+            if c["key"] == "operating_mode" and facts.get("mode_options"):
+                cfg["options"] = list(facts["mode_options"])
         if c["ha_type"] == "number":
             # 0-100 % in steps of 1 (the reserves) unless the control says otherwise.
             cfg.update({"min": c.get("min", 0), "max": c.get("max", 100),

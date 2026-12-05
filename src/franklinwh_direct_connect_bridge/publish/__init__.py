@@ -1,4 +1,7 @@
 """MQTT publishing + Home Assistant discovery."""
+import logging
+
+log = logging.getLogger("franklinwh_direct_connect_bridge.publish")
 
 
 def handle_command(key: str, payload: str, *, settings, client, store=None,
@@ -9,17 +12,36 @@ def handle_command(key: str, payload: str, *, settings, client, store=None,
     reserve SoC goes through the cloud (C2), never the local API, which discards it; it
     is written to ``gateway``'s own serial, with the same checks as the REST route.
     """
-    from .entities import MODE_ALIAS
+    from .entities import MODE_ALIAS, mode_options
 
     if key == "operating_mode":
         alias = MODE_ALIAS.get(payload)
-        if not alias:
+        listed = mode_options(getattr(gateway, "last_summary", None))
+        why = None
+        if listed is not None and payload not in listed:
+            why = "not in this aGate's mode list"
+        elif not alias and listed is not None:
+            # Listed by the aGate, but the library switches only TOU / Self / Backup:
+            # Smart Energy Dispatch is switched in the FranklinWH app (#1015).
+            why = (f"the bridge can't switch to {payload} yet; switch to it in the "
+                   "FranklinWH app")
+        elif not alias:
             return f"unknown mode '{payload}'"
+        st = store if store is not None else _store(settings)
+        if why:
+            # Refused, not silently ignored: nothing is written, the select keeps the mode
+            # the aGate reports, and the refusal is in the log and the Audit trail.
+            res = f"mode -> {payload}: refused: {why}"
+            log.warning("[%s] Home Assistant %s", getattr(gateway, "id", "?"), res)
+            if st is not None:
+                st.log_control_event("set_mode", gateway_id=getattr(gateway, "id", None),
+                                     source="ha", detail=f"mode={payload}",
+                                     result=res[:200], ok=False)
+            return res
         out = client.set_mode(settings, alias, host=host)
         ok = bool(out.get("ok", True))
         res = f"mode -> {payload}: {'ok' if ok else out}"
         # The Audit trail records it like the Control tab's mode change (#130).
-        st = store if store is not None else _store(settings)
         if st is not None:
             st.log_control_event("set_mode", gateway_id=getattr(gateway, "id", None),
                                  source="ha", detail=f"mode={payload}",

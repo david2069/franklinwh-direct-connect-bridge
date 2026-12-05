@@ -568,6 +568,24 @@ def client_state(gateway: str | None = None) -> dict:
             "text": paused_text(rec, _host_of(gateway))}
 
 
+def ha_client_status() -> tuple[str | None, float | None]:
+    """The Modbus client (this bridge) for the bridge's own Home Assistant device: (``Off``,
+    ``Paused`` (all gateways), ``Connected`` when every gateway's last real connection read
+    SunSpec, ``Error`` when one didn't, or None with no connection made yet; when a
+    connection last read SunSpec). No socket is opened: last results only (#221)."""
+    ok_ts = max((r["ts"] for r in list(_LAST.values()) if r.get("state") == "ready"),
+                default=None)
+    st = client_state()["state"]
+    if st == "off":
+        return "Off", ok_ts
+    if st == "paused":
+        return "Paused", ok_ts
+    results = [r for r in list(_LAST.values()) if r.get("state")]
+    if not results:
+        return None, ok_ts
+    return ("Connected" if all(r["state"] == "ready" for r in results) else "Error"), ok_ts
+
+
 def save_pauses(store) -> None:
     """Store the pauses: the all-gateways one as ``modbus_pause_until`` / ``_reason`` /
     ``_by``, each gateway's in ``modbus_pause_gateways``."""
