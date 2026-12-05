@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Changed
+
+- **Reboot gateway** (Control → Gateway): the dialog no longer closes on **OK** with only a brief message. It stays open and follows the restart: sent, the aGate going offline, back online, and how long it took, up to 10 minutes ("Not back after 10 min" otherwise). A link that drops as the restart begins counts as sent, and there is no **Try again**, so a reboot is never sent twice from the dialog. See [Control](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/control/) (#1076)
+
 ### Fixed
 
 - **Home Assistant:** the **Dashboard card** listed entities the bridge deliberately doesn't publish for your system as "published but not found in Home Assistant", such as MPPT Active Power and Remote Solar PV1 on a site without an aPower S or remote solar. It now leaves out the same entities the bridge leaves out (no source, no such aPower, Smart Dispatch not set up, no MPPT or remote solar), and lists only those it does publish (#1055)
