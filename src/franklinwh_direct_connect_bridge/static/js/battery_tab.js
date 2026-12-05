@@ -283,6 +283,13 @@ function batteryTab() {
       return `${Math.abs(a).toFixed(1)} A · ${dir}`;
     },
 
+    // A cell-voltage difference in mV: at most one decimal, so float noise
+    // ("6.899999999999636") never shows; 7.0 shows as 7.
+    fmtMv(v) {
+      if (typeof v !== 'number' || !isFinite(v)) return '—';
+      return String(Number(v.toFixed(1)));
+    },
+
     fmt(v, digits = 1, unit = '') {
       if (v === undefined || v === null) return '—';
       return (typeof v === 'number' ? v.toFixed(digits) : v) + (unit ? ' ' + unit : '');
