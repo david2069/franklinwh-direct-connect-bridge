@@ -243,7 +243,7 @@ Under **Home Assistant actions (optional)**:
   The guided picker lists the controllable entities you **exposed** on the Home Assistant
   tab (switch, input_boolean, light, select, input_select, number, input_number, button,
   scene, script) and offers the control for the domain: Turn On / Turn Off / Toggle, an
-  option, a value, press, or run. It has the same search, filter chips, Recent and
+  option, a value, press, or run. It has the same search, **Filter**, Recent and
   Favourites as the condition picker (see [Finding a value in the
   picker](conditions.md#finding-a-value-in-the-picker)). With none exposed, its note links
   to the Home Assistant tab. **Advanced (raw service)…** takes any domain, service,
