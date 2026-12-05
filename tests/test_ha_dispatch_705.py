@@ -150,5 +150,7 @@ def test_the_battery_tab_sees_values_staged_in_ha(monkeypatch):
 
 
 def test_the_poller_publishes_the_state_and_republishes_after_a_control():
+    # The poll publishes it; the republish after a control moved to ha_commands (2026-12-05).
     src = (PKG / "poller.py").read_text()
-    assert src.count("_bc.ha_state(") >= 2
+    assert "_bc.ha_state(" in src
+    assert "_bc.ha_state(" in (PKG / "ha_commands.py").read_text()

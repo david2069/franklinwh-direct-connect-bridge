@@ -109,6 +109,7 @@ class MetricsStore:
         self._migrate_wear()
         self._migrate_price_series()
         self._migrate_cloud_messages()
+        self._migrate_control_locks()
         self._conn.commit()
 
     def _migrate_gateway_id(self) -> None:
@@ -1863,14 +1864,21 @@ class MetricsStore:
 
     def log_control_event(self, action: str, *, gateway_id: str | None = None,
                           source: str = "ui", detail: str = "", result: str = "",
-                          ok: bool | None = None, now: float | None = None) -> None:
-        """Record one consequential control invocation. Never raises."""
+                          ok: bool | None = None, now: float | None = None,
+                          outcome: dict | None = None) -> None:
+        """Record one consequential control invocation. Never raises.
+
+        A command to the aGate also becomes Home Assistant's Last Command and Last Command
+        Result (command_feedback): this trail is the one place commands are recorded.
+        ``outcome`` (optional): ``{"result", "message", "detail"}`` when the caller knows
+        them better than the result text tells."""
+        ts = float(now if now is not None else time.time())
         try:
             with self._lock:
                 self._conn.execute(
                     "INSERT INTO control_log(ts, gateway_id, source, action, detail, "
                     "result, ok) VALUES (?,?,?,?,?,?,?)",
-                    (float(now if now is not None else time.time()), gateway_id, source,
+                    (ts, gateway_id, source,
                      action, detail, result, None if ok is None else int(bool(ok))))
                 # Cap the trail so it cannot grow without bound.
                 self._conn.execute(
@@ -1878,6 +1886,13 @@ class MetricsStore:
                     "(SELECT id FROM control_log ORDER BY ts DESC LIMIT 2000)")
                 self._conn.commit()
         except Exception:  # pragma: no cover — auditing must never break a control action
+            pass
+        try:
+            from . import command_feedback
+            command_feedback.recorded(action, gateway_id=gateway_id, source=source,
+                                      detail=detail, result=result, ok=ok, ts=ts,
+                                      outcome=outcome)
+        except Exception:  # noqa: BLE001 — feedback must never break a control action
             pass
 
     def control_log(self, *, limit: int = 100, gateway_id: str | None = None,
@@ -3321,6 +3336,38 @@ class MetricsStore:
     # ── FranklinWH app messages (#1047) ─────────────────────────────────────────
     #: Rows kept per gateway; older ones are dropped.
     CLOUD_MESSAGES_CAP = 500
+
+    def _migrate_control_locks(self) -> None:
+        """Home Assistant's Control Locks (control_lock), per gateway: each lock's state and
+        when it last changed, and the master's re-arm deadline. No row: the defaults."""
+        self._conn.execute(
+            """CREATE TABLE IF NOT EXISTS control_locks(
+                   gateway_id TEXT NOT NULL,
+                   lock TEXT NOT NULL,
+                   on_state INTEGER NOT NULL,
+                   updated_ts REAL,
+                   rearm_at REAL,
+                   PRIMARY KEY(gateway_id, lock))""")
+        self._conn.commit()
+
+    def control_locks(self, gateway_id: str) -> dict:
+        """lock -> {"on", "updated_ts", "rearm_at"} for one gateway (empty: defaults)."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT lock, on_state, updated_ts, rearm_at FROM control_locks "
+                "WHERE gateway_id=?", (gateway_id,)).fetchall()
+        return {r[0]: {"on": bool(r[1]), "updated_ts": r[2], "rearm_at": r[3]} for r in rows}
+
+    def set_control_lock(self, gateway_id: str, lock: str, on: bool,
+                         updated_ts: float | None, *, rearm_at: float | None = None) -> None:
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO control_locks(gateway_id, lock, on_state, updated_ts, rearm_at) "
+                "VALUES (?,?,?,?,?) ON CONFLICT(gateway_id, lock) DO UPDATE SET "
+                "on_state=excluded.on_state, updated_ts=excluded.updated_ts, "
+                "rearm_at=excluded.rearm_at",
+                (gateway_id, lock, int(bool(on)), updated_ts, rearm_at))
+            self._conn.commit()
 
     def _migrate_cloud_messages(self) -> None:
         """The FranklinWH app's push messages, by the cloud's message id, per gateway:
