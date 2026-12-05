@@ -223,10 +223,10 @@
           x-show="$store.app.summary.latency_ms != null && $store.app.topbarShow('latency')"
           x-text="Math.round($store.app.summary.latency_ms) + ' ms'"></span>
 
-    <!-- System view (#428): the shared overlay; "Start on System view" lives inside it. -->
+    <!-- System view (#428): opens the System view page (#1084); "Start on" lives inside it. -->
     <button type="button" :style="{order: $store.app.topbarOrder('systemview')}"
             x-show="$store.app.topbarShow('systemview') && $store.app.tabAllowed('systemview')"
-            @click="window.FWHSystemView && FWHSystemView.open()"
+            @click="$store.app.setActiveTab('systemview')"
             class="inline-flex p-1.5 rounded transition text-slate-400 hover:text-slate-200 hover:bg-slate-700"
             title="System view" aria-label="System view">
       <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">

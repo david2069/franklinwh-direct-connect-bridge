@@ -93,10 +93,10 @@ def test_the_overlay_files_are_served():
 
 def test_the_ui_hooks_are_one_mount_a_sidebar_entry_and_a_topbar_button():
     index = (TPL / "index.html").read_text()
-    assert 'FWHSystemView.mount({endpoint: "api/system", below: "header", above: "nav.fixed.bottom-0",' in index
+    assert 'FWHSystemView.mount({endpoint: "api/system", container: "#system-view-page",' in index   # inline, #1084
     assert "system-view/system-view.css" in index and "system-view/system-view.js" in index
     for part in ("partials/sidebar.html", "partials/topbar.html"):
-        assert "FWHSystemView.open()" in (TPL / part).read_text(), part
+        assert "setActiveTab('systemview')" in (TPL / part).read_text(), part   # the page, #1084
 
 
 def test_the_overlay_and_the_top_bar_picker_show_the_same_gateway():
@@ -117,7 +117,7 @@ def test_the_sidebar_logo_row_is_as_tall_as_a_wrapped_top_bar():
 
 def test_the_phone_more_sheet_names_system_view():
     nav = (TPL / "partials/bottom-nav.html").read_text()
-    assert "$store.app.moreOpen = false; window.FWHSystemView && FWHSystemView.open()" in nav
+    assert "$store.app.setActiveTab('systemview')" in nav            # the page, #1084 (setActiveTab closes More)
     assert "<span>System view</span>" in nav
 
 

@@ -227,7 +227,7 @@ reordered, from **Topbar cog → Customise → Top bar** (Centre indicators / Ri
 | **DEBUG MODE** | Run status 8. |
 | **Run status / SoC / latency** | Charging / discharging / standby, state of charge, round-trip time to the aGate. While the aGate is offline, the run status reads **Unknown (offline)** and the SoC is greyed; hover for when it was last read. |
 | **Cards** | On the Dashboard only: opens Customise on **Dashboard cards**. |
-| **System view** | Opens System view over the page (below). |
+| **System view** | Opens the System view page (below). |
 | **`</>`** | Raw-key toggle — reveals the underlying `cmdType` behind each displayed value. |
 | **Release** | Appears *only while a force dispatch is active*, on every tab, so you can stop it from anywhere (unless you switched it off under **Customise → Top bar**). |
 | **Signed-in user** | Who is signed in. Click it for the role and **Sign out**. Shown only when someone is signed in: Security on, or Home Assistant's sidebar (which shows the HA user, without Sign out). |
@@ -288,8 +288,13 @@ In the Home Assistant sidebar, if the page comes back from the background and th
 already ended, it reloads the Home Assistant page by itself, at most once a minute.
 **Dismiss** closes the dialog and leaves the page as it is.
 
-**System view** (its top-bar button, System view in the sidebar, or Dashboard ▸ System view) opens a picture of the
-site over the page: grid, aGate,
+**System view** <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.79</span>
+(its top-bar button, System view in the sidebar, Dashboard ▸ System view, or **More** on a phone)
+is a page under Dashboard, like the other pages: the sidebar and the phone's bottom bar stay,
+Back leaves it, and `#system` at the end of the bridge's address opens it. **Full screen**
+(top right; the ⛶ icon on a phone) fills the whole window with the diagram, as it opened
+before 0.5.79, for a wall tablet; **Exit full screen** or Esc returns to the page. It draws a
+picture of the site: grid, aGate,
 home, solar, batteries and circuits, with the power flowing between them. **Options** is a
 drop-down over the diagram (zoom, Customise diagram, the switches below and Start on System
 view); a click outside it or Esc closes it. Five extras each have their own switch, off until

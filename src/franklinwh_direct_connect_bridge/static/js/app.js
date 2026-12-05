@@ -453,6 +453,7 @@ document.addEventListener('alpine:init', () => {
       network: 'Network', grid: 'Grid & Inverter',
     },
     get tabTitle() {
+      if (this.activeTab === 'systemview') return 'System view';   // a page under Dashboard (#1084), not a bar tab
       return this.tabTitles[this.activeTab]
         || (this.activeTab || '').replace(/^./, c => c.toUpperCase());
     },
@@ -1006,6 +1007,9 @@ document.addEventListener('alpine:init', () => {
       this.initSidebar();
       // A tap on a bridge notification opens it on a tab: #<tab>, #logs/<view> or
       // #troubleshoot/<gateway> (notify_links.py). After the other stores have registered.
+      // Start page (#926): System view is a page since #1084, opened here rather than by
+      // the package (inline mode leaves Start on to the host).
+      if (this.startPage === 'systemview') this.setActiveTab('systemview');
       setTimeout(() => this.openFromHash(), 0);
       window.addEventListener('hashchange', () => this.openFromHash());
       // Static labelling metadata — fetch once (no device I/O, cheap, cached).
@@ -2068,6 +2072,7 @@ document.addEventListener('alpine:init', () => {
     //: The group of the page being opened opens by itself; closing it again is the user's.
     _openNavGroup(key) { if (this.navGroupKids(key).length && !this.navGroupOpen(key)) this.toggleNavGroup(key); },
     navChildActive(group, c) {
+      if (group === 'dashboard') return c.id === 'systemview' && this.activeTab === 'systemview';
       if (this.activeTab !== group) return false;
       if (group === 'settings') return this.settingsSub === c.id;
       if (group === 'scheduler') return this.schedulerView === c.id;
@@ -2078,7 +2083,7 @@ document.addEventListener('alpine:init', () => {
       return false;
     },
     openNavChild(group, c) {
-      if (group === 'dashboard') { if (window.FWHSystemView) FWHSystemView.open(); return; }
+      if (group === 'dashboard') { this.setActiveTab('systemview'); this._openNavGroup('dashboard'); return; }   // #1084: a page
       this.setActiveTab(group);
       if (group === 'settings') {
         setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-settings', { detail: { sub: c.id } })), 50);
@@ -2117,6 +2122,7 @@ document.addEventListener('alpine:init', () => {
     openFromHash() {
       const [tab, view] = decodeURIComponent((location.hash || '').slice(1)).split('/');
       if (tab === 'troubleshoot') Alpine.store('troubleshoot').open(view || undefined);
+      else if (tab === 'system') this.setActiveTab('systemview');      // #1084: the System view page
       else if (this.tabTitles[tab]) {
         if (tab === 'logs') this.logsView = view || 'log';
         this.setActiveTab(tab);

@@ -17,6 +17,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Changed
 
+- **System view** is a page under Dashboard instead of an overlay over the bridge: the sidebar and the phone's bottom bar stay, it is marked as the page you are on, Back leaves it, and `#system` opens it. **Full screen** (it replaces **Standard dashboard ×**) fills the whole window with the diagram, as it opened before, for a wall tablet; **Exit full screen** or Esc returns to the page. The top-bar button, the sidebar entries, **More** on a phone and **Start on System view** all open the page. Needs franklinwh-system-view 0.6.0. See [System view](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/tour/) (#1084)
 - **Reboot gateway** (Control → Gateway): the dialog no longer closes on **OK** with only a brief message. It stays open and follows the restart: sent, the aGate going offline, back online, and how long it took, up to 10 minutes ("Not back after 10 min" otherwise). A link that drops as the restart begins counts as sent, and there is no **Try again**, so a reboot is never sent twice from the dialog. See [Control](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/control/) (#1076)
 
 ### Fixed
