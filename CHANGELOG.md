@@ -13,35 +13,15 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Added
 
-- Home Assistant → Smart Dispatch, once it is set up for the gateway: **Smart Dispatch Auto** (on while Auto is On), **Next Dispatch Action** and **Next Dispatch Time** from the plan, and **Cost Today** and **Credit Today**, billing's estimates of today's import charges and export credit so far. Every 5 minutes. The dashboard card has these and the other new entities. See [Smart Dispatch entities](docs/guide/ha-entities.md#smart-dispatch-entities)
-- Home Assistant → **Import Price Now** and **Export Price Now**, the Prices tab's price now in your currency per kWh, with `source` (*TOU*, *NEM*, *HA*, *Plan*), and **Tariff Type** (*TOU*, *Dynamic*, *Flat*, *Tiered*), every minute. Import is what you pay per kWh, export what you are paid; either can be negative and is never flipped. Unknown is unavailable, not 0. They can go in the Energy dashboard's cost and compensation fields. See [Prices now](docs/guide/ha-entities.md#prices-now) and [Energy dashboard → Costs](docs/guide/ha-energy-dashboard.md#costs)
-- Home Assistant → **Operating Mode** offers the modes the aGate's mode list names, in the app's order: **Smart Energy Dispatch** appears when the aGate lists it, and a mode the aGate doesn't list doesn't. The bridge can't switch to Smart Energy Dispatch yet (#1015): choosing it is refused, nothing is written, the select goes back to the aGate's mode, and the refusal is in the log and the Audit trail. Same entity and id. See [Operating Mode options](docs/guide/ha-entities.md#operating-mode-options)
-- Home Assistant → each aPower's device: **SoC** (1705 `batSoc`), from the 60-second device read. See [Each aPower's device](docs/guide/ha-entities.md#each-apowers-device)
-- Home Assistant → the bridge's own device: **Cloud API** (*Connected*, *Not connected*, *Not set up*: the bridge's own FranklinWH cloud sign-in, not the aGate's Cloud Connection) and **Modbus Client** (*Connected*, *Paused*, *Off*, *Error*: the Modbus client (this bridge), #1024), each with a **Last Update** timestamp of its last successful read. Always published, so a link that is off shows as off. See [Cloud API and Modbus Client](docs/guide/ha-entities.md#cloud-api-and-modbus-client)
-- Scheduler values (conditions and `%x%`), per gateway: **FranklinWH cloud** group with `storm.active` (Storm Hedge, 1/0, unknown when not read or older than 15 min), `app_message.last` and `app_message.last_time` (the last FranklinWH app message), `app_messages.new` (new since the bridge started); in **Bridge & health**, `alert.grid_charge_self` (the `GRID_CHARGE_SELF_CONSUMPTION` alert is open), `modbus.status` and `modbus.last_update` (the Modbus client (this bridge), as the Modbus Client entities) and `cloud.last_update` (as Cloud API Last Update). New notify-only template **Storm Hedge: notify**. See [Scheduler values → FranklinWH cloud](docs/guide/scheduler/conditions.md#franklinwh-cloud)
 - Scheduler values (conditions and `%x%`), per gateway: **FranklinWH cloud** group with `storm.active` (Storm Hedge, 1/0, unknown when not read or older than 15 min), `app_message.last`, `app_message.last_time` and `app_message.age_min` (the last FranklinWH app message), `app_messages.new` (new since the bridge started); in **Bridge & health**, `alert.grid_charge_self` (the `GRID_CHARGE_SELF_CONSUMPTION` alert is open), `modbus.status`, `modbus.last_update` and `modbus.age_min` (the Modbus client (this bridge), as the Modbus Client entities), `cloud.last_update` (as Cloud API Last Update) and `cloud.age_min`. The `*.last_update` and `app_message.last_time` values read `HH:MM` today on the gateway's clock, `Yesterday HH:MM`, else `D Mon HH:MM`; the `*.age_min` values are whole minutes since, for conditions such as `modbus.age_min > 15`. New notify-only template **Storm Hedge: notify**. See [Scheduler values → FranklinWH cloud](docs/guide/scheduler/conditions.md#franklinwh-cloud)
 
 ### Fixed
 
-- Home Assistant → each aPower's device showed the bridge's version as its firmware. It now has no firmware field: the aPower's own firmware is not in what the bridge reads. A device Home Assistant already has may keep the old value until it is removed. See [Each aPower's device](docs/guide/ha-entities.md#each-apowers-device)
 - The **aGate is using 4G** and **aGate still on 4G** alerts stayed open up to about 12 minutes after the aGate was back on Wi-Fi: only the 10-minute network read counted. Now Network's interfaces read (when the tab opens, **Run probes**, **Re-run probes**) and one read about 45 seconds after a reconnect reports connected (Reconnect to Wi-Fi on either route, automatic Wi-Fi tries, Choose another network) update them at once, with Home Assistant's network entities and Link history's "On 4G since". The 2-minute hold before an alert clears is unchanged and starts from that reading; the reconnect's own result never clears one, and the link comes only from the aGate's `currentNetType`. See [When the 4G alerts clear](docs/guide/ha-setup-and-notifications.md#when-the-4g-alerts-clear)
 
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
-
-## 2026-12-05
-
-### [0.5.73](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.73.md)
-
-Added 9 · Changed 7 · Fixed 5
-
-- Home Assistant device hierarchy **Bridge → aGate → aPower**
-- Smart Dispatch → **Next 48 h** (#1039 phase 1), a sub-tab beside **Plan** and…
-- Docs
-- Settings → Admin → Security
-- Home Assistant
-- Scheduler → new values for conditions and messages
 
 ## 2026-12-05
 
