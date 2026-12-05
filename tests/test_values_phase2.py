@@ -1,8 +1,8 @@
 """The value picker, Phase 2 (owner 2026-12-04): one picker for the {x} dialog, the
 condition sensor fields and the Home Assistant entity action, made for a long list.
 
-Filter chips (Source, Kind, Group, Used in this schedule), Recent and Favourites first (per
-browser), search on label, id and current value, only the rows near the screen drawn, and a
+A Filter drop-down (Show, Source, Kind, Group; tests/test_picker_filter.py), Recent and
+Favourites first (per browser), search on label, id and current value, only the rows near the screen drawn, and a
 link to the Home Assistant tab when no HA values are exposed. The one API addition: an
 exposed HA value's row names its instance and domain.
 """
@@ -86,9 +86,8 @@ def test_existing_test_ids_and_labels_stay():
     assert "&#8212; choose an entity &#8212;" in HTML
 
 
-def test_chips_per_place():
-    for label in (">All</button>", ">Used in this schedule</button>"):
-        assert label in MACRO
+def test_filters_per_place():
+    assert "> Used in this schedule</label>" in MACRO and "> Favourites</label>" in MACRO
     assert "pkChips.sources" in MACRO and "pkChips.kinds" in MACRO and "pkChips.groups" in MACRO
     assert "Expose entities in the Home Assistant tab" in MACRO and "pkOpenHa()" in MACRO
     assert "setActiveTab('ha')" in PICK_JS                 # the existing tab navigation
@@ -116,11 +115,11 @@ def test_only_rows_near_the_screen_are_drawn():
 
 
 def test_phone_layout():
-    i = CSS.index("\n.pick-chips {")
+    i = CSS.index("\n.pick-panel {")
     rule = CSS[i:CSS.index("}", i)]
-    assert "overflow-x: auto" in rule and "white-space: nowrap" in rule
-    i = CSS.index("\n.pick-chip {")
-    assert "min-height: 30px" in CSS[i:CSS.index("}", i)]
+    assert "max-width: calc(100% - 16px)" in rule and "overflow-y: auto" in rule   # inside the dialog
+    i = CSS.index("\n.pick-opt {")
+    assert "min-height: 32px" in CSS[i:CSS.index("}", i)]
     assert "rowH: this.place === 'message' ? 52 : 44" in PICK_JS     # rows big enough to tap
     assert HTML.count("max-width:calc(100vw - 24px)") == 7
 
