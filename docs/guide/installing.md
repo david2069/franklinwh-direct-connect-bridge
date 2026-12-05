@@ -113,8 +113,9 @@ say *Add-ons* and *Add-on Store*. Full text:
 
     ![Wizard: the optional FranklinWH account](../images/installing/20-ha-wizard-cloud.png)
 
-16. Check what the gateway reports, answer what it can't tell (the aPower model and what
-    the battery backs up), then **Confirm all** and **Continue**. It stays in
+16. Check what the gateway reports, answer what it can't tell (the aPower model, pre-filled
+    to confirm unless the FranklinWH cloud names it, and what the battery backs up), then
+    **Confirm all** and **Continue**. It stays in
     **Settings → Setup** if you want to finish it later.
 
     ![Wizard: what each gateway reports, and what it can't tell](../images/installing/21-ha-wizard-confirm.png)

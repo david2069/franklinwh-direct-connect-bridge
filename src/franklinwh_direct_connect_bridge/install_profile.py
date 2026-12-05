@@ -2,8 +2,9 @@
 
 What the gateway reports is shown as a fact with where it came from, for the user to
 confirm. Only what the local API can't tell is asked: what the battery backs up, DC-coupled
-solar on an aPower S, the battery's name, and the aPower model only when its PE_HW_VER code
-isn't in the catalogue. Answers are System
+solar on an aPower S, the battery's name, and the aPower model unless the FranklinWH
+cloud's aPower table names it (pre-filled from the local catalogue, to confirm; owner,
+2026-12-05). Answers are System
 Setup overrides (:mod:`system_setup`); confirmations are kept apart from them so a
 confirmed value is still re-read from the gateway.
 """
@@ -84,11 +85,15 @@ def _facts(info: dict, v: dict, modes: list[str], off_grid: bool | None) -> list
 
 def _questions(v: dict, models: list[str]) -> list[dict]:
     ov = v.get("_overridden") or {}
-    out = [] if _models_read(v) else [
+    prefill = bool((v.get("_prefill") or {}).get("apower_model"))
+    out = [] if _models_read(v) and not prefill else [
         {"key": "apower_model", "label": "Which aPower model?",
-         "help": "The gateway's model code isn't in the catalogue; it sets the battery capacity.",
+         "help": ("Pre-filled from the gateway's model code; please confirm. It sets the "
+                  "battery capacity." if prefill else
+                  "The gateway's model code isn't in the catalogue; it sets the battery capacity."),
          "options": [{"value": m, "label": m} for m in models],
-         "value": v.get("apower_model") or "", "answered": bool(v.get("apower_model"))}]
+         "value": v.get("apower_model") or "",
+         "answered": bool(v.get("apower_model")) and not prefill}]
     out += [
         {"key": "backup", "label": "What does the battery back up?",
          "help": "The gateway can't tell how the backup was wired.",

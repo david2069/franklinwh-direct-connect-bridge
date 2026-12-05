@@ -376,6 +376,8 @@ Notifications** shows only the latest few. **FranklinWH app messages**
 <span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.74</span>
 lists the FranklinWH app's own messages for the gateway picked in the top bar, newest first,
 times on the aGate's clock (<span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>),
+each with the app's category (<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>; see
+[Message categories](ha-setup-and-notifications.md#message-categories)),
 read from the FranklinWH cloud while it is signed in (read-only; see
 [FranklinWH app messages and Storm Hedge](ha-setup-and-notifications.md#franklinwh-app-messages-and-storm-hedge)).
 
@@ -415,7 +417,12 @@ installs have it on; an upgraded install keeps it off until you turn it on. See
   (V2L)** start from the aGate's own switches (`genEn`; `v2LModeEnable` on newer firmware,
   else the Smart Circuits car switch) or real use (generator power, 1 kWh or more through
   the car switch); a stored generator model or rating alone doesn't count. Switch either
-  one here when that's wrong for your site (#838). Then **Battery warranty & wear** and
+  one here when that's wrong for your site (#838). **aPower model** <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>: with the
+  FranklinWH cloud signed in, the cloud's aPower table names it from the gateway's model
+  code, with its capacity and charge and discharge limits (*from the FranklinWH cloud*).
+  Without the cloud, this field is the source: it is pre-filled from the gateway's model
+  code and marked **Please confirm** until you **Confirm** it or pick another. Your choice
+  wins over both. Then **Battery warranty & wear** and
   **HEMS setup** (see [HEMS](hems/index.md)).
 - **Automation** — **Automation Constants** (min discharge SoC, max charge SoC,
   demand-charge min SoC, battery capacity, default operating mode). Under battery capacity,

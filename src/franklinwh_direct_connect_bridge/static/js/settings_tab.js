@@ -763,13 +763,43 @@ function settingsTab(opts = {}) {
       return { solar_type: s.solar_type, solar_kwp: Number(s.solar_kwp) || 0,
         generator_input: !!s.generator_input, v2l: !!s.v2l, grid_forming: !!s.grid_forming,
         whole_home_backup: !!s.whole_home_backup, load_shedding: !!s.load_shedding,
-        non_backup_loads: !!s.non_backup_loads, battery_label: s.battery_label || '' };
+        non_backup_loads: !!s.non_backup_loads, battery_label: s.battery_label || '',
+        apower_model: s.apower_model || '' };
+    },
+    /** Where the aPower model shown came from: 'user', 'cloud', 'prefill' or ''. */
+    sysApowerFrom() {
+      const s = this.systemSetup || {};
+      if (s._overridden && s._overridden.apower_model) return 'user';
+      if (s._prefill && s._prefill.apower_model) return 'prefill';
+      if (s._derived && s._derived.apower_model) return 'cloud';
+      return '';
+    },
+    sysApowerOptions() {
+      const opts = ((this.systemSpec.apower_model || {}).options || []).filter(Boolean);
+      const cur = (this.systemSetup || {}).apower_model;
+      return cur && !opts.includes(cur) ? [cur, ...opts] : opts;
+    },
+    /** Keep the pre-filled aPower model as your answer. */
+    async confirmApowerModel() {
+      if (!this.systemCurrent || !this.systemSetup.apower_model) return;
+      this.systemSaving = true;
+      try {
+        const r = await fetch('api/system-setup' + this.$store.app.gwQuery(), { method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ apower_model: this.systemSetup.apower_model }) });
+        const d = await r.json(); if (!r.ok) throw new Error(d.detail || 'save failed');
+        this.systemSetup = d.values || this.systemSetup;
+        this.systemLoaded = this.sysFields();
+        this.$store.app.toast('aPower model confirmed', 'success');
+      } catch (e) { this.$store.app.toast('aPower model not saved: ' + e.message, 'error'); }
+      finally { this.systemSaving = false; }
     },
     /** Only what was changed here (#496): saving every field would turn each one into an
      *  override, and the gateway's later readings would be ignored. */
     sysChanged() {
       const now = this.sysFields(), was = this.systemLoaded || {};
-      return Object.fromEntries(Object.entries(now).filter(([k, v]) => was[k] !== v));
+      return Object.fromEntries(Object.entries(now).filter(([k, v]) => was[k] !== v)
+        .map(([k, v]) => [k, k === 'apower_model' && v === '' ? null : v]));   // "Not set" reverts
     },
     async saveSystemSetup() {
       if (!this.canWrite()) { this.$store.app.toast('Settings are still loading; try again in a moment.', 'error'); return; }

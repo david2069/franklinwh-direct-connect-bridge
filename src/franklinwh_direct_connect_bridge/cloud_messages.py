@@ -19,6 +19,9 @@ Library calls (franklinwh-cloud 0.6.5, shapes from its ``docs/franklinwh_openapi
   success}``; ``result`` is nullable. A ``result`` with entries is an active storm; null
   or empty is none.
 
+Each message also has the app's category (:mod:`cloud_tables`, read on the same login):
+kept on its row, shown in Logs and as Last FranklinWH Message's ``category``.
+
 The first pass for a gateway seeds the store without announcing anything, so the app's
 history is not sent again; after that each new id is a notification. An endpoint that
 answers 400 is not asked again until the bridge restarts.
@@ -157,6 +160,11 @@ def ingest(store, gateway_id: str, messages, now: float | None = None) -> list[d
     gateway's first pass only seeds."""
     ts = float(now if now is not None else time.time())
     rows = [r for r in (normalise(m) for m in (messages or [])) if r is not None]
+    # No gateway on the message: a promotion, a FranklinWH announcement (cloud_tables).
+    wide = {str(m["id"]): not m.get("gatewayId") for m in (messages or [])
+            if isinstance(m, dict) and m.get("id") not in (None, "")}
+    for r in rows:
+        r["account_wide"] = wide.get(r["msg_id"])
     key = SEEDED_KEY.format(gw=gateway_id)
     seeded = store.get_config(key) is not None
     new = store.add_cloud_messages(gateway_id, list(reversed(rows)), ts)
@@ -166,9 +174,12 @@ def ingest(store, gateway_id: str, messages, now: float | None = None) -> list[d
     return new
 
 
-def read(settings) -> dict:
-    """One cloud read: ``{"messages": list | None, "storm": envelope | None}``. A failed
-    endpoint is None and does not stop the other. A login failure raises."""
+def read(settings, store=None, gateway_id: str | None = None,
+         now: float | None = None) -> dict:
+    """One cloud read: ``{"messages": list | None, "storm": envelope | None, "tables":
+    requests by call}``. A failed endpoint is None and does not stop the others. With a
+    store, the message categories and the aPower table are read on the same login
+    (:func:`cloud_tables.sync`). A login failure raises."""
     import asyncio
 
     async def _run():
@@ -196,6 +207,13 @@ def read(settings) -> dict:
                     if _is_400(e):
                         _disable("storms", str(e))
                     log.debug("FranklinWH cloud: storm list not read: %s", e)
+            if store is not None and gateway_id:
+                from . import cloud_tables
+                try:
+                    out["tables"] = await cloud_tables.sync(cloud, store, gateway_id,
+                                                            out["messages"], now)
+                except Exception as e:  # noqa: BLE001 — never stops the pass
+                    log.debug("FranklinWH cloud: categories / aPower table not read: %s", e)
         return out
 
     return asyncio.run(_run())
@@ -215,9 +233,15 @@ def run_pass(store, settings, gw, now: float | None = None) -> dict | None:
     if not (settings.fwh_cloud_email and settings.fwh_cloud_password):
         return None
     ts = float(now if now is not None else time.time())
-    got = read(settings)
+    got = read(settings, store, gw.id, ts)
     if got["messages"] is not None and store is not None:
-        for row in ingest(store, gw.id, got["messages"], now=ts):
+        new = ingest(store, gw.id, got["messages"], now=ts)
+        try:
+            from . import cloud_tables
+            cloud_tables.categorise(store, gw.id)
+        except Exception as e:  # noqa: BLE001
+            log.debug("FranklinWH app messages not categorised: %s", e)
+        for row in new:
             _NEW_SINCE_START[gw.id] = _NEW_SINCE_START.get(gw.id, 0) + 1
             try:
                 notify(store, gw, row)
@@ -265,6 +289,7 @@ def ha_payload(store, gw, now: float | None = None) -> dict:
     return {"storm_active": None if storm is None else ("ON" if storm else "OFF"),
             "last_message": (last or {}).get("title") or None,
             "time": _ha_time(last, gw), "type": (last or {}).get("type"),
+            "category": (last or {}).get("category"),
             "content": (last or {}).get("content"),
             "message_count": store.cloud_message_count(gw.id) if store is not None else None,
             "new_since_start": _NEW_SINCE_START.get(gw.id, 0)}
