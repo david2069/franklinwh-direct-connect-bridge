@@ -4247,11 +4247,13 @@ def create_app() -> FastAPI:
     def api_cloud_messages(gateway: str | None = Query(None),
                            limit: int = Query(200, ge=1, le=500)):
         """Logs → FranklinWH app messages (#1047): the app's messages the cloud watcher has
-        stored, newest first, and the gateway's Storm Hedge state (None = not read)."""
+        stored, newest first, times on the aGate's clock, and the gateway's Storm Hedge
+        state (None = not read)."""
         from . import cloud_messages
         st = _ha_store()
         gw = state.get_gateway(gateway) if gateway else None
-        return {"messages": (st.cloud_messages(gateway, limit=limit) if st else []),
+        return {"messages": cloud_messages.for_view(st.cloud_messages(gateway, limit=limit)
+                                                    if st else []),
                 "storm_active": cloud_messages.storm_now(gw),
                 "cloud": bool(get_settings().fwh_cloud_email
                               and get_settings().fwh_cloud_password)}

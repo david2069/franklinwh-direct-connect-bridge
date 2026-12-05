@@ -117,7 +117,8 @@ def test_a_message_keeps_the_app_text_and_drops_the_gateway_identifiers():
     row = cm.normalise(_msg(5))
     assert row == {"msg_id": "5", "title": "Emergency Backup Activated",
                    "content": "Storm Hedge started Emergency Backup.", "type": 3,
-                   "sub_type": 17, "time": "2026-12-04 23:00:00"}
+                   "sub_type": 17, "time": "2026-12-04 23:00:00",
+                   "ts": 1796425200.0}                     # creationTime is UTC
     assert cm.normalise({"title": "no id"}) is None
     assert cm.normalise("junk") is None
 
@@ -259,7 +260,9 @@ def test_the_ha_entities_are_cloud_sourced_on_their_own_topic():
     assert "time" in c["json_attributes_template"] and "type" in c["json_attributes_template"]
 
 
-def test_the_ha_payload(st, gw):
+def test_the_ha_payload(st, gw, monkeypatch):
+    from franklinwh_direct_connect_bridge import site_time
+    monkeypatch.setitem(site_time._last, "h1", 11 * 60)
     gw.cloud_storm_active, gw.cloud_storm_ts = False, 100.0
     assert cm.ha_payload(st, gw, now=110.0) == {
         "storm_active": "OFF", "last_message": None, "time": None, "type": None,
@@ -268,7 +271,7 @@ def test_the_ha_payload(st, gw):
     gw.cloud_storm_active = True
     p = cm.ha_payload(st, gw, now=110.0)
     assert p["storm_active"] == "ON" and p["last_message"] == "Emergency Backup Activated"
-    assert p["time"] == "2026-12-04 23:00:00" and p["type"] == 3
+    assert p["time"] == "2026-12-05T10:00:00+11:00" and p["type"] == 3   # UTC → site
     gw.cloud_storm_ts = None
     assert cm.ha_payload(st, gw, now=110.0)["storm_active"] is None
 

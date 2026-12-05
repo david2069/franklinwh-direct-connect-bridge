@@ -2024,19 +2024,6 @@ def net_health_snapshot(store, gateway_id: str | None, now_ts: float,
     return out
 
 
-def _msg_when(text: str | None, now: dt.datetime) -> dt.datetime | None:
-    """The cloud's message time (``2026-12-05 06:42:10``, the gateway's wall clock as the
-    app gives it) as an aware time on ``now``'s clock; None when missing or unparseable."""
-    if not text:
-        return None
-    try:
-        when = dt.datetime.fromisoformat(str(text).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    tz = now.tzinfo or dt.timezone.utc
-    return when.replace(tzinfo=tz) if when.tzinfo is None else when.astimezone(tz)
-
-
 def _when_text(when: dt.datetime | None, now: dt.datetime) -> str | None:
     """An event's time for a message: ``HH:MM`` today on ``now``'s clock (the gateway's),
     ``Yesterday HH:MM`` yesterday, else ``D Mon HH:MM`` (``3 Dec 14:05``)."""
@@ -2106,7 +2093,7 @@ def cloud_link_snapshot(settings, store, gateway_id: str | None,
         try:
             last = (store.cloud_messages(gateway_id, limit=1) or [None])[0] or {}
             out["app_message.last"] = last.get("title") or None
-            when = _msg_when(last.get("time"), now)
+            when = _ts_when(last.get("ts"), now)
             # The text as is when it doesn't parse.
             out["app_message.last_time"] = (_when_text(when, now) if when is not None
                                             else (last.get("time") or None))

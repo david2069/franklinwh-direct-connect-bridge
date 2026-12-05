@@ -643,7 +643,8 @@ over two hours, and only the FranklinWH app said why (#420, #1047). Two things c
   the bridge reads the app's message log and the storms in progress with each cloud status
   check (every 5 minutes by default), on the same sign-in and with the same back-off. A new
   message is sent as **FranklinWH app messages** (title "FWH Direct Bridge · App: …"
-  and the app's text) and listed in **Logs → FranklinWH app messages**, newest first.
+  and the app's text) and listed in **Logs → FranklinWH app messages**, newest first,
+  with times on the aGate's clock (the cloud gives them in UTC) <span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>.
   Messages are kept by the app's message id, so a restart never sends one again; the
   first read only records the messages already in the app. A storm in progress turns on
   **Storm Hedge Active** in Home Assistant ([entities](ha-entities.md#storm-hedge-and-franklinwh-app-messages)).
