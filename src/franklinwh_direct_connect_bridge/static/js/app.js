@@ -1497,9 +1497,9 @@ document.addEventListener('alpine:init', () => {
     //  poller), set by the alerts poll. Until it has answered, the summary decides.
     linkState: null,
     linkLabels: { starting: 'Starting up', online: 'Online', reconnecting: 'Reconnecting',
-                  offline: 'Offline', paused: 'Paused' },
+                  offline: 'Offline', paused: 'Paused', rebooting: 'Rebooting' },
     linkLevels: { starting: 'warn', online: 'ok', reconnecting: 'warn', offline: 'error',
-                  paused: 'warn' },
+                  paused: 'warn', rebooting: 'warn' },
     get linkKey() {
       if (this.linkState) return this.linkState;
       return this.isOnline ? 'online' : (this.summary && this.summary.ok === false ? 'offline' : 'starting');

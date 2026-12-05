@@ -188,14 +188,16 @@ def push_follows_target(settings: Settings, had_target: bool) -> None:
              "on" if now else "off", "set up" if now else "no longer set up")
 
 
-def transitions(prev: dict | None, cur: dict, gateway: str = "") -> list[tuple[str, str]]:
+def transitions(prev: dict | None, cur: dict, gateway: str = "",
+                gateway_id: str | None = None) -> list[tuple[str, str]]:
     """Notify only on state CHANGES (not every poll). Returns (title, message) pairs, each
     naming ``gateway`` (#361)."""
     if prev is None:
         return []
     out = []
     tag = f" [{gateway}]" if gateway else ""
-    if prev.get("ok") != cur.get("ok"):
+    from . import reboot_window
+    if prev.get("ok") != cur.get("ok") and reboot_window.active(gateway_id) is None:   # #1077
         out.append(("FranklinWH aGate",
                     f"aGate is reachable again{tag}." if cur.get("ok")
                     else f"aGate is UNREACHABLE{tag} (check network / WiFi / power)."))

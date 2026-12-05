@@ -86,6 +86,8 @@ EVENT_LINKS: dict[str, str] = {
     # notify_engine triggers
     "aGate_offline": "alert:GATEWAY_UNREACHABLE",
     "aGate_online": "alert:GATEWAY_UNREACHABLE",
+    # A requested reboot (#1077): where Reboot gateway is, and where its link shows.
+    "agate_rebooting": "control", "agate_back": "control", "agate_not_back": "network",
     "off_grid": "dashboard", "on_grid": "dashboard", "off_grid_reminder": "dashboard",
     "soc_low": "battery", "soc_full": "battery",
     "dispatch_at_boot": "control", "dispatch_start": "control", "dispatch_end": "control",

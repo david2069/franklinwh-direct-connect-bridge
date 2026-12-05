@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- **Notifications:** **aGate rebooted / back** (on by default). A reboot you ask for sends "aGate is rebooting … requested by <user> at HH:MM", then "aGate is back after 1 min 35 s" when it reads real values again, or "not back 10 min after a reboot". While it runs, the generic **aGate is UNREACHABLE** / **reachable again** pair isn't sent for it, and the top bar's connection pill says **Rebooting** instead of Reconnecting, Offline and Starting up. See [Notifications](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/ha-setup-and-notifications/) (#1077)
+
 ### Changed
 
 - **System view** is a page under Dashboard instead of an overlay over the bridge: the sidebar and the phone's bottom bar stay, it is marked as the page you are on, Back leaves it, and `#system` opens it. **Full screen** (it replaces **Standard dashboard ×**) fills the whole window with the diagram, as it opened before, for a wall tablet; **Exit full screen** or Esc returns to the page. The top-bar button, the sidebar entries, **More** on a phone and **Start on System view** all open the page. Needs franklinwh-system-view 0.6.0. See [System view](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/tour/) (#1084)
