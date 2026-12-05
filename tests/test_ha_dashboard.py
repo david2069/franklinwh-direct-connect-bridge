@@ -5,6 +5,7 @@ appends `_2` when an object_id collides, so an id composed from what we publishe
 wrong, and a card full of wrong ids shows dashes that look like broken hardware.
 """
 from franklinwh_direct_connect_bridge import ha_dashboard as hd
+from franklinwh_direct_connect_bridge.publish import entities as ents
 
 
 def _rows():
@@ -98,6 +99,7 @@ def test_nothing_found_yields_no_yaml():
 def test_rows_cover_sensors_and_controls_with_real_domains():
     rows = hd.rows_for_node("node1")
     assert rows, "no entities would ever be offered"
-    assert all(r["object_id"].startswith("franklinwh_node1_") for r in rows)
+    bridge = {b["key"] for b in ents.BRIDGE_STATUS_ENTITIES}     # the bridge's own device
+    assert all(r["object_id"].startswith("franklinwh_node1_") for r in rows if r["key"] not in bridge)
     assert {"sensor", "select"} <= {r["domain"] for r in rows}
     assert "controls" in {r["group"] for r in rows}

@@ -156,7 +156,7 @@ def legacy_topics(node: str, settings) -> list[str]:
     finally:
         set_mode(saved)
     return [t for t, _ in configs] + [state_t, avail_t] + [
-        f"{pfx}/{node}/{t}" for t in ("tou", "alerts", "load_forecast")]
+        f"{pfx}/{node}/{t}" for t in ("tou", "alerts", "load_forecast", "prices", "smart_dispatch")]
 
 
 def legacy_nodes(settings, *, collect: Callable | None = None) -> set[str]:

@@ -74,7 +74,8 @@ def test_apower_entities_sit_on_their_own_device():
     assert d1["manufacturer"] == entities.MANUFACTURER
     assert d1["serial_number"] == AP1
     assert d1["via_device"] == f"fwh_dc_{NODE}"
-    assert d1["sw_version"].startswith("Direct Connect Bridge")   # mqtt_scan ownership
+    # never the bridge's version as the aPower's firmware (2026-12-05); ownership is via_device
+    assert "sw_version" not in d1
     # the gateway's own entities stay on the aGate device
     soc = c[f"homeassistant/sensor/fwh_dc_{NODE}/soc/config"]["device"]
     assert soc["identifiers"] == [f"fwh_dc_{NODE}"]

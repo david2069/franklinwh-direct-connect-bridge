@@ -27,7 +27,8 @@ def test_every_entity_and_control_names_its_source():
     # the reserve numbers write through the cloud (C2), and the TOU schedule is read from
     # it (#421); Battery Command runs over Modbus
     assert {k for k, v in src.items() if v == "cloud"} == set(entities.RESERVE_KEYS
-                                                              | entities.TOU_KEYS)
+                                                              | entities.TOU_KEYS
+                                                              | entities.FRANKLINWH_APP_KEYS)
     assert {k for k, v in src.items() if v == "modbus"} == set(entities.BATTERY_KEYS
                                                                | entities.MODBUS_SENSOR_KEYS)
     # the aGate's own network reads, its cloud link included, are local reads
@@ -36,7 +37,7 @@ def test_every_entity_and_control_names_its_source():
 
 def test_skip_follows_which_sources_are_active():
     both_off = entities.source_skip(cloud=False, modbus=False)
-    cloud = entities.RESERVE_KEYS | entities.TOU_KEYS
+    cloud = entities.RESERVE_KEYS | entities.TOU_KEYS | entities.FRANKLINWH_APP_KEYS   # #1047
     modbus = entities.BATTERY_KEYS | entities.MODBUS_SENSOR_KEYS      # #1030 sensors too
     assert both_off == cloud | modbus
     assert entities.source_skip(cloud=True, modbus=True) == frozenset()

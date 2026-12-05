@@ -65,8 +65,8 @@ def test_the_new_entities_names_groups_and_types():
         assert e, key
         assert (e["name"], e["group"], e.get("ha_type", "sensor"), e["unit"]) == \
             (name, group, ha_type, unit), key
-    # up to 15 aPowers per aGate (devicedb), five sensors each
-    assert sum(1 for e in entities.ENTITIES if e.get("apower")) == 75
+    # up to 15 aPowers per aGate (devicedb), six sensors each (SoC since 2026-12-05)
+    assert sum(1 for e in entities.ENTITIES if e.get("apower")) == 90
     assert BY_KEY["apower_15_current_a"]["name"] == "aPower 15 Current"
 
 

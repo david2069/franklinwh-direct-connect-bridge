@@ -45,7 +45,7 @@ side on the same aGate.
 | Force charge / discharge at a set power | No | Yes, through the aGate's Modbus TCP Server (SunSpec Model 704); off until you turn the Modbus client on |
 | Off-grid (simulated) and back | Yes | Yes |
 | Smart circuits, generator, V2L | Yes | Smart circuits and generator settings; V2L shown as the aGate reports it |
-| Storm preparation and VPP programmes | Yes (FranklinWH cloud features) | Shows a running VPP dispatch and its programme name (with the cloud); no storm settings |
+| Storm preparation and VPP programmes | Yes (FranklinWH cloud features) | Shows a running VPP dispatch and its programme name (with the cloud); with the cloud from 0.5.74, the app's messages (Logs → FranklinWH app messages, notifications) and **Storm Hedge Active** in Home Assistant; without it, an alert when the battery charges from the grid in Self-Consumption unexplained; no storm settings |
 
 ### Planning and automation
 

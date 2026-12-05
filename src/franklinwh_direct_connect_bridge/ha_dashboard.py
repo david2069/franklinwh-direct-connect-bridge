@@ -83,6 +83,15 @@ def rows_for_node(node: str, groups=None, *, apowers: dict | None = None) -> lis
     # HA files it as diagnostic, so it goes with the Diagnostics card (#1028).
     for b in ents.BRIDGE_ENTITIES:
         rows.append(row(b["ha_type"], b["key"], b["name"], "diagnostic"))
+    # The bridge's Cloud API and Modbus Client (owner 2026-12-05), on the bridge's own
+    # device, with the Diagnostics card like the other link states.
+    if "diagnostic" in enabled:
+        bdev = slug(ents.bridge_device_info()["name"])
+        for b in ents.BRIDGE_STATUS_ENTITIES:
+            oid = f"franklinwh_{ents.BRIDGE_NODE}_{b['key']}"
+            rows.append({"domain": "sensor", "key": b["key"], "object_id": oid,
+                         "unique_ids": [oid], "name": b["name"], "group": "diagnostic",
+                         "device_entity_id": f"sensor.{bdev}_{slug(b['name'])}"})
     return rows
 
 

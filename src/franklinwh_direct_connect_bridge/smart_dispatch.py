@@ -691,3 +691,104 @@ def actuals(store, gateway_id: str, now: float | None = None) -> dict:
                     "export_kw": None if g is None else kw(max(-g, 0.0)),
                     "solar_kw": kw(r.get("solar_w")), "load_kw": kw(r.get("load_w"))})
     return {"start": start, "end": int(now), "timezone": str(tz), "steps": out}
+
+
+# ── Home Assistant (owner 2026-12-05) ────────────────────────────────────────────────────
+#: Each action's name in Home Assistant, as the tab names them.
+HA_ACTIONS = {**LABELS, "self": "Self-consumption"}
+
+
+def set_up(store, gateway_id: str) -> bool:
+    """Smart Dispatch is set up for this gateway: its answers have been saved."""
+    return bool(_answers(store, gateway_id))
+
+
+def today_costs(store, gateway_id: str, now: float) -> dict | None:
+    """Today's import cost and export credit so far, from billing (hems) over the site day
+    with the meter's plan in force: the energy charges only, not the daily or period
+    charges. ``cost`` is what was paid for imports, ``credit`` what was paid for exports;
+    either can be negative with negative prices. None without a plan in force."""
+    from zoneinfo import ZoneInfo
+
+    from hems import billing as hbilling
+
+    from . import billing_page, scheduler
+    meter = scheduler._meter_for_gateway(store, gateway_id)
+    if not meter:
+        return None
+    row = store.meter(meter["id"]) or meter
+    plans = billing_page._plans(store, meter["id"])
+    probe = hbilling.plan_in_force(plans, dt.datetime.fromtimestamp(now, dt.timezone.utc).date())
+    if probe is None:
+        return None
+    tz = billing_page._zone(store, probe, row) or ZoneInfo("UTC")
+    local = dt.datetime.fromtimestamp(now, tz)
+    plan = hbilling.plan_in_force(plans, local.date())
+    if plan is None:
+        return None
+    plan = {**plan, "timezone": str(tz)}
+    start = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    end = start + dt.timedelta(days=1)
+    gws = next((m["gateway_ids"] for m in billing_page._meters(store) if m["id"] == meter["id"]),
+               [gateway_id])
+    ivs = billing_page._readings_ledger(store, meter["id"], gws, start, local)
+    b = hbilling.bill(plan, {"general": ivs}, start, end, now=local,
+                      prices=billing_page._prices(store, plan, meter["id"], start, end))
+    direction = {}
+    for t in plan.get("tariffs") or []:
+        for c in t.get("charges") or []:
+            if c.get("class") == "interval" and c.get("basis") in hbilling.INTERVAL_BASES:
+                direction[(t.get("id"), c.get("id"))] = hbilling._direction(t, c)
+    cost = credit = 0.0
+    for li in b.get("line_items") or []:
+        d = direction.get((li.get("tariff_id"), li.get("charge_id")))
+        if d == "import":
+            cost += float(li.get("amount") or 0.0)
+        elif d == "export":
+            credit -= float(li.get("amount") or 0.0)      # a credit line is negative
+    return {"cost": round(cost, 2), "credit": round(credit, 2),
+            "currency": plan.get("currency")}
+
+
+def ha_payload(store, settings, gateway_id: str, now: float | None = None) -> dict | None:
+    """Smart Dispatch for Home Assistant: Auto (on only when On, not Shadow), the plan's
+    next action and when it starts, and today's cost and credit from billing. None when it
+    isn't set up. A value not known is None (HA: unavailable)."""
+    now = time.time() if now is None else now
+    if not set_up(store, gateway_id):
+        return None
+    mode = auto(store, gateway_id)["mode"]
+    out: dict = {"auto": "ON" if mode == "on" else "OFF", "auto_mode": mode,
+                 "now_action": None, "now_until": None, "next_action": None,
+                 "next_time": None, "next_target_soc_pct": None, "next_reason": None,
+                 "cost_today": None, "credit_today": None}
+
+    def iso(ts):
+        return dt.datetime.fromtimestamp(ts, dt.timezone.utc).isoformat(timespec="seconds")
+    try:
+        v = view(store, settings, gateway_id, now)
+    except Exception as e:                                       # noqa: BLE001
+        log.debug("Smart Dispatch [%s] plan not worked out for HA: %s", gateway_id, e)
+        v = {}
+    res = v.get("result")
+    if res:
+        d = hdispatch.decide(res, now)
+        out["now_action"] = HA_ACTIONS.get(d["action"], d["action"])
+        out["now_until"] = iso(d["until"]) if d["until"] > now else None
+        nxt = next((s for s in res.get("steps") or [] if s["start"] >= d["until"]), None)
+        if nxt is not None and d["until"] > now:
+            out.update(next_action=HA_ACTIONS.get(nxt["action"], nxt["action"]),
+                       next_time=iso(nxt["start"]), next_reason=nxt.get("reason"))
+            run_end = next((s for s in res["steps"] if s["start"] >= nxt["start"]
+                            and s["action"] != nxt["action"]), None)
+            last = [s for s in res["steps"] if nxt["start"] <= s["start"]
+                    and (run_end is None or s["start"] < run_end["start"])]
+            out["next_target_soc_pct"] = last[-1].get("soc_pct") if last else None
+    try:
+        c = today_costs(store, gateway_id, now)
+    except Exception as e:                                       # noqa: BLE001
+        log.debug("Smart Dispatch [%s] today's cost not worked out: %s", gateway_id, e)
+        c = None
+    if c:
+        out.update(cost_today=c["cost"], credit_today=c["credit"])
+    return out

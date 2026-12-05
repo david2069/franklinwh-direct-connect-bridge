@@ -41,10 +41,30 @@ function logsTab() {
         this.notifyLog = (d && d.events) || [];
       } catch (e) { this.notifyLog = []; }
     },
+    // Logs → FranklinWH app messages (#1047): the app's messages the cloud watcher stored
+    // for the gateway picked in the top bar, newest first. Read-only.
+    appMsgs: [],
+    appMsgCloud: true,
+    appMsgStorm: null,
+    async loadAppMsgs() {
+      try {
+        const d = await (await fetch('api/cloud/messages' + this.$store.app.gwQuery('?'))).json();
+        this.appMsgs = (d && d.messages) || [];
+        this.appMsgCloud = !!(d && d.cloud);
+        this.appMsgStorm = d ? d.storm_active : null;
+      } catch (e) { this.appMsgs = []; }
+    },
     init() {
       // Settings' "All in Logs" opens this view; load it whenever it is shown.
-      this.$watch('$store.app.logsView', (v) => { if (v === 'notify') this.loadNotifyLog(); });
+      this.$watch('$store.app.logsView', (v) => {
+        if (v === 'notify') this.loadNotifyLog();
+        if (v === 'appmsg') this.loadAppMsgs();
+      });
+      this.$watch('$store.app.selectedGateway', () => {
+        if (this.$store.app.logsView === 'appmsg') this.loadAppMsgs();
+      });
       if (this.$store.app.logsView === 'notify') this.loadNotifyLog();
+      if (this.$store.app.logsView === 'appmsg') this.loadAppMsgs();
       this.load();
       this._capMark();
       this._interval = setInterval(() => this._tick(), 10000);

@@ -17,16 +17,27 @@ Full notes for each release are on the [docs site](https://david2069.github.io/f
 
 ## 2026-12-05
 
+### [0.5.74](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.74.md)
+
+Added 7 · Fixed 1
+
+- Home Assistant → the bridge's own device
+- Home Assistant → each aPower's device
+- Home Assistant → **Operating Mode** offers the modes the aGate's mode list…
+- Home Assistant → **Import Price Now** and **Export Price Now**, the Prices…
+- Home Assistant → Smart Dispatch, once it is set up for the gateway
+- FranklinWH app messages and Storm Hedge
+
 ### [0.5.73](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.73.md)
 
 Added 9 · Changed 7 · Fixed 5
 
-- Home Assistant device hierarchy **Bridge → aGate → aPower**
-- Smart Dispatch → **Next 48 h** (#1039 phase 1), a sub-tab beside **Plan** and…
-- Docs
-- Settings → Admin → Security
-- Home Assistant
-- Scheduler → new values for conditions and messages
+- <span class="fwh-pill fwh-pill--added">Added</span> Home Assistant device…
+- <span class="fwh-pill fwh-pill--added">Added</span> Two-step sign-in
+- <span class="fwh-pill fwh-pill--added">Added</span> Pause the Modbus client…
+- <span class="fwh-pill fwh-pill--added">Added</span> Next 48 hours
+- <span class="fwh-pill fwh-pill--added">Added</span> New Home Assistant sensors…
+- <span class="fwh-pill fwh-pill--added">Added</span> Scheduler
 
 ## 2026-12-04
 
