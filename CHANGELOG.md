@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Changed
+
+- **System view** is a page under Dashboard instead of an overlay over the bridge: the sidebar and the phone's bottom bar stay, it is marked as the page you are on, Back leaves it, and `#system` opens it. **Full screen** (it replaces **Standard dashboard ×**) fills the whole window with the diagram, as it opened before, for a wall tablet; **Exit full screen** or Esc returns to the page. The top-bar button, the sidebar entries, **More** on a phone and **Start on System view** all open the page. Needs franklinwh-system-view 0.6.0. See [System view](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/tour/) (#1084)
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

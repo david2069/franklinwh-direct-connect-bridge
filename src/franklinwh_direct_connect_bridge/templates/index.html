@@ -140,6 +140,11 @@
       <main class="flex-1 overflow-y-auto" :class="$store.app.narrow ? 'p-4 pb-24' : 'p-6'">
 
         <!-- Dashboard Tab -->
+        <!-- System view page (#1084): franklinwh-system-view draws itself in here. -->
+        <div x-show="$store.app.activeTab === 'systemview'" x-cloak>
+          <div id="system-view-page"
+               :style="'height: calc(100dvh - var(--topbar-h, 64px) - ' + ($store.app.narrow ? '120px' : '48px') + ')'"></div>
+        </div>
         <div x-show="$store.app.activeTab === 'dashboard'" x-cloak>
           {% include "tabs/dashboard.html" %}
         </div>
@@ -521,12 +526,17 @@
 <script>
   // The overlay shows the gateway the top-bar picker has, and a gateway picked in the
   // overlay becomes the picker's (they could disagree before).
-  FWHSystemView.mount({endpoint: "api/system", below: "header", above: "nav.fixed.bottom-0",
+  // A page under Dashboard (#1084, franklinwh-system-view 0.6.0 inline mode): drawn in
+  // #system-view-page, opened and closed with that page; its Full screen gives the overlay look.
+  FWHSystemView.mount({endpoint: "api/system", container: "#system-view-page",
+    below: "header", above: "nav.fixed.bottom-0",
     gateway: () => window.Alpine && Alpine.store("app").selectedGateway,
     onGateway: (id) => { const a = Alpine.store("app"); if (a.selectedGateway !== id) a.selectGateway(id); },
     gatewayChips: false});   // the top bar's picker is the one place to choose
-  document.addEventListener("alpine:initialized", () =>
-    Alpine.effect(() => FWHSystemView.showGateway(Alpine.store("app").selectedGateway)));
+  document.addEventListener("alpine:initialized", () => {
+    Alpine.effect(() => FWHSystemView.showGateway(Alpine.store("app").selectedGateway));
+    Alpine.effect(() => Alpine.store("app").activeTab === 'systemview' ? FWHSystemView.open() : FWHSystemView.close());
+  });
   // The sidebar's logo row is as tall as the top bar, also when the top bar wraps to two
   // rows; otherwise a strip of sidebar showed between the logo and the overlay.
   new ResizeObserver(() => document.documentElement.style.setProperty("--topbar-h",
