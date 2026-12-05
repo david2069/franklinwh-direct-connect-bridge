@@ -3,6 +3,7 @@ count and the aGate's totals, and hover or click lists each aPower. The count ca
 1301 (``devNum``/``fhpSn``), which this firmware and the mock leave out, so a 4-aPower gateway
 said "Battery". Each aPower's SoC, SoH, current and BMS state are read in the 60 s device
 read (#700), with the Battery tab's reads (1705 + 1835)."""
+import re
 import pathlib
 import tomllib
 from types import SimpleNamespace
@@ -117,4 +118,6 @@ def test_one_apower_or_no_unit_reads_draw_as_before():
 
 def test_the_pin_is_the_release_with_the_rollup():
     deps = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["dependencies"]
-    assert "franklinwh-system-view==0.5.1" in deps
+    # at least the release that has it (0.5.1); a later pin keeps it (0.6.0: inline mode)
+    m = re.search(r'franklinwh-system-view==(\d+)\.(\d+)\.(\d+)', ' '.join(deps))
+    assert m and tuple(map(int, m.groups())) >= (0, 5, 1)
