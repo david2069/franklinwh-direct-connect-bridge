@@ -102,7 +102,7 @@ def _apower_model(settings: Settings, gw: GatewayState) -> str | None:
 
 def ha_apowers(settings: Settings, gw: GatewayState) -> dict:
     """What is known of each aPower the gateway lists, for its own Home Assistant device:
-    id -> {"serial", "model"}. Empty before the first device read. No I/O."""
+    id -> {"serial", "model", "firmware"}. Empty before the first device read. No I/O."""
     ids = [i for i in (getattr(gw, "apower_ids", None) or [])
            if isinstance(i, int) and not isinstance(i, bool)]
     if not ids:
@@ -112,7 +112,28 @@ def ha_apowers(settings: Settings, gw: GatewayState) -> dict:
     except Exception:  # noqa: BLE001 — the model is a label; without it, it is left out
         model = None
     serials = getattr(gw, "apower_serials", None) or {}
-    return {n: {"serial": serials.get(n), "model": model} for n in ids}
+    firmware = getattr(gw, "apower_firmware", None) or {}
+    return {n: {"serial": serials.get(n), "model": model, "firmware": firmware.get(n)}
+            for n in ids}
+
+
+def refresh_apower_firmware(settings: Settings, gw: GatewayState, now: float) -> None:
+    """Each aPower's own firmware (1833) for its Home Assistant device: read once the
+    aPowers are listed, then every APOWER_FW_EVERY_S, never every poll (the aGate is
+    sensitive to load, #123). A mock gateway answers from its emulator. A failed read
+    keeps what was read before; it is tried again on the next slot."""
+    ids = [i for i in (getattr(gw, "apower_ids", None) or [])
+           if isinstance(i, int) and not isinstance(i, bool)]
+    if not ids or (gw.apower_firmware_ts and now - gw.apower_firmware_ts < APOWER_FW_EVERY_S):
+        return
+    gw.apower_firmware_ts = now
+    try:
+        fw = client.apower_firmware(settings, gw.active_host or gw.configured_host, ids)
+    except Exception as e:  # noqa: BLE001 — a firmware read never breaks the poll
+        log.debug("[%s] aPower firmware read failed: %s", gw.id, e)
+        return
+    if fw:
+        gw.apower_firmware = {**(gw.apower_firmware or {}), **fw}
 
 
 def _fmt_outage(seconds: float | None) -> str:
@@ -149,6 +170,8 @@ SWEEP_GAP_MAX_S = 3600
 
 #: How often the aGate's network state is read for Home Assistant (#134).
 NET_EVERY_S = 600
+#: How often each aPower's own firmware (1833) is re-read for its Home Assistant device.
+APOWER_FW_EVERY_S = 3600
 #: How often the home-load forecast is worked out and published to HA (#713). No aGate
 #: read: hems on the stored history.
 LOAD_FORECAST_EVERY_S = 1800
@@ -525,6 +548,10 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                 if summ.get("ok") and not await _identity_ok(
                         str((summ.get("firmware") or {}).get("IBG_SN") or "")):
                     break
+                # Each aPower's own firmware (1833), at start and hourly; the next
+                # cycle's set_skip re-sends its device when it changed.
+                if summ.get("ok"):
+                    await asyncio.to_thread(refresh_apower_firmware, settings, gw, time.time())
                 # An all-zero start-up frame after a reboot or reconnect (#309): client.py
                 # has blanked its values. It is neither recorded nor published, so history
                 # and Home Assistant never get a 0 W that was not a reading.

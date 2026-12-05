@@ -123,8 +123,8 @@ def test_poller_hands_the_listed_apowers_with_serial_and_model(monkeypatch):
     gw.apower_ids = [1, 2]
     gw.apower_serials = {1: AP1}
     monkeypatch.setattr(poller, "_apower_model", lambda st, g: "aPower 2")
-    assert poller.ha_apowers(s, gw) == {1: {"serial": AP1, "model": "aPower 2"},
-                                     2: {"serial": None, "model": "aPower 2"}}
+    assert poller.ha_apowers(s, gw) == {1: {"serial": AP1, "model": "aPower 2", "firmware": None},
+                                     2: {"serial": None, "model": "aPower 2", "firmware": None}}
 
 
 class _Cells:

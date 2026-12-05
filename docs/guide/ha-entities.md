@@ -405,7 +405,7 @@ device, with its SoH, Max Cell Temperature, Min Cell Temperature, Voltage and Cu
 | Model | The aPower model from **System Setup** (yours, or read from the gateway); left out while unknown |
 | Manufacturer | FranklinWH Technologies Co., Ltd, as the gateway's device |
 | Serial number | Its 1105 `devSN` |
-| Firmware | Not shown: the aPower's own firmware is not in what the bridge reads (1105, 1705) |
+| Firmware | The aPower's own firmware (1833 `bms_ver`, as the Battery tab shows it, e.g. V11R50B03D00), read at start and then hourly; left out while unknown, never the bridge's version |
 | Connected via | The gateway's device |
 
 <span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.74</span>
@@ -413,6 +413,12 @@ device, with its SoH, Max Cell Temperature, Min Cell Temperature, Voltage and Cu
 In 0.5.73 the aPower's device showed the bridge's version as its firmware. It no longer
 has a firmware field. Home Assistant keeps a value it was given until the device is
 removed, so a device created by 0.5.73 may still show it.
+
+<span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+Each aPower's device shows the aPower's own firmware again, read from 1833 at start and
+then hourly, never on each poll. A mock gateway shows its emulator's firmware. An existing
+aPower device updates to it, including one that still showed the bridge's version.
 
 Each aPower's **SoC** is its 1705 `batSoc`, from the same 60-second device read as its
 other entities (<span class="fwh-pill fwh-pill--added">Added</span>

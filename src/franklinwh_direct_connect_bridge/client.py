@@ -739,6 +739,24 @@ def firmware_all(s: Settings, host: str | None = None) -> dict[str, Any]:
     return out
 
 
+def apower_firmware(s: Settings, host: str | None, ids) -> dict[int, str]:
+    """Each aPower's own firmware, in ONE session: 1833 ``device_firmware(id)`` ``bms_ver``,
+    the value the Battery tab shows as Firmware. id -> version; a unit whose read fails or
+    that reports none is left out (unknown, never a guess). Read rarely by the poller
+    (APOWER_FW_EVERY_S), for each aPower's Home Assistant device."""
+    out: dict[int, str] = {}
+    with _client(s, host) as c:
+        c.login()
+        for dev_id in ids:
+            try:
+                ver = (c.device_firmware(dev_id) or {}).get("bms_ver")
+            except Exception:  # noqa: BLE001 — one unit's failed read must not hide the others
+                continue
+            if isinstance(ver, str) and ver.strip():
+                out[dev_id] = ver.strip()
+    return out
+
+
 def device_model(s: Settings, host: str | None = None) -> dict[str, Any]:
     """Identify the gateway from the 1101 login manifest (``SyHdVersion``)."""
     from . import devicedb

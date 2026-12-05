@@ -180,8 +180,8 @@ def redact(row: dict) -> dict:
 
 #: Every MQTT entity whose DEVICE was published by this bridge, with that device's
 #: identifiers. Ownership comes from the device's ``sw_version`` (publish/entities.py
-#: device_info; "Local Bridge" is the legacy spelling), or for an aPower device, which has
-#: none, from the device it is connected via; not from the entity_id: HA derives
+#: device_info; "Local Bridge" is the legacy spelling), or for an aPower device, whose
+#: sw_version is its own firmware or none, from the device it is connected via; not from the entity_id: HA derives
 #: entity_ids from the device NAME, which changed in 0.4.0, and existing entities keep
 #: whatever id they were first given (#83).
 BRIDGE_ENTITIES_TEMPLATE = (
@@ -189,7 +189,7 @@ BRIDGE_ENTITIES_TEMPLATE = (
     "{% for e in integration_entities('mqtt') %}{% set d = device_id(e) %}{% if d %}"
     "{% set sw = device_attr(d, 'sw_version') or '' %}"
     "{% set via = device_attr(d, 'via_device_id') %}"
-    "{% if not sw and via %}{% set sw = device_attr(via, 'sw_version') or '' %}{% endif %}"
+    "{% if via and not (sw.startswith('Direct Connect Bridge') or sw.startswith('Local Bridge')) %}{% set sw = device_attr(via, 'sw_version') or '' %}{% endif %}"
     "{% if sw.startswith('Direct Connect Bridge') or sw.startswith('Local Bridge') %}"
     "{% set ns.o = ns.o + [[e, (device_attr(d, 'identifiers') | list | map('list') | list)]] %}"
     "{% endif %}{% endif %}{% endfor %}{{ ns.o | tojson }}"
@@ -224,7 +224,7 @@ BRIDGE_ENTITY_COUNTS_TEMPLATE = (
     "{% for d in integration_entities('mqtt') | map('device_id') | reject('none') | unique %}"
     "{% set sw = device_attr(d, 'sw_version') or '' %}"
     "{% set via = device_attr(d, 'via_device_id') %}"
-    "{% if not sw and via %}{% set sw = device_attr(via, 'sw_version') or '' %}{% endif %}"
+    "{% if via and not (sw.startswith('Direct Connect Bridge') or sw.startswith('Local Bridge')) %}{% set sw = device_attr(via, 'sw_version') or '' %}{% endif %}"
     "{% if sw.startswith('Direct Connect Bridge') or sw.startswith('Local Bridge') %}"
     "{% set ns.o = ns.o + [[(device_attr(d, 'identifiers') | list | map('list') | list),"
     " device_entities(d) | length]] %}"
@@ -263,7 +263,7 @@ FRANKLIN_DEVICES_TEMPLATE = (
     "{% set dups = ents | select('match', '.*_2$') | map('regex_replace', '_2$', '')"
     " | select('in', ents) | list %}"
     "{% set sw = device_attr(d, 'sw_version') or '' %}{% set via = device_attr(d, 'via_device_id') %}"
-    "{% if not sw and via %}{% set sw = device_attr(via, 'sw_version') or '' %}{% endif %}"
+    "{% if via and not (sw.startswith('Direct Connect Bridge') or sw.startswith('Local Bridge')) %}{% set sw = device_attr(via, 'sw_version') or '' %}{% endif %}"
     "{% set ns.o = ns.o + [[ids, device_attr(d, 'name') or '', sw,"
     " ents | length, dups | length]] %}"
     "{% endif %}{% endfor %}{{ ns.o | tojson }}"

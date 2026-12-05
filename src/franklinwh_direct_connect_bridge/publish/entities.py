@@ -875,7 +875,7 @@ def device_info(node: str, serial: str, firmware: str | None = None, *,
 
 
 def apower_device_info(node: str, n: int, agate: dict, serial: str | None = None,
-                       model: str | None = None) -> dict[str, Any]:
+                       model: str | None = None, firmware: str | None = None) -> dict[str, Any]:
     """Each aPower's own Home Assistant device, under its aGate's (``via_device``).
 
     Identified by the aPower's serial (1105 ``devMap[].devSN``), so it follows the battery;
@@ -891,9 +891,12 @@ def apower_device_info(node: str, n: int, agate: dict, serial: str | None = None
     }
     if model:
         d["model"] = model
-    # No sw_version: Home Assistant shows it as the device's firmware, and the aPower's own
-    # firmware is not in what the bridge reads (1105 devMap, 1705). It used to carry the
-    # bridge's version. Ownership follows via_device (mqtt_scan, ha_instances).
+    # sw_version is what Home Assistant shows as the device's firmware: the aPower's own
+    # (1833 bms_ver, as the Battery tab shows it), left out while unknown. Never the
+    # bridge's version, which it used to carry. Ownership follows via_device (mqtt_scan,
+    # ha_instances), since this is not the bridge's "Direct Connect Bridge" prefix.
+    if isinstance(firmware, str) and firmware.strip():
+        d["sw_version"] = firmware.strip()
     if serial:
         d["serial_number"] = str(serial)
     if agate_ids:
@@ -953,7 +956,8 @@ def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: st
             # On the aPower's own device, which HA puts before the entity name, so the
             # "aPower N " the definition carries (for the Entities tab and the card) goes.
             a = (apowers or {}).get(n) or {}
-            cfg["device"] = apower_device_info(node, n, device, a.get("serial"), a.get("model"))
+            cfg["device"] = apower_device_info(node, n, device, a.get("serial"), a.get("model"),
+                                               a.get("firmware"))
             cfg["name"] = e["name"].removeprefix(f"aPower {n} ")
         if e.get("topic"):              # its own topic, with attributes (#713)
             cfg["state_topic"] = f"{prefix}/{node}/{e['topic']}"
