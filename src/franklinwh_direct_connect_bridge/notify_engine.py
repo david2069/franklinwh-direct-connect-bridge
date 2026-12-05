@@ -401,7 +401,8 @@ def _mode_key(summ: dict) -> dict | None:
 
 def evaluate(summ: dict, prev: dict | None, cfg: dict,
              capacity_kwh: float | None = None,
-             gateway_id: str | None = None) -> list[tuple[str, dict]]:
+             gateway_id: str | None = None,
+             rebooting: bool | None = None) -> list[tuple[str, dict]]:
     """Transitions worth notifying, gated by config. Returns [(event, values), …].
     ``prev``/``summ`` are /api/summary snapshots; ``prev`` None on the first pass = no events.
     ``capacity_kwh``: the Battery capacity constant, for the off-grid runtime estimate."""
@@ -411,7 +412,8 @@ def evaluate(summ: dict, prev: dict | None, cfg: dict,
     p, c = prev.get("power") or {}, summ.get("power") or {}
 
     from . import reboot_window
-    rebooting = reboot_window.active(gateway_id) is not None   # its own pushes instead (#1077)
+    if rebooting is None:          # the caller knows when this poll closed the window (#1077)
+        rebooting = reboot_window.active(gateway_id) is not None   # its own pushes instead
     if _enabled(cfg, "aGate_offline") and not rebooting \
             and bool(prev.get("ok")) != bool(summ.get("ok")):
         out.append(("aGate_online" if summ.get("ok") else "aGate_offline", {}))

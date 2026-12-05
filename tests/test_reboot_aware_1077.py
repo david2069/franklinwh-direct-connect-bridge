@@ -128,3 +128,21 @@ def test_a_refused_reboot_opens_nothing(api, monkeypatch):
     monkeypatch.setattr(client, "reboot", lambda s, host=None: {"ok": False, "result": 1})
     c.post("/api/reboot?gateway=gw-rb", json={"confirm": True})
     assert rw.active("gw-rb") is None and sent == []
+
+
+def test_the_poll_that_closes_the_window_still_holds_back_reachable_again():
+    """Seen on a throwaway bridge: 'back' was sent, then 'reachable again' as well, because
+    the window closed before the generic check ran. The poller passes rebooting=True for
+    the poll that closed it."""
+    up, down = {"ok": True}, {"ok": False}
+    assert notify_engine.evaluate(up, down, CFG, gateway_id="g1", rebooting=True) == []
+    assert ("aGate_online", {}) in notify_engine.evaluate(up, down, CFG, gateway_id="g1",
+                                                         rebooting=False)
+
+
+def test_the_poller_passes_whether_the_window_was_open_before_this_poll():
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "src" / "franklinwh_direct_connect_bridge"
+           / "poller.py").read_text()
+    i = src.index("_rb_open = reboot_window.active(gw.id)")
+    assert i < src.index("_rb = reboot_window.observe(") and "rebooting=_rb_open" in src

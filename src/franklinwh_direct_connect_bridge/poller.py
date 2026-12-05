@@ -932,6 +932,9 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         _cap = constants.values(_st).get("battery_capacity_kwh")
                         # A requested reboot (#1077): its own end, back or not back.
                         from . import reboot_window
+                        # Open before this poll: the poll that closes it still holds the
+                        # generic offline / online pair back (its own push says "back").
+                        _rb_open = reboot_window.active(gw.id) is not None
                         _rb = reboot_window.observe(
                             gw.id, ok=bool(summ.get("ok")),
                             starting=bool((summ.get("power") or {}).get("agate_starting")))
@@ -943,7 +946,8 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                 took=reboot_window.took_text(_rb[1]))
                         for ev, vals in notify_engine.evaluate(summ, prev, _cfg,
                                                                capacity_kwh=_cap,
-                                                               gateway_id=gw.id):
+                                                               gateway_id=gw.id,
+                                                               rebooting=_rb_open):
                             await asyncio.to_thread(notify_engine.fire, _st, ev,
                                                     gateway=gw.label or gw.id, cfg=_cfg,
                                                     gateway_id=gw.id, **vals)
