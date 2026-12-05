@@ -18,6 +18,23 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 - Home Assistant → **Operating Mode** offers the modes the aGate's mode list names, in the app's order: **Smart Energy Dispatch** appears when the aGate lists it, and a mode the aGate doesn't list doesn't. The bridge can't switch to Smart Energy Dispatch yet (#1015): choosing it is refused, nothing is written, the select goes back to the aGate's mode, and the refusal is in the log and the Audit trail. Same entity and id. See [Operating Mode options](docs/guide/ha-entities.md#operating-mode-options)
 - Home Assistant → **Import Price Now** and **Export Price Now**, the Prices tab's price now in your currency per kWh, with `source` (*TOU*, *NEM*, *HA*, *Plan*), and **Tariff Type** (*TOU*, *Dynamic*, *Flat*, *Tiered*), every minute. Import is what you pay per kWh, export what you are paid; either can be negative and is never flipped. Unknown is unavailable, not 0. They can go in the Energy dashboard's cost and compensation fields. See [Prices now](docs/guide/ha-entities.md#prices-now) and [Energy dashboard → Costs](docs/guide/ha-energy-dashboard.md#costs)
 - Home Assistant → Smart Dispatch, once it is set up for the gateway: **Smart Dispatch Auto** (on while Auto is On), **Next Dispatch Action** and **Next Dispatch Time** from the plan, and **Cost Today** and **Credit Today**, billing's estimates of today's import charges and export credit so far. Every 5 minutes. The dashboard card has these and the other new entities. See [Smart Dispatch entities](docs/guide/ha-entities.md#smart-dispatch-entities)
+- **FranklinWH app messages and Storm Hedge** (#1047). With the FranklinWH cloud signed in,
+  the bridge reads the FranklinWH app's message log and the storms in progress with each
+  cloud status check, on the same sign-in and back-off. A new message (Emergency Backup
+  activated or deactivated, storm events, others) is sent as a notification titled
+  "FWH Direct Bridge · App: …" with the app's text (trigger **FranklinWH app
+  messages**, on by default, shown while the cloud is signed in) and listed in **Logs →
+  FranklinWH app messages**. Messages are kept by id, so a restart never resends one, and
+  the first read sends none. Home Assistant gets **Storm Hedge Active**, **Last
+  FranklinWH Message** and **FranklinWH App Messages** (the count held, with the new ones
+  since the bridge started) on the aGate device. Docs: Home Assistant setup and notifications,
+  Home Assistant entities, the tour's Logs, and the app comparison.
+- **Battery charging from the grid in Self-Consumption** (#1047), without the cloud: the
+  `GRID_CHARGE_SELF_CONSUMPTION` warning alert when, for 10 minutes, the battery charges at
+  over 1 kW with over 1 kW from the grid in Self-Consumption and no TOU charge window,
+  force, VPP or bridge schedule explains it. It names Storm Hedge or a remote command as
+  possible causes, or says the cloud reports an active storm. Its notification trigger is
+  on by default.
 
 ### Fixed
 

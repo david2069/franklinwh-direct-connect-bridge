@@ -74,6 +74,10 @@ class GatewayState:
     # aPower's 1705 alarmLevel and the aGate's 1829 event count with the poller's slow read.
     cloud_alarms: list | None = None
     cloud_alarms_ts: float = 0.0
+    # Storm Hedge (#1047): the cloud's progressing storm list, read with the cloud status
+    # pass. None = not read (or the read failed); see cloud_messages.storm_now for staleness.
+    cloud_storm_active: bool | None = None
+    cloud_storm_ts: float | None = None
     apower_alarms: dict | None = None   # aPower id -> alarmLevel (0 = none)
     apower_soh: dict | None = None      # aPower id -> state of health % (same read)
     agate_events: int | None = None     # 1829 event_block num

@@ -108,6 +108,7 @@ class MetricsStore:
         self._migrate_cloud_tou_backups()
         self._migrate_wear()
         self._migrate_price_series()
+        self._migrate_cloud_messages()
         self._conn.commit()
 
     def _migrate_gateway_id(self) -> None:
@@ -3317,6 +3318,67 @@ class MetricsStore:
             return self._alert_rows(self._conn.execute(q + " ORDER BY alert_id, channel", args))
 
     # ── app_config (generic KV; JSON-encoded values) ─────────────────────────
+    # ── FranklinWH app messages (#1047) ─────────────────────────────────────────
+    #: Rows kept per gateway; older ones are dropped.
+    CLOUD_MESSAGES_CAP = 500
+
+    def _migrate_cloud_messages(self) -> None:
+        """The FranklinWH app's push messages, by the cloud's message id, per gateway:
+        what has been seen (so a restart never announces one again) and the Logs view."""
+        self._conn.execute(
+            """CREATE TABLE IF NOT EXISTS cloud_messages(
+                   gateway_id TEXT NOT NULL,
+                   msg_id TEXT NOT NULL,
+                   title TEXT, content TEXT, type INTEGER, sub_type INTEGER,
+                   msg_time TEXT, seen_ts REAL NOT NULL,
+                   PRIMARY KEY(gateway_id, msg_id))""")
+        self._conn.execute("CREATE INDEX IF NOT EXISTS ix_cloud_messages "
+                           "ON cloud_messages(gateway_id, seen_ts DESC)")
+        self._conn.commit()
+
+    def add_cloud_messages(self, gateway_id: str, rows: list[dict], now: float) -> list[dict]:
+        """Store the messages not seen before; return those, in the order given."""
+        new: list[dict] = []
+        with self._lock:
+            for r in rows:
+                cur = self._conn.execute(
+                    "INSERT OR IGNORE INTO cloud_messages(gateway_id, msg_id, title, content, "
+                    "type, sub_type, msg_time, seen_ts) VALUES (?,?,?,?,?,?,?,?)",
+                    (gateway_id, r["msg_id"], r.get("title"), r.get("content"), r.get("type"),
+                     r.get("sub_type"), r.get("time"), float(now)))
+                if cur.rowcount:
+                    new.append(r)
+            if new:
+                self._conn.execute(
+                    "DELETE FROM cloud_messages WHERE gateway_id=? AND msg_id NOT IN "
+                    "(SELECT msg_id FROM cloud_messages WHERE gateway_id=? "
+                    "ORDER BY seen_ts DESC, CAST(msg_id AS INTEGER) DESC LIMIT ?)",
+                    (gateway_id, gateway_id, self.CLOUD_MESSAGES_CAP))
+            self._conn.commit()
+        return new
+
+    def cloud_message_count(self, gateway_id: str) -> int:
+        """How many app messages are stored for this gateway."""
+        with self._lock:
+            return int(self._conn.execute("SELECT COUNT(*) FROM cloud_messages WHERE "
+                                          "gateway_id=?", (gateway_id,)).fetchone()[0])
+
+    def cloud_messages(self, gateway_id: str | None = None, *, limit: int = 200) -> list[dict]:
+        """Stored app messages, newest first: by when the bridge first saw them, then by
+        the cloud's id (one page arrives at once)."""
+        q = ("SELECT gateway_id, msg_id, title, content, type, sub_type, msg_time AS time, "
+             "seen_ts FROM cloud_messages")
+        args: list = []
+        if gateway_id:
+            q += " WHERE gateway_id=?"
+            args.append(gateway_id)
+        q += " ORDER BY seen_ts DESC, CAST(msg_id AS INTEGER) DESC LIMIT ?"
+        args.append(max(1, min(int(limit), 1000)))
+        with self._lock:
+            cur = self._conn.execute(q, args)
+            cols = [c[0] for c in cur.description]
+            return [dict(zip(cols, r)) for r in cur.fetchall()]
+
     def _migrate_app_config(self) -> None:
         self._conn.execute(
             """CREATE TABLE IF NOT EXISTS app_config(

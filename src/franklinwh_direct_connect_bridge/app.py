@@ -1497,6 +1497,15 @@ def create_app() -> FastAPI:
                                                  why, tou["schedule"]["name"] or "unnamed")
                                 except Exception as e:  # noqa: BLE001
                                     log.warning("TOU schedule read failed (%s): %s", why, e)
+                            # The FranklinWH app's messages and Storm Hedge (#1047), on the
+                            # same login, after a good pass only: a failing cloud is not
+                            # asked again here, and the loop's back-off covers both.
+                            try:
+                                from . import cloud_messages
+                                cloud_messages.run_pass(db.get_store(get_settings()),
+                                                        get_settings(), target)
+                            except Exception as e:  # noqa: BLE001
+                                log.debug("FranklinWH app messages pass failed: %s", e)
                             if mode:
                                 key = (mode, bool(data["is_vpp"]))
                                 if key != _last_status:
@@ -4224,6 +4233,19 @@ def create_app() -> FastAPI:
     def api_notify_log(limit: int = Query(100, ge=1, le=500), event: str | None = Query(None)):
         st = _ha_store()
         return {"events": (st.notify_log(limit=limit, event=event) if st else [])}
+
+    @app.get("/api/cloud/messages")
+    def api_cloud_messages(gateway: str | None = Query(None),
+                           limit: int = Query(200, ge=1, le=500)):
+        """Logs → FranklinWH app messages (#1047): the app's messages the cloud watcher has
+        stored, newest first, and the gateway's Storm Hedge state (None = not read)."""
+        from . import cloud_messages
+        st = _ha_store()
+        gw = state.get_gateway(gateway) if gateway else None
+        return {"messages": (st.cloud_messages(gateway, limit=limit) if st else []),
+                "storm_active": cloud_messages.storm_now(gw),
+                "cloud": bool(get_settings().fwh_cloud_email
+                              and get_settings().fwh_cloud_password)}
 
     @app.post("/api/notify/triggers/test")
     def api_notify_triggers_test(req: NotifyTriggersTestReq | None = None):

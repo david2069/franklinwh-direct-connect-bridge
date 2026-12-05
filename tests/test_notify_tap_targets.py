@@ -88,7 +88,7 @@ def _js_help():
 
 def test_alert_links_are_alerts_js_help():
     js = _js_help()
-    assert len(js) == 18
+    assert len(js) == 19
     assert notify_links.ALERT_LINKS == js
 
 

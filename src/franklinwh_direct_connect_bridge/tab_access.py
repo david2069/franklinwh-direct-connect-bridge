@@ -59,7 +59,8 @@ TAB_READS: dict[str, tuple[str, ...]] = {
                "/api/apower-specs"),
     "control": ("/api/modbus", "/api/control-log", "/api/offgrid", "/api/cloud/mode",
                 "/api/cloud/reserves", "/api/cmd", "/api/der-comms"),
-    "logs": ("/api/logs", "/api/notify/log"),        # Logs → Notifications (#845)
+    "logs": ("/api/logs", "/api/notify/log",         # Logs → Notifications (#845)
+             "/api/cloud/messages"),                  # → FranklinWH app messages (#1047)
     "settings": ("/api/settings", "/api/security", "/api/sites", "/api/solar", "/api/hems",
                  "/api/integrations", "/api/notify", "/api/wear", "/api/tariffs",
                  "/api/tariff", "/api/utilities", "/api/meters", "/api/prices",

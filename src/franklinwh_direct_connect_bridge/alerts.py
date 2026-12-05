@@ -92,6 +92,11 @@ CATALOGUE: dict[str, dict] = {
                           "title": "Setpoint changed outside the bridge"},
     "INTERNAL_ERROR": {"kind": EVENT, "severity": WARNING,
                        "title": "Internal error"},
+    # #1047: the battery charges from the grid in Self-Consumption for 10 minutes and
+    # nothing the bridge knows of explains it (grid_charge_watch); the Storm Hedge fallback.
+    "GRID_CHARGE_SELF_CONSUMPTION": {"kind": CONDITION, "severity": WARNING,
+                                     "open_s": 600, "resolve_s": 120,
+                                     "title": "Battery charging from the grid in Self-Consumption"},
     # The aGate's firmware changed, also across a bridge restart (owner 2026-12-03). Critical
     # so it shows the dialog and reaches HA: behaviour can change with firmware.
     "FIRMWARE_CHANGED": {"kind": EVENT, "severity": CRITICAL,

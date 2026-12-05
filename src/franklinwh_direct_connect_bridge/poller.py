@@ -382,6 +382,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
     load_fc_last = 0.0               # Load Forecast to HA (#713)
     tou_last = 0.0                   # TOU entities to HA (#421)
     prices_last = sd_last = 0.0      # price now and Smart Dispatch to HA (owner 2026-12-05)
+    app_msg_last = 0.0               # Storm Hedge / app message entities to HA (#1047)
     next_sweep = 0.0
     sweep_gap = SWEEP_GAP_MIN_S
     prev: dict | None = None
@@ -767,6 +768,17 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                 pub.publish_own("smart_dispatch", sdp)
                         except Exception as e:  # noqa: BLE001
                             log.debug("[%s] Smart Dispatch entities not published: %s", gw.id, e)
+                    # Storm Hedge Active and Last FranklinWH Message (#1047): from what
+                    # the cloud watcher stored, no cloud read; only while the cloud is set up.
+                    if (store is not None and time.time() - app_msg_last >= TOU_EVERY_S
+                            and "storm_hedge_active" not in ha_skip(settings, gw)):
+                        app_msg_last = time.time()
+                        try:
+                            from . import cloud_messages
+                            pub.publish_franklinwh_app(
+                                await asyncio.to_thread(cloud_messages.ha_payload, store, gw))
+                        except Exception as e:  # noqa: BLE001
+                            log.debug("[%s] FranklinWH app entities not published: %s", gw.id, e)
                 for title, msg in transitions(prev, summ, gw.label or gw.id):
                     await asyncio.to_thread(notifier.notify, title, msg)
                 # Configurable companion-push triggers + delivery log (FEAT-NOTIFY).
@@ -783,6 +795,15 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         # Still off-grid: a reminder every N minutes (#763).
                         await asyncio.to_thread(notify_engine.offgrid_reminder, _st, gw.id,
                                                 gw.label or gw.id, summ, _cfg, _cap, time.time())
+                        # Grid charging in Self-Consumption that nothing explains (#1047):
+                        # a fact each poll; the alert monitor holds it 10 minutes.
+                        if summ.get("ok"):
+                            from . import cloud_messages, grid_charge_watch
+                            _host = gw.active_host or gw.configured_host
+                            _why = await asyncio.to_thread(grid_charge_watch.explanations,
+                                                           _st, gw, _host)
+                            grid_charge_watch.check(gw.id, summ, storm=cloud_messages.storm_now(gw),
+                                                    **_why)
                         # Today's solar won't fill the battery (#676): once a day.
                         if summ.get("ok"):
                             await asyncio.to_thread(
