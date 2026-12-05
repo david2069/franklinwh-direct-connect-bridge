@@ -181,6 +181,13 @@ Moved to [Home Assistant entities → Sensors](ha-entities.md#sensors) and
 
 Moved to [Home Assistant entities → Controls](ha-entities.md#controls).
 
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+The **Control Lock** switches keep a tap from going off-grid (locked by default), switching
+the operating mode or dispatching the battery: [Control Locks](ha-entities.md#control-locks),
+with how to unlock. **Last Command Result** answers every command:
+[Answers, once per tap](ha-entities.md#answers-once-per-tap).
+
 ### Source
 
 Moved to [Home Assistant entities → Source](ha-entities.md#source).

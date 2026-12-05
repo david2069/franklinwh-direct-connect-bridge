@@ -119,6 +119,18 @@ ENTITIES: list[dict[str, Any]] = [
      "device_class": None, "state_class": None, "group": "core", "topic": "franklinwh_app",
      "source": "cloud", "value_key": "message_count",
      "attributes": "{{ {'new_since_start': value_json.new_since_start} | tojson }}"},
+    # Last Command and its result (owner 2026-12-05): what was last sent to this aGate, by
+    # Home Assistant, the web UI or the scheduler, and what came of it (command_feedback).
+    # The result is a short sentence; ``result`` is sent/accepted/confirmed/refused/failed.
+    {"key": "last_command", "name": "Last Command", "unit": None, "device_class": None,
+     "state_class": None, "group": "core", "topic": "last_command", "source": "bridge",
+     "value_key": "command",
+     "attributes": "{{ {'time': value_json.time, 'source': value_json.source} | tojson }}"},
+    {"key": "last_command_result", "name": "Last Command Result", "unit": None,
+     "device_class": None, "state_class": None, "group": "core", "topic": "last_command",
+     "source": "bridge", "value_key": "message",
+     "attributes": "{{ {'result': value_json.result, 'detail': value_json.detail,"
+                   " 'time': value_json.result_time} | tojson }}"},
     {"key": "generator_w", "name": "Generator Power", "unit": "W", "device_class": "power", "state_class": "measurement", "group": "power"},
     {"key": "mode", "name": "Operating Mode", "unit": None, "device_class": None, "state_class": None, "group": "core"},
     {"key": "latency_ms", "name": "Round-trip Latency", "unit": "ms", "device_class": None, "state_class": "measurement", "group": "diagnostic"},
@@ -300,6 +312,19 @@ CONTROLS: list[dict[str, Any]] = [
     {"key": "battery_command_target_soc", "name": "Target SoC", "ha_type": "number",
      "state_key": "battery_command_target_soc", "unit": "%", "min": 0, "max": 100, "step": 5,
      "battery": True, "source": "modbus"},
+    # Control Locks (owner 2026-12-05, copied from FWHAI; control_lock): config switches
+    # that keep a tap from going off-grid, switching mode or dispatching the battery. Their
+    # own topic, always echoing the real state (never assumed or optimistic).
+    {"key": "control_lock", "name": "Control Lock", "ha_type": "switch",
+     "state_key": "control_lock", "topic": "control_lock", "lock": True, "source": "bridge"},
+    {"key": "lock_grid", "name": "Lock Grid Disconnect", "ha_type": "switch",
+     "state_key": "lock_grid", "topic": "control_lock", "lock": True, "source": "bridge"},
+    {"key": "lock_operating_mode", "name": "Lock Operating Mode", "ha_type": "switch",
+     "state_key": "lock_operating_mode", "topic": "control_lock", "lock": True,
+     "source": "bridge"},
+    {"key": "lock_battery_dispatch", "name": "Lock Battery Dispatch", "ha_type": "switch",
+     "state_key": "lock_battery_dispatch", "topic": "control_lock", "lock": True,
+     "source": "bridge"},
 ]
 
 #: Where each entity's value comes from, or where a control writes (#711): ``local`` the
@@ -919,6 +944,8 @@ TOU_KEYS = frozenset(e["key"] for e in ENTITIES if e.get("topic") == "tou")
 FRANKLINWH_APP_KEYS = frozenset(e["key"] for e in ENTITIES if e.get("topic") == "franklinwh_app")
 #: Entities on their own topic, not in the gateway's state JSON (#713).
 OWN_TOPIC_KEYS = frozenset(e["key"] for e in ENTITIES if e.get("topic"))
+#: The Control Lock switches (control_lock), published with the Controls group.
+LOCK_KEYS = frozenset(c["key"] for c in CONTROLS if c.get("lock"))
 #: Published only while the gateway is off-grid (#704); absent (unknown) on the grid.
 OFF_GRID_ONLY_KEYS = frozenset({"offgrid_reason", "offgrid_min"})
 
@@ -1028,6 +1055,15 @@ def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: st
             cfg["payload_off"] = "OFF"
             cfg["state_on"] = "True"
             cfg["state_off"] = "False"
+        if c.get("lock"):
+            # A Control Lock (control_lock): its own topic carries ON/OFF and when it last
+            # changed; a config entity. State always published, so HA shows a toggle.
+            cfg["state_topic"] = own_topic(node, prefix, c["topic"])
+            cfg["state_on"], cfg["state_off"] = "ON", "OFF"
+            cfg["entity_category"] = "config"
+            cfg["json_attributes_topic"] = cfg["state_topic"]
+            cfg["json_attributes_template"] = (
+                "{{ {'last_updated': value_json.%s_updated} | tojson }}" % c["key"])
         configs.append(
             (f"{discovery_prefix}/{c['ha_type']}/{tnode}/{c['key']}/config", cfg))
 
