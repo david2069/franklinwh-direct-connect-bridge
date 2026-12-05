@@ -54,6 +54,11 @@ class GatewayState:
     apower_ids: list | None = None
     #: Their serials (1105 devSN) by id, read with them, for each aPower's HA device.
     apower_serials: dict | None = None
+    #: Their own firmware (1833 bms_ver) by id, for each aPower's HA device; read at start
+    #: and every poller.APOWER_FW_EVERY_S, kept through a failed read. None until read.
+    apower_firmware: dict | None = None
+    #: When 1833 was last tried for them (poller.refresh_apower_firmware).
+    apower_firmware_ts: float = 0.0
     #: When the poller last read the aGate's network (1118), so the Troubleshoot verdict
     #: can say how old the aGate's own 4G report is (#728); None until read.
     net_read_ts: float | None = None
@@ -81,6 +86,10 @@ class GatewayState:
     cloud_alarms_ts: float = 0.0
     # Storm Hedge (#1047): the cloud's progressing storm list, read with the cloud status
     # pass. None = not read (or the read failed); see cloud_messages.storm_now for staleness.
+    # aPower S MPPT and remote solar (round 3): cloud_status.solar_hw from the same pass.
+    # None = not read; published only while fresh (cloud_status.STALE_AFTER_S).
+    cloud_solar: dict | None = None
+    cloud_solar_ts: float | None = None
     cloud_storm_active: bool | None = None
     cloud_storm_ts: float | None = None
     apower_alarms: dict | None = None   # aPower id -> alarmLevel (0 = none)

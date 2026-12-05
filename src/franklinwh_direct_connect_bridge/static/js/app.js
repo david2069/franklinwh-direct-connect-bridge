@@ -856,6 +856,7 @@ document.addEventListener('alpine:init', () => {
       lastError: '',
       detailsOpen: false,
       dismissed: false,      // banner hidden by the user until reconnect
+      sessionEnded: false,   // a 401: the session ended; retrying can't fix it
       checks: {              // per-component probe results for the modal
         web:    { label: 'Bridge API',   state: 'ok', detail: '' },
         poller: { label: 'Device poller', state: 'ok', detail: '' },
@@ -1046,6 +1047,7 @@ document.addEventListener('alpine:init', () => {
           if (this._chart) { this._chart.destroy(); this._chart = null; }
         } else {
           this._hidden = false;
+          this._shownAt = Date.now();
           if (!this.dashCapped) { this._resumePoll(); this.poll(); }
           if (this.activeTab === 'dashboard') this.loadHistory(this.histRange);
           if (this.activeTab === 'battery') this.pollBattery();
@@ -1266,6 +1268,7 @@ document.addEventListener('alpine:init', () => {
           return;
         }
         const r = await this.fetchTimeout(`api/gateways/${encodeURIComponent(this.selectedGateway)}/summary`);
+        if (r.status === 401) { this._noteSessionEnded(); return; }
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const d = await r.json();
         // Keep last-good mode/power if a (transient) response lacks them, so the
@@ -1291,6 +1294,8 @@ document.addEventListener('alpine:init', () => {
       this.conn.nextRetryIn = null;
       this.conn.lastError = '';
       this.conn.dismissed = false;     // a fresh outage should show again
+      this.conn.sessionEnded = false;
+      this._soft401 = false;
       this.conn.checks.web = { label: 'Bridge API', state: 'ok', detail: 'responding' };
       // The bridge answered, so distinguish "bridge up, device down" from a full outage.
       const deviceOk = summary && summary.ok === true;
@@ -1347,6 +1352,86 @@ document.addEventListener('alpine:init', () => {
       this.conn.checks.poller = { label: 'Device poller', state: 'unknown', detail: 'waiting…' };
       this.conn.checks.agate = { label: 'aGate · Direct Connect', state: 'unknown', detail: 'waiting…' };
       this._scheduleRetry();
+    },
+
+    //: A 401 is a session that ended, not a bridge outage (owner 2026-12-06: "HTTP 401",
+    //  Attempt 7, retrying forever). Under Home Assistant ingress it is the Supervisor's
+    //  ingress session, which lapses 15 minutes after the last request (polls pause while
+    //  the tab is hidden); the Home Assistant page that hosts the panel starts a new one
+    //  when it loads, and renews it when shown again. With Security on, the HTTPS port
+    //  answers 401 once the sign-in ended. One 401 may be the panel's renewal racing our
+    //  poll, so only a second in a row ends the session: no more retries, and the overlay
+    //  says why with one button (Reload or Sign in).
+    _soft401: false,
+    _shownAt: 0,          // when the tab was last shown again (visibilitychange)
+    _noteSessionEnded() {
+      if (this.conn.online && !this._soft401 && !this.conn.sessionEnded) {
+        this._soft401 = true;
+        this.conn.lastError = 'HTTP 401';
+        return;
+      }
+      if (this.conn.online) {
+        this.conn.online = false;
+        this.conn.offlineSince = Date.now();
+      }
+      this._pausePoll();
+      this._clearRetry();
+      this.conn.nextRetryIn = null;
+      this.conn.lastError = 'HTTP 401';
+      this.conn.checks.web = { label: 'Bridge API', state: 'fail', detail: 'HTTP 401 — session ended' };
+      this.conn.checks.poller = { label: 'Device poller', state: 'unknown', detail: '—' };
+      this.conn.checks.agate = { label: 'aGate · Direct Connect', state: 'unknown', detail: '—' };
+      const first = !this.conn.sessionEnded;
+      this.conn.sessionEnded = true;
+      if (first) { this.conn.dismissed = false; this.conn.detailsOpen = true; }
+      // Shown again after the background and still 401 after the panel had its chance:
+      // reload the Home Assistant page once (at most once a minute, so never a loop).
+      if (this.sessionMode === 'ingress' && this._framed()
+          && Date.now() - this._shownAt < 30000) {
+        let last = 0;
+        try { last = Number(sessionStorage.getItem('fwh-401-reload')) || 0; } catch (e) { /* blocked */ }
+        if (Date.now() - last > 60000) {
+          try { sessionStorage.setItem('fwh-401-reload', String(Date.now())); } catch (e) { /* blocked */ }
+          this.reloadHost();
+        }
+      }
+    },
+
+    get sessionMode() {
+      if (location.pathname.includes('/api/hassio_ingress/')) return 'ingress';
+      return location.protocol === 'https:' ? 'signin' : 'reload';
+    },
+    get sessionActionLabel() { return this.sessionMode === 'signin' ? 'Sign in' : 'Reload'; },
+    get sessionEndedText() {
+      if (this.sessionMode === 'ingress') {
+        return this._framed()
+          ? "Home Assistant's session for this app ended (it lapses 15 minutes after the last "
+            + 'request, for example while the tab or device slept). Reload starts a new one.'
+          : "Home Assistant's session for this app ended. Open the app from the Home Assistant "
+            + 'sidebar, then reload this tab.';
+      }
+      if (this.sessionMode === 'signin') return 'Your sign-in ended. Sign in again to carry on.';
+      return 'The bridge says this browser is not signed in (HTTP 401). Reload the page.';
+    },
+    _framed() {
+      try { return window.top !== window; } catch (e) { return true; }
+    },
+    //: Reload the page that hosts the panel (Home Assistant), else this page.
+    reloadHost() {
+      try {
+        if (this._framed() && window.top.location.host === location.host) {
+          window.top.location.reload();
+          return;
+        }
+      } catch (e) { /* another origin: reload this page */ }
+      location.reload();
+    },
+    sessionAction() {
+      if (this.sessionMode === 'signin') {
+        location.href = 'signin?next=' + encodeURIComponent(location.pathname + location.search);
+      } else {
+        this.reloadHost();
+      }
     },
 
     _retryDelay() {

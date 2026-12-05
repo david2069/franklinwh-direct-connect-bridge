@@ -1,7 +1,7 @@
 {% from "partials/plan_card.html" import plan_card %}
 {% from "partials/dialog_msg.html" import dialog_msg %}
 <div x-data="energyCostsTab()" class="space-y-4 max-w-5xl"
-     @fwh-open-billing.window="setSub($event.detail.sub || 'summary')">
+     @fwh-open-billing.window="if ($event.detail.meter && $event.detail.meter !== meterId) { meterId = $event.detail.meter; load(); } setSub($event.detail.sub || 'summary')">
 
   <!-- Billing & Utilities (#613, #629), in the order OUTUS presents it (spec §9): Summary,
        Bill detail, History, then Plans & meters. -->

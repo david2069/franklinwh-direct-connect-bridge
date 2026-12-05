@@ -40,7 +40,11 @@ def handle_command(key: str, payload: str, *, settings, client, store=None,
             return res
         out = client.set_mode(settings, alias, host=host)
         ok = bool(out.get("ok", True))
-        res = f"mode -> {payload}: {'ok' if ok else out}"
+        # A changed current_id proves it (as the Control tab's); unchanged can't be told
+        # apart from asking for the mode it was already in.
+        b, a = out.get("current_id_before"), out.get("current_id_after")
+        proven = ok and None not in (a, b) and a != b
+        res = f"mode -> {payload}: {('ok, confirmed' if proven else 'ok') if ok else out}"
         # The Audit trail records it like the Control tab's mode change (#130).
         if st is not None:
             st.log_control_event("set_mode", gateway_id=getattr(gateway, "id", None),
@@ -56,16 +60,22 @@ def handle_command(key: str, payload: str, *, settings, client, store=None,
         on = payload.upper() == "ON"
         out = client.set_smart_circuit(settings, circuit, on, host=host)
         # result:0 only means the frame parsed; the read-back is what proves it.
-        return (f"circuit {circuit} -> {'on' if on else 'off'}: "
-                f"{'confirmed' if out.get('confirmed') else 'NOT confirmed'}")
+        res = (f"circuit {circuit} -> {'on' if on else 'off'}: "
+               f"{'confirmed' if out.get('confirmed') else 'NOT confirmed'}")
+        _record(store, settings, gateway, "smart_circuit",
+                f"circuit={circuit} {'on' if on else 'off'}", res, bool(out.get("ok", True)))
+        return res
 
     if key == "off_grid":
         # 1723, the same write as POST /api/offgrid. The off-grid floor is that route's
         # default; HA has no field for it.
         on = payload.upper() == "ON"
         out = client.set_offgrid(settings, on, host=host)
-        return (f"off-grid -> {'go off-grid' if on else 'reconnect'}: "
-                f"{'accepted' if out.get('ok') else out}")
+        res = (f"off-grid -> {'go off-grid' if on else 'reconnect'}: "
+               f"{'accepted' if out.get('ok') else out}")
+        _record(store, settings, gateway, "go_off_grid" if on else "reconnect_grid",
+                "go off-grid" if on else "reconnect to grid", res, bool(out.get("ok")))
+        return res
 
     if key.startswith("reserve_soc_"):
         from .. import providers
@@ -85,13 +95,20 @@ def handle_command(key: str, payload: str, *, settings, client, store=None,
             soc = int(round(float(payload)))
         except ValueError:
             return f"reserve {mode}: not a number: {payload!r}"
+        detail = f"mode={mode} soc={soc}%"
         try:
             out = providers.set_reserve(settings, mode, soc, serial=gateway.serial.upper())
         except Exception as e:  # noqa: BLE001 — the result IS the answer, logged by the caller
-            return f"reserve {mode} -> {soc}%: failed: {type(e).__name__}: {e}"
+            res = f"reserve {mode} -> {soc}%: failed: {type(e).__name__}: {e}"
+            _record(store, settings, gateway, "set_reserve", detail, res, False)
+            return res
         if not out.get("ok"):                     # #846: the cloud's reply code
-            return f"reserve {mode} -> {soc}%: failed: {out.get('detail') or out}"
-        return f"reserve {mode} -> {soc}%: accepted by the cloud, not yet confirmed by the aGate"
+            res = f"reserve {mode} -> {soc}%: failed: {out.get('detail') or out}"
+            _record(store, settings, gateway, "set_reserve", detail, res, False)
+            return res
+        res = f"reserve {mode} -> {soc}%: accepted by the cloud, not yet confirmed by the aGate"
+        _record(store, settings, gateway, "set_reserve", detail, res, True)
+        return res
 
     if key.startswith("battery_command"):
         # The Battery tab's Battery Command (#705): a number stages a value, the select
@@ -111,12 +128,27 @@ def handle_command(key: str, payload: str, *, settings, client, store=None,
         def _soc():
             return ((getattr(gateway, "last_state", None) or {}).get("soc")
                     if gateway is not None else None)
+        st = store if store is not None else _store(settings)
         out = battery_control.run_command(
             payload, host=host, gateway_id=getattr(gateway, "id", None), soc_getter=_soc,
-            store=store if store is not None else _store(settings), source="ha")
-        return f"battery command -> {payload}: {out.get('result', '')}"
+            store=st, source="ha")
+        res = f"battery command -> {payload}: {out.get('result', '')}"
+        _record(st, settings, gateway, "battery_command", payload, res, bool(out.get("ok")))
+        return res
 
     return f"unknown control '{key}'"
+
+
+def _record(store, settings, gateway, action: str, detail: str, result: str,
+            ok: bool | None, outcome: dict | None = None) -> None:
+    """One Home Assistant command in the Audit trail, which also makes it HA's Last Command
+    and Last Command Result (command_feedback)."""
+    st = store if store is not None else _store(settings)
+    if st is None:
+        return
+    kw = {"outcome": outcome} if outcome else {}
+    st.log_control_event(action, gateway_id=getattr(gateway, "id", None), source="ha",
+                         detail=detail, result=str(result)[:200], ok=ok, **kw)
 
 
 def _store(settings):

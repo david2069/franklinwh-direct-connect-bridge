@@ -82,7 +82,7 @@ def test_last_app_message_and_new_since_start(env):
         {"msg_id": "1", "title": "Storm Hedge started", "content": "x", "type": 3,
          "sub_type": 17, "time": "2026-12-04 23:00:00"},
         {"msg_id": "2", "title": "Emergency Backup Activated", "content": "y", "type": 3,
-         "sub_type": 17, "time": "2026-12-05 06:42:10"}], TS)
+         "sub_type": 17, "time": "2026-12-04 19:42:10"}], TS)   # UTC: 06:42 at +11
     cloud_messages._NEW_SINCE_START["g1"] = 2
     s = _snap(store)
     assert s["app_message.last"] == "Emergency Backup Activated"

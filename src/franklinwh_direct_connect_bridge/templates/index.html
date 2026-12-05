@@ -30,6 +30,9 @@
     // ingress: there the bridge never asks for a sign-in, and a 401 is Home Assistant's
     // ingress session ending while the app was in the background. Its panel renews that
     // session; leaving for /signin landed on Home Assistant's origin as "404: Not Found".
+    // Not on the HTTP port either: with Security on it only redirects to HTTPS, so the
+    // bridge never answers 401 there. Elsewhere a 401 shows the Status dialog's
+    // "Session ended" state with Reload (app.js _noteSessionEnded).
     (function () {
       const f = window.fetch;
       const ingress = location.pathname.includes('/api/hassio_ingress/');
@@ -96,6 +99,7 @@
   <script src="static/js/solar_forecast_card.js?v={{ cache_bust }}"></script>
   <script src="static/js/prices_card.js?v={{ cache_bust }}"></script>
   <script src="static/js/plan_card.js?v={{ cache_bust }}"></script>
+  <script src="static/js/prices_used.js?v={{ cache_bust }}"></script>
   <script src="static/js/logs_tab.js?v={{ cache_bust }}"></script>
   <script src="static/js/terminal.js?v={{ cache_bust }}"></script>
 
@@ -226,11 +230,12 @@
          clickable for detail, rather than a silent stale UI. -->
     <div x-show="!$store.app.conn.online && !$store.app.conn.dismissed" x-cloak
          class="fixed top-0 left-0 right-0 z-[90] flex items-center justify-center gap-2 px-4 py-2 cursor-pointer text-sm font-semibold text-white"
-         style="background:var(--danger, #dc2626)"
+         :style="{ background: $store.app.conn.sessionEnded ? '#b45309' : 'var(--danger, #dc2626)' }"
          @click="$store.app.conn.detailsOpen = true"
          x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0 -translate-y-2" x-transition:enter-end="opacity-100 translate-y-0">
-      <span class="animate-spin">&#8635;</span>
-      <span>Connection Lost &mdash; Reconnecting&hellip;</span>
+      <span class="animate-spin" x-show="!$store.app.conn.sessionEnded">&#8635;</span>
+      <span x-show="!$store.app.conn.sessionEnded">Connection Lost &mdash; Reconnecting&hellip;</span>
+      <span x-show="$store.app.conn.sessionEnded" data-testid="session-ended-banner">Session ended</span>
       <span class="font-normal opacity-80">(click for details)</span>
       <button class="ml-3 opacity-70 hover:opacity-100" title="Dismiss"
               @click.stop="$store.app.dismissConnBanner()">&times;</button>
@@ -245,12 +250,18 @@
       <div class="relative w-full max-w-md rounded-xl border shadow-2xl overflow-hidden"
            style="background:var(--surface-0, #0f172a);border-color:var(--border)"
            x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100">
-        <div class="px-5 py-4 text-white" style="background:var(--danger, #dc2626)">
+        <div class="px-5 py-4 text-white"
+             :style="{ background: $store.app.conn.sessionEnded ? '#b45309' : 'var(--danger, #dc2626)' }">
           <div class="flex items-center gap-2 text-base font-semibold">
             <span>&#9877;</span>
-            <span x-text="$store.app.conn.online ? 'System Status — Connected' : 'System Status — Reconnecting'"></span>
+            <span x-text="$store.app.conn.online ? 'System Status — Connected'
+                          : $store.app.conn.sessionEnded ? 'System Status — Session ended'
+                          : 'System Status — Reconnecting'"></span>
           </div>
-          <div class="text-sm opacity-90 mt-1">Waiting for the bridge to respond&hellip;</div>
+          <div class="text-sm opacity-90 mt-1" x-show="!$store.app.conn.sessionEnded">Waiting for the bridge to respond&hellip;</div>
+          <!-- A 401 (owner 2026-12-06): retrying can't fix it, so say why and offer the cure. -->
+          <div class="text-sm opacity-90 mt-1" x-show="$store.app.conn.sessionEnded" data-testid="session-ended-text"
+               x-text="$store.app.sessionEndedText"></div>
           <div class="mt-2 rounded px-2 py-1 font-mono text-xs" style="background:rgba(0,0,0,.25)">
             Offline since <span x-text="$store.app.connOfflineSinceLabel"></span>
             (<span x-text="$store.app.connOfflineFor"></span>)
@@ -272,14 +283,19 @@
           </template>
         </div>
         <div class="px-5 py-3 border-t flex items-center justify-between gap-2" style="border-color:var(--border)">
-          <div class="text-xs" style="color:var(--text-secondary)">
+          <div class="text-xs" style="color:var(--text-secondary)" x-show="$store.app.conn.sessionEnded">
+            Not retrying: a new session is needed.
+          </div>
+          <div class="text-xs" style="color:var(--text-secondary)" x-show="!$store.app.conn.sessionEnded">
             Attempt <span x-text="$store.app.conn.attempt"></span>
             <template x-if="$store.app.conn.nextRetryIn !== null">
               <span> &middot; next retry in <span x-text="$store.app.conn.nextRetryIn"></span>s</span>
             </template>
           </div>
           <div class="flex gap-2">
-            <button class="btn btn-primary btn-sm" @click="$store.app.retryNow()">Retry Now</button>
+            <button class="btn btn-primary btn-sm" x-show="!$store.app.conn.sessionEnded" @click="$store.app.retryNow()">Retry Now</button>
+            <button class="btn btn-primary btn-sm" x-show="$store.app.conn.sessionEnded" data-testid="session-action"
+                    @click="$store.app.sessionAction()" x-text="$store.app.sessionActionLabel"></button>
             <button class="btn btn-secondary btn-sm" @click="$store.app.conn.detailsOpen = false">Dismiss</button>
           </div>
         </div>

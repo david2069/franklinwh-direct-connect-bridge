@@ -233,7 +233,7 @@
             <span>↑ HIGH <span class="font-mono" x-text="(stats.vmax/1000).toFixed(3)+'V'"></span></span>
             <span>↓ LOW <span class="font-mono" x-text="(stats.vmin/1000).toFixed(3)+'V'"></span></span>
             <span>Δ <span class="font-mono font-semibold" :class="spreadClass"
-                          x-text="stats.spread + 'mV'"></span></span>
+                          x-text="fmtMv(stats.spread) + 'mV'"></span></span>
           </div>
         </div>
         <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(92px,1fr))">
@@ -590,7 +590,7 @@
                     <td class="font-mono font-semibold" x-text="r.cur"></td>
                     <td class="font-mono text-right"
                         :class="r.delta > 0 ? 'text-emerald-400' : r.delta < 0 ? 'text-red-400' : ''"
-                        x-text="(r.delta > 0 ? '▲ +' : r.delta < 0 ? '▼ ' : '  ') + r.delta"></td>
+                        x-text="(r.delta > 0 ? '▲ +' : r.delta < 0 ? '▼ ' : '  ') + fmtMv(r.delta)"></td>
                   </tr>
                 </template>
               </tbody>

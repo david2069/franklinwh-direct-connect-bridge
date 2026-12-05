@@ -10,7 +10,8 @@ Layout (policy: docs/TEST_POLICY.md, "Changelog layout"):
 
 Commands:
 
-    changelog_index.py release X.Y.Z YYYY-MM-DD   move [Unreleased] out, add the index entry
+    changelog_index.py release X.Y.Z YYYY-MM-DD   move [Unreleased] out, add its index entry
+                                                  (released entries are left as they are)
     changelog_index.py migrate                    one-off: split a single-file CHANGELOG
     changelog_index.py rebuild                    regenerate the index and the docs nav
 """
@@ -30,6 +31,8 @@ KIND_ORDER = ["Added", "Changed", "Fixed", "Removed"]
 MAX_HIGHLIGHTS = 6
 MAX_CLAUSE = 80
 MAX_AREA = 90
+# Docs pills on a notes page's intro bullets (#1044): markup for the docs site, not highlight text.
+PILL_RE = re.compile(r'<span class="fwh-pill[^"]*">[^<]*</span>\s*')
 
 
 def _vkey(version: str) -> tuple[int, ...]:
@@ -99,6 +102,7 @@ def summarise(body: str) -> tuple[dict[str, int], list[str]]:
     current = None
     fence = False
     for line in lines:
+        line = PILL_RE.sub("", line)
         if line.startswith("```"):
             fence = not fence
         if fence:
@@ -170,7 +174,18 @@ def index_entry(version: str, body: str) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
-def render_index(docs: Path) -> str:
+_BLOCK_RE = re.compile(r"^### \[(\d+\.\d+\.\d+)\]\(.*?(?=^##? |^### \[|\Z)", re.M | re.S)
+
+
+def index_blocks(text: str) -> dict[str, str]:
+    """The index entries already in CHANGELOG.md, by version, as written (#1060)."""
+    start, _ = unreleased_span(text)
+    return {m.group(1): m.group(0).rstrip("\n") + "\n" for m in _BLOCK_RE.finditer(text, start)}
+
+
+def render_index(docs: Path, keep: dict[str, str] | None = None) -> str:
+    """The index from the notes pages; an entry in ``keep`` is used as it stands."""
+    keep = keep or {}
     releases = []
     for p in docs.glob("*.md"):
         version, date, body = read_doc(p)
@@ -183,7 +198,7 @@ def render_index(docs: Path) -> str:
         if date != day:
             blocks.append(f"## {date}\n")
             day = date
-        blocks.append(index_entry(version, body))
+        blocks.append(keep.get(version) or index_entry(version, body))
     return "\n".join(blocks)
 
 
@@ -213,10 +228,11 @@ OLD_INTRO = ("Full notes for each release are in [`docs/changelog/`](docs/change
              "docs site. One entry per release below: counts, then highlights.\n\n")
 
 
-def write_index(root: Path) -> None:
+def write_index(root: Path, keep_released: bool = False) -> None:
     changelog, docs, mkdocs = _paths(root)
     text = changelog.read_text()
-    changelog.write_text(head_of(text) + INTRO + render_index(docs))
+    keep = index_blocks(text) if keep_released else None
+    changelog.write_text(head_of(text) + INTRO + render_index(docs, keep))
     update_nav(mkdocs, docs)
 
 
@@ -268,7 +284,7 @@ def release(root: Path, version: str, date: str) -> None:
     docs.mkdir(parents=True, exist_ok=True)
     target.write_text(doc_text(version, date, relink(body)))
     changelog.write_text(text[:start] + "\n" + text[end:])
-    write_index(root)
+    write_index(root, keep_released=True)  # released entries stay as they are (#1060)
 
 
 def main(argv: list[str]) -> int:

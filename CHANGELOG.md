@@ -15,6 +15,19 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
 
+## 2026-12-06
+
+### [0.5.76](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.76.md)
+
+Added 8 · Changed 3 · Fixed 8
+
+- Home Assistant → more entities on the gateway's device
+- Home Assistant → **Last Command** and **Last Command Result**
+- Home Assistant → **Control Lock** switches
+- Alerts → **Off-grid: grid outage**
+- Open alerts → **Recent notifications**
+- Fixed → FranklinWH app message times; Home Assistant controls reverting
+
 ## 2026-12-05
 
 ### [0.5.75](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.75.md)

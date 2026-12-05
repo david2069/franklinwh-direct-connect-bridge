@@ -221,6 +221,7 @@ reordered, from **Topbar cog → Customise → Top bar** (Centre indicators / Ri
 | **Clock** | The gateway's time with its zone (`23:48 AEDT`) and, when your browser is in another zone, yours too (`your time 01:48 NZDT`). Before the gateway has said its zone: your time only, said as such. Charts' time axes say the same zone, as `Time (AEDT)`. |
 | **Operating mode** | The active mode. Tap to switch. |
 | **OFF-GRID** | Islanded. Distinguishes `OFF-GRID · OUTAGE` (the grid went) from `OFF-GRID · SIMULATED` (someone asked for it). Tap it for the Off-grid dialog: why, how long, time left, and Reconnect. |
+| **Alerts** | The badge counts open alerts; a grid outage is one (`OFF_GRID_OUTAGE`), an off-grid you requested is not. Tap it for **Open alerts**, which ends with **Recent notifications**: what was sent in the last 24 hours, not counted in the badge. See [Alerts](ha-setup-and-notifications.md#alerts). |
 | **FORCE** | This bridge is holding a force (Battery force or a schedule). |
 | **VPP** | Another remote controller has the aGate: its programme id (1707) is 9 and this bridge holds no force. With the Cloud API the tooltip also names the programme. |
 | **DEBUG MODE** | Run status 8. |
@@ -266,6 +267,26 @@ client), Settings → Integrations → FranklinWH Cloud API, MQTT and Home Assis
 The dialog only shows what the bridge already has (`GET /api/status/connections`): opening
 it sends nothing to the aGate, the broker, Home Assistant or the cloud. Network's probes
 still run only from the Network tab.
+
+#### "Session ended"
+
+<span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+When the bridge's page can't reach the bridge it shows **Connection Lost — Reconnecting** and
+retries. An answer of HTTP 401 is different: the bridge is fine, but this browser's session
+ended, and retrying can't bring it back. After two 401s in a row the page stops retrying,
+the bar turns amber and reads **Session ended**, and the System Status dialog says why, with
+one button:
+
+| Where you opened the bridge | Why the session ended | Press |
+|---|---|---|
+| Home Assistant sidebar (add-on) | Home Assistant's session for the app lapses 15 minutes after the last request. The page stops polling while its tab is in the background, so a tab or device left asleep comes back to a 401. | **Reload**: reloads the Home Assistant page, which starts a new session. |
+| The add-on's page opened in its own tab | As above, and nothing in that tab can start a new session. | Open the app from the Home Assistant sidebar, then reload the tab. |
+| The HTTPS port with Security on | Your sign-in ended. | **Sign in**: the sign-in page, then back to where you were. |
+
+In the Home Assistant sidebar, if the page comes back from the background and the session has
+already ended, it reloads the Home Assistant page by itself, at most once a minute.
+**Dismiss** closes the dialog and leaves the page as it is.
 
 **System view** (its top-bar button, System view in the sidebar, or Dashboard ▸ System view) opens a picture of the
 site over the page: grid, aGate,
@@ -374,6 +395,9 @@ went to and whether it was **sent** or **failed**; **Settings → Integrations �
 Notifications** shows only the latest few. **FranklinWH app messages**
 <span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.74</span>
 lists the FranklinWH app's own messages for the gateway picked in the top bar, newest first,
+times on the aGate's clock (<span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>),
+each with the app's category (<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>; see
+[Message categories](ha-setup-and-notifications.md#message-categories)),
 read from the FranklinWH cloud while it is signed in (read-only; see
 [FranklinWH app messages and Storm Hedge](ha-setup-and-notifications.md#franklinwh-app-messages-and-storm-hedge)).
 
@@ -413,7 +437,12 @@ installs have it on; an upgraded install keeps it off until you turn it on. See
   (V2L)** start from the aGate's own switches (`genEn`; `v2LModeEnable` on newer firmware,
   else the Smart Circuits car switch) or real use (generator power, 1 kWh or more through
   the car switch); a stored generator model or rating alone doesn't count. Switch either
-  one here when that's wrong for your site (#838). Then **Battery warranty & wear** and
+  one here when that's wrong for your site (#838). **aPower model** <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>: with the
+  FranklinWH cloud signed in, the cloud's aPower table names it from the gateway's model
+  code, with its capacity and charge and discharge limits (*from the FranklinWH cloud*).
+  Without the cloud, this field is the source: it is pre-filled from the gateway's model
+  code and marked **Please confirm** until you **Confirm** it or pick another. Your choice
+  wins over both. Then **Battery warranty & wear** and
   **HEMS setup** (see [HEMS](hems/index.md)).
 - **Automation** — **Automation Constants** (min discharge SoC, max charge SoC,
   demand-charge min SoC, battery capacity, default operating mode). Under battery capacity,

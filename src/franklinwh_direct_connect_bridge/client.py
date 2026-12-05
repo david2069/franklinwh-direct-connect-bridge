@@ -175,6 +175,45 @@ def forget_der_comms(host: str | None = None) -> None:
         _der_cache.pop(host, None)
 
 
+#: The last 1726 mode_list reading that named the active mode, per gateway (owner
+#: 2026-12-06). Minutes after a restart a real aGate (V12R02B65D00) sometimes answered
+#: 1726 without naming the active mode; summary() then showed the 1301 power-flow name,
+#: which for TOU is the plan's own name ("Solar & Battery Plan"), so the mode label
+#: flapped against "Time-of-Use" and "Operating mode changed" fired four times while the
+#: mode never changed. Such a poll keeps this reading for up to MODE_LIST_KEEP_S; the
+#: 1301 name is never a mode. Modes come from mode_list.
+MODE_LIST_KEEP_S = 900
+_mode_cache: dict[str, tuple[float, Any, list]] = {}
+_mode_now = time.monotonic
+
+
+def forget_mode_list(host: str | None = None) -> None:
+    """Drop the kept mode_list reading: for ``host``, or for every gateway."""
+    if host is None:
+        _mode_cache.clear()
+    else:
+        _mode_cache.pop(host, None)
+
+
+def _resolve_mode_list(host: str, ml: Any) -> tuple[Any, list, dict | None]:
+    """``(current_id, modes, active)`` from this 1726 reply, or from the last reply that
+    named the active mode when this one does not (a refusal, an empty list, or a
+    current_id that is not in the list)."""
+    ml = ml if isinstance(ml, dict) else {}
+    cur = ml.get("current_id")
+    modes = modes_from_list(ml)
+    active = next((m for m in modes if m["active"]), None)
+    if active:
+        _mode_cache[host] = (_mode_now(), cur, modes)
+        return cur, modes, active
+    hit = _mode_cache.get(host)
+    if hit and _mode_now() - hit[0] < MODE_LIST_KEEP_S:
+        log.debug("1726 mode_list named no active mode (%s); kept the last reading",
+                  _refusal(ml) or f"current_id {cur}, {len(modes)} modes")
+        return hit[1], hit[2], next((m for m in hit[2] if m["active"]), None)
+    return cur, modes, None
+
+
 #: The 1701 grid limits and the 1709 relays (#1030): installer settings and relays that
 #: rarely change, so summary() reads them at most every SLOW_READS_EVERY_S per gateway, as
 #: der_comms, and again after a reconnect. Never per poll: the aGate is sensitive to load.
@@ -736,6 +775,24 @@ def firmware_all(s: Settings, host: str | None = None) -> dict[str, Any]:
                 out["devices"].append(c.device_firmware(dev_id))
             except (OSError, TransportError, TimeoutError) as e:
                 out["devices"].append({"id": dev_id, "error": str(e)})
+    return out
+
+
+def apower_firmware(s: Settings, host: str | None, ids) -> dict[int, str]:
+    """Each aPower's own firmware, in ONE session: 1833 ``device_firmware(id)`` ``bms_ver``,
+    the value the Battery tab shows as Firmware. id -> version; a unit whose read fails or
+    that reports none is left out (unknown, never a guess). Read rarely by the poller
+    (APOWER_FW_EVERY_S), for each aPower's Home Assistant device."""
+    out: dict[int, str] = {}
+    with _client(s, host) as c:
+        c.login()
+        for dev_id in ids:
+            try:
+                ver = (c.device_firmware(dev_id) or {}).get("bms_ver")
+            except Exception:  # noqa: BLE001 — one unit's failed read must not hide the others
+                continue
+            if isinstance(ver, str) and ver.strip():
+                out[dev_id] = ver.strip()
     return out
 
 
@@ -1328,10 +1385,10 @@ def summary(s: Settings, host: str | None = None, *, mock: bool = False,
                 "kwh_uti_in": pf.get("kwh_uti_in"), "kwh_uti_out": pf.get("kwh_uti_out"),
                 "kwh_fhp_chg": pf.get("kwh_fhp_chg"), "kwh_fhp_di": pf.get("kwh_fhp_di"),
                 "kwh_gen": pf.get("kwh_gen"),
-                # Raw 1301 name — for TOU this is the site's TARIFF, not a mode
-                # name. Overwritten with the canonical label below once mode_list
-                # resolves the active id; see _canonical_power_mode.
-                "generator_w": pf.get("p_gen"), "mode": pf.get("name"),
+                # The mode comes from 1726 mode_list, set below. Never the 1301
+                # name: for TOU that is the site's plan ("Solar & Battery Plan"),
+                # not a mode, and showing it made the mode label flap (2026-12-06).
+                "generator_w": pf.get("p_gen"), "mode": None,
                 "run_status": pf.get("run_status"),
                 "run_status_desc": (catalog.run_status_desc(pf.get("run_status"))
                                     if pf.get("run_status") is not None else None),
@@ -1361,12 +1418,9 @@ def summary(s: Settings, host: str | None = None, *, mock: bool = False,
             # (and therefore out of the MQTT state payload) — they exist to be
             # persisted for later analysis, not published every poll.
             out["tou_tiers"] = _tou_tiers_from_power_flow(pf)
-            ml = c.mode_list()
-            cur = ml.get("current_id")
-            modes = modes_from_list(ml)
+            cur, modes, active = _resolve_mode_list(host, c.mode_list())
             out["mode"] = {"current_id": cur, "modes": modes}
             # canonical name of the active mode for the power card
-            active = next((m for m in modes if m["active"]), None)
             if active:
                 out["power"]["mode"] = active["name"]
                 out["power"]["tariff"] = active["tariff"]
@@ -1451,7 +1505,7 @@ def summary(s: Settings, host: str | None = None, *, mock: bool = False,
                     out["power"]["grid_leg_v"] = [round(float(v), 1) for v in gv
                                                   if v is not None]
                 for k in ("mainRelay1Status", "mainRelay2Status", "gridRelay2",
-                          "solarRelayStatus", "blackStartRelay"):
+                          "solarRelayStatus", "pvRelay2", "blackStartRelay"):
                     if run.get(k) is not None:
                         out.setdefault("relays", {})[k] = run[k]
             except (OSError, TransportError, TimeoutError, ValueError) as e:

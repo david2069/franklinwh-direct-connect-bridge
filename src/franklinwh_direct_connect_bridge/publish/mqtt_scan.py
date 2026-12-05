@@ -100,9 +100,11 @@ def analyze(msgs: dict[str, bytes], own_ident: str, prefix: str, own_node: str) 
         from . import identity
         mine = ident == own_ident or (identity.APOWER_MARK in ident
                                       and identity.node_of(ident) == own_node)
-        # An aPower device carries no sw_version (its firmware isn't read): it is ours when
-        # the device it is connected via is.
-        sw = d.get("sw_version") or (devices.get(d.get("via_device") or "") or {}).get("sw_version")
+        # An aPower device's sw_version is its own firmware (1833), or none while unknown:
+        # it is ours when the device it is connected via is.
+        sw = d.get("sw_version")
+        if not _is_ours(sw):
+            sw = (devices.get(d.get("via_device") or "") or {}).get("sw_version")
         is_self = mine and _is_ours(sw)
         if ident == own_ident and not is_self:      # a non-self producer under OUR identifier
             collision = True
@@ -183,10 +185,11 @@ def find_orphans(msgs: dict[str, bytes], live_nodes, prefix: str) -> dict[str, A
         g["topics"].append(topic)
         if dev.get("via_device"):
             via[key] = dev["via_device"]
-    # An aPower device carries no sw_version (its firmware isn't read): it is ours when the
-    # device it is connected via is ours.
+    # An aPower device's sw_version is its own firmware (1833), or none while unknown: it is
+    # ours when the device it is connected via is ours.
     for key, g in groups.items():
-        if not g["ours"] and not g["sw_version"] and (groups.get(via.get(key, "")) or {}).get("ours"):
+        if not g["ours"] and (not g["sw_version"] or identity.APOWER_MARK in key) \
+                and (groups.get(via.get(key, "")) or {}).get("ours"):
             g["ours"] = True
 
     ours_live, ours_orphan, foreign = [], [], []

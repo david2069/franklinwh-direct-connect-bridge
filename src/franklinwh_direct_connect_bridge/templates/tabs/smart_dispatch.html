@@ -1,4 +1,5 @@
 {% from "partials/plan_card.html" import plan_card %}
+{% from "partials/prices_used.html" import prices_used_strip %}
 <div x-data="smartDispatchTab()" class="space-y-4 max-w-5xl">
 
   <!-- Smart Dispatch (#612 §7, hems.dispatch): the plan and the action
@@ -27,6 +28,8 @@
        mode, reserve and TOU schedule, or the Smart Dispatch plan when Auto is On. Read-only.
        The chart is laid out as the Prices tab's. -->
   <div x-show="sub === 'model'" x-cloak x-data="sdModel()" class="space-y-4" data-testid="sd-model">
+    <!-- Prices used (owner approved 2026-12-05) -->
+    {{ prices_used_strip('m && m.prices_used', 'prices-used-model') }}
     <div class="card">
       <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
         <span class="card-label" style="margin-bottom:0">The next 48 hours <a :href="$store.app.guideUrl('hems/forecast-model/')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a></span>
@@ -138,6 +141,8 @@
   </div>
 
   <div x-show="sub === 'plan'" class="space-y-4">
+  <!-- Prices used (owner approved 2026-12-05) -->
+  {{ prices_used_strip('v && v.prices_used', 'prices-used-plan') }}
   <!-- What is missing before a plan can be worked out. -->
   <div class="card space-y-2" x-show="v && v.missing.length" data-testid="sd-missing">
     <div class="card-label" style="margin-bottom:0">Needed for a plan</div>

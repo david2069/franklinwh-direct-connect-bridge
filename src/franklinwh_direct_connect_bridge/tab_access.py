@@ -31,6 +31,7 @@ SHARED_READS: tuple[str, ...] = (
     "/api/capabilities", "/api/providers", "/api/constants", "/api/battery/command",
     "/api/offgrid/status", "/api/generator",
     "/api/prices/source",                  # whether the Prices tab shows (#893)
+    "/api/notify/recent",                  # Open alerts → Recent notifications (2026-12-05)
 )
 
 #: Each tab's own reads.

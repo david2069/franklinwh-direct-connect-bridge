@@ -35,6 +35,8 @@ def _poller_state(summ: dict) -> dict:
     st.update(entities.device_payload(scheduler.device_snapshot(summ, summ.get("device_extras"))))
     st.update(entities.late_state(st, now=time.time(), alarms=0))
     st.update(entities.apower_payload((summ.get("device_extras") or {}).get("apowers")))  # #1030
+    # round 3: capacity from System Setup and the site clock, as poller._site_payload
+    st.update(entities.site_payload(st, capacity_kwh=13.6, offset_min=600))
     return st
 
 
@@ -74,7 +76,8 @@ def test_every_control_state_key_is_published_except_the_unpolled_circuits(mock_
     # A mock has no Battery Command entities (#705): no Modbus TCP Server to reach.
     missing = [c["state_key"] for c in entities.CONTROLS
                if c["state_key"] not in st and c["state_key"] not in NOT_IN_POLL
-               and c["key"] not in entities.BATTERY_KEYS]
+               and c["key"] not in entities.BATTERY_KEYS
+               and c["key"] not in entities.LOCK_KEYS]     # their own topic (control_lock)
     assert not missing
 
 

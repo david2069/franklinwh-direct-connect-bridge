@@ -2024,19 +2024,6 @@ def net_health_snapshot(store, gateway_id: str | None, now_ts: float,
     return out
 
 
-def _msg_when(text: str | None, now: dt.datetime) -> dt.datetime | None:
-    """The cloud's message time (``2026-12-05 06:42:10``, the gateway's wall clock as the
-    app gives it) as an aware time on ``now``'s clock; None when missing or unparseable."""
-    if not text:
-        return None
-    try:
-        when = dt.datetime.fromisoformat(str(text).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    tz = now.tzinfo or dt.timezone.utc
-    return when.replace(tzinfo=tz) if when.tzinfo is None else when.astimezone(tz)
-
-
 def _when_text(when: dt.datetime | None, now: dt.datetime) -> str | None:
     """An event's time for a message: ``HH:MM`` today on ``now``'s clock (the gateway's),
     ``Yesterday HH:MM`` yesterday, else ``D Mon HH:MM`` (``3 Dec 14:05``)."""
@@ -2106,7 +2093,7 @@ def cloud_link_snapshot(settings, store, gateway_id: str | None,
         try:
             last = (store.cloud_messages(gateway_id, limit=1) or [None])[0] or {}
             out["app_message.last"] = last.get("title") or None
-            when = _msg_when(last.get("time"), now)
+            when = _ts_when(last.get("ts"), now)
             # The text as is when it doesn't parse.
             out["app_message.last_time"] = (_when_text(when, now) if when is not None
                                             else (last.get("time") or None))
@@ -3229,11 +3216,56 @@ def run_action(action: dict, *, settings, client, store, snapshot: dict,
 
     Also the single seam the Outcome path goes through, so a caller (or a test) that
     substitutes this function still controls both."""
-    return _run_action_body(action, settings=settings, client=client, store=store,
-                            snapshot=snapshot, host=host, window_min=window_min,
-                            gateway_id=gateway_id, dry_run=dry_run,
-                            schedule_id=schedule_id, schedule_name=schedule_name,
-                            window_end_ts=window_end_ts)
+    res = _run_action_body(action, settings=settings, client=client, store=store,
+                           snapshot=snapshot, host=host, window_min=window_min,
+                           gateway_id=gateway_id, dry_run=dry_run,
+                           schedule_id=schedule_id, schedule_name=schedule_name,
+                           window_end_ts=window_end_ts)
+    if not dry_run:
+        _audit_command(action, res, store=store, gateway_id=gateway_id,
+                       schedule_name=schedule_name)
+    return res
+
+
+#: Scheduler action kind -> its Audit trail action, for the commands to the aGate.
+_AUDIT_KINDS = {"set_mode": "set_mode", "smart_circuit": "smart_circuit",
+                "reserve_soc": "set_reserve", "force": "battery_command"}
+
+
+def _audit_command(action: dict, res: str, *, store, gateway_id, schedule_name) -> None:
+    """A scheduler command to the aGate in the Audit trail (source ``scheduler``), which
+    also makes it Home Assistant's Last Command and Last Command Result. Never raises."""
+    kind = (action or {}).get("kind")
+    try:
+        if kind == "offgrid":
+            on = on_value(action.get("on"))
+            act = "go_off_grid" if on else "reconnect_grid"
+            detail = "go off-grid" if on else "reconnect to grid"
+        elif kind in _AUDIT_KINDS:
+            act = _AUDIT_KINDS[kind]
+            if kind == "set_mode":
+                detail = f"mode={action.get('mode')}"
+            elif kind == "smart_circuit":
+                detail = (f"circuit={action.get('circuit')} "
+                          f"{'on' if on_value(action.get('on')) else 'off'}")
+            elif kind == "reserve_soc":
+                detail = f"mode={action.get('mode')} soc={action.get('soc')}%"
+            else:
+                detail = f"Force {str(action.get('direction') or '').capitalize()}".strip()
+        else:
+            return
+        if schedule_name:
+            detail += f" · schedule {schedule_name}"
+        text = str(res or "")
+        low = text.lower()
+        if "skipped" in low:
+            return                       # nothing was sent
+        ok = not ("failed" in low or "refused" in low or "error" in low)
+        if store is not None and hasattr(store, "log_control_event"):
+            store.log_control_event(act, gateway_id=gateway_id, source="scheduler",
+                                    detail=detail, result=text[:200], ok=ok)
+    except Exception as e:  # noqa: BLE001 — auditing never breaks a schedule
+        log.debug("scheduler command not audited: %s", e)
 
 
 def _run_action_body(action: dict, *, settings, client, store, snapshot: dict,

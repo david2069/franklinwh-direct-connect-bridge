@@ -97,6 +97,12 @@ CATALOGUE: dict[str, dict] = {
     "GRID_CHARGE_SELF_CONSUMPTION": {"kind": CONDITION, "severity": WARNING,
                                      "open_s": 600, "resolve_s": 120,
                                      "title": "Battery charging from the grid in Self-Consumption"},
+    # The aGate is islanded and nobody asked for it (owner 2026-12-05): client._off_grid_kind
+    # "outage", the same reading the off_grid notification words. A user-requested off-grid
+    # is a notification only. Opens at once, as the notification does.
+    "OFF_GRID_OUTAGE": {"kind": CONDITION, "severity": CRITICAL,
+                        "open_s": 0, "resolve_s": 120,
+                        "title": "Off-grid: grid outage"},
     # The aGate's firmware changed, also across a bridge restart (owner 2026-12-03). Critical
     # so it shows the dialog and reaches HA: behaviour can change with firmware.
     "FIRMWARE_CHANGED": {"kind": EVENT, "severity": CRITICAL,
@@ -296,6 +302,30 @@ def evaluate(store, now: float | None = None) -> list[dict]:
     return changes
 
 
+# ── OFF_GRID_OUTAGE (from the poll's off_grid_kind) ─────────────────────────────
+def off_grid_outage(gateway_id: str, summ: dict, now: float | None = None) -> bool | None:
+    """Publish this poll's OFF_GRID_OUTAGE fact from ``off_grid_kind``, the reading the
+    notify engine's off_grid push uses: bad while it is ``"outage"``, good once the grid
+    is back or the kind is ``"simulated"``. Nothing is published when the poll could not
+    say (no reading, an aGate starting up, or off-grid with the kind unknown), so a missed
+    reading neither opens nor ends an episode."""
+    p = (summ or {}).get("power") or {}
+    if not (summ or {}).get("ok") or "off_grid" not in p or p.get("agate_starting"):
+        return None
+    if not p.get("off_grid"):
+        bad = False
+    elif p.get("off_grid_kind") == "outage":
+        bad = True
+    elif p.get("off_grid_kind") == "simulated":
+        bad = False
+    else:
+        return None
+    set_condition(gateway_id, "OFF_GRID_OUTAGE", bad, now=now,
+                  detail="The aGate is off-grid with no off-grid request: a grid outage. The "
+                         "home runs from the battery until the grid returns." if bad else "")
+    return bad
+
+
 # ── WORKER_STALLED (from the supervisor's own verdict) ─────────────────────────
 def _worker_gateway(w) -> str:
     scope = getattr(w, "scope", "") or ""
@@ -466,6 +496,7 @@ class AlertMonitor:
         self._problem_sig = None
         self._version_sig = None
         self._status_sig = None
+        self._diag_last = float("-inf")
 
     def heartbeat_once(self, now: float | None = None) -> bool:
         """The bridge-level "Bridge heartbeat" (spec §11), every HEARTBEAT_EVERY_S, sent
@@ -548,6 +579,22 @@ class AlertMonitor:
         self._status_sig = sig
         return True
 
+    def diagnostics_once(self, now: float | None = None) -> bool:
+        """Publish the bridge's Warnings / Errors (24h), Most Frequent Problem and Last
+        Restart (round 3) every HEARTBEAT_EVERY_S. Rides the heartbeat's connection.
+        Returns True if it published."""
+        from . import logbuffer, state as _state
+        from .publish import entities
+        if self._hb is None or not self._hb.is_connected():
+            return False
+        ts = float(now if now is not None else time.time())
+        if ts - self._diag_last < entities.HEARTBEAT_EVERY_S:
+            return False
+        self._hb.publish_diagnostics(entities.bridge_diagnostics_payload(
+            logbuffer.problem_stats(ts), _state.STARTED_AT))
+        self._diag_last = ts
+        return True
+
     def stop_heartbeat(self) -> None:
         if self._hb is not None:
             self._hb.stop()
@@ -568,6 +615,10 @@ class AlertMonitor:
             self.status_once(now=ts)
         except Exception as e:  # noqa: BLE001 — publishing never stops the monitor
             log.debug("bridge status not published: %s", e)
+        try:
+            self.diagnostics_once(now=ts)
+        except Exception as e:  # noqa: BLE001 — publishing never stops the monitor
+            log.debug("bridge diagnostics not published: %s", e)
         if store is None:
             return
         check_workers(self.registry, now=ts)

@@ -376,6 +376,17 @@ def notify_on(store, settings, key: str = "off_grid") -> bool:
     return bool(getattr(settings, "ha_notify", False)) and _enabled(config(store), key)
 
 
+def _mode_key(summ: dict) -> dict | None:
+    """The active mode of a summary's 1726 mode_list reading: its id, scheduling type
+    and name; None when the reading names no active mode."""
+    m = summ.get("mode") or {}
+    active = next((x for x in m.get("modes") or [] if x.get("active")), None)
+    if not active:
+        return None
+    return {"id": m.get("current_id"), "workmode": active.get("workmode"),
+            "name": active.get("name")}
+
+
 def evaluate(summ: dict, prev: dict | None, cfg: dict,
              capacity_kwh: float | None = None) -> list[tuple[str, dict]]:
     """Transitions worth notifying, gated by config. Returns [(event, values), …].
@@ -395,10 +406,18 @@ def evaluate(summ: dict, prev: dict | None, cfg: dict,
                                  "metrics": off_grid_metrics(c, capacity_kwh)})
                    if c.get("off_grid") else ("on_grid", {}))
 
-    # Operating mode changed (#763): both readings name a mode, and they differ.
-    pm, cm = p.get("mode"), c.get("mode")
+    # Operating mode changed (#763): both readings name a mode, and the MODE differs —
+    # its 1726 id or scheduling type, not its label (owner 2026-12-06: one TOU mode
+    # labelled "Time-of-Use" and then its plan's name sent four false notifications).
+    pk, ck = _mode_key(prev), _mode_key(summ)
+    pm, cm = p.get("mode") or (pk or {}).get("name"), c.get("mode") or (ck or {}).get("name")
+    if pk and ck:
+        changed = (pk["id"], pk["workmode"]) != (ck["id"], ck["workmode"])
+    else:   # a reading without mode_list: only when neither has one (no 1726 at all)
+        changed = "mode" not in prev and "mode" not in summ and pm != cm
     if (_enabled(cfg, "mode_change") and prev.get("ok") and summ.get("ok")
-            and pm and cm and pm != cm and "unknown" not in (str(pm).lower(), str(cm).lower())):
+            and pm and cm and changed
+            and "unknown" not in (str(pm).lower(), str(cm).lower())):
         out.append(("mode_change", {"from": pm, "to": cm}))
 
     ps, cs = p.get("soc"), c.get("soc")

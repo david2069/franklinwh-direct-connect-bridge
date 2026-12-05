@@ -1472,6 +1472,9 @@ def create_app() -> FastAPI:
                             target.cloud_mode = data.get("effective_mode") or ""
                             target.cloud_programme = data.get("programme")
                             target.cloud_ts = data["ts"]
+                            if data.get("solar_hw") is not None:     # MPPT, remote solar
+                                target.cloud_solar = data["solar_hw"]
+                                target.cloud_solar_ts = data["ts"]
                             if data.get("alarms") is not None:
                                 target.cloud_alarms = data["alarms"]
                                 target.cloud_alarms_ts = data["ts"]
@@ -4234,15 +4237,26 @@ def create_app() -> FastAPI:
         st = _ha_store()
         return {"events": (st.notify_log(limit=limit, event=event) if st else [])}
 
+    @app.get("/api/notify/recent")
+    def api_notify_recent(hours: int = Query(24, ge=1, le=168)):
+        """The Open alerts dialog's Recent notifications (owner 2026-12-05): the sends of
+        the last ``hours`` from the delivery log, newest first, one row per send. Read-only;
+        not counted in the alerts badge."""
+        st = _ha_store()
+        since = time.time() - hours * 3600
+        return {"hours": hours, "sends": (st.notify_recent(since) if st else [])}
+
     @app.get("/api/cloud/messages")
     def api_cloud_messages(gateway: str | None = Query(None),
                            limit: int = Query(200, ge=1, le=500)):
         """Logs → FranklinWH app messages (#1047): the app's messages the cloud watcher has
-        stored, newest first, and the gateway's Storm Hedge state (None = not read)."""
+        stored, newest first, times on the aGate's clock, and the gateway's Storm Hedge
+        state (None = not read)."""
         from . import cloud_messages
         st = _ha_store()
         gw = state.get_gateway(gateway) if gateway else None
-        return {"messages": (st.cloud_messages(gateway, limit=limit) if st else []),
+        return {"messages": cloud_messages.for_view(st.cloud_messages(gateway, limit=limit)
+                                                    if st else []),
                 "storm_active": cloud_messages.storm_now(gw),
                 "cloud": bool(get_settings().fwh_cloud_email
                               and get_settings().fwh_cloud_password)}
@@ -7056,8 +7070,13 @@ def create_app() -> FastAPI:
         an unreachable source: its values are null."""
         from . import dynamic_price
         store, meter, tz, basis = _prices_context(gateway)
-        return dynamic_price.days(get_settings(), store, time.time(), tz,
-                                  meter_id=(meter or {}).get("id"), basis=basis)
+        now = time.time()
+        d = dynamic_price.days(get_settings(), store, now, tz,
+                               meter_id=(meter or {}).get("id"), basis=basis)
+        # Prices used (owner approved 2026-12-05): from what was just read, nothing more
+        gw = gateway or getattr(state.default_gateway(), "id", None)
+        d["prices_used"] = dynamic_price.prices_used(get_settings(), store, gw, now, 48, days=d)
+        return d
 
     @app.get("/api/solar/export-value")
     def api_solar_export_value(gateway: str | None = Depends(_gateway_opt)):
@@ -7199,8 +7218,11 @@ def create_app() -> FastAPI:
         try:
             store = db.get_store(get_settings())
             if store is not None:
+                from . import command_feedback as _cf
+                _o = _cf.outcome_of(result)
                 store.log_control_event(action, gateway_id=gateway, source="ui",
-                                        detail=detail, result=str(result)[:200], ok=ok)
+                                        detail=detail, result=str(result)[:200], ok=ok,
+                                        **({"outcome": _o} if _o else {}))
                 # 3 · COMMAND_REFUSED (#271): every control_log row with ok=0. Not a
                 # worker dying (WORKER_STALLED has it) nor a cloud sign-in, which is
                 # not a command.
@@ -9263,9 +9285,11 @@ def create_app() -> FastAPI:
     def api_apower_specs(gateway: str = Depends(_gateway_q)):
         """aPower model spec table (usable/rated kWh, kW) + the selected gateway's aPower COUNT
         and model, so the UI can derive battery capacity = usable_kwh × count. Count and model
-        come from the cached firmware (FHP_SN; PE_HW_VER via the catalogue, #496)."""
+        come from the cached firmware (FHP_SN; PE_HW_VER via the catalogue, #496); the
+        model's ratings from the cloud's aPower table when it names it (owner, 2026-12-05)."""
         from . import devicedb as _ddb, system_setup
         count, family = None, None
+        models = _ddb.apower_specs()
         try:
             gw = _gw_or_404(gateway)
             # System Setup reads the aPowers from the login manifest (cached); the summary's
@@ -9273,6 +9297,18 @@ def create_app() -> FastAPI:
             v = system_setup.values(_gw_store(), get_settings(), gw.id,
                                     gw.active_host or gw.configured_host)
             units = v.get("_apower_models")
+            host = gw.active_host or gw.configured_host
+            ap = system_setup.apower(_gw_store(), gw.id, host,
+                                     system_setup._derive(get_settings(), host))   # cached
+            if ap["source"] == "cloud" and ap["model"]:
+                # The cloud's aPower table names this gateway's model (owner, 2026-12-05):
+                # its ratings replace the datasheet's for that model in the picker.
+                per = {k: round(ap[k] / ap["count"], 2) if ap[k] is not None else None
+                       for k in ("rated_kwh", "charge_kw", "discharge_kw")}
+                cloud_row = {"model": ap["model"], "usable_kwh": per["rated_kwh"],
+                             "rated_kwh": per["rated_kwh"], "charge_kw": per["charge_kw"],
+                             "discharge_kw": per["discharge_kw"], "source": "cloud"}
+                models = [cloud_row] + [m for m in models if m["model"] != ap["model"]]
             if isinstance(units, list) and units:
                 count = len(units)
                 family = v.get("apower_model") or None
@@ -9284,7 +9320,7 @@ def create_app() -> FastAPI:
                 family = fams.pop() if len(fams) == 1 else None    # mixed or unknown: not guessed
         except Exception:  # noqa: BLE001
             count = None
-        return {"models": _ddb.apower_specs(), "apower_count": count, "apower_model": family}
+        return {"models": models, "apower_count": count, "apower_model": family}
 
     @app.get("/api/support-info")
     def api_support_info():

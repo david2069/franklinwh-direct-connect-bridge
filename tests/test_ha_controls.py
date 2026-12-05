@@ -7,7 +7,9 @@ from franklinwh_direct_connect_bridge.publish import entities, handle_command
 def test_controls_are_published_with_command_topics():
     cfgs, state_topic, _ = entities.discovery_configs(
         "abc", {}, "franklinwh-local", "homeassistant")
-    ctrl = {t: c for t, c in cfgs if "/select/" in t or "/switch/" in t}
+    # The Control Lock switches (on their own topic) are tested in test_ha_command_feedback.
+    ctrl = {t: c for t, c in cfgs if ("/select/" in t or "/switch/" in t)
+            and t.split("/")[-2] not in entities.LOCK_KEYS}
     assert len(ctrl) == 6, ("operating mode + three smart circuits + Go Off-Grid + "
                             "Battery Command (#705)")
     for _t, c in ctrl.items():

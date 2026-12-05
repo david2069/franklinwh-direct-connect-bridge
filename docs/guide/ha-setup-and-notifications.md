@@ -446,14 +446,14 @@ off-grid reminder an interval in minutes.
 | Trigger | Default | Sent when | Message |
 |---|---|---|---|
 | aGate offline / online | on | The gateway stops or starts answering polls. A poll the aGate refuses (its login or power-flow read answers `result 1`) counts as not answering, and the log gives the reason. | "aGate is UNREACHABLE [gateway] — check network / WiFi / power." / "aGate is reachable again [gateway]." |
-| Off-grid started / ended | on | The off-grid flag changes. The message says why, in the top bar's words: **user requested** (someone asked for off-grid) or **grid outage** (no request was made); **reason unknown** when that wasn't read. It also gives the SoC, stored kWh, home load and solar, and how long the battery will last at the **current** usage: SoC × **Battery capacity** (Automation constants) ÷ (home − solar − generator). An off-grid you requested runs only to the **Reconnect SoC**, when the aGate returns to the grid, so its time is to that. The FranklinWH app estimates from historical usage instead. Without a Battery capacity there is no estimate; when solar covers the home it says so. | "Gateway went OFF-GRID [gateway] (grid outage) — running on battery: SoC 80%, stored 10.9 kWh, home 2.0 kW — about 5 h 26 min left at current usage." / "Gateway is back ON-GRID [gateway]." |
+| Off-grid started / ended | on | The off-grid flag changes. The message says why, in the top bar's words: **user requested** (someone asked for off-grid) or **grid outage** (no request was made); **reason unknown** when that wasn't read. It also gives the SoC, stored kWh, home load and solar, and how long the battery will last at the **current** usage: SoC × **Battery capacity** (Automation constants) ÷ (home − solar − generator). An off-grid you requested runs only to the **Reconnect SoC**, when the aGate returns to the grid, so its time is to that. The FranklinWH app estimates from historical usage instead. Without a Battery capacity there is no estimate; when solar covers the home it says so. A grid outage also opens the `OFF_GRID_OUTAGE` alert (see [Alerts](#alerts)). | "Gateway went OFF-GRID [gateway] (grid outage) — running on battery: SoC 80%, stored 10.9 kWh, home 2.0 kW — about 5 h 26 min left at current usage." / "Gateway is back ON-GRID [gateway]." |
 | Battery dispatch (VPP / force) started / ended | on | A dispatch is found active at start-up, one starts (from a VPP programme, the app, the Modbus Bridge, or a force from this bridge), or one ends. The message names the source and gives the site's power; "ended" says how long it ran when its start was seen (#173). | "FWH Direct Bridge · VPP dispatch active at startup" / "FWH Direct Bridge · Battery dispatch started (VPP)" / "FWH Direct Bridge · Battery dispatch ended" |
 | Battery SoC drops below | off, 20 % | SoC crosses the threshold downward. | "Battery SoC dropped below 20% [gateway] (now N%)." |
 | Battery SoC reaches | off, 100 % | SoC crosses the threshold upward. | "Battery SoC reached 100% [gateway] (now N%)." |
 | Bridge started / restarted / stopped | on | The bridge starts or stops. A start after a clean stop is a **restart**: it says how long the bridge was down and, after an update, the version it came from. A start with no clean stop before it (first run, or a crash or power cut) is **started**. | "Bridge started (v0.5.36)." / "Bridge restarted (v0.5.36, updated from 0.5.35) after 1 min 35 s down." / "Bridge stopping (v0.5.36) — no polling or notifications until it starts again." |
 | Daily health report amber or red | on | The 07:00 [health report](health-report.md) is amber or red. | "FWH Direct Bridge · Health amber" and the reasons. |
 | Today's solar won't fill the battery | on | While solar is still forecast today, the solar left won't take the battery to 100 % ([Solar forecast](energy-and-costs.md#solar-forecast)). Once a day per gateway. | "Today's solar won't fill the battery [Home]: about 3.5 kWh left, and it needs 10.9 kWh to reach 100% (now 20%)." |
-| Operating mode changed | on | The operating mode read from the aGate changes, between two readings that both name a mode, including modes beyond the classic three such as Smart Energy Dispatch (the app's Energy Optimiser). Button: **Turn off**. | "Operating mode changed [gateway]: Self-Consumption → Time-of-Use." |
+| Operating mode changed | on | The operating mode read from the aGate (its mode list) changes, between two readings that both name a mode — the mode itself, not only its name, including modes beyond the classic three such as Smart Energy Dispatch (the app's Energy Optimiser). Button: **Turn off**. | "Operating mode changed [gateway]: Self-Consumption → Time-of-Use." |
 | aGate on 4G mobile / off 4G | off | The **aGate is using 4G** alert opens or clears (both held 5 minutes, see [Alerts](#alerts)). Button: **Turn off**. | "aGate is using 4G mobile [gateway]: Wi-Fi is on standby." / "aGate is no longer on 4G [gateway]." |
 | Automatic Wi-Fi tries: still on 4G, paused | on | The first [automatic Wi-Fi try](#automatic-wi-fi-tries) of a run, while the aGate is still on 4G. Buttons: **Reconnect now** (one try at once) and **Not today** (no more tries until midnight). Then once when the tries pause, with the reason. | "aGate still on 4G: On 4G for 30 min [gateway]. Trying to reconnect to Wi-Fi Home-2G now, …" / "Wi-Fi tries paused: Automatic Wi-Fi tries paused: Home-2G not seen in 3 scans [gateway]. …" |
 | FranklinWH app messages | on | A new message appears in the FranklinWH app (Emergency Backup activated or deactivated, storm events and the rest), read from the FranklinWH cloud. Shown only while the FranklinWH cloud is signed in. See [FranklinWH app messages and Storm Hedge](#franklinwh-app-messages-and-storm-hedge). | "FWH Direct Bridge · App: Emergency Backup Activated" and the app's text. |
@@ -550,6 +550,7 @@ What raises one today:
 | `SCHEDULE_FAILED` | event | critical | A scheduled action fails | Acknowledged |
 | `SCHEDULE_MISSED` | event | warning | A schedule's window closes without a successful run (#581) | Acknowledged |
 | `GRID_CHARGE_SELF_CONSUMPTION` | condition | warning | For 10 minutes the mode is Self-Consumption and the battery charges at more than 1 kW while more than 1 kW comes from the grid, and no TOU charge window, force from this bridge, VPP (1707 programme 9) or bridge schedule explains it. The message gives both figures and says this is possibly Storm Hedge or a remote command; when the FranklinWH cloud reports an active storm it says so instead. Works without the cloud | It stops for 2 minutes |
+| `OFF_GRID_OUTAGE` | condition | critical | The aGate is off-grid with no off-grid request (the top bar's `OFF-GRID · OUTAGE`, the same reading the off-grid notification words as **grid outage**). Opens at once. An off-grid you requested is not an alert, only the notification; nor is one whose reason wasn't read | The grid is back, or the off-grid is one you requested, for 2 minutes |
 | `FIRMWARE_CHANGED` | event | critical | The aGate's firmware version differs from the last one seen on this gateway, including an update while the bridge was stopped or restarting. The message gives both versions. | Acknowledged |
 
 The same event again within 10 minutes is added to the open alert (its count goes up)
@@ -617,6 +618,19 @@ platform, integrations in use and library versions as attributes
 
 Closed alerts are kept 90 days; open ones are never removed.
 
+#### Recent notifications
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+Alerts are faults that stay open; notifications are things that happened. The **Open
+alerts** list ends with **Recent notifications**: what the bridge sent in the last 24 hours,
+newest first, from the delivery log. Each send is one row, however many devices it went
+to: the time (the site's time), **Sent**, **Failed** (or **Failed on** the devices it
+missed) or **Not sent** when it reached no device, then the title and the message. With
+none it says "No notifications in the last 24 hours." **All in Logs** opens **Logs →
+Notifications**, the full log. It is read-only, and the badge still counts open alerts
+only.
+
 ### FranklinWH app messages and Storm Hedge
 
 <span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.74</span>
@@ -629,7 +643,8 @@ over two hours, and only the FranklinWH app said why (#420, #1047). Two things c
   the bridge reads the app's message log and the storms in progress with each cloud status
   check (every 5 minutes by default), on the same sign-in and with the same back-off. A new
   message is sent as **FranklinWH app messages** (title "FWH Direct Bridge · App: …"
-  and the app's text) and listed in **Logs → FranklinWH app messages**, newest first.
+  and the app's text) and listed in **Logs → FranklinWH app messages**, newest first,
+  with times on the aGate's clock (the cloud gives them in UTC) <span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>.
   Messages are kept by the app's message id, so a restart never sends one again; the
   first read only records the messages already in the app. A storm in progress turns on
   **Storm Hedge Active** in Home Assistant ([entities](ha-entities.md#storm-hedge-and-franklinwh-app-messages)).
@@ -640,6 +655,37 @@ over two hours, and only the FranklinWH app said why (#420, #1047). Two things c
 
 Both triggers are on by default; turn either off under **Auto-notify triggers**. The
 switch stops the notification; the alert and the Logs list stay.
+
+#### Message categories
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+Each message has the FranklinWH app's category, shown in **Logs → FranklinWH app messages**
+and as the `category` attribute of **Last FranklinWH Message**. The names are the app's own,
+from its notification settings (franklinwh-cloud `get_notification_settings`): for example
+*Grid outage*, *Generator*, *Storm* and *High load*, each with its event codes. The bridge
+finds each message's event code with `get_messages_by_type`, whose message ids are the same
+as the app's message log:
+
+- When the cloud is signed in, and then daily, it reads the category list and asks for the
+  messages of event codes 1 to 60, newest first, 20 a page, until a page holds only
+  messages it already knows. Usually one or two requests each.
+- In between, only a new message it doesn't know yet is looked up (one request).
+- A message with no gateway (a promotion) is a **FranklinWH announcement**; a message the
+  cloud doesn't place in a category is **Other**. The message's `type` is kept too.
+
+Both lists are kept in the bridge's database, so a restart doesn't read them again until
+the next sign-in or day. The messages are only ever read.
+
+#### The aPower model table
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+On the same sign-in, and then daily, the bridge reads the FranklinWH cloud's aPower model
+table (`get_power_cap_config_list`): each model code (`peHwVersion`) with the model's name,
+rated capacity and charge and discharge power. It names each aPower from its model code and
+sets the battery capacity and limits from it; see
+[System Setup](tour.md#settings-by-sub-tab) for how the model is chosen without the cloud.
 
 From 0.5.75 a schedule can use them too: `storm.active`, `app_message.last`,
 `app_message.last_time`, `app_message.age_min`, `app_messages.new` and `alert.grid_charge_self` (see
@@ -1052,9 +1098,9 @@ tokens.
 | Setup checks | `api_setup_ha_checks()` in `app.py`; `setup_wizard.js` | `GET /api/setup/ha-checks` |
 | Notification devices | `ha_instances.notify_targets()`, `send_notification()` | `GET`/`POST /api/ha/notify-devices`, `PATCH`/`DELETE /api/ha/notify-devices/{id}`, `POST …/test`, `POST …/test-buttons`, `GET …/test-buttons/{request_id}`, `POST …/broadcast`, `GET /api/ha/notify-targets` |
 | Push notifications switch | `ha_notify` setting; `actionable.build()` | — |
-| Triggers and Send to | `notify_engine.py`; `actionable.targets()` | `PUT /api/notify/triggers` (`target`, and `asks` for alerts and Release / Keep), `POST /api/notify/triggers/test`, `GET /api/notify/log` |
+| Triggers and Send to | `notify_engine.py`; `actionable.targets()` | `PUT /api/notify/triggers` (`target`, and `asks` for alerts and Release / Keep), `POST /api/notify/triggers/test`, `GET /api/notify/log`, `GET /api/notify/recent` (`hours`, default 24: the Open alerts list's Recent notifications, one row per send) |
 | Persistent notifications | `Notifier` in `notify.py`; `poller.py` | `POST /api/notify/test` |
-| Alerts | `alerts.py` (`alerts` table) | `GET /api/alerts` (`open=1`, `kind=event\|condition`, `since=<epoch>`), `POST /api/alerts/{id}/ack` (`source`: `ui`, `api`, `ha`), `POST /api/alerts/{id}/dismiss` (same `source`; also acknowledges), `GET /api/status` (`alerts`) |
+| Alerts | `alerts.py` (`alerts` table; `off_grid_outage()` publishes `OFF_GRID_OUTAGE` from the poll's `off_grid_kind`) | `GET /api/alerts` (`open=1`, `kind=event\|condition`, `since=<epoch>`), `POST /api/alerts/{id}/ack` (`source`: `ui`, `api`, `ha`), `POST /api/alerts/{id}/dismiss` (same `source`; also acknowledges), `GET /api/status` (`alerts`) |
 | Buttons | `notify_buttons.py` (`ask_alert()`, `ask_release()`), `actionable.py`; `franklinwh-ha-notify` (`send.py`, `listener.py`, `notify_requests` and `notify_ledger` tables) | — |
 | Tap targets and link buttons | `notify_links.py` (`url_kw()`: none with answer buttons; `LINK_LABEL`); `addon_slug()` in `ha_supervisor.py`; `openFromHash()` in `app.js` (a page opened directly) | `/app/<slug>` |
 | Running force at start-up | `vpp_monitor.py`; `reconcile_interrupted()` in `battery_control.py` (`dispatch_interrupt_policy`) | — |

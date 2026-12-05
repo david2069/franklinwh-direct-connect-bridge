@@ -283,7 +283,7 @@ the AEMO NEM price for the same sensor.
 
 ## Finding a value in the picker
 
-<span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.73</span>
+<span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
 
 The condition fields (entry, exit and **Only if** guard rows, and their **Lookup**), the {x}
 **Insert a value** dialog and the **+ entity** action share one picker. With many Home
@@ -291,8 +291,13 @@ Assistant values exposed, narrow it down:
 
 - **Search** matches the name, the id and the current value, as the picker shows it
   (rounded as in messages).
-- **Filter chips**, one row that scrolls sideways on a phone. Tap a chip again, or **All**,
-  to clear it.
+- **Filter**, the button beside the search, shows what is filtered (**All**, **Favourites**,
+  **Bridge · Number**, **3 filters**) and opens a list of tick boxes. Tick any number: a
+  value shows when it matches one of the ticked boxes in each section. **Clear** shows
+  everything again. A tap outside the list or Escape closes it.
+    - **Show:** **Favourites** (only the values you starred) and **Used in this schedule**
+      (the values and entities this schedule already refers to, in its conditions, guards,
+      messages and actions).
     - **Source:** **Bridge**, or one Home Assistant instance by name.
     - **Kind:** **Number**, **On-off** or **Text** (in the action list: **On-off** or
       **Control**). A Home Assistant value's kind comes from its domain: `binary_sensor`,
@@ -303,13 +308,12 @@ Assistant values exposed, narrow it down:
       known shows under **All** only.
     - **Group:** the groups listed below (not in the action list, whose groups are the
       instances).
-    - **Used in this schedule:** the values and entities this schedule already refers to,
-      in its conditions, guards, messages and actions.
 - **Recent** comes first: the last 10 you picked. Then **Favourites**: tap the star on a row.
-  Both are kept in this browser only; the conditions and {x} share one list, the action list
+  With the **Favourites** filter on, the list is just the starred values. Both are kept in
+  this browser only; the conditions and {x} share one list, the action list
   has its own.
-- With no Home Assistant values exposed, the chips say **Expose entities in the Home
-  Assistant tab**, a link to that tab.
+- With no Home Assistant values exposed, the Filter's **Source** says **Expose entities in
+  the Home Assistant tab**, a link to that tab.
 - Only the rows near the screen are drawn, so a few thousand values scroll smoothly.
 
 ## Every sensor in the picker
@@ -624,7 +628,7 @@ check while the FranklinWH cloud is signed in (see
 |---|---|---|---|
 | `storm.active` | Storm Hedge is active, as **Storm Hedge Active** in Home Assistant | `1`, `0`; None when not read or older than 15 min | each cloud status check |
 | `app_message.last` | The title of the last FranklinWH app message | *text*; None before the first message | each cloud status check |
-| `app_message.last_time` | Its time, as the FranklinWH app gives it | `HH:MM` today on the gateway's clock, `Yesterday HH:MM`, else `D Mon HH:MM` (`3 Dec 14:05`) (*text*); None before the first message | each cloud status check |
+| `app_message.last_time` | Its time on the gateway's clock (the cloud gives it in UTC; <span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>) | `HH:MM` today on the gateway's clock, `Yesterday HH:MM`, else `D Mon HH:MM` (`3 Dec 14:05`) (*text*); None before the first message | each cloud status check |
 | `app_message.age_min` | Minutes since the last FranklinWH app message | minutes; None before the first message or when its time can't be read | each cloud status check |
 | `app_messages.new` | New app messages since the bridge started (not the ones already in the app) | a count | each cloud status check |
 

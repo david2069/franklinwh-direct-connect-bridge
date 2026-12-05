@@ -134,6 +134,13 @@ def now_known(host: str | None = None) -> dt.datetime:
     return dt.datetime.now(dt.timezone(dt.timedelta(minutes=off)))
 
 
+def last_offset(host: str | None = None) -> int | None:
+    """The offset ``host`` last reported, in minutes, without asking it; None until one is
+    known (the scheduler's tick reads it). For Home Assistant's Site Timezone."""
+    with _lock:
+        return _last.get(host)
+
+
 def reset_cache() -> None:
     """Drop cached offsets (tests, and a gateway whose host changed)."""
     with _lock:

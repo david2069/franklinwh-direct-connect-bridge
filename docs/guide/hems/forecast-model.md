@@ -37,6 +37,20 @@ the [Prices tab](../energy-and-costs.md#prices-tab) and on **Solar**.
   The **pvlib active** / **pvlib not active** chip says whether the weather adjustment ran
   (see [pvlib](#pvlib-the-weather-adjustment)).
 
+### Prices used
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
+
+A strip at the top says which prices the 48 hours use, for example
+*Prices used: Dynamic tariff · NEM NSW1 spot · Meter Home · Example Energy Flex · Dynamic ·
+updated 14:40 (3 min ago) · priced 25 of 48 h*: the source (the Dynamic tariff from AEMO NEM
+or a Home Assistant entity, the FranklinWH TOU rates with the date of the bridge's copy, or
+your billing plan), the gateway's meter, the retailer and plan, the tariff type, when the
+price was last updated (site time) and how many of the hours have a buy price. A meter or plan
+not set says **not set**. A source with no sell price adds *export uses the buy price*.
+**Change** opens Billing & Utilities at that meter's plan, or at **Dynamic tariff** for the
+Dynamic source. The Assumptions line *Prices from …* stays.
+
 ## Where each input comes from
 
 | Input | Source |

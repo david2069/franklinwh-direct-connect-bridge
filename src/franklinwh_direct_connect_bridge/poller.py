@@ -69,7 +69,41 @@ def ha_skip(settings: Settings, gw: GatewayState) -> frozenset:
     skip |= entities.apower_skip(getattr(gw, "apower_ids", None))
     # Smart Dispatch's entities once it is set up for this gateway (one app_config read)
     skip |= entities.feature_skip(smart_dispatch=_smart_dispatch_set_up(settings, gw))
+    # aPower S MPPT and remote solar only where System Setup has them (round 3)
+    skip |= _install_skip(settings, gw)
     return skip | (entities.MOCK_ABSENT_KEYS if mock else frozenset())
+
+
+def _install_skip(settings: Settings, gw: GatewayState) -> frozenset:
+    """The MPPT and remote solar entities this install has no hardware for, from System
+    Setup's aPower model and solar type: no I/O. Unreadable: neither published."""
+    try:
+        from . import system_setup
+        host = gw.active_host or gw.configured_host
+        return entities.install_skip(
+            apower_model=_apower_model(settings, gw),
+            solar_type=system_setup.cached_solar_type(get_store(settings), gw.id, host))
+    except Exception:  # noqa: BLE001
+        return entities.CLOUD_SOLAR_KEYS
+
+
+def _site_payload(settings: Settings, gw: GatewayState, st: dict) -> dict:
+    """Total / Available Capacity and Site Timezone (round 3), from System Setup, the
+    site clock the scheduler last read and the site's zone: no I/O. Unknown: null."""
+    from . import setup_wizard, site_time, system_setup
+    host = gw.active_host or gw.configured_host
+    store = get_store(settings)
+    try:
+        cap = system_setup.cached_capacity_kwh(store, gw.id, host)
+    except Exception:  # noqa: BLE001
+        cap = None
+    try:
+        zone = setup_wizard.site_timezone(store) or None
+        zone_off = setup_wizard.tz_offset_minutes(zone) if zone else None
+    except Exception:  # noqa: BLE001
+        zone, zone_off = None, None
+    return entities.site_payload(st, capacity_kwh=cap, offset_min=site_time.last_offset(host),
+                                 zone=zone, zone_offset_min=zone_off)
 
 
 def _smart_dispatch_set_up(settings: Settings, gw: GatewayState) -> bool:
@@ -102,7 +136,7 @@ def _apower_model(settings: Settings, gw: GatewayState) -> str | None:
 
 def ha_apowers(settings: Settings, gw: GatewayState) -> dict:
     """What is known of each aPower the gateway lists, for its own Home Assistant device:
-    id -> {"serial", "model"}. Empty before the first device read. No I/O."""
+    id -> {"serial", "model", "firmware"}. Empty before the first device read. No I/O."""
     ids = [i for i in (getattr(gw, "apower_ids", None) or [])
            if isinstance(i, int) and not isinstance(i, bool)]
     if not ids:
@@ -112,7 +146,28 @@ def ha_apowers(settings: Settings, gw: GatewayState) -> dict:
     except Exception:  # noqa: BLE001 — the model is a label; without it, it is left out
         model = None
     serials = getattr(gw, "apower_serials", None) or {}
-    return {n: {"serial": serials.get(n), "model": model} for n in ids}
+    firmware = getattr(gw, "apower_firmware", None) or {}
+    return {n: {"serial": serials.get(n), "model": model, "firmware": firmware.get(n)}
+            for n in ids}
+
+
+def refresh_apower_firmware(settings: Settings, gw: GatewayState, now: float) -> None:
+    """Each aPower's own firmware (1833) for its Home Assistant device: read once the
+    aPowers are listed, then every APOWER_FW_EVERY_S, never every poll (the aGate is
+    sensitive to load, #123). A mock gateway answers from its emulator. A failed read
+    keeps what was read before; it is tried again on the next slot."""
+    ids = [i for i in (getattr(gw, "apower_ids", None) or [])
+           if isinstance(i, int) and not isinstance(i, bool)]
+    if not ids or (gw.apower_firmware_ts and now - gw.apower_firmware_ts < APOWER_FW_EVERY_S):
+        return
+    gw.apower_firmware_ts = now
+    try:
+        fw = client.apower_firmware(settings, gw.active_host or gw.configured_host, ids)
+    except Exception as e:  # noqa: BLE001 — a firmware read never breaks the poll
+        log.debug("[%s] aPower firmware read failed: %s", gw.id, e)
+        return
+    if fw:
+        gw.apower_firmware = {**(gw.apower_firmware or {}), **fw}
 
 
 def _fmt_outage(seconds: float | None) -> str:
@@ -149,6 +204,8 @@ SWEEP_GAP_MAX_S = 3600
 
 #: How often the aGate's network state is read for Home Assistant (#134).
 NET_EVERY_S = 600
+#: How often each aPower's own firmware (1833) is re-read for its Home Assistant device.
+APOWER_FW_EVERY_S = 3600
 #: How often the home-load forecast is worked out and published to HA (#713). No aGate
 #: read: hems on the stored history.
 LOAD_FORECAST_EVERY_S = 1800
@@ -190,6 +247,22 @@ def _with_today(settings, gw, extras: dict | None) -> dict | None:
     except Exception as e:  # noqa: BLE001 — never break the poll loop
         log.debug("[%s] circuit energy today not worked out: %s", gw.id, e)
     return extras
+
+#: Seconds after an HA write before the early poll (ha_commands): HA catches up in seconds.
+EARLY_POLL_S = 2.0
+
+
+async def _wait_next(stop: asyncio.Event, wake: asyncio.Event, interval: float) -> None:
+    """Wait for the next poll: ``interval`` seconds, or less when ``stop`` or ``wake`` (an
+    early poll after an HA write) is set. Clears ``wake``."""
+    waits = [asyncio.ensure_future(stop.wait()), asyncio.ensure_future(wake.wait())]
+    try:
+        await asyncio.wait(waits, timeout=interval, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for w in waits:
+            w.cancel()
+        wake.clear()
+
 
 async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event) -> None:
     """Resolve THIS gateway from its firmware manifest, (optionally) connect MQTT, then
@@ -298,29 +371,14 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                       is_mock=bool(getattr(gw, "is_mock", False)),
                                       moving=_move)
         def _on_control(key: str, payload: str) -> None:
-            """Inbound HA control. Runs on the MQTT network thread, so it is kept
-            short and every outcome is logged — a control that silently fails is
-            the thing this whole surface is trying to avoid."""
-            from .publish import handle_command
-            if not client.writes_enabled(settings):
-                log.warning("[%s] control '%s' ignored — writes are disabled", gw.id, key)
-                return
+            """Inbound HA control, on the MQTT network thread: lock switches change at
+            once, commands get "Sent" and run in this gateway's worker (ha_commands), in
+            order and once per tap. Every outcome is logged and answered."""
+            from . import ha_commands
             try:
-                result = handle_command(key, payload, settings=settings, client=client,
-                                        host=gw.active_host or gw.configured_host, gateway=gw)
-                log.info("[%s] control %s=%s -> %s", gw.id, key, payload, result)
-                if key == "operating_mode" and ": refused: " in result and pub is not None:
-                    # The select shows the mode the aGate reports again (owner 2026-12-05).
-                    pub.publish_state(dict(gw.last_state or {}))
-                if key.startswith("battery_command") and pub is not None:
-                    # Show the new value or force now, not at the next poll (#705).
-                    from . import battery_control as _bc
-                    st_now = dict(gw.last_state or {})
-                    st_now.update(_bc.ha_state(gw.active_host or gw.configured_host))
-                    for _k in _bc.FEEDBACK_KEYS:       # #1030: the force as it is now
-                        st_now.pop(_k, None)
-                    st_now.update(_bc.force_feedback(gw.active_host or gw.configured_host))
-                    pub.publish_state(st_now)
+                ha_commands.on_message(key, payload, settings=settings, gw=gw,
+                                       store=get_store(settings), worker=_cmd_worker,
+                                       writes_enabled=client.writes_enabled(settings))
             except Exception as e:  # noqa: BLE001
                 log.warning("[%s] control %s failed: %s", gw.id, key, e)
 
@@ -329,6 +387,17 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                             skip=ha_skip(settings, gw), apowers=ha_apowers(settings, gw),
                             facts=ha_facts(settings, gw))
         pub.start()
+        # Last Command and the Control Locks: their state now, retained, through this new
+        # publisher; later changes go through the listeners subscribed below.
+        try:                       # never stops the publisher starting
+            from . import command_feedback, control_lock
+            _lc = command_feedback.last(gw.id)
+            if _lc is not None:
+                pub.publish_own("last_command", _lc)
+            if getattr(pub, "controls_on", False):
+                pub.publish_own("control_lock", control_lock.payload(gw.id, _store))
+        except Exception as e:  # noqa: BLE001
+            log.warning("[%s] Last Command / Control Lock state not published: %s", gw.id, e)
         if _move:
             _session = _identity.ha_session(_store)
             if _session is not None:
@@ -342,6 +411,44 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
             else:
                 log.warning("[%s] identity: %s", gw.id, _identity.NO_HA)
         return pub
+
+    pub = None
+    # HA commands run here, off the MQTT thread, in order, once per tap (ha_commands).
+    from . import ha_commands as _hac
+    _loop = asyncio.get_running_loop()
+    _wake = asyncio.Event()           # an early poll after an HA write
+
+    def _request_poll() -> None:
+        """From the worker thread: poll again in EARLY_POLL_S, not at the next interval."""
+        def _arm():
+            _loop.call_later(EARLY_POLL_S, _wake.set)
+        try:
+            _loop.call_soon_threadsafe(_arm)
+        except RuntimeError:          # the loop has closed: the bridge is stopping
+            pass
+
+    def _run_command(key: str, payload: str) -> None:
+        _hac.run(key, payload, settings=settings, gw=gw, client=client,
+                 store=get_store(settings),
+                 publish_state=lambda st: pub.publish_state(st) if pub is not None else None,
+                 request_poll=_request_poll)
+
+    def _publish_feedback(p: dict) -> None:
+        if pub is not None:
+            pub.publish_own("last_command", p)
+
+    def _publish_locks(p: dict) -> None:
+        if pub is not None and getattr(pub, "controls_on", False):
+            pub.publish_own("control_lock", p)
+
+    from . import command_feedback as _cf, control_lock as _clk
+    try:                  # loads the saved locks and the latest command, re-arms if overdue
+        _clk.subscribe(gw.id, _publish_locks, get_store(settings))
+        _cf.subscribe(gw.id, _publish_feedback, get_store(settings))
+    except Exception as e:  # noqa: BLE001 — never stops the poller
+        log.warning("[%s] Last Command / Control Lock not set up: %s", gw.id, e)
+    _cmd_worker = _hac.CommandWorker(gw.id, _run_command,
+                                     on_duplicate=lambda k, v: _cf.refused_duplicate(gw.id))
 
     pub = None
     last_mqtt_try = 0.0
@@ -384,6 +491,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
     tou_last = 0.0                   # TOU entities to HA (#421)
     prices_last = sd_last = 0.0      # price now and Smart Dispatch to HA (owner 2026-12-05)
     app_msg_last = 0.0               # Storm Hedge / app message entities to HA (#1047)
+    cloud_solar_last = 0.0           # MPPT / remote solar entities to HA (round 3)
     next_sweep = 0.0
     sweep_gap = SWEEP_GAP_MIN_S
     prev: dict | None = None
@@ -456,6 +564,9 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         gw.published_entities = len(pub.configs)
                         log.info("[%s] re-published HA discovery (UI request)", gw.id)
                         gw.republish_requested = False
+                        # The lock switches' state, if the Controls group just came on.
+                        from . import control_lock as _cl
+                        _publish_locks(_cl.payload(gw.id, get_store(settings)))
                     # A source switched on or off since the last cycle (#711): cloud
                     # sign-in or sign-out, the Modbus client on or off. Adds or clears
                     # just those entities; nothing is sent when nothing changed.
@@ -470,6 +581,12 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                 except Exception as e:  # noqa: BLE001
                     log.warning("[%s] discovery (re/un)publish failed: %s", gw.id, e)
                 gw.mqtt_connected = pub.is_connected()
+            # The Control Lock's re-arm, should its timer have been missed (it publishes).
+            try:
+                from . import control_lock as _cl
+                _cl.rearm_due(get_store(settings), gw.id)
+            except Exception as e:  # noqa: BLE001
+                log.debug("[%s] control lock re-arm check failed: %s", gw.id, e)
             # MQTT_DOWN (#271): only where this gateway is meant to publish and has an
             # identity to publish under; a deferred or switched-off publisher is not down.
             _want_mqtt = bool(settings.mqtt_enabled and getattr(gw, 'publish_ha', True)
@@ -525,6 +642,10 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                 if summ.get("ok") and not await _identity_ok(
                         str((summ.get("firmware") or {}).get("IBG_SN") or "")):
                     break
+                # Each aPower's own firmware (1833), at start and hourly; the next
+                # cycle's set_skip re-sends its device when it changed.
+                if summ.get("ok"):
+                    await asyncio.to_thread(refresh_apower_firmware, settings, gw, time.time())
                 # An all-zero start-up frame after a reboot or reconnect (#309): client.py
                 # has blanked its values. It is neither recorded nor published, so history
                 # and Home Assistant never get a 0 W that was not a reading.
@@ -601,6 +722,10 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                     log.debug("[%s] HA extras not worked out: %s", gw.id, e)
                     _alarm_n = None
                 st.update(entities.late_state(st, now=time.time(), alarms=_alarm_n))
+                try:            # capacity and Site Timezone (round 3); never breaks the poll
+                    st.update(_site_payload(settings, gw, st))
+                except Exception as e:  # noqa: BLE001
+                    log.debug("[%s] capacity / timezone not worked out: %s", gw.id, e)
                 # Battery Command entities (#705): the force this bridge holds on this aGate
                 # and the staged values. In memory, no Modbus.
                 from . import battery_control as _bc
@@ -658,6 +783,9 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         gw.id, "LIVE_DATA_MISSING", outcome == "ok" and not summ.get("power"),
                         detail=f"No live data from {gw.label or gw.id}: "
                                f"{err or 'the power read failed'}")
+                    # Off-grid: grid outage (owner 2026-12-05): from the off_grid_kind this
+                    # poll read, the one the off_grid push uses; nothing when it can't say.
+                    alerts.off_grid_outage(gw.id, summ)
                 if store is not None:
                     try:
                         # All THREE legs the cycle already measured. Recording one and
@@ -770,6 +898,19 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                 pub.publish_own("smart_dispatch", sdp)
                         except Exception as e:  # noqa: BLE001
                             log.debug("[%s] Smart Dispatch entities not published: %s", gw.id, e)
+                    # aPower S MPPT and remote solar (round 3): from the cloud status pass's
+                    # last get_stats, no cloud read; only while the cloud is set up and the
+                    # install has them. Stale (15 min) is unavailable.
+                    if (time.time() - cloud_solar_last >= TOU_EVERY_S
+                            and not entities.CLOUD_SOLAR_KEYS <= ha_skip(settings, gw)):
+                        cloud_solar_last = time.time()
+                        try:
+                            from . import cloud_status
+                            pub.publish_own("cloud_solar", entities.cloud_solar_payload(
+                                gw.cloud_solar, gw.cloud_solar_ts, time.time(),
+                                cloud_status.STALE_AFTER_S))
+                        except Exception as e:  # noqa: BLE001
+                            log.debug("[%s] cloud solar entities not published: %s", gw.id, e)
                     # Storm Hedge Active and Last FranklinWH Message (#1047): from what
                     # the cloud watcher stored, no cloud read; only while the cloud is set up.
                     if (store is not None and time.time() - app_msg_last >= TOU_EVERY_S
@@ -919,10 +1060,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                 log.warning("[%s] poll failed: %s", gw.id, e)
                 if pub:
                     pub.publish_availability(False)
-            try:
-                await asyncio.wait_for(stop.wait(), timeout=settings.poll_interval)
-            except asyncio.TimeoutError:
-                pass
+            await _wait_next(stop, _wake, settings.poll_interval)
     except asyncio.CancelledError:
         raise
     except BaseException as exc:    # noqa: BLE001
@@ -937,6 +1075,13 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                detail=f"{type(exc).__name__}: {exc}")
         raise
     finally:
+        _cmd_worker.stop()
+        try:
+            from . import command_feedback, control_lock
+            command_feedback.unsubscribe(gw.id)
+            control_lock.unsubscribe(gw.id)
+        except Exception:  # noqa: BLE001
+            pass
         if pub:
             await asyncio.to_thread(pub.stop)
             log.info("[%s] MQTT publisher stopped", gw.id)
