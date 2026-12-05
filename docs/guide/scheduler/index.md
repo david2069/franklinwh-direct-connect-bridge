@@ -169,7 +169,7 @@ A `PUT` without `enabled` leaves it as it was (#168).
   <!-- @b IDX-04 ;; src: static/js/scheduler_tab.js:157-179, templates/tabs/scheduler.html:312-342 ;; untested ;; write: yes ;; b: A template loads into the form with enabled false and is not saved until Create Entry ;; test: browser: Use a template, cancel; assert nothing created -->
 - The presets: Self-Consumption all day, Time-of-Use in the evening, Emergency Backup
   (storm), Turn a circuit off overnight, Low battery alert (notify only), Peak window —
-  notify start & end, Time-of-Use at peak (only if charged), and four force presets: Peak
+  notify start & end, Storm Hedge: notify, Time-of-Use at peak (only if charged), and four force presets: Peak
   shaving, Battery Bonus export (evening), Solar sponge (charge midday) and Off-peak charge
   (overnight), each with an SoC condition and a target SoC.
 - **Actionable notification**: **Wait for a reply** is 5 minutes in a new schedule. The
