@@ -75,7 +75,7 @@ def test_validation_accepts_a_list_and_still_needs_someone():
 
 def test_one_send_to_in_the_top_line_for_both_kinds():
     top = HTML[HTML.index('data-testid="ha-send-to"') - 400:HTML.index('data-testid="ha-send-to"') + 2200]
-    assert 'x-show="ha.ha_kind!==\'service\'"' in top                 # not hidden by Actionable
+    assert 'x-if="ha.ha_kind!==\'service\'"><div class="flex-1"' in top   # not hidden by Actionable
     for tid in ("ha-send-to-search", "ha-send-to-all", "ha-send-to-none", "ha-send-to-list"):
         assert f'data-testid="{tid}"' in top
     assert "max-h-44 overflow-y-auto" in top                          # 40 phones scroll

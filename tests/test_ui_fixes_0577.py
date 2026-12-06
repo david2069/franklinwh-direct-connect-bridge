@@ -76,17 +76,32 @@ def test_1013_solar_fields_are_derived_in_the_spec():
 
 def test_1029_actionable_block_is_not_rendered_for_entity_rows():
     """Every read of ha.choices / ha.send_to sits inside a template x-if that excludes
-    entity (service) rows, so an entity row never evaluates them."""
-    start = SCHED.index("<template x-if=\"ha.ha_kind!=='service'\">")
-    end = SCHED.index("</template>", SCHED.index("ha.ha_kind!=='service' && ha.actionable", start))
-    # the block's own nested templates close before its end: find the matching close
-    depth, pos = 0, start
-    for m in re.finditer(r"<template\b|</template>", SCHED[start:]):
-        depth += 1 if m.group() == "<template" else -1
-        if depth == 0:
-            end = start + m.end()
+    entity (service) rows, so an entity row never evaluates them. #1129 added a second
+    such block (the top-line Send to); every one is checked."""
+    marker = "<template x-if=\"ha.ha_kind!=='service'\">"
+    blocks, pos = [], 0
+    while True:
+        start = SCHED.find(marker, pos)
+        if start < 0:
             break
-    inside = SCHED[start:end]
-    outside = SCHED[:start] + SCHED[end:]
-    assert "ha.choices" in inside and "ha.send_to" in inside
+        depth = 0
+        for m in re.finditer(r"<template\b|</template>", SCHED[start:]):
+            depth += 1 if m.group() == "<template" else -1
+            if depth == 0:
+                end = start + m.end()
+                break
+        blocks.append((start, end))
+        pos = end
+    assert len(blocks) >= 2
+    inside = "".join(SCHED[a:b] for a, b in blocks)
+    outside, last = "", 0
+    for a, b in blocks:
+        outside += SCHED[last:a]
+        last = b
+    outside += SCHED[last:]
+    assert "ha.choices" in inside and "ha-send-to" in inside
     assert "ha.choices" not in outside and "ha.send_to" not in outside
+    # the top-line Send to reads send_to only through functions guarded by ha.actionable
+    js = (Path(__file__).resolve().parents[1] / "src" / "franklinwh_direct_connect_bridge"
+          / "static" / "js" / "scheduler_tab.js").read_text()
+    assert "ha.actionable ? this.askDeviceChoices(ha.send_to.ids)" in js

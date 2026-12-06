@@ -1324,7 +1324,7 @@
               <!-- notify target -->
               <!-- #1129 (owner 2026-12-07): one Send to, here, for plain and actionable
                    notifications: a multi-select with search, All and None; the list scrolls. -->
-              <div x-show="ha.ha_kind!=='service'" class="flex-1" style="min-width:160px" data-testid="ha-send-to">
+              <template x-if="ha.ha_kind!=='service'"><div class="flex-1" style="min-width:160px" data-testid="ha-send-to">
                 {% call device_multiselect("'Send to: ' + toSummary(ha)") %}
                 <input type="search" class="form-control form-control-sm w-full" placeholder="Search phones"
                        x-model="ha.to_q" data-testid="ha-send-to-search" @click.stop>
@@ -1345,7 +1345,7 @@
                         x-text="ha.to_q ? 'No phone matches.' : (ha.actionable ? 'No Companion app devices. Add one in Settings → Integrations → HA notifications.' : 'No notification devices. Add one in Settings → Integrations → HA notifications.')"></span>
                 </div>
                 {% endcall %}
-              </div>
+              </div></template>
               <!-- service GUIDED: entity picker (grouped by instance) -->
               <div x-show="ha.ha_kind==='service' && !ha.raw" class="relative flex-1" style="min-width:130px"
                    x-data="valuePicker({ place: 'action', ha: ha })" @click.outside="open=false; q=''">
