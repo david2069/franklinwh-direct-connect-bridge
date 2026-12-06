@@ -404,7 +404,7 @@
           <span>Longest open</span><span x-text="c.longest_open_s == null ? '—' : c.longest_open_s + ' s'"></span>
           <span>Most at once</span><span x-text="'last hour ' + c.peak_1h + ' · last day ' + c.peak_24h"></span>
           <span>Opened in the last hour</span><span x-text="c.opened_1h_total + (c.opened_1h_total ? ' (' + list(c.opened_1h) + ')' : '')"></span>
-          <span>Problems in the last hour</span><span x-text="list(Object.fromEntries(Object.entries(c.events_1h || {}).filter(([, v]) => v)))" data-testid="conn-events"></span>
+          <span x-show="c.events_supported">Problems in the last hour</span><span x-show="c.events_supported" x-text="list(Object.fromEntries(Object.entries(c.events_1h || {}).filter(([, v]) => v)))" data-testid="conn-events"></span>
         </div>
         <svg x-show="spark()" viewBox="0 0 300 40" preserveAspectRatio="none" class="w-full h-10" aria-label="Open connections, last hour">
           <polyline :points="spark()" fill="none" stroke="var(--accent, #34d399)" stroke-width="1.5"/>

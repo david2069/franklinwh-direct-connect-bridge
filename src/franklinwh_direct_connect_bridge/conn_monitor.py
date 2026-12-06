@@ -113,9 +113,10 @@ def closed(cid: int | None) -> None:
 def track_dc(c, host: str, port: int):
     """Record a Direct Connect client's sockets as they open and close. Returns ``c``.
 
-    Uses the library's ``on_event`` hook (franklinwh-direct-connect-api 0.10.1), which
-    reports every socket, including the reconnects and drops that happen inside a request,
-    plus failed attempts, timeouts and stale replies. The part is the one that made the
+    Uses the library's ``on_event`` hook where it has one (franklinwh-direct-connect-api
+    0.10.1 and later), which reports every socket, including the reconnects and drops
+    inside a request, plus failed attempts, timeouts and stale replies. On 0.10.0 it wraps
+    the transport's connect() and close() instead. The part is the one that made the
     client, captured here: the hook runs on whatever thread is using it.
     """
     t = getattr(c, "transport", None)
@@ -138,7 +139,29 @@ def track_dc(c, host: str, port: int):
         except Exception:  # noqa: BLE001 — the monitor never breaks a request
             pass
 
-    t.on_event = on_event
+    if hasattr(t, "on_event"):              # franklinwh-direct-connect-api >= 0.10.1
+        t.on_event = on_event
+    else:
+        # 0.10.0 has no hook: wrap its connect() and close(), which there are the only
+        # places a socket opens and closes (it reconnects through connect()). No counts of
+        # failed attempts, timeouts or late replies on that version.
+        orig_connect, orig_close = t.connect, t.close
+
+        def connect():
+            had = getattr(t, "_sock", None) is not None
+            orig_connect()
+            if not had and getattr(t, "_sock", None) is not None:
+                on_event("connect", t)
+
+        def close():
+            had = getattr(t, "_sock", None) is not None
+            try:
+                orig_close()
+            finally:
+                if had:
+                    on_event("close", t)
+
+        t.connect, t.close = connect, close
     t._fwh_tracked = True
     # A client dropped without close(): count it closed when it is collected.
     try:
@@ -151,6 +174,15 @@ def track_dc(c, host: str, port: int):
 #: Library events counted (besides open and close), with their name on the page.
 EVENT_NAMES = {"connect_failed": "Failed attempts", "timeout": "Timeouts",
                "stale_frame": "Late replies discarded", "relogin": "Re-logins"}
+
+
+def events_supported() -> bool:
+    """Whether the installed library reports failed attempts, timeouts and late replies."""
+    try:
+        from franklinwh_direct_connect_api import transport
+        return hasattr(transport, "EVENTS")
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def event(host: str, part: str, name: str) -> None:
@@ -229,6 +261,7 @@ def snapshot(hosts: list[str], now: float | None = None) -> dict:
         "peak_1h": peak(3600), "peak_24h": peak(KEEP_S),
         "opened_1h": dict(sorted(opened_1h.items(), key=lambda kv: (-kv[1], kv[0]))),
         "opened_1h_total": sum(opened_1h.values()),
+        "events_supported": events_supported(),
         "events_1h": {EVENT_NAMES[n]: sum(1 for t, _p, m in lib if m == n and t >= ts - 3600)
                       for n in EVENT_NAMES},
         "series": [[round(t), n] for t, n, _ in samples if t >= ts - 3600],
