@@ -11,15 +11,17 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
-### Fixed
-
-- **Scheduler → Home Assistant actions:** ticking **Actionable notification** no longer makes the phone choice disappear. **Send to** is one drop-down in the row's top line for plain and actionable notifications. It has a search box, **All enabled** and **None**, and a list that scrolls, so 10 or 40 phones fit. A plain notification can now go to several phones; a schedule saved with one phone works as before. With Actionable ticked, the list shows the Companion apps, which are the phones that can show the buttons (#1129)
-
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
 
 ## 2026-12-07
+
+### [0.5.84](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.84.md)
+
+Fixed 1
+
+- Scheduler → **Send to**: one multi-select (search, All, None) for plain and actionable notifications
 
 ### [0.5.83](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.83.md)
 
