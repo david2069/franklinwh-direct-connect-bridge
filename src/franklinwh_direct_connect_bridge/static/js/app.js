@@ -2002,6 +2002,7 @@ document.addEventListener('alpine:init', () => {
     schedulerView: 'schedules',
     //: Network's sub-tab (#943), kept here for the same reason; network_tab sets it.
     networkView: 'overview',
+    healthView: 'overview',             // #1112: set by the Health tab
     //: Solar's sub-tab (#967), kept here for the same reason; solar_tab sets it.
     solarView: 'overview',
     //: Smart Dispatch's sub-tab (#1039), kept here for the sidebar; smart_dispatch_tab sets it.
@@ -2041,6 +2042,8 @@ document.addEventListener('alpine:init', () => {
       smart_dispatch: [{ id: 'plan', label: 'Plan' }, { id: 'model', label: 'Next 48 h' }],
       ha: [{ id: 'instances', label: 'Instances' }, { id: 'entities', label: 'Browse entities' },
            { id: 'published', label: 'Published by bridge' }, { id: 'ha-dashboard-card', label: 'Dashboard card' }],
+      health: [{ id: 'overview', label: 'Overview' }, { id: 'reports', label: 'Reports' },
+               { id: 'connection', label: 'Connection' }, { id: 'firmware', label: 'Firmware' }],   // #1112
       control: [{ id: 'control-mode', label: 'Operating mode' }, { id: 'control-reserve', label: 'Reserve SoC' },
                 { id: 'control-battery', label: 'Battery Control' }, { id: 'control-gateway', label: 'Gateway' },
                 { id: 'control-offgrid', label: 'Off-grid' }],
@@ -2069,7 +2072,8 @@ document.addEventListener('alpine:init', () => {
     navGroupKids(key) {
       // Gateway (Reboot) is an advanced tool: its card and its link show only with Advanced tools on (#928).
       return (this.navChildren[key] || []).filter(c => (c.id !== 'systemview' || this.tabAllowed('systemview'))
-        && (c.id !== 'control-gateway' || this.advancedTools));
+        && (c.id !== 'control-gateway' || this.advancedTools)
+        && !(key === 'health' && c.id === 'firmware' && !this.advancedTools));   // #931: Advanced tools only
     },
     navGroupOpen(key) { return this.navOpen.includes(key); },
     toggleNavGroup(key) {
@@ -2087,6 +2091,7 @@ document.addEventListener('alpine:init', () => {
       if (group === 'solar') return this.solarView === c.id;
       if (group === 'smart_dispatch') return this.smartDispatchView === c.id;
       if (group === 'ha') return c.id === 'ha-dashboard-card' ? false : this.haView === c.id;
+      if (group === 'health') return this.healthView === c.id;
       return false;
     },
     openNavChild(group, c) {
@@ -2107,6 +2112,8 @@ document.addEventListener('alpine:init', () => {
         const card = c.id === 'ha-dashboard-card';
         window.dispatchEvent(new CustomEvent('fwh-open-ha', { detail: { view: card ? 'published' : c.id } }));
         if (card) setTimeout(() => { const el = document.getElementById(c.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+      } else if (group === 'health') {
+        window.dispatchEvent(new CustomEvent('fwh-open-health', { detail: { view: c.id } }));
       } else if (group === 'control') {
         setTimeout(() => { const el = document.getElementById(c.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
       }

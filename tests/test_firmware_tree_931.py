@@ -1,3 +1,4 @@
+from pathlib import Path
 """#931 (owner 2026-12-02): firmware gets its own sub-tab on Health, shown as a tree:
 aGate ▸ aPower 1…n, with CSV and JSON export of the whole tree.
 
@@ -76,12 +77,16 @@ def test_one_apower_opens_on_its_own_several_start_closed():
 
 def test_firmware_only_with_advanced_tools():
     """Owner 2026-12-02: Firmware is hidden unless Advanced tools (Settings → Display) is on.
-    With it off, Health shows Overview only and nothing links to Firmware."""
+    With it off, nothing links to Firmware and a remembered Firmware sub-tab shows Overview.
+    #1112 (owner 2026-12-06) added Reports and Connection, always shown."""
     assert 'data-testid="health-subtabs"' in HTML
-    bar = HTML[HTML.index('data-testid="health-subtabs"') - 200:HTML.index('data-testid="health-subtabs"')]
-    assert 'x-show="$store.app.advancedTools"' in bar
-    assert "get view()" in JS and "this.$store.app.advancedTools ? this.sub : 'overview'" in JS
+    i = HTML.index('data-testid="health-subtabs"')
+    bar = HTML[i:i + 600]
+    assert "$store.app.advancedTools ? [['firmware','Firmware']] : []" in bar
+    assert "v === 'firmware' && !this.$store.app.advancedTools ? 'overview' : v" in JS
     assert "sub === 'firmware'" not in HTML and "view === 'firmware'" in HTML
-    assert HTML.count("x-show=\"view === 'overview'\"") == 5     # + Connections to the aGate (#1095)
+    app = (Path(__file__).resolve().parents[1] / "src" / "franklinwh_direct_connect_bridge"
+           / "static" / "js" / "app.js").read_text()
+    assert "key === 'health' && c.id === 'firmware' && !this.advancedTools" in app
     # The aGate session for firmware is opened only when Firmware is shown.
     assert "if (v === 'firmware' && !this.fw && shown()) this.load();" in JS
