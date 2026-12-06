@@ -25,17 +25,24 @@ def _clean(monkeypatch):
 
 
 class FakeTransport:
+    """Emits on_event as franklinwh-direct-connect-api 0.10.1's transport does."""
     def __init__(self):
         self._sock = None
-        self.connects = 0
+        self.on_event = None
+
+    def _emit(self, name):
+        if self.on_event:
+            self.on_event(name, self)
 
     def connect(self):
         if self._sock is None:
             self._sock = object()
-            self.connects += 1
+            self._emit("connect")
 
     def close(self):
-        self._sock = None
+        if self._sock is not None:
+            self._sock = None
+            self._emit("close")
 
 
 class FakeClient:
@@ -74,6 +81,7 @@ def test_a_tracked_client_records_its_socket_once_and_closes_it():
     assert cm.snapshot(["192.0.2.10"])["open_now"] == 0
     c.transport.connect()                                        # a reconnect is a new one
     assert cm.snapshot(["192.0.2.10"])["opened_1h_total"] == 2
+    c.transport.close()
 
 
 def test_a_client_dropped_without_close_is_counted_closed():
@@ -115,6 +123,69 @@ def test_every_direct_connect_client_is_tracked():
     from franklinwh_direct_connect_bridge import client, config
     c = client._client(config.get_settings(), "192.0.2.10")
     assert getattr(c.transport, "_fwh_tracked", False) is True
+    assert c.transport.on_event is not None
+
+
+def test_a_library_event_is_counted_against_the_part():
+    c = cm.track_dc(_dc(), "192.0.2.10", 9000)
+    c.transport.on_event("timeout", c.transport)
+    c.transport.on_event("stale_frame", c.transport)
+    c.transport.on_event("connect_failed", c.transport)
+    e = cm.snapshot(["192.0.2.10"])["events_1h"]
+    assert e == {"Failed attempts": 1, "Timeouts": 1, "Late replies discarded": 1, "Re-logins": 0}
+
+
+def test_a_raising_monitor_never_breaks_the_request(monkeypatch):
+    c = cm.track_dc(_dc(), "192.0.2.10", 9000)
+    monkeypatch.setattr(cm, "opened", lambda *a, **k: 1 / 0)
+    c.transport.connect()                                       # no exception
+
+
+# ── against the library's own Emulator (franklinwh-direct-connect-api 0.10.1) ──────
+EMU_PORT = 19347
+
+
+def _real_client(port, timeout=0.5, retries=1):
+    from franklinwh_direct_connect_api import DirectConnectClient
+    return cm.track_dc(DirectConnectClient("127.0.0.1", port, timeout=timeout, retries=retries),
+                       "127.0.0.1", port)
+
+
+def test_emulator_a_healthy_session_is_one_open_then_none():
+    from franklinwh_direct_connect_api import Emulator
+    with Emulator(port=EMU_PORT):
+        c = _real_client(EMU_PORT)
+        with c:
+            c.login(); c.power_flow()
+            assert cm.snapshot(["127.0.0.1"])["open_now"] == 1
+        s = cm.snapshot(["127.0.0.1"])
+    assert s["open_now"] == 0 and s["opened_1h_total"] == 1
+
+
+def test_emulator_a_silent_aGate_leaves_nothing_counted_open():
+    """0.10.1 drops the socket inside the failed request (not through close()); the
+    monitor must see that drop, or open_now stays inflated after every failure."""
+    from franklinwh_direct_connect_api import Emulator
+    with Emulator(port=EMU_PORT + 1, fault="silent"):
+        c = _real_client(EMU_PORT + 1, timeout=0.3, retries=1)
+        with pytest.raises(Exception):
+            with c:
+                c.login(); c.power_flow()
+        s = cm.snapshot(["127.0.0.1"])
+    assert s["open_now"] == 0
+    assert s["opened_1h_total"] >= 1 and s["events_1h"]["Timeouts"] >= 1
+
+
+def test_emulator_a_refused_aGate_counts_attempts_not_connections():
+    import socket
+    with socket.socket() as hold:                              # a port nobody listens on
+        hold.bind(("127.0.0.1", 0)); port = hold.getsockname()[1]
+    c = _real_client(port, retries=1)
+    with pytest.raises(Exception):
+        with c:
+            pass
+    s = cm.snapshot(["127.0.0.1"])
+    assert s["opened_1h_total"] == 0 and s["events_1h"]["Failed attempts"] == 2
 
 
 def test_the_modbus_client_and_the_probe_are_recorded():

@@ -13,7 +13,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Added
 
-- **Health:** **Connections to the aGate**: this bridge's own connections to the aGate (Direct Connect, the Modbus client (this bridge), the Health check's probe), open now and by the part that opened them (Poller, Web UI / API, BMS recording, Scheduler, …), the most open at once in the last hour and day, and how many opened in the last hour, with a line of the last hour. Recorded as the bridge opens them, on every install type; other clients on your network aren't visible here. New `GET /api/diagnostics/connections`. See [Tour of the UI](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/tour/) (#1095)
+- **Health:** **Connections to the aGate**: this bridge's own connections to the aGate (Direct Connect, the Modbus client (this bridge), the Health check's probe), open now and by the part that opened them (Poller, Web UI / API, BMS recording, Scheduler, …), the most open at once in the last hour and day, and how many opened in the last hour, with a line of the last hour, plus **Problems in the last hour** (failed attempts, timeouts, late replies discarded, re-logins). Recorded as the bridge opens them, including the reconnects inside a read, on every install type; other clients on your network aren't visible here. New `GET /api/diagnostics/connections`. See [Tour of the UI](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/tour/) (#1095)
+
+### Fixed
+
+- **Direct Connect:** a read against an aGate that refuses or doesn't answer now makes at most 3 connection attempts (it could make up to 15), and a reply that arrives after its read timed out can no longer be taken as the answer to a later read. The connection is closed after any failure. From franklinwh-direct-connect-api 0.10.1 (its #87) (#1097)
 
 ## Releases
 
