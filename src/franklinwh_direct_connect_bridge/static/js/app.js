@@ -1186,6 +1186,13 @@ document.addEventListener('alpine:init', () => {
     // starts the query string, '&' when appended after an existing param.
     // Every call that acts on an aGate names it: the bridge has no default gateway (#379).
     // '' only before any gateway exists, and nothing per-gateway is fetched then.
+    // #1107: minutes since the mode list was read, when that is longer than one read
+    // interval (300 s) plus a poll's slack: a read failed and the last mode is kept.
+    modeAgeMin() {
+      const a = this.summary && this.summary.mode && this.summary.mode.read_age_s;
+      return a != null && a > 360 ? Math.floor(a / 60) : 0;
+    },
+
     gwQuery(sep = '?') {
       return this.selectedGateway ? `${sep}gateway=${encodeURIComponent(this.selectedGateway)}` : '';
     },
