@@ -434,19 +434,23 @@
               <template x-for="k in kinds()" :key="k.key"><th class="text-right font-medium py-1 pl-3" x-text="k.label + ' :' + k.port"></th></template>
             </tr></thead>
             <tbody style="color:var(--text-secondary)">
-              <template x-for="row in [['Open now','open_now'],['Most at once, hour','peak_1h'],['Most at once, day','peak_24h'],['Opened, hour','opened_1h'],['Opened, day','opened_24h'],['Failed attempts, hour','failed_attempts_1h'],['Timeouts, hour','timeouts_1h'],['Late replies discarded, hour','late_replies_1h'],['Re-logins, hour','relogins_1h']]" :key="row[1]">
+              <template x-for="row in [['Open now','open_now'],['Most at once, hour','peak_1h'],['Most at once, day','peak_24h'],['Opened, hour','opened_1h'],['Opened, day','opened_24h'],['Failed attempts, hour','failed_attempts_1h'],['Timeouts, hour','timeouts_1h'],['Late replies discarded, hour','late_replies_1h'],['Re-logins, hour','relogins_1h'],['Waited for its turn, hour','waited_1h'],['Gave up waiting, hour','gave_up_1h']]" :key="row[1]">
                 <tr style="border-top:1px solid var(--border)">
                   <td class="py-1 pr-3" x-text="row[0]"></td>
                   <template x-for="k in kinds()" :key="k.key"><td class="py-1 pl-3 text-right font-mono" style="color:var(--text-primary)" x-text="n(k[row[1]])"></td></template>
                 </tr>
               </template>
               <tr style="border-top:1px solid var(--border)">
+                <td class="py-1 pr-3">Longest wait for its turn, hour</td>
+                <template x-for="k in kinds()" :key="k.key"><td class="py-1 pl-3 text-right font-mono" style="color:var(--text-primary)" x-text="secs(k.longest_wait_s_1h)"></td></template>
+              </tr>
+              <tr style="border-top:1px solid var(--border)">
                 <td class="py-1 pr-3">Typical time open, hour</td>
                 <template x-for="k in kinds()" :key="k.key"><td class="py-1 pl-3 text-right font-mono" style="color:var(--text-primary)" x-text="secs(k.median_open_s_1h)"></td></template>
               </tr>
             </tbody>
           </table>
-          <div class="text-[11px] mt-1" style="color:var(--text-faint)">— = not measured: Modbus TCP reports only failed connects; timeouts, late replies and re-logins come from the Direct Connect library.</div>
+          <div class="text-[11px] mt-1" style="color:var(--text-faint)">— = not measured: Modbus TCP reports only failed connects; timeouts, late replies and re-logins come from the Direct Connect library. Direct Connect sessions take turns, one at a time per aGate: waits show here.</div>
         </div>
 
         <!-- Open connections over the last hour, one line per kind -->

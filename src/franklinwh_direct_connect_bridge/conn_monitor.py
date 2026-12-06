@@ -95,6 +95,7 @@ _opened: dict[str, collections.deque] = {}        # host -> (ts, part, kind, ope
 _events: dict[str, collections.deque] = {}       # host -> (ts, part, name, kind, endpoint)
 _durations: dict[str, collections.deque] = {}    # host -> (ts closed, kind, seconds open)
 _trail: dict[str, collections.deque] = {}        # host -> black-box events, last BOX_BEFORE_S
+_waits: dict[str, collections.deque] = {}        # host -> (ts, part, seconds, gave_up) (#1098)
 _sampler: threading.Thread | None = None
 
 #: The black box (phase 0, #1095): what this bridge did to the aGate in the minutes before
@@ -260,6 +261,22 @@ def event(host: str, part: str, name: str, kind: str = "Direct Connect") -> None
         _trim(host, now)
 
 
+#: A wait shorter than this isn't counted as waiting for a turn: it's the lock itself.
+WAIT_COUNTED_S = 0.1
+
+
+def waited(host: str, seconds: float, gave_up: bool = False, part: str | None = None) -> None:
+    """A Direct Connect session waited its turn on this aGate (#1098), or gave up."""
+    if seconds < WAIT_COUNTED_S and not gave_up:
+        return
+    now = clock()
+    p = part or part_of_caller()
+    with _lock:
+        _waits.setdefault(host, collections.deque()).append((now, p, float(seconds), bool(gave_up)))
+        _note(host, now, "Direct Connect", p, _endpoint.get(), "gave_up" if gave_up else "waited")
+        _trim(host, now)
+
+
 def sample(now: float | None = None) -> None:
     """One sample of what is open now, per aGate address."""
     ts = float(now if now is not None else clock())
@@ -277,7 +294,8 @@ def sample(now: float | None = None) -> None:
 
 
 def _trim(host: str, now: float) -> None:
-    for d in (_samples.get(host), _opened.get(host), _events.get(host), _durations.get(host)):
+    for d in (_samples.get(host), _opened.get(host), _events.get(host), _durations.get(host),
+              _waits.get(host)):
         while d and d[0][0] < now - KEEP_S:
             d.popleft()
 
@@ -313,6 +331,7 @@ def snapshot(hosts: list[str], now: float | None = None) -> dict:
         lib = [e for h in hs for e in _events.get(h, ())]
 
         durs = [d for h in hs for d in _durations.get(h, ())]
+        waits = [w for h in hs for w in _waits.get(h, ())]
 
     def peak(within: float) -> int:
         vals = ([s_[1] for s_ in samples if s_[0] >= ts - within]
@@ -336,7 +355,7 @@ def snapshot(hosts: list[str], now: float | None = None) -> dict:
         "events_1h": {EVENT_NAMES[n]: sum(1 for e in lib if e[2] == n and e[0] >= ts - 3600)
                       for n in EVENT_NAMES},
         "series": [[round(s_[0]), s_[1]] for s_ in samples if s_[0] >= ts - 3600],
-        **_per_kind(ts, cur, samples, events, lib, durs),
+        **_per_kind(ts, cur, samples, events, lib, durs, waits),
         "sample_s": SAMPLE_S, "kept_s": KEEP_S,
         "scope": "This bridge's own connections only; other clients are not visible here.",
     }
@@ -346,7 +365,8 @@ def snapshot(hosts: list[str], now: float | None = None) -> dict:
 STARTED = time.time()
 
 
-def _per_kind(ts: float, cur: list, samples: list, events: list, lib: list, durs: list) -> dict:
+def _per_kind(ts: float, cur: list, samples: list, events: list, lib: list, durs: list,
+              waits: list | None = None) -> dict:
     """The phase-0 view (#1095): per kind (Direct Connect, Modbus TCP), per part and per web
     UI endpoint, with failures. Keys are machine values; labels are for display."""
     hour, day = ts - 3600, ts - KEEP_S
@@ -383,6 +403,15 @@ def _per_kind(ts: float, cur: list, samples: list, events: list, lib: list, durs
             "longest_open_s": round(ts - oldest) if oldest is not None else None,
             "median_open_s_1h": round(k_durs[len(k_durs) // 2], 2) if k_durs else None,
         }
+        if rec == "Direct Connect":                  # #1098: one session per aGate
+            w = [x for x in (waits or []) if x[0] >= hour]
+            kinds[key].update({
+                "waited_1h": sum(1 for x in w if not x[3]),
+                "longest_wait_s_1h": round(max((x[2] for x in w), default=0.0), 2) if w else None,
+                "gave_up_1h": sum(1 for x in w if x[3]),
+            })
+        else:
+            kinds[key].update({"waited_1h": None, "longest_wait_s_1h": None, "gave_up_1h": None})
     parts: dict[tuple, dict] = {}
     for e in events:
         if e[0] >= hour:
@@ -505,3 +534,4 @@ def reset() -> None:
         _durations.clear()
         _trail.clear()
         _boxes.clear()
+        _waits.clear()
