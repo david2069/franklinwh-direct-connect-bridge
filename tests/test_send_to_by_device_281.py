@@ -106,14 +106,16 @@ def test_the_api_saves_send_to_and_refuses_unknown_devices_and_roles(c):
 
 
 def test_the_ask_box_has_a_send_to_picker():
+    # #1129 (owner 2026-12-07): Send to is one multi-select in the row's top line, for plain
+    # and actionable notifications; actionable still means Companion apps, all or chosen.
     html = (PKG / "templates/tabs/scheduler.html").read_text()
-    box = html[html.index('data-testid="ask-send-to"'):]
-    box = box[:box.index("<!-- service GUIDED: domain-aware")]           # in the Actionable notify row (#576)
-    assert 'x-model="ha.send_to.to"' in box and 'x-model="ha.send_to.ids"' in box
-    # Companion apps, off and removed ones marked (owner, 2026-11-12; was enabled only)
-    assert "askDeviceChoices(ha.send_to.ids)" in box
-    assert "mobile_app" in box and "flex-wrap" in box
+    box = html[html.index('data-testid="ha-send-to"'):]
+    box = box[:box.index("{% endcall %}")]
+    assert "toChoices(ha)" in box and "toAll(ha)" in box and "Companion app" in box
     js = (PKG / "static/js/scheduler_tab.js").read_text()
+    # Companion apps, off and removed ones marked (owner, 2026-11-12; was enabled only)
+    assert "ha.actionable ? this.askDeviceChoices(ha.send_to.ids)" in js
+    assert "ha.send_to.to = 'all'" in js and "ha.send_to.to = 'device'" in js
     assert "out.send_to = { type: 'device'" in js
 
 

@@ -1322,12 +1322,30 @@
             <div class="flex items-center gap-2 flex-wrap">
               <span class="chip muted" style="font-size:.6rem" x-text="ha.ha_kind==='service' ? (ha.raw ? 'SERVICE' : 'ENTITY') : (ha.actionable ? 'ACTIONABLE' : 'NOTIFY')"></span>
               <!-- notify target -->
-              <select x-show="ha.ha_kind!=='service' && !ha.actionable" class="form-control form-control-sm flex-1" style="min-width:130px" x-model="ha.device_id"
-                      x-init="$nextTick(() => { $el.value = ha.device_id })">
-                <template x-for="d in devices" :key="d.id">
-                  <option :value="d.id" x-text="d.alias + (d.enabled ? '' : ' (off)')"></option>
-                </template>
-              </select>
+              <!-- #1129 (owner 2026-12-07): one Send to, here, for plain and actionable
+                   notifications: a multi-select with search, All and None; the list scrolls. -->
+              <div x-show="ha.ha_kind!=='service'" class="flex-1" style="min-width:160px" data-testid="ha-send-to">
+                {% call device_multiselect("'Send to: ' + toSummary(ha)") %}
+                <input type="search" class="form-control form-control-sm w-full" placeholder="Search phones"
+                       x-model="ha.to_q" data-testid="ha-send-to-search" @click.stop>
+                <div class="flex gap-2">
+                  <button type="button" class="btn btn-secondary btn-sm" @click="toAll(ha)" data-testid="ha-send-to-all"
+                          x-text="ha.actionable ? 'All enabled phones' : 'All enabled'"></button>
+                  <button type="button" class="btn btn-secondary btn-sm" @click="toNone(ha)" data-testid="ha-send-to-none">None</button>
+                </div>
+                <div class="max-h-44 overflow-y-auto pr-1" data-testid="ha-send-to-list">
+                  <template x-for="d in toChoices(ha)" :key="d.id">
+                    <label class="flex items-center gap-2 text-xs py-0.5" style="color:var(--text-secondary)">
+                      <input type="checkbox" :checked="toChecked(ha, d.id)" @change="toToggle(ha, d.id)"
+                             data-testid="ha-send-to-device">
+                      <span x-text="d.label"></span>
+                    </label>
+                  </template>
+                  <span x-show="!toChoices(ha).length" class="text-xs" style="color:var(--text-secondary)"
+                        x-text="ha.to_q ? 'No phone matches.' : (ha.actionable ? 'No Companion app devices. Add one in Settings → Integrations → HA notifications.' : 'No notification devices. Add one in Settings → Integrations → HA notifications.')"></span>
+                </div>
+                {% endcall %}
+              </div>
               <!-- service GUIDED: entity picker (grouped by instance) -->
               <div x-show="ha.ha_kind==='service' && !ha.raw" class="relative flex-1" style="min-width:130px"
                    x-data="valuePicker({ place: 'action', ha: ha })" @click.outside="open=false; q=''">
@@ -1482,28 +1500,7 @@
                   </select></label>
               </div>
               <div class="space-y-1" data-testid="ask-send-to">
-                <div class="flex items-center gap-x-3 gap-y-1 flex-wrap text-xs" style="color:var(--text-secondary)">
-                  <span>Send to</span>
-                  <label class="flex items-center gap-1">
-                    <input type="radio" value="all" :name="'send-to-' + i" x-model="ha.send_to.to"
-                           :checked="ha.send_to.to === 'all'"> All enabled phones</label>
-                  <label class="flex items-center gap-1">
-                    <input type="radio" value="device" :name="'send-to-' + i" x-model="ha.send_to.to"
-                           :checked="ha.send_to.to === 'device'"> Chosen phones</label>
-                </div>
-                <div x-show="ha.send_to.to === 'device'" class="pl-1 max-w-sm">
-                  {% call device_multiselect("askDeviceChoices(ha.send_to.ids).filter(x => ha.send_to.ids.includes(x.id)).map(x => x.label).join(', ')") %}
-                  <template x-for="d in askDeviceChoices(ha.send_to.ids)" :key="d.id">
-                    <label class="flex items-center gap-2 text-xs py-0.5" style="color:var(--text-secondary)">
-                      <input type="checkbox" :value="d.id" x-model="ha.send_to.ids"
-                             data-testid="ask-send-to-device">
-                      <span x-text="d.label"></span>
-                    </label>
-                  </template>
-                  <span x-show="!askDeviceChoices(ha.send_to.ids).length" class="text-xs" style="color:var(--text-secondary)">
-                    No Companion app devices. Add one in Settings → Integrations → HA notifications.</span>
-                  {% endcall %}
-                </div>
+                <!-- Send to is in the row's top line (#1129); who is asked, named here -->
                 <p class="text-xs" style="color:var(--text-secondary)" data-testid="ask-asked-names">
                   Asks: <span x-text="askedNames(ha) || 'nobody: no Companion app (mobile_app) is enabled'"
                               :style="askedNames(ha) ? 'color:var(--text-primary)' : 'color:var(--warn, #f59e0b)'"></span>.
