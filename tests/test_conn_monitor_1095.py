@@ -54,6 +54,35 @@ def _dc():
     return FakeClient()
 
 
+class OldTransport:
+    """franklinwh-direct-connect-api 0.10.0: no on_event; sockets open in connect()."""
+    def __init__(self):
+        self._sock = None
+
+    def connect(self):
+        if self._sock is None:
+            self._sock = object()
+
+    def close(self):
+        self._sock = None
+
+
+def _old_dc():
+    c = FakeClient()
+    c.transport = OldTransport()
+    return c
+
+
+def _has_fault_modes():
+    import inspect
+    from franklinwh_direct_connect_api import Emulator
+    return "fault" in inspect.signature(Emulator.__init__).parameters
+
+
+needs_fault_modes = pytest.mark.skipif(not _has_fault_modes(),
+                                       reason="library without Emulator fault modes (< 0.10.1)")
+
+
 # ── recording ────────────────────────────────────────────────────────────────
 def test_open_close_and_part():
     cid = cm.opened("192.0.2.10", 9000, "Direct Connect", part="Poller")
@@ -82,6 +111,15 @@ def test_a_tracked_client_records_its_socket_once_and_closes_it():
     c.transport.connect()                                        # a reconnect is a new one
     assert cm.snapshot(["192.0.2.10"])["opened_1h_total"] == 2
     c.transport.close()
+
+
+def test_on_0_10_0_the_transport_is_wrapped_instead():
+    c = cm.track_dc(_old_dc(), "192.0.2.10", 9000)
+    c.transport.connect(); c.transport.connect()
+    assert cm.snapshot(["192.0.2.10"])["open_now"] == 1
+    c.transport.close()
+    s = cm.snapshot(["192.0.2.10"])
+    assert s["open_now"] == 0 and s["opened_1h_total"] == 1
 
 
 def test_a_client_dropped_without_close_is_counted_closed():
@@ -123,7 +161,7 @@ def test_every_direct_connect_client_is_tracked():
     from franklinwh_direct_connect_bridge import client, config
     c = client._client(config.get_settings(), "192.0.2.10")
     assert getattr(c.transport, "_fwh_tracked", False) is True
-    assert c.transport.on_event is not None
+    assert getattr(c.transport, "on_event", None) is not None or c.transport.connect.__name__ == "connect" and c.transport.connect.__qualname__.startswith("track_dc")
 
 
 def test_a_library_event_is_counted_against_the_part():
@@ -162,6 +200,7 @@ def test_emulator_a_healthy_session_is_one_open_then_none():
     assert s["open_now"] == 0 and s["opened_1h_total"] == 1
 
 
+@needs_fault_modes
 def test_emulator_a_silent_aGate_leaves_nothing_counted_open():
     """0.10.1 drops the socket inside the failed request (not through close()); the
     monitor must see that drop, or open_now stays inflated after every failure."""
@@ -176,6 +215,7 @@ def test_emulator_a_silent_aGate_leaves_nothing_counted_open():
     assert s["opened_1h_total"] >= 1 and s["events_1h"]["Timeouts"] >= 1
 
 
+@needs_fault_modes
 def test_emulator_a_refused_aGate_counts_attempts_not_connections():
     import socket
     with socket.socket() as hold:                              # a port nobody listens on
@@ -253,3 +293,10 @@ def test_peaks_count_connections_too_short_for_a_sample():
     cm.opened("192.0.2.10", 502, "Modbus", part="Scheduler")
     s = cm.snapshot(["192.0.2.10"])
     assert s["peak_1h"] == 2 and s["peak_24h"] == 2 and s["open_now"] == 1
+
+
+def test_the_problems_row_shows_only_when_the_library_reports_them():
+    from franklinwh_direct_connect_api import transport
+    assert cm.snapshot(["192.0.2.10"])["events_supported"] is hasattr(transport, "EVENTS")
+    html = (ROOT / "templates" / "tabs" / "health.html").read_text()
+    assert 'x-show="c.events_supported">Problems in the last hour' in html
