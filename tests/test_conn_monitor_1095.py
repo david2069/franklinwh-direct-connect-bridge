@@ -1,0 +1,184 @@
+"""#1095: this bridge's connections to the aGate, over time and by the part that opened them.
+
+Owner, 2026-12-06: *"I think we need the TCP Connection Monitor - I suspect we are having
+too many connections to the aGate"*. Recorded where the bridge opens them (Direct Connect
+clients from client._client, the Modbus client, the Health check probe), in-process.
+"""
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from franklinwh_direct_connect_bridge import conn_monitor as cm
+
+T0 = 1_800_000_000.0
+
+
+@pytest.fixture(autouse=True)
+def _clean(monkeypatch):
+    cm.reset()
+    monkeypatch.setattr(cm, "_ensure_sampler", lambda: None)   # tests sample by hand
+    clock = {"now": T0}
+    monkeypatch.setattr(cm, "clock", lambda: clock["now"])
+    yield clock
+    cm.reset()
+
+
+class FakeTransport:
+    def __init__(self):
+        self._sock = None
+        self.connects = 0
+
+    def connect(self):
+        if self._sock is None:
+            self._sock = object()
+            self.connects += 1
+
+    def close(self):
+        self._sock = None
+
+
+class FakeClient:
+    def __init__(self):
+        self.transport = FakeTransport()
+
+
+def _dc():
+    return FakeClient()
+
+
+# ── recording ────────────────────────────────────────────────────────────────
+def test_open_close_and_part():
+    cid = cm.opened("192.0.2.10", 9000, "Direct Connect", part="Poller")
+    s = cm.snapshot(["192.0.2.10"])
+    assert s["open_now"] == 1 and s["by_part"] == {"Poller": 1}
+    cm.closed(cid)
+    assert cm.snapshot(["192.0.2.10"])["open_now"] == 0
+
+
+def test_the_part_is_the_bridge_module_that_asked():
+    # called from this test module (not the bridge): "Other"
+    assert cm.part_of_caller() == "Other"
+    import franklinwh_direct_connect_bridge.bms_record as bms
+    code = compile("def ask():\n    return part_of_caller()\n", bms.__file__, "exec")
+    ns = {"__name__": "franklinwh_direct_connect_bridge.bms_record", "part_of_caller": cm.part_of_caller}
+    exec(code, ns)
+    assert ns["ask"]() == "BMS recording"
+
+
+def test_a_tracked_client_records_its_socket_once_and_closes_it():
+    c = cm.track_dc(_dc(), "192.0.2.10", 9000)
+    c.transport.connect(); c.transport.connect()               # idempotent: one socket
+    assert cm.snapshot(["192.0.2.10"])["open_now"] == 1
+    c.transport.close()
+    assert cm.snapshot(["192.0.2.10"])["open_now"] == 0
+    c.transport.connect()                                        # a reconnect is a new one
+    assert cm.snapshot(["192.0.2.10"])["opened_1h_total"] == 2
+
+
+def test_a_client_dropped_without_close_is_counted_closed():
+    import gc
+    c = cm.track_dc(_dc(), "192.0.2.10", 9000)
+    c.transport.connect()
+    del c
+    gc.collect()
+    assert cm.snapshot(["192.0.2.10"])["open_now"] == 0
+
+
+def test_peaks_series_and_the_last_hour(_clean):
+    ids = [cm.opened("192.0.2.10", 9000, "Direct Connect", part=p) for p in ("Poller", "BMS recording", "Scheduler")]
+    cm.sample()
+    for i in ids[1:]:
+        cm.closed(i)
+    _clean["now"] = T0 + 600
+    cm.sample()
+    s = cm.snapshot(["192.0.2.10"])
+    assert s["open_now"] == 1 and s["peak_1h"] == 3 and s["peak_24h"] == 3
+    assert s["opened_1h"] == {"BMS recording": 1, "Poller": 1, "Scheduler": 1}
+    assert [n for _, n in s["series"]] == [3, 1]
+    _clean["now"] = T0 + 2 * 3600
+    cm.sample()
+    s = cm.snapshot(["192.0.2.10"])
+    assert s["peak_1h"] == 1 and s["peak_24h"] == 3 and s["opened_1h_total"] == 0
+
+
+def test_other_addresses_are_not_counted():
+    cm.opened("192.0.2.99", 9000, "Direct Connect", part="Poller")
+    assert cm.snapshot(["192.0.2.10"])["open_now"] == 0
+
+
+# ── where the bridge opens them ──────────────────────────────────────────────
+ROOT = Path(__file__).resolve().parents[1] / "src" / "franklinwh_direct_connect_bridge"
+
+
+def test_every_direct_connect_client_is_tracked():
+    from franklinwh_direct_connect_bridge import client, config
+    c = client._client(config.get_settings(), "192.0.2.10")
+    assert getattr(c.transport, "_fwh_tracked", False) is True
+
+
+def test_the_modbus_client_and_the_probe_are_recorded():
+    bc = (ROOT / "battery_control.py").read_text()
+    assert 'conn_monitor.opened(eff_host, eff_port, "Modbus")' in bc
+    assert 'conn_monitor.closed(getattr(c, "_fwh_conn_id", None))' in bc
+    assert "conn_monitor.opened(h, dc_port" in (ROOT / "diagnostics.py").read_text()
+
+
+def test_the_monitor_never_breaks_a_modbus_close():
+    from franklinwh_direct_connect_bridge import battery_control
+
+    class C:
+        def disconnect(self):
+            raise OSError("already closed")
+    battery_control._close(C())                                 # no _fwh_conn_id, raises inside
+
+
+# ── the endpoint and the card ────────────────────────────────────────────────
+def test_endpoint_reports_the_gateways_addresses(monkeypatch):
+    from fastapi.testclient import TestClient
+    from franklinwh_direct_connect_bridge import app as app_module, state
+    state.register_gateway("gw-cm", "192.0.2.10", "Test aGate")
+    try:
+        cm.opened("192.0.2.10", 9000, "Direct Connect", part="Poller")
+        cm.opened("192.0.2.10", 502, "Modbus", part="Scheduler")
+        d = TestClient(app_module.create_app()).get("/api/diagnostics/connections?gateway=gw-cm").json()
+        assert d["open_now"] == 2 and d["by_kind"] == {"Direct Connect": 1, "Modbus": 1}
+        assert "other clients are not visible" in d["scope"]
+    finally:
+        state.unregister_gateway("gw-cm")
+
+
+def test_health_card_shows_it():
+    html = (ROOT / "templates" / "tabs" / "health.html").read_text()
+    assert 'data-testid="conn-monitor"' in html and "api/diagnostics/connections" in html
+    assert "This bridge's Direct Connect connections" in html          # the old row stays
+
+
+def test_a_tasks_part_follows_its_reads_into_to_thread():
+    """Live check 2026-12-06: the poller's reads (asyncio.to_thread -> client.*) were
+    counted as 'Other'; the stack has no poller frame there. set_part() carries over."""
+    import asyncio
+
+    async def task():
+        cm.set_part("Poller")
+        return await asyncio.to_thread(lambda: cm.opened("192.0.2.10", 9000, "Direct Connect"))
+    asyncio.run(task())
+    assert cm.snapshot(["192.0.2.10"])["by_part"] == {"Poller": 1}
+    assert cm.part_of_caller() == "Other"                      # not leaked outside the task
+
+
+def test_poller_and_scheduler_set_their_part():
+    assert 'conn_monitor.set_part("Poller")' in (ROOT / "poller.py").read_text()
+    assert 'conn_monitor.set_part("Scheduler")' in (ROOT / "scheduler_worker.py").read_text()
+    assert 'conn_monitor.set_part("BMS recording")' in (ROOT / "bms_record.py").read_text()
+
+
+def test_peaks_count_connections_too_short_for_a_sample():
+    """Live check: 'Most at once' read 0 while 28 had opened, each closed within a
+    second, between 10 s samples. The count at each open is kept."""
+    a = cm.opened("192.0.2.10", 9000, "Direct Connect", part="Poller")
+    b = cm.opened("192.0.2.10", 9000, "Direct Connect", part="Web UI / API")
+    cm.closed(a); cm.closed(b)
+    cm.opened("192.0.2.10", 502, "Modbus", part="Scheduler")
+    s = cm.snapshot(["192.0.2.10"])
+    assert s["peak_1h"] == 2 and s["peak_24h"] == 2 and s["open_now"] == 1

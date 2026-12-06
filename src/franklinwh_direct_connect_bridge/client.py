@@ -73,7 +73,10 @@ def _client(s: Settings, host: str | None = None) -> DirectConnectClient:
     h, port = _split_hostport(host, s.fwh_port)
     if h == host:                        # no port in the host string
         port = _gateway_port(h, port)
-    return DirectConnectClient(h, port, timeout=s.fwh_timeout, retries=s.fwh_retries)
+    from . import conn_monitor
+    # Every Direct Connect socket the bridge opens is recorded with the part that asked (#1095).
+    return conn_monitor.track_dc(DirectConnectClient(h, port, timeout=s.fwh_timeout,
+                                                     retries=s.fwh_retries), h, port)
 
 
 # Every one-call DirectConnectClient read method the bridge exposes 1:1 at /api/cmd/<name>.

@@ -6464,6 +6464,17 @@ def create_app() -> FastAPI:
         out["cloud_creds"] = bool(s.fwh_cloud_email and s.fwh_cloud_password)
         return out
 
+    @app.get("/api/diagnostics/connections")
+    def api_diagnostics_connections(gateway: str = Depends(_gateway_q)):
+        """This bridge's connections to the gateway's aGate over the last day, and which
+        part opened them (#1095): open now, by part, peaks, opened in the last hour, a
+        series of the open count. Recorded in-process; nothing is opened to answer. Only
+        this bridge's own connections."""
+        from . import conn_monitor
+        gw = _gw_or_404(gateway)
+        hosts = [(h or "").split(":")[0] for h in (gw.active_host, gw.configured_host)]
+        return {"gateway": gw.id, **conn_monitor.snapshot(hosts)}
+
     @app.get("/api/diagnostics/link")
     def api_diagnostics_link(gateway: str | None = Depends(_gateway_opt)):
         """Reachability and load (#123): per gateway (or the one named), a timed ping and a

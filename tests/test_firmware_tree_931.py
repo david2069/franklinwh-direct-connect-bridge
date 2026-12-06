@@ -82,6 +82,6 @@ def test_firmware_only_with_advanced_tools():
     assert 'x-show="$store.app.advancedTools"' in bar
     assert "get view()" in JS and "this.$store.app.advancedTools ? this.sub : 'overview'" in JS
     assert "sub === 'firmware'" not in HTML and "view === 'firmware'" in HTML
-    assert HTML.count("view === 'overview'") == 4
+    assert HTML.count("x-show=\"view === 'overview'\"") == 5     # + Connections to the aGate (#1095)
     # The aGate session for firmware is opened only when Firmware is shown.
     assert "if (v === 'firmware' && !this.fw && shown()) this.load();" in JS
