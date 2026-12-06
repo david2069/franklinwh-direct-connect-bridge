@@ -189,13 +189,54 @@ MODE_LIST_KEEP_S = 900
 _mode_cache: dict[str, tuple[float, Any, list]] = {}
 _mode_now = time.monotonic
 
+#: How often summary() reads the 1725 mode list (#1107, owner 2026-12-06: "I don't agree
+#: with constant polling of the modes"). Also read at the first poll, straight after a
+#: change the bridge makes (:func:`set_mode`) and after a drop-out (:func:`mode_list_due`).
+#: Between reads the poll uses the last reading. A read that fails never fails the poll:
+#: the last known mode is kept, with its age. Before this, 1725 was read on every poll and
+#: a timeout failed it (library 0.10.1-0.10.3 could time out 1725, measured 2026-12-06).
+MODE_LIST_EVERY_S = 300
+_mode_tried: dict[str, float] = {}
+
 
 def forget_mode_list(host: str | None = None) -> None:
     """Drop the kept mode_list reading: for ``host``, or for every gateway."""
     if host is None:
         _mode_cache.clear()
+        _mode_tried.clear()
     else:
         _mode_cache.pop(host, None)
+        _mode_tried.pop(host, None)
+
+
+def mode_list_due(host: str | None = None) -> None:
+    """Read the mode list at the next poll (after a mode change or a drop-out), keeping the
+    last reading in case that read fails."""
+    if host is None:
+        _mode_tried.clear()
+    else:
+        _mode_tried.pop(host, None)
+
+
+def _read_mode_list(c, host: str) -> tuple[Any, list, dict | None, float | None]:
+    """``(current_id, modes, active, age_s)`` for summary(): a fresh 1725 read when one is
+    due, else (or when it fails) the last reading and how old it is."""
+    now = _mode_now()
+    tried = _mode_tried.get(host)
+    if tried is None or now - tried >= MODE_LIST_EVERY_S:
+        _mode_tried[host] = now
+        try:
+            ml = c.mode_list()
+        except (OSError, TransportError, TimeoutError, ValueError) as e:
+            log.info("mode list not read (%s): the last reading is kept", e)
+        else:
+            cur, modes, active = _resolve_mode_list(host, ml)
+            hit = _mode_cache.get(host)
+            return cur, modes, active, (now - hit[0]) if hit else None
+    hit = _mode_cache.get(host)
+    if hit is None:
+        return None, [], None, None
+    return hit[1], hit[2], next((m for m in hit[2] if m["active"]), None), now - hit[0]
 
 
 def _resolve_mode_list(host: str, ml: Any) -> tuple[Any, list, dict | None]:
@@ -607,6 +648,7 @@ def set_mode(s: Settings, mode: str, host: str | None = None) -> dict[str, Any]:
         before = c.mode_list().get("current_id")
         reply = c.set_mode(mode)                        # DirectConnectClient.set_mode
         after = c.mode_list().get("current_id")
+        mode_list_due(host)                             # the next poll reads it (#1107)
         return {"ok": reply.get("result") == 0, "result": reply.get("result"),
                 "current_id_before": before, "current_id_after": after}
 
@@ -1427,8 +1469,9 @@ def summary(s: Settings, host: str | None = None, *, mock: bool = False,
             # (and therefore out of the MQTT state payload) — they exist to be
             # persisted for later analysis, not published every poll.
             out["tou_tiers"] = _tou_tiers_from_power_flow(pf)
-            cur, modes, active = _resolve_mode_list(host, c.mode_list())
-            out["mode"] = {"current_id": cur, "modes": modes}
+            cur, modes, active, age = _read_mode_list(c, host)
+            out["mode"] = {"current_id": cur, "modes": modes,
+                           "read_age_s": None if age is None else round(age)}
             # canonical name of the active mode for the power card
             if active:
                 out["power"]["mode"] = active["name"]

@@ -828,6 +828,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                             # The aGate may have restarted: read its DER switches afresh.
                             client.forget_der_comms(gw.active_host or gw.configured_host)
                             client.forget_slow_reads(gw.active_host or gw.configured_host)
+                            client.mode_list_due(gw.active_host or gw.configured_host)   # #1107
                     except Exception as e:  # noqa: BLE001 — bookkeeping must not stop polling
                         log.debug("[%s] link history not recorded: %s", gw.id, e)
                 if summ.get("ok"):
