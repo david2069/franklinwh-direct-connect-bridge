@@ -45,6 +45,31 @@ def _poller_state(summ: dict) -> dict:
 NOT_IN_MOCK = entities.apower_skip([1]) | entities.FIRMWARE_DEPENDENT_KEYS
 
 
+def _emulator_1901_is_empty() -> bool:
+    """The library's Emulator answers 1901 (generator) with no data; since 0.10.2 that
+    raises EmptyReply, so a mock has no generator values. The real aGate answers 1901 with
+    full data (reference aGate V12R02B65D00, read-only, 2026-12-06). Reported to the library
+    session; once its Emulator serves 1901 data this returns False and the test is strict."""
+    from franklinwh_direct_connect_api import DirectConnectClient, Emulator
+    try:
+        from franklinwh_direct_connect_api import EmptyReply
+    except ImportError:                       # a library before EmptyReply: never empty
+        return False
+    with Emulator(port=19391):
+        c = DirectConnectClient("127.0.0.1", 19391, timeout=2, retries=0)
+        try:
+            with c:
+                c.login()
+                c.generator()
+        except EmptyReply:
+            return True
+    return False
+
+
+if _emulator_1901_is_empty():
+    NOT_IN_MOCK = NOT_IN_MOCK | {"generator_state", "generator_enabled"}
+
+
 def test_the_poll_succeeds(mock_summary):
     assert mock_summary.get("ok") is True, mock_summary.get("error")
 
