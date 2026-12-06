@@ -11,15 +11,17 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
-### Added
-
-- **Health:** **Connections to the aGate**: this bridge's own connections to the aGate (Direct Connect, the Modbus client (this bridge), the Health check's probe), open now and by the part that opened them (Poller, Web UI / API, BMS recording, Scheduler, …), the most open at once in the last hour and day, and how many opened in the last hour, with a line of the last hour. Recorded as the bridge opens them, on every install type; other clients on your network aren't visible here. New `GET /api/diagnostics/connections`. See [Tour of the UI](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/tour/) (#1095)
-
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
 
 ## 2026-12-06
+
+### [0.5.80](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.80.md)
+
+Added 1
+
+- Health → **Connections to the aGate**
 
 ### [0.5.79](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.79.md)
 
