@@ -300,3 +300,13 @@ def test_the_problems_row_shows_only_when_the_library_reports_them():
     assert cm.snapshot(["192.0.2.10"])["events_supported"] is hasattr(transport, "EVENTS")
     html = (ROOT / "templates" / "tabs" / "health.html").read_text()
     assert 'x-show="c.events_supported">Problems in the last hour' in html
+
+
+def test_the_card_waits_for_a_gateway():
+    """G1 on 0.5.80's release branch: the card fetched before the active gateway was known
+    and the endpoint answered 400 (console errors, failed HTTP calls)."""
+    html = (ROOT / "templates" / "tabs" / "health.html").read_text()
+    card = html[html.index('data-testid="conn-monitor"'):]
+    card = card[:card.index("</template>")]
+    assert "if (!$store.app.selectedGateway) return;" in card
+    assert "$watch('$store.app.selectedGateway', () => load())" in card
