@@ -514,7 +514,13 @@ def reserve_for_workmode(s: Settings, workmode: int, host: str | None = None) ->
     with _client(s, host) as c:
         c.login()
         ml = c.mode_list()
-    m = next((x for x in ml.get("list", []) if x.get("scheduling_type") == workmode), None)
+    if workmode == 7:
+        # Smart Energy Dispatch (#1111): its local scheduling_type is not the cloud's 7
+        # (library session, 2026-12-06), so it is found by the name the dashboard uses.
+        m = next((x for x in ml.get("list", [])
+                  if catalog.mode_label(x) == "Smart Energy Dispatch"), None)
+    else:
+        m = next((x for x in ml.get("list", []) if x.get("scheduling_type") == workmode), None)
     return m.get("reserved_soc") if m else None
 
 
