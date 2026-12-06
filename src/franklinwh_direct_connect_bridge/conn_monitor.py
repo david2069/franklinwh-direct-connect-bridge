@@ -7,8 +7,8 @@ is all contributing."*
 Recorded where the bridge opens them, in-process (so on every install type, not only in a
 container):
 
-* Direct Connect: each client made by :func:`client._client` (its transport's connect and
-  close);
+* Direct Connect: each client made by :func:`client._client`, through the library's
+  ``on_event`` hook (every socket opened and closed, failed attempts, timeouts, late replies);
 * the Modbus client (this bridge): ``battery_control._connect`` / ``_close``;
 * the Health check's TCP probe to the Direct Connect port.
 
@@ -66,6 +66,7 @@ _ids = itertools.count(1)
 _open: dict[int, dict] = {}                       # id -> {host, port, kind, part, since}
 _samples: dict[str, collections.deque] = {}       # host -> (ts, total, {part: n})
 _opened: dict[str, collections.deque] = {}        # host -> (ts, part, kind, open_then) per open
+_events: dict[str, collections.deque] = {}       # host -> (ts, part, name) per library event
 _sampler: threading.Thread | None = None
 
 
@@ -110,35 +111,54 @@ def closed(cid: int | None) -> None:
 
 
 def track_dc(c, host: str, port: int):
-    """Record a Direct Connect client's socket as it opens and closes. Returns ``c``."""
+    """Record a Direct Connect client's sockets as they open and close. Returns ``c``.
+
+    Uses the library's ``on_event`` hook (franklinwh-direct-connect-api 0.10.1), which
+    reports every socket, including the reconnects and drops that happen inside a request,
+    plus failed attempts, timeouts and stale replies. The part is the one that made the
+    client, captured here: the hook runs on whatever thread is using it.
+    """
     t = getattr(c, "transport", None)
     if t is None or getattr(t, "_fwh_tracked", False):
         return c
-    orig_connect, orig_close = t.connect, t.close
+    part = part_of_caller()
     slot = {"id": None}
 
-    def connect():
-        had = getattr(t, "_sock", None) is not None
-        orig_connect()
-        if not had and getattr(t, "_sock", None) is not None and slot["id"] is None:
-            slot["id"] = opened(host, port, "Direct Connect")
-
-    def close():
-        had = getattr(t, "_sock", None) is not None
+    def on_event(name, _transport):
         try:
-            orig_close()
-        finally:
-            if had and slot["id"] is not None:
+            if name == "connect":
+                if slot["id"] is not None:          # never two open for one transport
+                    closed(slot["id"])
+                slot["id"] = opened(host, port, "Direct Connect", part=part)
+            elif name == "close":
                 closed(slot["id"])
                 slot["id"] = None
+            elif name in EVENT_NAMES:
+                event(host, part, name)
+        except Exception:  # noqa: BLE001 — the monitor never breaks a request
+            pass
 
-    t.connect, t.close, t._fwh_tracked = connect, close, True
+    t.on_event = on_event
+    t._fwh_tracked = True
     # A client dropped without close(): count it closed when it is collected.
     try:
         weakref.finalize(c, lambda: closed(slot["id"]))
     except TypeError:          # an object that can't be weakly referenced: close() still counts
         pass
     return c
+
+
+#: Library events counted (besides open and close), with their name on the page.
+EVENT_NAMES = {"connect_failed": "Failed attempts", "timeout": "Timeouts",
+               "stale_frame": "Late replies discarded", "relogin": "Re-logins"}
+
+
+def event(host: str, part: str, name: str) -> None:
+    """A failed attempt, timeout, late reply or re-login on a connection to ``host``."""
+    now = clock()
+    with _lock:
+        _events.setdefault(host, collections.deque()).append((now, part, name))
+        _trim(host, now)
 
 
 def sample(now: float | None = None) -> None:
@@ -156,7 +176,7 @@ def sample(now: float | None = None) -> None:
 
 
 def _trim(host: str, now: float) -> None:
-    for d in (_samples.get(host), _opened.get(host)):
+    for d in (_samples.get(host), _opened.get(host), _events.get(host)):
         while d and d[0][0] < now - KEEP_S:
             d.popleft()
 
@@ -189,6 +209,7 @@ def snapshot(hosts: list[str], now: float | None = None) -> dict:
             by_part[o["part"]] = by_part.get(o["part"], 0) + 1
         samples = [s for h in hs for s in _samples.get(h, ())]
         events = [e for h in hs for e in _opened.get(h, ())]
+        lib = [e for h in hs for e in _events.get(h, ())]
 
     def peak(within: float) -> int:
         vals = ([n for t, n, _ in samples if t >= ts - within]
@@ -208,6 +229,8 @@ def snapshot(hosts: list[str], now: float | None = None) -> dict:
         "peak_1h": peak(3600), "peak_24h": peak(KEEP_S),
         "opened_1h": dict(sorted(opened_1h.items(), key=lambda kv: (-kv[1], kv[0]))),
         "opened_1h_total": sum(opened_1h.values()),
+        "events_1h": {EVENT_NAMES[n]: sum(1 for t, _p, m in lib if m == n and t >= ts - 3600)
+                      for n in EVENT_NAMES},
         "series": [[round(t), n] for t, n, _ in samples if t >= ts - 3600],
         "sample_s": SAMPLE_S, "kept_s": KEEP_S,
         "scope": "This bridge's own connections only; other clients are not visible here.",
@@ -220,3 +243,4 @@ def reset() -> None:
         _open.clear()
         _samples.clear()
         _opened.clear()
+        _events.clear()
