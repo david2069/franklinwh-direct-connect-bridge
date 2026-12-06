@@ -65,7 +65,9 @@ def test_mode_alias_has_no_self_fallback():
     assert not re.search(r"\n\s*return 'self';\s*\n\s*}", fn)
 
 
-def test_reserve_soc_section_shows_the_sed_reserve_read_only():
+def test_reserve_soc_section_shows_the_sed_reserve():
+    """Editable when the aGate lists Smart Energy Dispatch (#1111, owner 2026-12-06; it was
+    read-only before), and still shown in the no-cloud, read-only view."""
     res = CTL[CTL.index('id="control-reserve"'):CTL.index('id="control-battery"')]
-    assert res.count(f"reservePct('{SED}')") >= 4               # editable view + no-cloud view
-    assert "alias:'sed'" not in res                              # no Save row for it
+    assert res.count(f"reservePct('{SED}')") >= 3               # editable row + no-cloud view
+    assert "alias:'sed'" in res                                  # a Save row for it
