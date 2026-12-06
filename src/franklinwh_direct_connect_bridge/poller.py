@@ -822,6 +822,15 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         if link["transition"] == "down":
                             log.warning("[%s] link DOWN after %d consecutive failed probes: %s",
                                         gw.id, link["consecutive_failures"], err or "unreachable")
+                            try:                       # #1095: what this bridge did before it
+                                from . import conn_monitor as _cm
+                                _cm.box_open(gw.id, [(h or "").split(":")[0] for h in
+                                                     (gw.active_host, gw.configured_host)],
+                                             reason=err or "unreachable",
+                                             network={**(getattr(gw, "net_state", None) or {}),
+                                                      "read_ts": getattr(gw, "net_read_ts", None)})
+                            except Exception as e:  # noqa: BLE001 — never stops the poll
+                                log.debug("[%s] black box not opened: %s", gw.id, e)
                         elif link["transition"] == "up":
                             log.info("[%s] link RECOVERED after %s",
                                      gw.id, _fmt_outage(link.get("outage_s")))
@@ -829,6 +838,11 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                             client.forget_der_comms(gw.active_host or gw.configured_host)
                             client.forget_slow_reads(gw.active_host or gw.configured_host)
                             client.mode_list_due(gw.active_host or gw.configured_host)   # #1107
+                            try:
+                                from . import conn_monitor as _cm
+                                _cm.box_close(gw.id, link.get("outage_s"))
+                            except Exception as e:  # noqa: BLE001 — never stops the poll
+                                log.debug("[%s] black box not closed: %s", gw.id, e)
                     except Exception as e:  # noqa: BLE001 — bookkeeping must not stop polling
                         log.debug("[%s] link history not recorded: %s", gw.id, e)
                 if summ.get("ok"):

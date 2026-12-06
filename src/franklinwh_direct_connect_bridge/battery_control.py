@@ -786,6 +786,14 @@ def last_result(host: str | None) -> dict | None:
     return dict(hit) if hit else None
 
 
+def _monitor_failed(conn_monitor, host: str) -> None:
+    """A failed connect to the Modbus TCP Server (aGate :502), for the monitor (#1095)."""
+    try:
+        conn_monitor.event(host, conn_monitor.part_of_caller(), "connect_failed", kind="Modbus")
+    except Exception:  # noqa: BLE001 — the monitor never breaks a connection
+        pass
+
+
 def _connect(host: str):
     # The last line of the pause (#1024): whatever the caller, :502 is not opened.
     rec = pause_for(host)
@@ -797,15 +805,17 @@ def _connect(host: str):
     # the bridge connects per call so the aGate's Modbus TCP Server stays free for others.
     c = FranklinWHController(eff_host, port=eff_port, unit_id=unit_id_for(host), persistent=False)
     _no_connect_writes(c)
+    from . import conn_monitor
     try:
         ok = c.connect()
     except Exception as e:                                       # noqa: BLE001
         _record(host, "unreachable", "connect", str(e))
+        _monitor_failed(conn_monitor, eff_host)
         raise
     if not ok:
         _record(host, "unreachable", "connect", "connect failed")
+        _monitor_failed(conn_monitor, eff_host)
         raise ConnectionError(f"could not connect to aGate Modbus at {eff_host}:{eff_port}")
-    from . import conn_monitor
     try:                                   # recorded with the part that asked (#1095)
         c._fwh_conn_id = conn_monitor.opened(eff_host, eff_port, "Modbus")
     except Exception:  # noqa: BLE001 — the monitor never breaks a connection

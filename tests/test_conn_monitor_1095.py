@@ -4,6 +4,7 @@ Owner, 2026-12-06: *"I think we need the TCP Connection Monitor - I suspect we a
 too many connections to the aGate"*. Recorded where the bridge opens them (Direct Connect
 clients from client._client, the Modbus client, the Health check probe), in-process.
 """
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -309,4 +310,4 @@ def test_the_card_waits_for_a_gateway():
     card = html[html.index('data-testid="conn-monitor"'):]
     card = card[:card.index("</template>")]
     assert "if (!$store.app.selectedGateway) return;" in card
-    assert "$watch('$store.app.selectedGateway', () => load())" in card
+    assert re.search(r"\$watch\('\$store\.app\.selectedGateway', \(\) => \{?\s*load\(\)", card)
