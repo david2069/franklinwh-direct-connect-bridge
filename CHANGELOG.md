@@ -11,19 +11,18 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
-### Added
-
-- **Health → Connections to the aGate** now shows **Direct Connect (:9000) and Modbus TCP (:502) side by side**: open now, the most open at once (hour and day), opened (hour and day), failed attempts, timeouts, late replies discarded, re-logins and the typical time a connection stays open. It shows them **by part** (Poller, Web UI / API, Scheduler, BMS recording, …) and, for the web UI, **by page request**, so you can see which pages make the load. **Drop-outs recorded (black box)**: when the aGate stops answering, this bridge's connections to it in the 15 minutes before, up to its recovery, with the aGate's last network state, are kept (the last 20, across restarts) to show or download as JSON. "—" means not measured. New `GET /api/diagnostics/connections/blackbox` and `…/blackbox/{id}`; `GET /api/diagnostics/connections` gains `kinds`, `parts`, `endpoints` and `series_kinds`, and every earlier field is kept. See [Tour of the UI](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/tour/) (#1095)
-
-### Changed
-
-- **Health** has sub-tabs, listed under Health in the sidebar and remembered in this browser, instead of one long page. **Overview** opens with the daily report summary and the Connection card, **Reports** has the daily and weekly reports, **Connection** has Connection, Link & load and Connections to the aGate, and **Firmware** stays an Advanced tools sub-tab. No card was removed. See [Tour of the UI](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/tour/) (#1112)
-
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
 
 ## 2026-12-06
+
+### [0.5.82](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.82.md)
+
+Added 1 · Changed 1
+
+- Health → Connection → **Connections to the aGate**: Direct Connect and Modbus TCP side by side, by part and page, black box
+- Health → sub-tabs **Overview**, **Reports**, **Connection**
 
 ### [0.5.81](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.81.md)
 
