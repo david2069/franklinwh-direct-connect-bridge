@@ -11,17 +11,18 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
-### Fixed
-
-- **Direct Connect:** reads no longer wait 20 seconds and reconnect because the aGate stamped a reply with another request's number. Only the login and power-flow replies are checked by number now; the others are paired by command, as before 0.5.81. On the reference aGate the same 2½ minutes of browsing went from 8 timeouts, 8 late replies and 8 re-logins to none (Health → Connection). From franklinwh-direct-connect-api 0.10.5 (its #98) (#1097)
-
-### Changed
-
-- **Direct Connect:** the bridge now talks to each aGate **one session at a time**. The poller, the web UI, System Setup and the rest take turns instead of opening several sessions at once. On the reference aGate the same 2½ minutes of browsing went from up to 7 sessions at once to 1, and a session took 0.22 s instead of 0.6 s. A session waits up to 30 s for its turn, then reports "the aGate is busy" instead of hanging. Health → Connection shows **Waited for its turn**, **Longest wait** and **Gave up waiting** (#1098)
-
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
+
+## 2026-12-07
+
+### [0.5.83](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.83.md)
+
+Changed 1 · Fixed 1
+
+- Direct Connect → one session per aGate at a time (7 at once → 1)
+- Direct Connect → no more 20-second waits over reply numbers (8 timeouts → 0)
 
 ## 2026-12-06
 
