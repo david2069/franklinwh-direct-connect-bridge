@@ -796,6 +796,9 @@ cloud account. This is on **Network → Gateway to cloud**, and in Troubleshoot 
   doesn't pass and **Connect** stays off. Below the password is **Check before sending**:
   another link takes over if this fails, and the signal is at least 30 %. **Connect** stays
   off until both pass. The progress and the result show in the same dialog as Reconnect.
+  <span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">0.5.81</span>
+  **Connect** also stays off, with a line saying why, while the password can never work:
+  Wi-Fi passwords are 8 to 63 characters, or a 64-character hex key (#1106).
 
 **Passwords.** To reconnect, the library reads the saved password from the aGate (1111) and
 sends it straight back. A password you type in Choose another network is sent to the aGate

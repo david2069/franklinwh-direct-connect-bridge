@@ -59,10 +59,11 @@
              x-text="'Password for ' + $store.wifi.target"></div>
         <div class="flex items-center gap-2">
           <input :type="$store.wifi.showPw ? 'text' : 'password'" class="form-control form-control-sm w-full"
-                 maxlength="63" autocomplete="new-password" x-model="$store.wifi.pw" data-testid="wifi-password">
+                 maxlength="64" autocomplete="new-password" x-model="$store.wifi.pw" data-testid="wifi-password">
           <button type="button" class="btn btn-secondary btn-sm" @click="$store.wifi.showPw = !$store.wifi.showPw"
                   x-text="$store.wifi.showPw ? 'Hide' : 'Show'"></button>
         </div>
+        <div class="text-xs" style="color:var(--warn)" x-show="$store.wifi.pwProblem()" x-text="$store.wifi.pwProblem()" data-testid="wifi-password-problem"></div>
         <div class="text-xs" style="color:var(--text-secondary)">Sent to the aGate once. The bridge doesn't keep, log or show it.</div>
       </div>
 

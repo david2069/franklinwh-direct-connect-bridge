@@ -19,6 +19,12 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 - **Operating mode:** the bridge reads the aGate's mode list every 5 minutes instead of on every poll, about 2,880 fewer requests a day at the default 30 s. It also reads it straight after a change the bridge makes (web UI, Home Assistant, scheduler) and after a drop-out, so a mode you set shows at once. A change made in the FranklinWH app shows within 5 minutes. A mode read that fails no longer fails the whole poll and sends "aGate is UNREACHABLE": the last mode is kept, and the top bar shows its age, e.g. **Self-Consumption · 7 min**. See [Tour of the UI](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/tour/) (#1107)
 
+### Fixed
+
+- **Direct Connect:** a read against an aGate that refuses or doesn't answer now makes at most 3 connection attempts (it could make up to 15), and a reply that arrives after its read timed out can no longer be taken as the answer to a later read. The connection is closed after any failure. From franklinwh-direct-connect-api 0.10.4 (its #87, #98) (#1097)
+- **Choose a Wi-Fi network:** a password that can never work (not 8 to 63 characters, or a 64-character key that isn't hex) is caught in the dialog: **Connect** stays off and a line says why. Before, it was sent and the dialog waited 3 minutes for "Not confirmed". A 64-digit hex key can be entered now (the field stopped at 63). If one still reaches the aGate, the library refuses it before anything is sent and the dialog says so, instead of "the stored network has changed" (#1106)
+- **Health → Connections to the aGate:** **Problems in the last hour** (failed attempts, timeouts, late replies discarded, re-logins) now shows, with the library that reports them (#1095)
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
