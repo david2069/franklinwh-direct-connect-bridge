@@ -7827,7 +7827,7 @@ def create_app() -> FastAPI:
                                 "circuit with a physical load (a bare/'test' switch reads 0 V).")
         return out
 
-    _WORKMODE_NAME = {1: "tou", 2: "self", 3: "backup"}
+    _WORKMODE_NAME = {1: "tou", 2: "self", 3: "backup", 7: "sed"}
 
     def _require_cloud() -> dict:
         """Refuse a cloud-dependent call unless the credentials are known good.
@@ -8119,7 +8119,7 @@ def create_app() -> FastAPI:
         soc = req.soc if req.soc is not None else req.requestedSOC
         if not mode or soc is None:
             raise HTTPException(status_code=422,
-                                detail="provide mode (self/tou/backup) + soc")
+                                detail="provide mode (self/tou/backup/sed) + soc")
         detail = f"mode={mode} soc={soc}% (cloud updateSocV2)"
         # #351: write to the viewed gateway's own serial, never the configured cloud
         # gateway on its behalf. The audit row names the gateway actually written.
@@ -8151,6 +8151,18 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=502, detail=f"Reserve not set: {out['detail']}.")
         # Accepted: read the reserve back from the aGate (1726, read-only) until it shows
         # the new value or the time runs out. The write is never re-sent.
+        if "cloud_reads" in out:
+            # #1111: Smart Energy Dispatch is confirmed from the cloud's own read-back; the
+            # aGate's 1726 value doesn't follow a reserve-only write while SED is inactive.
+            r = out["cloud_reads"]
+            reads = None if r is None else int(round(float(r)))
+            out["reads"], out["confirmed_by"] = reads, "cloud"
+            out["confirmed"] = reads == out["requested_soc"]
+            out["note"] = ("confirmed: the FranklinWH cloud shows the new reserve" if out["confirmed"]
+                           else f"accepted, not confirmed: the FranklinWH cloud shows "
+                                f"{'nothing' if reads is None else f'{reads}%'}")
+            _audit("set_reserve", gateway=gateway, detail=detail, result=out["note"], ok=True)
+            return out
         reads = None
         wait_s, limit_s = RESERVE_READBACK
         t0 = time.monotonic()

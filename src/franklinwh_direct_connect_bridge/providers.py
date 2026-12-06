@@ -580,7 +580,30 @@ _RESERVE_WORKMODE = {
     "self": 2, "self-consumption": 2,
     "tou": 1, "time-of-use": 1,
     "backup": 3, "emergency backup": 3, "emergency-backup": 3,
+    # #1111 (owner 2026-12-06): the Smart Energy Dispatch reserve, cloud workMode 7, as the
+    # FranklinWH app (tou/updateSocV2 … workMode=7) and franklinwh-cli `mode --soc N --for sed`.
+    "sed": 7, "smart energy dispatch": 7, "smart-energy-dispatch": 7,
 }
+
+#: Cloud workMode of Smart Energy Dispatch: only gateways enrolled in it list it (#1111).
+SED_WORKMODE = 7
+
+
+def _sed_refusal(entry: dict | None, soc: int) -> str | None:
+    """Why the SED reserve can't be set to ``soc`` per the cloud's own entry for it, or None:
+    the checks franklinwh-cli makes before the same write (#1111)."""
+    if entry is None:
+        return "this gateway isn't enrolled in Smart Energy Dispatch"
+    if not entry.get("editSocFlag"):
+        return "the FranklinWH cloud doesn't allow changing the Smart Energy Dispatch reserve here"
+    lo, hi = entry.get("minSoc"), entry.get("maxSoc")
+    try:
+        lo_i, hi_i = int(float(lo if lo is not None else 0)), int(float(hi if hi is not None else 100))
+    except (TypeError, ValueError):
+        lo_i, hi_i = 0, 100
+    if not lo_i <= soc <= hi_i:
+        return f"the Smart Energy Dispatch reserve must be between {lo_i} and {hi_i} %"
+    return None
 
 
 def _cloud_set_reserve(email: str, password: str, gateway: str | None,
@@ -605,9 +628,26 @@ def _cloud_set_reserve(email: str, password: str, gateway: str | None,
             allsoc = await cloud.get_all_mode_soc()
             prior = next((m for m in allsoc if m.get("workMode") == work_mode), None)
         except Exception:  # noqa: BLE001 — prior snapshot is best-effort
+            if work_mode == SED_WORKMODE:
+                raise                 # SED's checks need the entry: no write without them
             prior = None
+        if work_mode == SED_WORKMODE:
+            why = _sed_refusal(prior, soc)
+            if why:
+                return {"cloud": None, "prior": prior, "refused": why}
         res = await cloud.update_soc(requestedSOC=soc, workMode=work_mode, electricityType=1)
-        return {"cloud": res, "prior": prior}
+        out = {"cloud": res, "prior": prior}
+        if work_mode == SED_WORKMODE and cloud_reply_ok(res):
+            # #1111: confirmed from the cloud, as franklinwh-cli does. The aGate's 1726 SED
+            # reserve did not follow a reserve-only write while SED was inactive (measured
+            # 2026-12-06: cloud 31, local 10 for 80 s); it changed when SED became active.
+            try:
+                after = await cloud.get_all_mode_soc()
+                ent = next((m for m in after if m.get("workMode") == work_mode), None)
+                out["cloud_reads"] = None if ent is None else ent.get("soc")
+            except Exception:  # noqa: BLE001 — accepted, just not confirmed
+                out["cloud_reads"] = None
+        return out
 
     return asyncio.run(_run())
 
@@ -658,7 +698,7 @@ def set_reserve(s: Settings, mode: str, soc, *, serial: str) -> dict:
     act = (mode or "").strip().lower()
     wm = _RESERVE_WORKMODE.get(act)
     if wm is None:
-        raise ValueError(f"unknown mode {mode!r}; expected self / tou / backup")
+        raise ValueError(f"unknown mode {mode!r}; expected self / tou / backup / sed")
     try:
         soc_i = int(soc)
     except (TypeError, ValueError):
@@ -690,6 +730,11 @@ def set_reserve(s: Settings, mode: str, soc, *, serial: str) -> dict:
             raise
         note_login_result(s.fwh_cloud_email, "reserve write", None)
         _note_auth_success()   # a successful write proves the creds are good
+        if out.get("refused"):                   # #1111: SED checks, nothing written
+            return {"ok": False, "mode": act, "workMode": wm, "requested_soc": soc_i,
+                    "prior": out.get("prior"),
+                    "provider": {"kind": "cloud-lib", "via": "library"},
+                    "result": None, "detail": out["refused"]}
         reply = out.get("cloud")
         if not cloud_reply_ok(reply):            # #846: the reply's code, not "no exception"
             return {"ok": False, "mode": act, "workMode": wm, "requested_soc": soc_i,
@@ -700,6 +745,7 @@ def set_reserve(s: Settings, mode: str, soc, *, serial: str) -> dict:
                 "prior": out.get("prior"),
                 "provider": {"kind": "cloud-lib", "via": "library"},
                 "result": out.get("cloud"),
+                **({"cloud_reads": out.get("cloud_reads")} if "cloud_reads" in out else {}),
                 "note": "reserve is cloud-owned; the aGate / local mode_list reflects it within ~8s"}
     fwhai = next((c for c in cands if c["kind"] == "fwhai" and c.get("available")), None)
     if fwhai:

@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- **Control:** the **Smart Energy Dispatch** reserve can be set under Reserve SoC (and by a scheduled reserve change, `sed`), through the FranklinWH cloud as the app does. It shows when the aGate lists Smart Energy Dispatch; before, it was read-only with "set it in the FranklinWH app". The bridge checks first that the gateway is enrolled, that the cloud allows changing it and that the value is within its range, and writes nothing otherwise. The change is confirmed from the FranklinWH cloud, not the aGate: the aGate's own copy of the SED reserve didn't follow a change while SED wasn't the active mode (measured on the reference aGate). See [Control](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/control/) (#1111)
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

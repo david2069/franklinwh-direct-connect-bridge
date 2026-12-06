@@ -129,13 +129,15 @@
              const res = await this.$store.app.applyReserve(row.alias, val);
              if (res.ok && res.confirmed) {
                this.status[row.alias] = 'ok';
-               this.msg[row.alias] = 'Set to ' + parseInt(val, 10) + '% · the aGate confirms it';
+               this.msg[row.alias] = 'Set to ' + parseInt(val, 10) + '% · '
+                 + (res.confirmed_by === 'cloud' ? 'the FranklinWH cloud confirms it' : 'the aGate confirms it');
                this.edit[row.alias] = '';
                this.$store.app.poll();
              } else if (res.ok) {
                // #846: accepted by the cloud; the aGate does not show it yet. Save re-sends.
                this.status[row.alias] = 'error';
-               this.msg[row.alias] = 'Accepted by the cloud, not yet confirmed: the aGate shows '
+               this.msg[row.alias] = 'Accepted by the cloud, not yet confirmed: the '
+                 + (res.confirmed_by === 'cloud' ? 'FranklinWH cloud' : 'aGate') + ' shows '
                  + (res.reads == null ? 'no value' : res.reads + '%') + '.';
                this.$store.app.poll();
              } else {
@@ -154,7 +156,7 @@
         <!-- Editable when a cloud provider is present + writes on -->
         <template x-if="$store.app.reserveEditable && $store.app.summary.writes_enabled">
           <div class="space-y-3">
-            <template x-for="row in [{alias:'self', name:'Self-Consumption', color:'text-emerald-400'}, {alias:'tou', name:'Time-of-Use', color:'text-purple-400'}]" :key="row.alias">
+            <template x-for="row in [{alias:'self', name:'Self-Consumption', color:'text-emerald-400'}, {alias:'tou', name:'Time-of-Use', color:'text-purple-400'}].concat(reservePct('Smart Energy Dispatch') !== '' ? [{alias:'sed', name:'Smart Energy Dispatch', color:'text-amber-400'}] : [])" :key="row.alias">
               <div class="p-3 rounded-lg space-y-1" style="background:var(--surface-1)">
                 <div class="flex items-center justify-between gap-3">
                   <div class="text-sm font-semibold" :class="row.color" x-text="row.name"></div>
@@ -179,12 +181,7 @@
                      x-text="msg[row.alias]"></div>
               </div>
             </template>
-            <!-- Smart Energy Dispatch reserve: read-only, the bridge writes only Self / TOU -->
-            <div x-show="reservePct('Smart Energy Dispatch') !== ''" class="p-3 rounded-lg flex items-center justify-between gap-3" style="background:var(--surface-1)">
-              <div class="text-sm font-semibold text-amber-400">Smart Energy Dispatch</div>
-              <div class="text-sm text-slate-300"><span class="font-mono" x-text="reservePct('Smart Energy Dispatch') + '%'"></span>
-                <span class="text-[11px] text-slate-500">· set it in the FranklinWH app</span></div>
-            </div>
+            <!-- Smart Energy Dispatch reserve (#1111): editable above when the aGate lists the mode -->
             <p class="text-[0.7rem] text-slate-500">Reserve is written via the FranklinWH cloud, then read back from the aGate (up to 10&nbsp;s). Emergency Backup is fixed at 100%.</p>
           </div>
         </template>
