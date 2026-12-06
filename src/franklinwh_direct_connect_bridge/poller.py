@@ -271,6 +271,8 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
     are enabled. All blocking library/MQTT/DB calls run in a thread so the event loop stays
     free. MQTT is optional: if it's off (or fails to connect) the loop still runs to collect
     metrics. Crash-proof — a read/DB/MQTT error never kills the loop."""
+    from . import conn_monitor
+    conn_monitor.set_part("Poller")      # its reads in to_thread count as the poller's (#1095)
     node, serial, fw = "agate", "", None
     notifier = Notifier(settings)
     _wname = f"poller:{gw.id}"

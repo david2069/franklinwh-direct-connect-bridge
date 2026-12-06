@@ -258,6 +258,8 @@ def tick_once(settings: Settings, *, client, now: float | None = None) -> list[d
 
 async def run(settings: Settings, stop: asyncio.Event, *, client) -> None:
     """The scheduler worker loop. Registered and supervised like any other worker."""
+    from . import conn_monitor
+    conn_monitor.set_part("Scheduler")   # its reads in to_thread count as the scheduler's (#1095)
     cadence = cadence_for(settings)
     w = _workers.registry.register(_workers.Worker(
         name=WORKER_NAME,

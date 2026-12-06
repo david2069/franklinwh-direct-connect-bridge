@@ -50,8 +50,10 @@ def probe(host: str) -> dict[str, Any]:
     ping_ms = round((time.perf_counter() - t0) * 1000, 1) if ping_ok else None
     t0 = time.perf_counter()
     try:
+        from . import conn_monitor
         with socket.create_connection((h, dc_port), timeout=3.0):
-            pass
+            cid = conn_monitor.opened(h, dc_port, "Direct Connect (probe)", part="Health check")
+        conn_monitor.closed(cid)
         connect_ms = round((time.perf_counter() - t0) * 1000, 1)
     except OSError:
         connect_ms = None

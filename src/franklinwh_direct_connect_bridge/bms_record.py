@@ -95,6 +95,8 @@ class Recorder:
         return self.status()
 
     def _run(self, store, fetch, sid, samples, interval_s, purge=None):
+        from . import conn_monitor
+        conn_monitor.set_part("BMS recording")   # its reads, whoever started it (#1095)
         captured, down_since, reason = 0, None, "completed"
         try:
             while captured < samples:

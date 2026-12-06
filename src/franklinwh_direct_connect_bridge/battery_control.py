@@ -805,6 +805,11 @@ def _connect(host: str):
     if not ok:
         _record(host, "unreachable", "connect", "connect failed")
         raise ConnectionError(f"could not connect to aGate Modbus at {eff_host}:{eff_port}")
+    from . import conn_monitor
+    try:                                   # recorded with the part that asked (#1095)
+        c._fwh_conn_id = conn_monitor.opened(eff_host, eff_port, "Modbus")
+    except Exception:  # noqa: BLE001 — the monitor never breaks a connection
+        pass
     return c, BatteryCommand
 
 
@@ -1067,6 +1072,9 @@ def _close(c) -> None:
         c.disconnect()
     except Exception:                                           # noqa: BLE001
         pass
+    finally:
+        from . import conn_monitor
+        conn_monitor.closed(getattr(c, "_fwh_conn_id", None))
 
 
 # ── Battery Command staging, shared by the Battery tab and Home Assistant (#705) ──────
