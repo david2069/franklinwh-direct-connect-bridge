@@ -200,9 +200,21 @@ document.addEventListener('alpine:init', () => {
       } finally { this.preBusy = false; }
     },
     sigBars(pct) { return [10, 30, 55, 80].map((t) => pct >= t); },
+    /** Why this password can never join a WPA/WPA2-Personal network, or '' (#1106, owner
+     *  2026-12-06): 8-63 ASCII characters, or a 64-digit hex key, the rule the library checks
+     *  before any write (franklinwh-direct-connect-api 0.10.3, IEEE Std 802.11-2020 per its
+     *  docs). Never shows the password itself. */
+    pwProblem() {
+      if (!this.secured || !this.pw) return '';
+      const p = this.pw;
+      if (/[^\x20-\x7e]/.test(p)) return 'Wi-Fi passwords use plain letters, numbers and symbols only.';
+      if (p.length === 64) return /^[0-9a-fA-F]{64}$/.test(p) ? '' : 'A 64-character password must be a hex key (0-9, a-f).';
+      if (p.length < 8 || p.length > 63) return 'Wi-Fi passwords are 8 to 63 characters (this one has ' + p.length + ').';
+      return '';
+    },
     get canConnect() {
       return !!(this.target && this.pre && this.pre.passed && !this.preBusy && !this.running
-        && (!this.secured || this.pw.length > 0));
+        && (!this.secured || (this.pw.length > 0 && !this.pwProblem())));
     },
     /** Pressed by the user: sent once; the password is cleared from the dialog at once. */
     connect() {

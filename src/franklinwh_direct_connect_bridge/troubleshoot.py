@@ -383,11 +383,18 @@ def start(gateway_id: str, run, on_done=None, route: str = "cloud") -> bool:
     def _go():
         try:
             res = outcome(run(), route)
-        except ValueError:
-            # The library's refusal to reuse a password for any other network.
-            res = {"ok": False, "outcome": "ssid_changed", "use_app": True,
-                   "message": "The Wi-Fi network stored on the aGate has changed, so there "
-                              "is no stored password to reuse. Nothing was sent."}
+        except ValueError as e:
+            msg = str(e)
+            if any(k in msg for k in ("passphrase", "hex key", "empty password")):
+                # #1106: the library's password check (0.10.3), before anything is sent.
+                # Its message never contains the password.
+                res = {"ok": False, "outcome": "refused", "use_app": False,
+                       "message": f"Not sent: {msg[:1].upper()}{msg[1:]}."}
+            else:
+                # The library's refusal to reuse a password for any other network.
+                res = {"ok": False, "outcome": "ssid_changed", "use_app": True,
+                       "message": "The Wi-Fi network stored on the aGate has changed, so "
+                                  "there is no stored password to reuse. Nothing was sent."}
         except Exception as e:  # noqa: BLE001 — shown in the dialog, never raised
             res = {"ok": False, "outcome": "error", "use_app": True,
                    "message": (f"The aGate didn't complete it: {e}" if route == "lan" else
