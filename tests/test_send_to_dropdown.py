@@ -22,7 +22,8 @@ def _calls(html: str) -> int:
 
 def test_every_send_to_picker_uses_it():
     sch = (PKG / "templates/tabs/scheduler.html").read_text()
-    box = sch[sch.index('data-testid="ask-send-to"'):sch.index("<!-- service GUIDED: domain-aware")]
+    # #1129: the notify row's Send to is in its top line, for plain and actionable rows
+    box = sch[sch.index('data-testid="ha-send-to"'):sch.index("<!-- service GUIDED: entity picker")]
     assert _calls(box) == 1
     st = (PKG / "templates/tabs/settings.html").read_text()
     for start, end in (('data-testid="trigger-target-devices"', "</template>\n      <!-- Notifications with buttons"),

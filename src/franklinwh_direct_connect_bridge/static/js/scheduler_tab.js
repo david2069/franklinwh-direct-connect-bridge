@@ -538,13 +538,59 @@ document.addEventListener('alpine:init', () => {
                                       && (chosen === null || chosen.includes(d.id)))
         .map(d => d.alias).join(', ');
     },
+    // ── Send to (#1129, owner 2026-12-07): one multi-select in the top row for plain and
+    //    actionable notifications. Search, All, None; the list scrolls, never grows the row.
+    //    Plain: ha.device_ids. Actionable: ha.send_to {to: 'all' | 'device', ids}, Companion
+    //    apps only (only they show buttons).
+    toChoices(ha) {
+      const list = ha.actionable ? this.askDeviceChoices(ha.send_to.ids)
+        : this.devices.map(d => ({ id: d.id, label: d.alias + (d.enabled ? '' : ' (off)') }));
+      const q = (ha.to_q || '').trim().toLowerCase();
+      return q ? list.filter(d => d.label.toLowerCase().includes(q)) : list;
+    },
+    toChecked(ha, id) {
+      return ha.actionable ? (ha.send_to.to === 'all' || ha.send_to.ids.includes(id))
+        : (ha.device_ids || []).includes(id);
+    },
+    toToggle(ha, id) {
+      if (ha.actionable) {
+        if (ha.send_to.to === 'all') {   // from "all": every phone but this one
+          ha.send_to.ids = this.askDeviceChoices([]).map(d => d.id).filter(x => x !== id);
+          ha.send_to.to = 'device';
+        } else {
+          const i = ha.send_to.ids.indexOf(id);
+          i >= 0 ? ha.send_to.ids.splice(i, 1) : ha.send_to.ids.push(id);
+        }
+      } else {
+        ha.device_ids = ha.device_ids || [];
+        const i = ha.device_ids.indexOf(id);
+        i >= 0 ? ha.device_ids.splice(i, 1) : ha.device_ids.push(id);
+      }
+    },
+    toAll(ha) {
+      if (ha.actionable) { ha.send_to.to = 'all'; ha.send_to.ids = []; }
+      else ha.device_ids = this.devices.filter(d => d.enabled).map(d => d.id);
+    },
+    toNone(ha) {
+      if (ha.actionable) { ha.send_to.to = 'device'; ha.send_to.ids = []; }
+      else ha.device_ids = [];
+    },
+    toSummary(ha) {
+      if (ha.actionable && ha.send_to.to === 'all') return 'All enabled phones';
+      const ids = ha.actionable ? ha.send_to.ids : (ha.device_ids || []);
+      if (!ids.length) return 'Nobody chosen';
+      const names = ids.map(id => { const d = this.devices.find(x => x.id === id); return d ? d.alias : id + ' (removed)'; });
+      return names.length > 3 ? `${names.length} phones: ${names.slice(0, 2).join(', ')}, …` : names.join(', ');
+    },
     /** What the schedule's notify rows send, shown beside Ask so the two are read together. */
     alsoNotified(f) {
       if (!f) return '';
       const when = { fire: 'On entry, once the answer runs it', exit: 'On exit', both: 'On entry and exit' };
-      return (f.ha_actions || []).filter(h => h.ha_kind !== 'service' && !h.actionable && h.device_id).map(h => {
-        const d = this.devices.find(x => x.id === h.device_id);
-        return `${d ? d.alias : h.device_id} (${when[h.when || 'fire'] || h.when})`;
+      return (f.ha_actions || []).filter(h => h.ha_kind !== 'service' && !h.actionable
+                                              && ((h.device_ids || []).length || h.device_id)).map(h => {
+        const ids = (h.device_ids || []).length ? h.device_ids : [h.device_id];
+        const names = ids.map(id => { const d = this.devices.find(x => x.id === id); return d ? d.alias : id; });
+        return `${names.join(', ')} (${when[h.when || 'fire'] || h.when})`;
       }).join(', ');
     },
     newEntry() {
@@ -625,6 +671,7 @@ document.addEventListener('alpine:init', () => {
       // the same fields a loaded row gets (_haToForm), so ticking Actionable has its
       // buttons, recipients and wait to show (#739)
       this.form.ha_actions.push({ ha_kind: 'notify', device_id: this.devices[0]?.id || '',
+        device_ids: this.devices[0] ? [this.devices[0].id] : [], to_q: '',
         when: 'fire', title: '', message: '', data: '',
         actionable: false, ...this._actionableToForm(null), ...this._onTapToForm(null),
         guard: this.newHaGuard() });
@@ -735,6 +782,10 @@ document.addEventListener('alpine:init', () => {
       return (list || []).map(h => ({
         ha_kind: h.ha_kind || 'notify', when: h.when || 'fire',
         device_id: h.device_id || '', title: h.title || '', message: h.message || '',
+        // #1129: a plain notify can go to several phones; one saved device is a list of one.
+        device_ids: (Array.isArray(h.device_ids) && h.device_ids.length) ? [...h.device_ids]
+          : (h.device_id ? [h.device_id] : []),
+        to_q: '',
         instance_id: h.instance_id || '', domain: h.domain || '', service: h.service || '',
         entity_id: h.entity_id || '',
         // guided data is an object; raw data is a JSON string. Keep whatever was saved.
@@ -789,7 +840,8 @@ document.addEventListener('alpine:init', () => {
           }
           if (h.send_to && h.send_to.to === 'device') out.send_to = { type: 'device', ids: [...h.send_to.ids] };
         } else {
-          out = { ha_kind: 'notify', device_id: h.device_id, when: h.when || 'fire',
+          const ids = (h.device_ids || []).filter(Boolean);
+          out = { ha_kind: 'notify', device_id: ids[0] || '', device_ids: ids, when: h.when || 'fire',
                   title: h.title || '', message: h.message || '' };
         }
         if (h.ha_kind !== 'service') {

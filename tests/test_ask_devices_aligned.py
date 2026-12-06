@@ -138,9 +138,11 @@ def test_import_warns_about_ask_devices_it_does_not_know():
 
 # ── the editor, the list and Explain say who ─────────────────────────────────
 def test_the_editor_lists_off_and_removed_devices_so_they_can_be_unticked():
-    block = HTML[HTML.index('data-testid="ask-send-to"'):]
-    block = block[:block.index("</template>", block.index("askDeviceChoices"))]
-    assert "askDeviceChoices" in block and "(off)" in JS and "(removed)" in JS
+    # #1129: the list is the top-line Send to; actionable rows list askDeviceChoices there.
+    block = HTML[HTML.index('data-testid="ha-send-to"'):]
+    block = block[:block.index("{% endcall %}")]
+    assert "toChoices(ha)" in block and "this.askDeviceChoices(ha.send_to.ids)" in JS
+    assert "(off)" in JS and "(removed)" in JS
 
 
 def test_all_enabled_devices_names_them():

@@ -1438,7 +1438,8 @@ def _ha_action_errors(ha: Any) -> list[str]:
             except ValueError:
                 out.append("data is not valid JSON")
     else:
-        if not ha.get("device_id") and not ha.get("actionable"):   # actionable: its Send to
+        if not ha.get("device_id") and not [d for d in (ha.get("device_ids") or []) if d] \
+                and not ha.get("actionable"):   # actionable: its Send to
             out.append("notify needs a device")
         from . import notify_links
         out += notify_links.on_tap_errors(ha.get("on_tap"))
@@ -1509,9 +1510,9 @@ def validate_import(entry: dict, *, gateway_ids: set, device_ids: set,
         warnings.append(f"gateway '{gid}' not found — will run on the gateway you import into")
 
     for ha in entry.get("ha_actions") or []:
-        did = ha.get("device_id")
-        if did and did not in device_ids:
-            warnings.append(f"notify device '{did}' not found — set it after import")
+        for did in dict.fromkeys([ha.get("device_id"), *(ha.get("device_ids") or [])]):   # #1129
+            if did and did not in device_ids:
+                warnings.append(f"notify device '{did}' not found — set it after import")
     if instance_ids is not None:
         for iid in sorted(_ha_instance_ids_in(entry) - set(instance_ids)):
             warnings.append(f"HA instance '{iid}' not found — its service calls are skipped "
@@ -3305,18 +3306,32 @@ def _run_action_body(action: dict, *, settings, client, store, snapshot: dict,
 
         if kind == "notify":
             from . import actionable, notify_engine  # noqa: F401 — registers the event
-            dev = store.notify_device(action["device_id"])
-            if dev is None:
-                return "notify skipped: device no longer exists"
-            if not dev.get("enabled"):
-                return f"notify skipped: '{dev['alias']}' is switched off"
-            inst = store.ha_instance(dev["instance_id"])
-            if inst is None:
-                return f"notify skipped: '{dev['alias']}' has no HA instance"
+            # #1129: several phones (device_ids), or one saved before (device_id).
+            want = [d for d in (action.get("device_ids") or []) if d]
+            if not want and action.get("device_id"):
+                want = [action["device_id"]]
+            sendable, skipped = [], []
+            for did in want:
+                dev = store.notify_device(did)
+                if dev is None:
+                    skipped.append("a removed device")
+                elif not dev.get("enabled"):
+                    skipped.append(f"'{dev['alias']}' (switched off)")
+                elif store.ha_instance(dev["instance_id"]) is None:
+                    skipped.append(f"'{dev['alias']}' (no HA instance)")
+                else:
+                    sendable.append(dev)
+            if not sendable:
+                if len(want) == 1 and skipped:
+                    one = skipped[0]
+                    return ("notify skipped: device no longer exists" if one == "a removed device"
+                            else f"notify skipped: {one.replace(' (switched off)', ' is switched off').replace(' (no HA instance)', ' has no HA instance')}")
+                return "notify skipped: " + (", ".join(skipped) if skipped else "no device chosen")
+            dev = sendable[0]
             # Through the one Notifier: the Push notifications switch applies (#171), the
             # gateway is named (#361) and the send is recorded.
             res = actionable.send(store, "schedule_notify", gateway=actionable.gateway_name(gateway_id),
-                                  device_ids=[dev["id"]], on_tap=action.get("on_tap") or {},
+                                  device_ids=[d["id"] for d in sendable], on_tap=action.get("on_tap") or {},
                                   title=substitute(action.get("title", ""), snapshot),
                                   message=substitute(action.get("message", ""), snapshot))
             if res is None:
