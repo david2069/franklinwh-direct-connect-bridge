@@ -3706,7 +3706,16 @@ def create_app() -> FastAPI:
             return _NO_GATEWAY_YET
         try:
             return {"available": True, **client.generator(get_settings(), host=host)}
-        except (OSError, TransportError, TimeoutError) as e:
+        except TransportError as e:
+            # An empty answer is an answer (franklinwh-direct-connect-api 0.10.2+ raises
+            # EmptyReply for "result 0, no data"): no generator data, not an unreachable
+            # aGate. The library's Emulator answers 1901 that way; the reference aGate
+            # answers it with full data (read-only, 2026-12-06).
+            if type(e).__name__ == "EmptyReply":
+                return {"available": False, "enabled": False,
+                        "reason": "The aGate answered without generator data."}
+            raise HTTPException(status_code=502, detail=str(e))
+        except (OSError, TimeoutError) as e:
             raise HTTPException(status_code=502, detail=str(e))
 
     @app.get("/api/generator/raw")
