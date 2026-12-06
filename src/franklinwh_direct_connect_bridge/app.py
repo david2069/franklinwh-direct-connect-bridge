@@ -1723,6 +1723,15 @@ def create_app() -> FastAPI:
     # JSON says charset=utf-8 (#918): Safari decoded a bare application/json as Latin-1 and
     # showed "â†’" for "→". Registered after _security, so it wraps that one's refusals too.
     @app.middleware("http")
+    async def _conn_endpoint(request: Request, call_next):
+        """Name the web UI / API request a connection to the aGate is opened for (#1095),
+        so the monitor can say which pages make the load. The path without its query."""
+        from . import conn_monitor
+        if request.url.path.startswith("/api/"):
+            conn_monitor.set_endpoint(f"{request.method} {conn_monitor.endpoint_name(request.url.path)}")
+        return await call_next(request)
+
+    @app.middleware("http")
     async def _json_utf8(request: Request, call_next):
         response = await call_next(request)
         if response.headers.get("content-type") == "application/json":
@@ -6483,6 +6492,22 @@ def create_app() -> FastAPI:
         gw = _gw_or_404(gateway)
         hosts = [(h or "").split(":")[0] for h in (gw.active_host, gw.configured_host)]
         return {"gateway": gw.id, **conn_monitor.snapshot(hosts)}
+
+    @app.get("/api/diagnostics/connections/blackbox")
+    def api_diagnostics_blackbox(gateway: str = Depends(_gateway_q)):
+        """The black boxes (#1095): this bridge's connections to the aGate in the 15
+        minutes before each drop-out, up to its recovery. Newest first, without events."""
+        from . import conn_monitor
+        return {"gateway": gateway, "boxes": conn_monitor.boxes(gateway),
+                "before_s": conn_monitor.BOX_BEFORE_S, "kept": conn_monitor.BOX_KEEP}
+
+    @app.get("/api/diagnostics/connections/blackbox/{box_id}")
+    def api_diagnostics_blackbox_one(box_id: str, gateway: str = Depends(_gateway_q)):
+        from . import conn_monitor
+        b = conn_monitor.box(gateway, box_id)
+        if b is None:
+            raise HTTPException(status_code=404, detail="no such black box for this gateway")
+        return b
 
     @app.get("/api/diagnostics/link")
     def api_diagnostics_link(gateway: str | None = Depends(_gateway_opt)):
