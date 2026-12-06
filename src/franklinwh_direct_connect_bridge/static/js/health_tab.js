@@ -79,15 +79,28 @@ document.addEventListener('alpine:init', () => {
     fw: null,
     loading: false,
     error: '',
-    //: Sub-tab (#931): 'overview' (reports, connection, link) or 'firmware' (the tree).
-    sub: 'overview',
+    //: Sub-tab (#931, #1112): 'overview' (the daily summary and the connection), 'reports'
+    //  (daily and weekly), 'connection' (connection, link & load, connections to the aGate)
+    //  or 'firmware' (the tree, Advanced tools only). Remembered in this browser.
+    sub: (function () { try { return localStorage.getItem('fwh-health-sub') || 'overview'; } catch (e) { return 'overview'; } })(),
     //: Which tree nodes are open: 'agate', 'lists', 'u<id>'.
     open: { agate: true },
 
-    //: What is shown: the sub-tab, but Overview only unless Advanced tools is on (#931).
-    get view() { return this.$store.app.advancedTools ? this.sub : 'overview'; },
+    //: What is shown: the sub-tab; Firmware falls back to Overview without Advanced tools (#931).
+    get view() {
+      const v = ['overview', 'reports', 'connection', 'firmware'].includes(this.sub) ? this.sub : 'overview';
+      return v === 'firmware' && !this.$store.app.advancedTools ? 'overview' : v;
+    },
+    setSub(v) {
+      this.sub = v || 'overview';
+      try { localStorage.setItem('fwh-health-sub', this.sub); } catch (e) { /* private mode */ }
+    },
 
     init() {
+      // #1112: the sidebar's Health entries open a sub-tab; the store knows which is shown.
+      window.addEventListener('fwh-open-health', (e) => this.setSub(e.detail && e.detail.view));
+      this.$store.app.healthView = this.view;
+      this.$watch('view', (v) => { this.$store.app.healthView = v; });
       // The firmware read opens an aGate session, so it runs only when Firmware is shown.
       const shown = () => this.$store.app.activeTab === 'health' && this.view === 'firmware';
       this.$watch('view', (v) => { if (v === 'firmware' && !this.fw && shown()) this.load(); });

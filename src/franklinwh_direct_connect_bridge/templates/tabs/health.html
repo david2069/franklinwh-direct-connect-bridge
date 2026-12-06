@@ -1,19 +1,20 @@
 <!-- ── Health Tab ─────────────────────────────────────────── -->
 <div x-data="healthTab" class="space-y-6 max-w-2xl">
 
-  <!-- Sub-tabs (#931): Overview (reports, connection, link) and Firmware (the tree).
-       Firmware only with Advanced tools on (owner 2026-12-02); off, Health is Overview only. -->
-  <div x-show="$store.app.advancedTools" class="flex flex-wrap gap-1.5" data-testid="health-subtabs">
-    <template x-for="t in [['overview','Overview'],['firmware','Firmware']]" :key="t[0]">
+  <!-- Sub-tabs (#931, #1112, owner 2026-12-06 "so much info"): Overview (the daily summary
+       and the connection), Reports (daily and weekly), Connection (connection, link & load,
+       connections to the aGate) and Firmware (the tree, only with Advanced tools on). -->
+  <div class="flex flex-wrap gap-1.5" data-testid="health-subtabs">
+    <template x-for="t in [['overview','Overview'],['reports','Reports'],['connection','Connection']].concat($store.app.advancedTools ? [['firmware','Firmware']] : [])" :key="t[0]">
       <button class="px-3 py-1.5 rounded-lg text-xs font-medium transition"
-              :class="sub === t[0] ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'"
-              @click="sub = t[0]" x-text="t[1]"></button>
+              :class="view === t[0] ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'"
+              @click="setSub(t[0])" x-text="t[1]"></button>
     </template>
   </div>
 
   <!-- Daily report (owner 2026-11-15): the 07:00 bridge-health report, its colour and why.
        Bridge-wide, not per gateway. Read-only; Run now only builds and keeps one. -->
-  <div x-show="view === 'overview'" class="card" style="padding:0;overflow:hidden" x-data="healthReport('daily')" data-testid="health-report">
+  <div x-show="view === 'overview' || view === 'reports'" class="card" style="padding:0;overflow:hidden" x-data="healthReport('daily')" data-testid="health-report">
     <div class="px-5 py-3 flex items-center justify-between gap-3" style="border-bottom:1px solid var(--border)">
       <div class="card-label" style="margin-bottom:0">Daily report</div>
       <div class="flex items-center gap-2">
@@ -123,7 +124,7 @@
 
   <!-- Weekly battery report (owner 2026-11-15, phase 2): per gateway, from the daily
        snapshot. Monday 07:00; Run now makes last week's at once (kept, not sent). -->
-  <div x-show="view === 'overview'" class="card" style="padding:0;overflow:hidden" x-data="healthReport('weekly')" data-testid="health-weekly">
+  <div x-show="view === 'reports'" class="card" style="padding:0;overflow:hidden" x-data="healthReport('weekly')" data-testid="health-weekly">
     <div class="px-5 py-3 flex items-center justify-between gap-3" style="border-bottom:1px solid var(--border)">
       <div class="card-label" style="margin-bottom:0">Weekly battery report</div>
       <div class="flex items-center gap-2">
@@ -203,7 +204,7 @@
   </div>
 
   <!-- Connection -->
-  <div x-show="view === 'overview'" class="card" style="padding:0;overflow:hidden">
+  <div x-show="view === 'overview' || view === 'connection'" class="card" style="padding:0;overflow:hidden">
     <div class="px-5 py-3 border-b border-white/[0.06]">
       <div class="card-label" style="margin-bottom:0">Connection</div>
     </div>
@@ -342,7 +343,7 @@
 
   <!-- Link & load (#123): reachability, this bridge's connections to the aGate, and the
        bridge's own resource use. Read-only; never opens the aGate Modbus TCP Server :502. -->
-  <div x-show="view === 'overview'" class="card" style="padding:0;overflow:hidden"
+  <div x-show="view === 'connection'" class="card" style="padding:0;overflow:hidden"
        x-data="{ d: null, busy: false, err: '',
                  async load() { this.busy = true; this.err = '';
                    try { const r = await fetch('api/diagnostics/link' + $store.app.gwQuery('?'));
@@ -381,7 +382,7 @@
 
   <!-- Connections to the aGate (#1095): this bridge's own, over time and by the part that
        opened them. Recorded in the bridge; nothing is opened to show this. -->
-  <div x-show="view === 'overview'" class="card" style="padding:0;overflow:hidden" data-testid="conn-monitor"
+  <div x-show="view === 'connection'" class="card" style="padding:0;overflow:hidden" data-testid="conn-monitor"
        x-data="{ c: null, err: '', timer: null, boxes: null, box: null, boxErr: '',
                  async load() { if (!$store.app.selectedGateway) return;   // not known yet: the endpoint needs one
                                 try { const r = await fetch('api/diagnostics/connections' + $store.app.gwQuery('?'));
@@ -407,7 +408,7 @@
                            const mx = Math.max(1, ...s.map(p => Math.max(p[1] || 0, p[2] || 0))), t0 = s[0][0], t1 = s[s.length - 1][0] || t0 + 1;
                            return s.map(p => ((p[0] - t0) / Math.max(1, t1 - t0) * 300).toFixed(1) + ',' + (38 - (p[i] || 0) / mx * 34).toFixed(1)).join(' '); },
                  list(o) { return Object.entries(o || {}).map(([k, v]) => k + ' ' + v).join(' · ') || '—'; } }"
-       x-init="load(); loadBoxes(); $watch('$store.app.selectedGateway', () => { load(); loadBoxes(); }); timer = setInterval(() => { if (!document.hidden && view === 'overview') load(); }, 10000)">
+       x-init="load(); loadBoxes(); $watch('$store.app.selectedGateway', () => { load(); loadBoxes(); }); timer = setInterval(() => { if (!document.hidden && view === 'connection') load(); }, 10000)">
     <div class="px-5 py-3 flex items-center justify-between" style="border-bottom:1px solid var(--border)">
       <div class="text-xs font-semibold uppercase tracking-wider" style="color:var(--text-secondary)">Connections to the aGate</div>
       <button class="btn-secondary text-xs" @click="load(); loadBoxes()">Refresh</button>
