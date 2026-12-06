@@ -7,6 +7,7 @@ truth for the protocol.
 
 from __future__ import annotations
 
+import threading
 import time
 from typing import Any
 
@@ -75,8 +76,67 @@ def _client(s: Settings, host: str | None = None) -> DirectConnectClient:
         port = _gateway_port(h, port)
     from . import conn_monitor
     # Every Direct Connect socket the bridge opens is recorded with the part that asked (#1095).
-    return conn_monitor.track_dc(DirectConnectClient(h, port, timeout=s.fwh_timeout,
-                                                     retries=s.fwh_retries), h, port)
+    c = conn_monitor.track_dc(DirectConnectClient(h, port, timeout=s.fwh_timeout,
+                                                  retries=s.fwh_retries), h, port)
+    return _OneAtATime(c, h)
+
+
+#: How long a session waits for its turn on an aGate before giving up (#1098).
+SESSION_WAIT_S = 30.0
+_session_locks: dict[str, threading.RLock] = {}
+_session_locks_guard = threading.Lock()
+
+
+def _session_lock(host: str) -> threading.RLock:
+    with _session_locks_guard:
+        lk = _session_locks.get(host)
+        if lk is None:
+            lk = _session_locks[host] = threading.RLock()
+        return lk
+
+
+class _OneAtATime:
+    """One Direct Connect session per aGate at a time (#1098).
+
+    Measured 2026-12-06 on the reference aGate with the connection monitor: up to 7
+    sessions at once from the poller, the web UI and System Setup, with replies stamped
+    with other sessions' numbers. ``with`` takes this aGate's lock before the session opens
+    and releases it when it closes. Re-entrant in one thread, so nesting can't deadlock. A
+    session that waits SESSION_WAIT_S without its turn raises a TransportError instead of
+    hanging, and every wait is reported to the monitor.
+    """
+
+    def __init__(self, c, host: str):
+        self._c, self._host, self._held = c, host, False
+
+    def __getattr__(self, name):
+        return getattr(self._c, name)
+
+    def __enter__(self):
+        from . import conn_monitor
+        lk = _session_lock(self._host)
+        t0 = time.monotonic()
+        got = lk.acquire(timeout=SESSION_WAIT_S)
+        conn_monitor.waited(self._host, time.monotonic() - t0, gave_up=not got)
+        if not got:
+            raise TransportError(f"the aGate at {self._host} is busy with another request "
+                                 f"(waited {SESSION_WAIT_S:.0f} s)")
+        self._held = True
+        try:
+            self._c.__enter__()
+        except BaseException:
+            self._held = False
+            lk.release()
+            raise
+        return self
+
+    def __exit__(self, *exc):
+        try:
+            return self._c.__exit__(*exc)
+        finally:
+            if self._held:
+                self._held = False
+                _session_lock(self._host).release()
 
 
 # Every one-call DirectConnectClient read method the bridge exposes 1:1 at /api/cmd/<name>.
