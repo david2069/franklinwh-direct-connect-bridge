@@ -2502,7 +2502,7 @@ document.addEventListener('alpine:init', () => {
         if (r.status === 503) return { ok: false, status: 503, detail: 'No cloud provider configured — set cloud credentials in Settings → Integrations → FranklinWH Cloud API.' };
         // #846: ok = the cloud accepted it; confirmed = the aGate reads the new value back.
         if (r.ok && d.ok) return { ok: true, status: r.status, detail: d.note || 'Accepted by the FranklinWH cloud.',
-                                   confirmed: !!d.confirmed, reads: d.reads, data: d };
+                                   confirmed: !!d.confirmed, reads: d.reads, confirmed_by: d.confirmed_by, data: d };
         return { ok: false, status: r.status, detail: d.detail || d.error || `Cloud returned HTTP ${r.status}.` };
       } catch (e) {
         if (e.name === 'AbortError') return { ok: false, status: 0, detail: `Timed out after ${Math.round(timeoutMs / 1000)}s waiting for the cloud — it may still have applied; re-check in ~8s.` };

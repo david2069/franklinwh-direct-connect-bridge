@@ -54,7 +54,7 @@ with Advanced tools on), Off-grid. The sidebar's Control entry opens to each of 
   <span class="fwh-pill fwh-pill--version">0.5.81</span> Its **reserve** can be set here,
   through the FranklinWH cloud, like the Self-Consumption and Time-of-Use reserves: the
   bridge first checks that the gateway is enrolled, that the cloud allows changing it, and
-  that the value is within its minimum and maximum, and writes nothing otherwise (#1111).
+  that the value is within its minimum and maximum, and writes nothing otherwise. It is confirmed from the FranklinWH cloud (**the FranklinWH cloud confirms it**), not from the aGate, whose copy of the SED reserve didn't follow a change while SED wasn't the active mode (#1111).
 - **Smart circuits and the generator** — switching a circuit, saving its schedule, and
   saving a generator window, exercise run or start/stop SoC use the same dialog (#847). It
   waits for the aGate to read the value back (up to 60 s) and shows the result: *Done: the

@@ -24,7 +24,7 @@ TOU = {"workMode": 1, "name": "Time-of-Use", "soc": 20.0, "minSoc": 0.0, "maxSoc
 def cloud(monkeypatch):
     """A stand-in FranklinWHCloud: get_all_mode_soc returns ``modes``; update_soc is recorded."""
     import franklinwh_cloud.wrapper as wrapper
-    st = SimpleNamespace(modes=[TOU, SED], updates=[], fail_read=False)
+    st = SimpleNamespace(modes=[TOU, SED], updates=[], fail_read=False, stuck=False)
 
     class FakeCloud:
         def __init__(self, **kw):
@@ -43,6 +43,8 @@ def cloud(monkeypatch):
 
         async def update_soc(self, requestedSOC=0, workMode=0, electricityType=1):
             st.updates.append((requestedSOC, workMode, electricityType))
+            st.modes = [({**m, "soc": float(requestedSOC)} if m["workMode"] == workMode
+                         and not st.stuck else m) for m in st.modes]
             return {"code": 200}
 
     monkeypatch.setattr(wrapper, "FranklinWHCloud", FakeCloud)
@@ -124,3 +126,53 @@ def test_endpoint_and_control_page_offer_it():
     html = (ROOT / "templates" / "tabs" / "control.html").read_text()
     assert "[{alias:'sed', name:'Smart Energy Dispatch'" in html
     assert "set it in the FranklinWH app" not in html
+
+
+def test_sed_is_confirmed_from_the_cloud(cloud):
+    """Measured 2026-12-06 (owner-approved, reference aGate on Self-Consumption): after a
+    SED reserve write the cloud read 31 while the aGate's 1726 stayed 10 for 80 s."""
+    out = providers._cloud_set_reserve("a@b.c", "x", "SN1", 7, 31)
+    assert out["cloud_reads"] == 31.0
+
+
+def test_a_cloud_that_did_not_change_is_not_confirmed(cloud):
+    cloud.stuck = True
+    out = providers._cloud_set_reserve("a@b.c", "x", "SN1", 7, 31)
+    assert out["cloud_reads"] == 30.0
+
+
+def test_other_modes_get_no_cloud_read_back(cloud):
+    out = providers._cloud_set_reserve("a@b.c", "x", "SN1", 2, 12)
+    assert "cloud_reads" not in out
+
+
+def test_endpoint_confirms_sed_from_the_cloud_not_the_agate(monkeypatch):
+    from fastapi.testclient import TestClient
+    from franklinwh_direct_connect_bridge import app as app_module, state
+    state.register_gateway("gw-sed", "192.0.2.10", "Test aGate")
+    gw = state.get_gateway("gw-sed")
+    gw.serial, gw.serial_locked = "SN1", True
+    monkeypatch.setattr(providers, "reserve_provider",
+                        lambda s: {"candidates": [{"kind": "cloud-lib", "available": True}]})
+    monkeypatch.setattr(providers, "set_reserve", lambda *a, **k: {
+        "ok": True, "mode": "sed", "workMode": 7, "requested_soc": 31, "prior": {"soc": 10},
+        "cloud_reads": 31.0})
+    seen = []
+    monkeypatch.setattr(client, "reserve_for_workmode", lambda *a, **k: seen.append(1) or 10)
+    monkeypatch.setattr(providers, "cloud_auth_status", lambda: {"state": "valid"})
+    try:
+        c = TestClient(app_module.create_app())
+        r = c.post("/api/cloud/reserve?gateway=gw-sed", json={"mode": "sed", "soc": 31})
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d["confirmed"] is True and d["confirmed_by"] == "cloud" and d["reads"] == 31
+        assert seen == []                        # the aGate isn't asked for SED
+    finally:
+        state.unregister_gateway("gw-sed")
+
+
+def test_the_card_names_who_confirmed_it():
+    html = (ROOT / "templates" / "tabs" / "control.html").read_text()
+    assert "res.confirmed_by === 'cloud' ? 'the FranklinWH cloud confirms it'" in html
+    js = (ROOT / "static" / "js" / "app.js").read_text()
+    assert "confirmed_by: d.confirmed_by" in js

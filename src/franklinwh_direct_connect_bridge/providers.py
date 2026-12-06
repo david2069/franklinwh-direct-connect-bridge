@@ -636,7 +636,18 @@ def _cloud_set_reserve(email: str, password: str, gateway: str | None,
             if why:
                 return {"cloud": None, "prior": prior, "refused": why}
         res = await cloud.update_soc(requestedSOC=soc, workMode=work_mode, electricityType=1)
-        return {"cloud": res, "prior": prior}
+        out = {"cloud": res, "prior": prior}
+        if work_mode == SED_WORKMODE and cloud_reply_ok(res):
+            # #1111: confirmed from the cloud, as franklinwh-cli does. The aGate's 1726 SED
+            # reserve did not follow a reserve-only write while SED was inactive (measured
+            # 2026-12-06: cloud 31, local 10 for 80 s); it changed when SED became active.
+            try:
+                after = await cloud.get_all_mode_soc()
+                ent = next((m for m in after if m.get("workMode") == work_mode), None)
+                out["cloud_reads"] = None if ent is None else ent.get("soc")
+            except Exception:  # noqa: BLE001 — accepted, just not confirmed
+                out["cloud_reads"] = None
+        return out
 
     return asyncio.run(_run())
 
@@ -734,6 +745,7 @@ def set_reserve(s: Settings, mode: str, soc, *, serial: str) -> dict:
                 "prior": out.get("prior"),
                 "provider": {"kind": "cloud-lib", "via": "library"},
                 "result": out.get("cloud"),
+                **({"cloud_reads": out.get("cloud_reads")} if "cloud_reads" in out else {}),
                 "note": "reserve is cloud-owned; the aGate / local mode_list reflects it within ~8s"}
     fwhai = next((c for c in cands if c["kind"] == "fwhai" and c.get("available")), None)
     if fwhai:

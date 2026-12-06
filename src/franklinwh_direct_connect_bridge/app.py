@@ -8151,6 +8151,18 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=502, detail=f"Reserve not set: {out['detail']}.")
         # Accepted: read the reserve back from the aGate (1726, read-only) until it shows
         # the new value or the time runs out. The write is never re-sent.
+        if "cloud_reads" in out:
+            # #1111: Smart Energy Dispatch is confirmed from the cloud's own read-back; the
+            # aGate's 1726 value doesn't follow a reserve-only write while SED is inactive.
+            r = out["cloud_reads"]
+            reads = None if r is None else int(round(float(r)))
+            out["reads"], out["confirmed_by"] = reads, "cloud"
+            out["confirmed"] = reads == out["requested_soc"]
+            out["note"] = ("confirmed: the FranklinWH cloud shows the new reserve" if out["confirmed"]
+                           else f"accepted, not confirmed: the FranklinWH cloud shows "
+                                f"{'nothing' if reads is None else f'{reads}%'}")
+            _audit("set_reserve", gateway=gateway, detail=detail, result=out["note"], ok=True)
+            return out
         reads = None
         wait_s, limit_s = RESERVE_READBACK
         t0 = time.monotonic()

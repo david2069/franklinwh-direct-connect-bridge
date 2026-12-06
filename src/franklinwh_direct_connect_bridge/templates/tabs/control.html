@@ -129,13 +129,15 @@
              const res = await this.$store.app.applyReserve(row.alias, val);
              if (res.ok && res.confirmed) {
                this.status[row.alias] = 'ok';
-               this.msg[row.alias] = 'Set to ' + parseInt(val, 10) + '% · the aGate confirms it';
+               this.msg[row.alias] = 'Set to ' + parseInt(val, 10) + '% · '
+                 + (res.confirmed_by === 'cloud' ? 'the FranklinWH cloud confirms it' : 'the aGate confirms it');
                this.edit[row.alias] = '';
                this.$store.app.poll();
              } else if (res.ok) {
                // #846: accepted by the cloud; the aGate does not show it yet. Save re-sends.
                this.status[row.alias] = 'error';
-               this.msg[row.alias] = 'Accepted by the cloud, not yet confirmed: the aGate shows '
+               this.msg[row.alias] = 'Accepted by the cloud, not yet confirmed: the '
+                 + (res.confirmed_by === 'cloud' ? 'FranklinWH cloud' : 'aGate') + ' shows '
                  + (res.reads == null ? 'no value' : res.reads + '%') + '.';
                this.$store.app.poll();
              } else {
