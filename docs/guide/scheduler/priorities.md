@@ -1,9 +1,5 @@
 # Priorities and conflicts
 
-Direct Connect Bridge. Mirrors the Modbus Bridge page
-[Priorities and conflicts](https://david2069.github.io/franklinwh-modbus-bridge/user/scheduler/priorities/)
-section for section.
-
 Two schedules can want the same battery at once, or a schedule can open while a force from
 the **Battery Control** widget is running. This page says which one acts.
 
@@ -136,9 +132,8 @@ closed, if its window is still open.
   closes it. While a stale row is active, *defer* and *wait* schedules keep giving way.
   **Unverified** how often this happens in practice.
 
-**Not in this bridge:** ownership matching by action label, and supervision that re-sends a
-command over a manual one. This bridge does not supervise a running force (see
-[Outcomes](outcomes.md#supervision-of-a-running-command)).
+Once a force is sent, the bridge does not supervise it: it never re-sends a schedule's
+command over a manual one (see [Outcomes](outcomes.md#supervision-of-a-running-command)).
 
 ## Smart Dispatch tasks
 
@@ -152,8 +147,8 @@ already created: on the same tick the higher **Priority** wins, so give yours a 
 
 ## Entries on different targets
 
-A schedule has no target type here, only a gateway (see [Targets](targets.md)), so the
-Modbus Bridge's "different targets" case does not arise in the same way:
+A schedule has no target type, only a gateway (see [Targets](targets.md)). Schedules
+compete like this:
 
 - Two schedules **bound** to the same gateway claim the same resource and are compared
   by priority on the same tick.
@@ -170,5 +165,5 @@ widget. That record is what **If busy** reads, what **Stop** looks for, and what
 reconcile acts on. There is no REST endpoint that lists it.
 <!-- @b PRI-14 ;; src: scheduler.py:1582-1597, app.py:3562-3574, db.py:2214-2232 ;; tested: tests/test_dispatch_reconcile.py::test_widget_force_is_persisted_and_release_closes_it ;; write: no ;; b: A successful force writes a dispatches row with schedule_id = the schedule id (scheduled or Run now) or _widget, and a Release from the widget closes it -->
 
-**Not in this bridge:** a per-command requester in the control log
-(`— by schedule:<id>`). See [Outcomes and audit](outcomes.md).
+The **Audit trail** (`GET /api/control-log`) does not name the schedule behind each command.
+See [Outcomes and audit](outcomes.md).

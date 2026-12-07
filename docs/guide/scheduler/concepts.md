@@ -1,9 +1,5 @@
 # Concepts
 
-Direct Connect Bridge. Mirrors the Modbus Bridge page
-[Concepts](https://david2069.github.io/franklinwh-modbus-bridge/user/scheduler/concepts/) section
-for section.
-
 How a schedule works, end to end. Read this first; the other pages go into each part.
 
 !!! note "How to read the scheduler pages"
@@ -11,8 +7,7 @@ How a schedule works, end to end. Read this first; the other pages go into each 
     hidden marker in the page source with the code location and whether a unit test covers
     it. Untested behaviour is described from the code, not from a test run. The
     [Scheduler test plan](../../dev/scheduler-test-plan.md) lists every behaviour with its
-    test status, and [Scheduler parity](../../dev/scheduler-parity.md) compares it with the
-    Modbus Bridge.
+    test status.
 
 ## The model
 
@@ -92,14 +87,14 @@ A schedule with **No gateway action (HA only)** claims no resource and never com
 battery schedules.
 <!-- @b CON-04 ;; src: scheduler.py:2183-2212, scheduler.py:2084-2094 ;; tested: tests/test_scheduler.py::test_a_notify_rule_claims_nothing ;; write: yes ;; b: An entry without a gateway action claims no resource and never contends ;; test: -->
 
-**Not in this bridge:** an immediate tick after a save. A saved, deleted or imported schedule
-is picked up by the next regular tick (within 15 seconds by default), because the tick reads
-the schedules from the database each time.
+A saved, deleted or imported schedule takes effect at the next scheduler check (tick),
+within 15 seconds by default. It isn't applied the instant you save, because each check
+reads the schedules from the database.
 <!-- @b CON-05 ;; src: scheduler.py:1973, app.py:3089-3134 ;; untested ;; write: yes ;; b: Saving does not trigger a tick; the next regular tick reads the changed schedule from the database ;; test: unit (API): create an open-window entry; assert nothing is sent until tick_once runs -->
 
 !!! warning "The Scheduler cannot be switched off as a module"
-    **Not in this bridge:** a feature-module switch for the Scheduler. The worker starts with
-    the bridge every time. To stop schedules, turn them off.
+    The Scheduler starts with the bridge every time, and there is no switch to turn it off
+    as a whole. To stop schedules, turn them off.
 <!-- @b CON-06 ;; src: app.py:1180-1182 ;; untested ;; write: yes ;; b: The scheduler worker always starts with the bridge; there is no module switch ;; test: unit: app lifespan starts scheduler_worker.run -->
 
 ## Window, activation and run
@@ -125,7 +120,7 @@ closing edge. See [Restarts and the clock](restarts-and-clock.md).
 
 ## Legacy and v2 entries
 
-**Not in this bridge.** There is one schedule format. A schedule with no `trigger_type` is
+There is one schedule format. A schedule with no `trigger_type` is
 read as `daily` (the original single Fire at + Duration window), and every schedule is
 evaluated by the same code. Release behaviour does not depend on the format: see
 [Exit and release](exit-and-conflicts.md#release-policy).

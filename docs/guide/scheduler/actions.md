@@ -1,9 +1,5 @@
 # Actions
 
-Direct Connect Bridge. Mirrors the Modbus Bridge page
-[Actions](https://david2069.github.io/franklinwh-modbus-bridge/user/scheduler/actions/)
-section for section.
-
 The action is what a schedule does when it fires. Each schedule has one **Gateway action**
 (or *No gateway action (HA only)*) plus any number of **Home Assistant actions**.
 
@@ -82,10 +78,9 @@ reach over Modbus"*. <!-- @b ACT-31 ;; src: scheduler.py:1542-1543 ;; tested: te
 - **Empty power through the API is 0.** `power` missing or empty reads as 0, which is a
   0 W (standby) setpoint in the charge or discharge direction. <!-- @b ACT-04 ;; src: scheduler.py:1552-1558, static/js/scheduler_tab.js:490-497 ;; unclear ;; write: yes ;; b: An empty power is 0 (pct 0 or 0 W), not the full rating; only the form seeds 100 % ;; test: unit: force with no power sends 0 W; decide whether empty should mean full rating -->
 
-**Not in this bridge: a trusted battery rating.** The Modbus Bridge refuses a force until the
-rating is calibrated or confirmed by a measured peak. This bridge has no such check: it
-trusts the 702 rating (or 5000 W). There is no overshoot guard either (see
-[Outcomes and audit](outcomes.md#overshoot-guard)).
+**The battery rating is used as read.** A force uses the 702 rating (or 5000 W) as it is;
+it is not calibrated or confirmed by a measured peak first. Nothing stops a force that
+overshoots either (see [Outcomes and audit](outcomes.md#overshoot-guard)).
 
 **A refused force is a failed run.** When the Modbus client (this bridge) is off,
 unreachable or SunSpec does not answer, the run is logged *error* with the reason, such as
@@ -168,7 +163,7 @@ same ready Modbus client (this bridge) as charge and discharge. <!-- @b ACT-20 ;
 
 ## Battery actions: Release
 
-**Not in this bridge.** There is no schedule action that only releases (#162). A force is
+A schedule can't release a force on its own: there is no release-only action (#162). A force is
 released at the end of its window, by its exit conditions, by **Stop**, by its own time limit
 or target SoC, or by the **Release** control on the Control tab.
 
@@ -208,9 +203,6 @@ run (#846). With no cloud credentials, or when the credentials are for a
 different gateway, it is skipped with the reason (*"reserve_soc skipped: …"*); a skip counts
 as success. A cloud error is a failed run, tried once: a failing sign-in is never retried.
 <!-- @b ACT-32 ;; src: scheduler.py (_run_action_body reserve_soc) ;; tested: tests/test_scheduler_reserve_soc_129.py ;; write: yes ;; b: reserve_soc is set through providers.set_reserve for the schedule's gateway; no provider or another gateway is a skip ;; test: — -->
-
-**Not in this bridge: mode-write-locked.** The Modbus Bridge marks a gateway whose mode
-writes are ignored. This bridge does not.
 
 **If busy** applies to force actions only: a mode change is sent even while another
 schedule's force is running. In the same tick, though, a mode schedule and a force schedule

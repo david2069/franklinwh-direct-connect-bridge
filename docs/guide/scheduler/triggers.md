@@ -1,9 +1,5 @@
 # Triggers
 
-Direct Connect Bridge. Mirrors the Modbus Bridge page
-[Triggers](https://david2069.github.io/franklinwh-modbus-bridge/user/scheduler/triggers/) section
-for section.
-
 The trigger decides when a schedule's **window** is open. Conditions and actions only matter
 while it is open. This page covers starting **by time**; starting **by event** or **by
 sensor** is a trigger plus entry conditions (see [Concepts](concepts.md#three-ways-to-start)
@@ -32,7 +28,7 @@ means "no restriction". The form shows only the ones that belong to the chosen t
 date range under **Advanced…**.
 <!-- @b TRG-49 ;; src: scheduler.py:426-455, scheduler.py:1997-2004 ;; untested ;; write: yes ;; b: The tick applies the calendar restrictions (days, months, day of month, date range) to every trigger type, interval, cron and always included ;; test: unit: interval entry with days [0] is not due on a Tuesday; always entry with an end_date in the past never fires -->
 
-**Not in this bridge:** the legacy / v2 distinction. Every schedule has a `trigger_type`
+Every schedule has a `trigger_type`
 (`daily` when none is stored) and is evaluated the same way. See
 [Concepts](concepts.md#legacy-and-v2-entries).
 
@@ -279,8 +275,7 @@ is shown on the selected gateway's clock.
   (a new schedule starts with 90). The window ignores it for timing, and so does a **force**, which
   runs until the window closes (#160); only **Run now** uses it as the time limit.
   <!-- @b TRG-34 ;; src: scheduler.py (_force_dispatch) ;; tested: tests/test_force_until_window_close_160.py ;; write: yes ;; b: A window force runs to the window close; the hidden duration_min is used only by Run now -->
-- **Not in this bridge:** an API-only one-off type (`oneoff` with an ISO `fire_at`). Saving a
-  **One-off date** schedule copies the date into **Start date** and **End date**.
+- Saving a **One-off date** schedule copies the date into **Start date** and **End date**.
 - Changing the trigger clears what the new one doesn't show (#580): Days unless Recurring
   windows or Weekly; Months and Day of month unless Monthly; Time windows unless Recurring
   windows; the date range for Always. Saving clears them too, so a Weekly changed to Daily
@@ -291,7 +286,7 @@ is shown on the selected gateway's clock.
 
 ## After an outage or a restart (catch-up)
 
-**Not in this bridge.** There is no outage record and no catch-up: a window that closes
+There is no outage record and no catch-up: a window that closes
 without a successful run is logged *missed*, and is **never run late**. There is no **If missed
 during an outage** setting (#162 lists catch-up as a possible feature).
 <!-- @b TRG-54 ;; src: scheduler_worker.py:119-145, db.py:2102-2131 ;; untested ;; write: yes ;; b: There is no late fire: a missed window is only logged, never run afterwards ;; test: unit: window closes while the gateway is stale; assert no action after it reopens -->

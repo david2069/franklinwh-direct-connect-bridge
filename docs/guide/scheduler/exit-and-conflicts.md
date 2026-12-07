@@ -1,9 +1,5 @@
 # Exit and release
 
-Direct Connect Bridge. Mirrors the Modbus Bridge page
-[Exit and release](https://david2069.github.io/franklinwh-modbus-bridge/user/scheduler/exit-and-conflicts/)
-section for section.
-
 How a schedule's window closes, and what the bridge does to the gateway when it does.
 Everything here is **per gateway**: a schedule with gateway scope `all` closes its window
 on each gateway on that gateway's own tick (see [Targets](targets.md)).
@@ -128,9 +124,8 @@ The *exit* row's detail is "exit condition met" plus what each exit step returne
 not list which condition rows were true or false.
 <!-- @b EXT-10 ;; src: scheduler.py:2034-2038 ;; tested: tests/test_scheduler.py::test_exit_condition_ends_window_early_and_releases ;; write: no ;; b: The exit row reads 'exit condition met' or 'window closed' plus the exit steps' results; it names no condition rows -->
 
-**Not in this bridge:** exit conditions tied to a running command. The Modbus Bridge checks
-exit conditions only while its entry owns a force command, and not for one-shot or HA-only
-entries. Here they apply to every schedule, as a second way to close its window.
+Exit conditions apply to every schedule, including one-shot and HA-only ones, whether or
+not it has a force running. They are a second way to close its window.
 
 **Smart Dispatch tasks** carry exit conditions of their own, built from what the plan relied
 on: a price that moves past the plan's, or solar above the home load for a Hold. When one
@@ -142,9 +137,9 @@ discharge, `battery.soc_pct >= const.max_charge_soc` for a charge.
 
 ## Release policy
 
-**Not in this bridge.** There is no release policy (*release → native*,
-*restore_prior_mode*, *set_operating_mode:<Mode>*). A force always ends with a plain
-Release. A Release action does not exist either: see [Actions](actions.md).
+A force always ends with a plain Release: the gateway returns to its own mode. You can't
+choose a different ending, such as switching to another operating mode. There is no Release
+action either: see [Actions](actions.md).
 
 ### Restore on exit (Direct Connect only)
 
@@ -186,8 +181,7 @@ Modbus client (this bridge) switched off, a Release is refused.
 
 ## Hold instead of release (API only)
 
-**Not in this bridge.** There is no *hold* option: at the window's end a force is released,
-never switched to Force Standby. To hold the battery between windows, add a schedule with
+At the window's end a force is released, never switched to Force Standby. To hold the battery between windows, add a schedule with
 **Force standby (hold)** for that time.
 
 ## Bridge shutdown

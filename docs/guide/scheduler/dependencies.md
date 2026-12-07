@@ -1,9 +1,7 @@
 # Dependencies and troubleshooting
 
-Direct Connect Bridge. Mirrors the Modbus Bridge page
-[Dependencies and troubleshooting](https://david2069.github.io/franklinwh-modbus-bridge/user/scheduler/dependencies/)
-section for section. It replaces the old *Scheduler: troubleshooting and examples* page; the
-examples are now on [Examples](examples.md).
+This page replaces the old *Scheduler: troubleshooting and examples* page; the examples are
+now on [Examples](examples.md).
 
 ## Dependency matrix
 

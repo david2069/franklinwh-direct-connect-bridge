@@ -155,8 +155,7 @@ Things to know:
   back (the **Active** row, or the top bar on its next poll) to see whether it applied.
 
 !!! note "Planned: an always-visible Release"
-    A Release button that is always visible, as in the Modbus Bridge, is planned in
-    #165. It is not available yet.
+    A Release button that is always visible is planned in #165. It is not available yet.
 
 ---
 

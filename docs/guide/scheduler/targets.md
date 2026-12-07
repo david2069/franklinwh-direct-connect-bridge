@@ -1,9 +1,5 @@
 # Targets
 
-Direct Connect Bridge. Mirrors the Modbus Bridge page
-[Targets](https://david2069.github.io/franklinwh-modbus-bridge/user/scheduler/targets/)
-section for section.
-
 The target says which gateway a schedule acts on. Here a schedule is bound to one gateway,
 or, when it moves no battery, set to run on **All gateways**. See also
 [Multi-gateway and sites](../multi-gateway.md).
@@ -39,8 +35,8 @@ skipped with a debug log line only; nothing is sent and History shows nothing.
 A schedule bound to a gateway id that does not exist (deleted, renamed) never runs, and
 nothing says so. <!-- @b TGT-22 ;; src: scheduler.py:1984-1986 ;; untested ;; write: yes ;; b: A gateway_id matching no registered gateway is skipped on every tick with no log ;; test: unit: schedule bound to "ghost"; tick two real gateways; assert no fire and decide on a warning -->
 
-**Not in this bridge: a Service target.** There is no utility-service target (#162). The
-form's **All gateways** is the Modbus Bridge's Site target, for rules with no battery action.
+**One gateway, or all of them.** A schedule acts on one gateway, or, for a rule with no
+battery action, on **All gateways**. A schedule can't target a utility service (#162).
 
 **Gateway scope "all".** With `"gateway_scope": "all"` the schedule is evaluated by every
 gateway on its own tick. The form sets it with **All gateways** (#578); the API still
@@ -85,8 +81,7 @@ schedule saved before then with none was bound to the default gateway at start-u
 ## In the form
 
 - The gateway list shows the gateway's label (else its serial or id).
-- **Not in this bridge: a mock warning.** The form does not warn when the picked gateway is a
-  mock. For a mock, the scheduler skips the ratings read through the Modbus client (this
+- The form does not warn when the picked gateway is a mock. For a mock, the scheduler skips the ratings read through the Modbus client (this
   bridge). <!-- @b TGT-18 ;; src: scheduler_worker.py:107-116, scheduler.py:1967-1969 ;; tested: tests/test_scheduler_worker.py::test_mock_gateways_skip_the_modbus_read ;; write: no ;; b: A mock gateway's tick passes an empty Modbus host, so no 702 ratings read ;; test: — -->
   Whether a force to a mock reaches anything depends on the mock's address answering SunSpec
   (**unverified**).

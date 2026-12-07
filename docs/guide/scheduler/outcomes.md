@@ -1,9 +1,5 @@
 # Outcomes and audit
 
-Direct Connect Bridge. Mirrors the Modbus Bridge page
-[Outcomes and audit](https://david2069.github.io/franklinwh-modbus-bridge/user/scheduler/outcomes/)
-section for section.
-
 How you find out what a schedule did: the History view, the run queue, the dispatch
 record and notifications. Also the controls that act outside the schedule: **Run now**,
 **Stop**, and the API-only **Pause** and **Resume**.
@@ -18,8 +14,8 @@ record and notifications. Also the controls that act outside the schedule: **Run
 | **Logs** tab | the application log: each fired schedule (info) and each missed run (warning) |
 | **Logs → Audit trail** (`GET /api/control-log`) | each consequential control, its source and result; for the scheduler, Pause and Resume |
 
-**Not in this bridge:** hardware state before and after each command, and a
-dispatch-outcomes record (see [below](#the-dispatch-record)).
+None of these records the battery's state before and after each command, or the outcome of
+each command (see [below](#the-dispatch-record)).
 
 ## Monitor
 
@@ -166,7 +162,7 @@ Each failed attempt updates one `SCHEDULE_FAILED` alert for the window (see
 
 ## Supervision of a running command
 
-**Not in this bridge.** After a force is accepted, the bridge does not check that the
+After a force is accepted, the bridge does not check that the
 setpoint stays enabled, does not check that the battery moves, and never re-sends. The only
 watch on a running force is the watchdog's duration and target SoC (see
 [Exit and release](exit-and-conflicts.md#how-a-run-ends)). Tracked in
@@ -174,8 +170,7 @@ watch on a running force is the watchdog's duration and target SoC (see
 
 ## The dispatch record
 
-**Not in this bridge** as a per-command outcome record. The closest thing is the
-`dispatches` table: one row per force the bridge sends successfully, from a schedule, from
+There is no record of each command's outcome. The closest thing is the `dispatches` table: one row per force the bridge sends successfully, from a schedule, from
 **Run now** or from the Battery Control widget. It records the direction, power, target SoC
 and window, and a status:
 
@@ -193,13 +188,12 @@ and window, and a status:
 A refused or failed force writes no row.
 <!-- @b OUT-15 ;; src: scheduler.py:1582-1583 ;; untested ;; write: no ;; b: record_dispatch runs only when execute returned ok, so a refused force leaves no row ;; test: unit: execute returns ok False; assert no row -->
 
-There is no REST endpoint for this table and no dispatch-outcomes endpoint
-(`GET /api/gateways/{gw}/dispatch-outcomes` does not exist here). It is used by
+There is no REST endpoint for this table. It is used by
 **If busy**, **Stop**, **Pause** and the boot reconcile.
 
 ## Overshoot guard
 
-**Not in this bridge.** A force is not released because the battery ran faster than
+A force is not released because the battery ran faster than
 requested. Tracked in
 [#162](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/162).
 

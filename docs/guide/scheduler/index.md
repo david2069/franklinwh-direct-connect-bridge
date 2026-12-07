@@ -1,9 +1,5 @@
 # Scheduler
 
-Direct Connect Bridge. Mirrors the Modbus Bridge page
-[Scheduler](https://david2069.github.io/franklinwh-modbus-bridge/user/scheduler/) section for
-section, so the two bridges can be compared page by page.
-
 [Back to the guide index](../index.md)
 
 The Scheduler is the bridge's automation engine. Each **schedule** says *when* its window
@@ -40,8 +36,7 @@ away under **Scheduler** in the sidebar.
 !!! note "What these pages are based on"
     The scheduler pages describe the code of this release. Many behaviours have no automated
     test yet; the [Scheduler test plan](../../dev/scheduler-test-plan.md) lists each one with
-    its test status, the [Scheduler parity](../../dev/scheduler-parity.md) page compares
-    each with the Modbus Bridge, and the pages flag the known problems in warning boxes.
+    its test status, and the pages flag the known problems in warning boxes.
 
 ## Your first schedule
 
@@ -225,7 +220,8 @@ A `PUT` without `enabled` leaves it as it was (#168).
   actions and `ha:` conditions alike; with several, a warning says to choose it after import.
   <!-- @b IDX-05 ;; src: app.py:3251-3310, scheduler.py:631-861 ;; tested: tests/test_scheduler.py::test_import_maps_modbus_automations_bundle ;; write: no ;; b: Import is a dry run unless dry_run=false, creates valid entries disabled and maps a franklinwh-automations bundle field by field ;; test: -->
 
-**Not in this bridge:** a per-entry **Export** in the card menu.
+The card menu has no **Export** for a single schedule; to export only some, use the API
+call above.
 
 ## Visual timeline
 
@@ -467,6 +463,6 @@ The Scheduler used to be two pages. Their sections now live here:
 | <span id="6-working-with-schedules"></span>6. Working with schedules | [Templates, export and import](#templates-export-and-import), [Conditions → Test Verification](conditions.md#test-verification) |
 | <span id="run-now-stop-pause-and-resume"></span>Run now, Stop, Pause and Resume | [Outcomes → Run now and Stop](outcomes.md#run-now-and-stop) |
 | <span id="when-a-run-fails-is-missed-or-the-bridge-restarts"></span>When a run fails, is missed, or the bridge restarts | [Outcomes → Retries](outcomes.md#retries), [Restarts and the clock](restarts-and-clock.md) |
-| <span id="not-available-in-this-bridge"></span>Not available in this bridge | the **Not in this bridge** notes on each page, and [Scheduler parity](../../dev/scheduler-parity.md) |
+| <span id="not-available-in-this-bridge"></span>What the Scheduler doesn't do | each page says so where it applies; several are tracked in [#162](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/162) |
 | <span id="7-using-schedules-from-home-assistant"></span>7. Using schedules from Home Assistant | [above](#using-schedules-from-home-assistant-direct-connect-only) |
 | <span id="multi-gateway-behaviour"></span>Multi-gateway behaviour | [Targets](targets.md) |

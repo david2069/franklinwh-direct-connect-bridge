@@ -1,9 +1,7 @@
 # Examples
 
-Direct Connect Bridge. Mirrors the Modbus Bridge page
-[Examples](https://david2069.github.io/franklinwh-modbus-bridge/user/scheduler/examples/)
-section for section: the same seven recipes, built with this bridge's form. Field names are
-the ones in the **Add schedule** dialog. There are no screenshots of these recipes yet.
+Seven recipes, built with this bridge's form. Field names are the ones in the **Add
+schedule** dialog. There are no screenshots of these recipes yet.
 
 !!! tip "Before you start"
     - Force charge / discharge / standby needs the **Modbus client (this bridge)** switched
@@ -92,7 +90,7 @@ How it behaves:
 - **Custom cron** needs the `croniter` package; the trigger list says *Custom cron —
   unavailable* without it.
 - Without a region the gate fails. **With a region, the last good price is kept however old
-  it is** if the bridge cannot reach AEMO; the Modbus Bridge drops a price after 30 minutes.
+  it is** if the bridge cannot reach AEMO.
 
 !!! note "Always (sensor-driven) works too"
     An Always schedule fires on every rising edge (#190); the two thresholds above stop it
@@ -151,7 +149,7 @@ How it behaves:
 
 - The one-minute hold ignores short load spikes.
 - **Tariff: in peak-demand window** has **no value** when the tariff defines no demand
-  window, so the gate fails and the schedule does nothing (on the Modbus Bridge it reads 0).
+  window, so the gate fails and the schedule does nothing.
 - If recipe 2 is already discharging, priority is compared first: this one (20) is higher, so
   **If busy** decides: `override` takes the battery, `defer` skips this half hour, `wait`
   retries each tick.
@@ -161,9 +159,8 @@ How it behaves:
 - `grid.power_w` is positive when importing. Once the battery discharges, import drops, but
   the run continues: the gate is not checked again until the next half hour.
 
-The Modbus Bridge's *Peak-demand shaving* template is **not in this bridge**; its
-**Templates** include *Peak shaving (discharge at peak)*, a 16:00–21:00 force discharge with
-an SoC gate.
+For a simpler start, **Templates** has *Peak shaving (discharge at peak)*: a 16:00–21:00
+force discharge with an SoC gate.
 
 ## 6. Weekend export, unless Home Assistant says you are away
 
@@ -195,9 +192,7 @@ How it behaves:
 Charge overnight so the battery is full at 07:00, but start only when the time left is about
 the time needed.
 
-**Not in this bridge as written.** The Modbus Bridge's recipe gates on the hour of day
-(`time.hour`); this bridge has no `time.*` sensors. Build the ladder from one schedule per
-rung instead, each with its own cron hour:
+Build it as a ladder: one schedule per rung, each with its own cron hour:
 
 | Schedule | Trigger | Entry condition |
 |---|---|---|
@@ -225,8 +220,8 @@ How it behaves:
 | Solar sponge | **Templates → Solar sponge (charge midday)**: 11:00 for 240 minutes, force charge to 100 % while SoC is below 80 %. |
 | Export bonus | **Templates → Battery Bonus export (evening)**, or gate on `Tariff: in battery-export-bonus window == 1`. |
 | Free-import window | Force charge with the gate `Tariff: import billable == 0`. |
-| Alert on a timezone change | **Not in this bridge**: there is no `time.tz_ok` sensor. The schedules run on the site's clock read from the aGate; see [Restarts and the clock](restarts-and-clock.md). |
-| Do nothing on a collar | **Not in this bridge**: there is no `gateway.battery_capable` sensor. Bind battery schedules to battery gateways. |
+| Alert on a timezone change | There is no `time.tz_ok` sensor. The schedules run on the site's clock read from the aGate; see [Restarts and the clock](restarts-and-clock.md). |
+| Do nothing on a collar | There is no `gateway.battery_capable` sensor. Bind battery schedules to battery gateways. |
 | Respect the plan | Add `Utility: battery export allowed == 1` to every discharge schedule. |
 | Hold during a VPP event | Gate force schedules on `Under external control / VPP mode == 0`. |
 

@@ -1,9 +1,5 @@
 # Restarts and the clock
 
-Direct Connect Bridge. Mirrors the Modbus Bridge page
-[Restarts and the clock](https://david2069.github.io/franklinwh-modbus-bridge/user/scheduler/restarts-and-clock/)
-section for section.
-
 What a bridge restart does to running force commands and open windows, and which clock every
 schedule runs on.
 
@@ -16,7 +12,7 @@ schedule runs on.
 | Start-up: interrupted dispatches | A force a schedule (or the Battery Control widget) started is recorded until it is released. At start-up, if the Modbus client (this bridge) is on, rows still marked active are handled by **the interrupted-dispatch policy** (default **release**: release it if its window has ended, re-arm the auto-release if not). |
 | Start-up: paused runs | A run that was paused when the bridge stopped is closed as *stopped*. |
 | First ticks | The engine's in-memory state is empty. A schedule that **already fired** in the current occurrence does **not** fire again (that is stored). One that has not fired is evaluated afresh; its hold starts from zero. |
-| Catch-up | **Not in this bridge.** Windows that opened and closed while the bridge was down are not run late, and leave no *missed* row. |
+| Catch-up | None. Windows that opened and closed while the bridge was down are not run late, and leave no *missed* row. |
 
 <!-- @b RST-01 ;; src: app.py:1253, battery_control.py:304-310 ;; tested: tests/test_multigw_force.py::test_shutdown_releases_every_held_gateway ;; write: yes ;; b: Graceful shutdown releases every force this bridge holds, each on the host it was sent to (#192) -->
 <!-- @b RST-02 ;; src: app.py:1044-1063, battery_control.py:148-264, config.py:84-88 ;; tested: tests/test_dispatch_reconcile.py::test_notify_never_touches_battery ;; write: yes ;; b: At start-up active dispatch rows are reconciled by dispatch_interrupt_policy (none, notify, release default, resume); notify never touches the battery (default: tests/test_force_ownership.py::test_restart_policy_defaults_to_release_and_release_stale_is_gone) ;; test: -->
@@ -55,8 +51,8 @@ force recorded as active, each with its own gateway's SoC, and a graceful shutdo
 every gateway this bridge holds a force on (#192).
 <!-- @b RST-08 ;; src: app.py:1054-1057, battery_control.py:304-338 ;; tested: tests/test_multigw_force.py::test_boot_reconcile_covers_every_gateway_with_its_own_soc ;; write: yes ;; b: Boot reconcile runs per host with an open dispatch row, with that gateway's SoC reader; shutdown releases every held host (see also test_shutdown_releases_every_held_gateway) -->
 
-**Not in this bridge:** releasing any force found on the aGate at start-up, whoever set it.
-Start-up acts only on forces this bridge recorded, through the policy above (#199).
+Start-up acts only on forces this bridge recorded, through the policy above (#199). A force
+found on the aGate that this bridge did not record is left as it is.
 <!-- @b RST-04 ;; src: battery_control.py:148-264, app.py:1044-1063 ;; tested: tests/test_force_ownership.py::test_restart_policy_defaults_to_release_and_release_stale_is_gone ;; write: yes ;; b: There is no release_stale; start-up releases only through reconcile_interrupted on recorded active rows; pollers, the reconcile thread and the scheduler worker start independently -->
 
 So a restart during an open window usually means **no second write** for a schedule that had
@@ -91,12 +87,13 @@ gateway's zone and names it. **History** is in the bridge host's zone, named abo
 [docs/TIMEZONES.md](../../TIMEZONES.md).
 <!-- @b CLK-02 ;; src: app.py (_site_now), static/js/scheduler_tab.js (gwZone, nextFireLabel) ;; tested: tests/test_clocks_ui_50_161.py ;; write: no ;; b: next_fire, active_now, the timeline and /test use the gateway's site clock and are shown in its zone; History uses the host zone, labelled ;; test: -->
 
-**Not in this bridge:** `time.*` sensors (`time.hour`, `time.dow`, `time.utc_offset_h`,
-`time.tz_ok`) and a recorded-timezone check at start-up.
+For conditions on the hour, the weekday or the date, use the
+[Date & time](conditions.md#date-time) sensors. There is no `time.tz_ok` sensor, and the
+bridge does not check the time zone against a recorded one at start-up.
 
 !!! note "Several gateways, several clocks"
     Each gateway's schedules run on that gateway's clock; an **All gateways** rule runs on
-    each gateway's own. The Modbus Bridge uses one clock for all gateways.
+    each gateway's own.
 
 ### Daylight saving
 

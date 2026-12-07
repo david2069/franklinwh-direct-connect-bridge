@@ -6,10 +6,9 @@
     Client certificates and other ways to sign in are [later](#later-not-in-457).
 
 The bridge's optional security
-([#457](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/457)) follows
-the Modbus Bridge's users and roles, and adds an HTTPS port, trusted networks and
-long-lived API tokens. In the web UI it is **Settings → Admin → Security**. On a wide
-screen each of its cards is one click away in the sidebar, under **Settings → Admin →
+([#457](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/457)) has users
+and roles, an HTTPS port, trusted networks and long-lived API tokens. In the web UI it is
+**Settings → Admin → Security**. On a wide screen each of its cards is one click away in the sidebar, under **Settings → Admin →
 Security** (a phone has no sidebar: open **Settings → Admin** and scroll).
 
 ![Settings → Admin → Security in the sidebar, with the section's cards (mock bridge)](../../images/security/07-sidebar-security-1280.png)
