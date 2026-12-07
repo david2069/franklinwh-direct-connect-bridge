@@ -90,7 +90,7 @@ play no part.
   **Duration (min)** (both hidden for this type in the form, default 18:00 and 90).
   <!-- @b TRG-10 ;; src: scheduler.py:265-270, scheduler.py:301-311 ;; untested ;; write: yes ;; b: Times parse as h*60+m, so 24:00 is minute 1440; unparsable windows are dropped and an empty list falls back to fire_at + duration_min ;; test: unit: 18:00-24:00 open at 23:59; window list [] falls back to fire_at -->
 
-**Direct Connect only.** **Advanced…** restricts any recurring type to a **Start date** and an
+**Advanced…** restricts any recurring type to a **Start date** and an
 **End date**. A day outside the range is blocked with the reason "before start date …" or
 "after end date …", which **Test against live** shows.
 <!-- @b TRG-50 ;; src: scheduler.py:430-442, scheduler.py:535-537, templates/tabs/scheduler.html:509-522 ;; tested: tests/test_scheduler.py::test_due_reports_recurrence_reason ;; write: yes ;; b: A calendar restriction that blocks today is reported as the reason in due() ;; test: -->

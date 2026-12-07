@@ -147,7 +147,7 @@ Start with two tools on the Scheduler tab:
 
 ### A Home Assistant action did not run
 
-**Direct Connect only** (from the old troubleshooting page, checked against the code):
+From the old troubleshooting page, checked against the code:
 
 - Check its **when**: **On entry**, **On exit** or **Entry & exit**.
 - Check its guard. An action whose guard is false at that moment is skipped without a

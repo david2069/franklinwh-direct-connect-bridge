@@ -225,7 +225,9 @@ How it behaves:
 | Respect the plan | Add `Utility: battery export allowed == 1` to every discharge schedule. |
 | Hold during a VPP event | Gate force schedules on `Under external control / VPP mode == 0`. |
 
-## More examples (Direct Connect only)
+<span id="more-examples-direct-connect-only"></span>
+
+## More examples
 
 These came from the old troubleshooting page and use this bridge's **Templates**.
 

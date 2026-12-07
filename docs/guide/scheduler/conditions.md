@@ -270,7 +270,7 @@ instance, after the bridge's own groups.
     force. Since 0.5.4 it has no value and the condition is false. If you had such a rule,
     check its History for runs while Home Assistant had lost the entity.
 
-**Direct Connect only.** A Home Assistant price entity can feed `tariff.spot_price` and
+A Home Assistant price entity can feed `tariff.spot_price` and
 `tariff.feed_in_price` (**Billing & Utilities → Dynamic tariff**). A `$/kWh` unit is scaled to c/kWh;
 `c/kWh`, `¢/kWh` and a unitless value are taken as they are. A configured entity wins over
 the AEMO NEM price for the same sensor.
@@ -690,7 +690,7 @@ when already at or past the target.
 
 **`status.programme_id`** and **`status.vpp`**: VPP is the programme id 9, not the run status.
 
-**Direct Connect only: run and schedule variables.** For messages, the engine adds
+**Run and schedule variables.** For messages, the engine adds
 `%schedule.name%`, `%schedule.started_at%`, `%schedule.ends_at%`, `%schedule.reason%`,
 `%schedule.id%`, `%schedule.priority%`, `%schedule.action%`,
 `%gateway.id%`, `%run.phase%`, `%run.occurrence%`, `%run.attempt%`, `%run.at%` and

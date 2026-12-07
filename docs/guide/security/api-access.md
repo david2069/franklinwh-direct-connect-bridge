@@ -140,4 +140,4 @@ On the add-on, Home Assistant can reach the bridge by the add-on's internal host
 MQTT ([Home Assistant entities](../ha-entities.md)); a REST sensor is for anything else.
 
 A `rest_command` that edits schedules needs a token for a **user** or **admin** account
-([Scheduler → Using schedules from Home Assistant](../scheduler/index.md#using-schedules-from-home-assistant-direct-connect-only)).
+([Scheduler → Using schedules from Home Assistant](../scheduler/index.md#using-schedules-from-home-assistant)).

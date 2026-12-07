@@ -13,8 +13,8 @@ action shows a note from the code under the list.
 | Gateway action (UI) | API `action.kind` | Parameters | What the bridge sends |
 |---|---|---|---|
 | Set operating mode | `set_mode` | `mode`: `tou`, `self` or `backup` | an operating-mode change (Direct Connect 1727) |
-| Smart circuit on/off | `smart_circuit` | `circuit` (1–3), `on` | a smart-circuit write (1409, read back) — **Direct Connect only** |
-| Go off-grid / reconnect | `offgrid` | `on`, `soc` | an off-grid switch (1723) — **Direct Connect only** |
+| Smart circuit on/off | `smart_circuit` | `circuit` (1–3), `on` | a smart-circuit write (1409, read back) |
+| Go off-grid / reconnect | `offgrid` | `on`, `soc` | an off-grid switch (1723) |
 | Set reserve SoC | `reserve_soc` | `mode`, `soc` | the reserve for that mode, through the FranklinWH cloud (see below) |
 | Force charge / discharge / standby | `force` | `direction`, `power`, `unit`, `target_soc` | a WSet power setpoint through the Modbus client (this bridge) to the Modbus TCP Server (aGate :502) |
 | No gateway action (HA only) | `""` (empty) | — | nothing; only the Home Assistant actions run |
@@ -47,7 +47,7 @@ One action, **Force charge / discharge / standby**, with a **Direction**: *Force
 bridge) — the same path as the Battery Control widget on the Control tab — to the Modbus
 TCP Server (aGate :502). It is independent of the FranklinWH Modbus Bridge.
 
-**Direct Connect only: the action needs a ready Modbus client.** In the form the action is
+**The action needs a ready Modbus client.** In the form the action is
 listed as *"— unavailable"* and cannot be picked while `force_available` is false; the form
 then shows *"Modbus unavailable: <reason>"*. <!-- @b ACT-38 ;; src: app.py:3031-3046, templates/tabs/scheduler.html:552-564 ;; untested ;; write: no ;; b: The force option is disabled in the form with the reason when battery_control.available() is false ;; test: browser: with the Modbus client off, the force option is disabled and the reason shown -->
 At send time the bridge checks again: a force is sent only when a SunSpec read through the
@@ -331,15 +331,15 @@ SoC %battery.soc_pct%%, mode %mode.name%, grid %grid.power_w%W
 - Ids with more than one dot work, and so do Home Assistant ids,
   `%ha:<instance>:<entity>%`, for an entity exposed to the scheduler (#169). An entity that
   isn't exposed prints `?`. <!-- @b HAA-10 ;; src: scheduler.py:_VAR ;; tested: tests/test_substitute_ha_169.py ;; write: no ;; b: The placeholder pattern allows ha:<instance>:<entity> ids ;; test: — -->
-- **Direct Connect only: placeholders also work in a service call.** They are filled in the
+- **Placeholders also work in a service call.** They are filled in the
   entity id and in every text value of the data. <!-- @b HAA-14 ;; src: scheduler.py:1835-1841 ;; tested: tests/test_scheduler.py::test_ha_service_action_calls_the_service ;; write: no ;; b: Placeholders are substituted in a service call's entity_id and string data values ;; test: — -->
-- **Direct Connect only: run variables.** `%schedule.name%`, `%schedule.started_at%`,
+- **Run variables.** `%schedule.name%`, `%schedule.started_at%`,
   `%schedule.ends_at%` and `%schedule.reason%` (the {x} picker's **This schedule** group;
   see [Conditions → This schedule](conditions.md#this-schedule)), `%schedule.id%`,
   `%schedule.priority%`, `%schedule.action%`, `%gateway.id%`, `%run.phase%` (fire or exit),
   `%run.occurrence%`, `%run.attempt%`, `%run.at%` and `%run.resource%` describe the run that
   sends the message. They are not set for **Run now**, where they print `?`.
-- **Direct Connect only: `%ask.answer%`** is the answer to the schedule's **Actionable
+- **`%ask.answer%`** is the answer to the schedule's **Actionable
   notification** in this run: the button's label, or the text typed into a reply. It
   prints `?` when nobody answered.
   <!-- @b HAA-17 ;; src: scheduler.py:2375-2394, scheduler.py:2405-2406, scheduler.py:2017-2018 ;; tested: tests/test_scheduler.py::test_run_variables_substitute_in_the_same_namespace_as_sensors ;; write: no ;; b: run.* and schedule.* variables join the snapshot for fire and exit, in the same %name% syntax ;; test: — -->
@@ -378,7 +378,9 @@ confirmed* does, and the HA helpers report errors as *HTTP 500* or *token reject
 
 The scheduler does not use MQTT for actions.
 
-## Smart circuits, off-grid and notify (Direct Connect only)
+<span id="smart-circuits-off-grid-and-notify-direct-connect-only"></span>
+
+## Smart circuits, off-grid and notify
 
 **Smart circuit on/off** writes the circuit's state with a full-block read-modify-write and
 reads it back. The result says *confirmed* or *NOT confirmed*; *NOT confirmed* counts as a

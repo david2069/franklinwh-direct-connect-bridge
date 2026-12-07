@@ -141,9 +141,11 @@ A force always ends with a plain Release: the gateway returns to its own mode. Y
 choose a different ending, such as switching to another operating mode. There is no Release
 action either: see [Actions](actions.md).
 
-### Restore on exit (Direct Connect only)
+<span id="restore-on-exit-direct-connect-only"></span>
 
-**Direct Connect only.** `restore_on_exit` (API only, default off) puts back what the
+### Restore on exit
+
+`restore_on_exit` (API only, default off) puts back what the
 schedule overrode when its window closes. Today it covers one thing: the **operating mode**
 of a **Set operating mode** schedule.
 
