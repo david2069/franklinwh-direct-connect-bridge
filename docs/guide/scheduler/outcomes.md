@@ -93,9 +93,11 @@ A run that did nothing still leaves a row: an HA-only schedule with no HA action
 *fired* — "nothing to do".
 <!-- @b OUT-41 ;; src: scheduler.py:2417, scheduler.py:2453-2458 ;; tested: tests/test_scheduler.py::test_a_fire_that_did_nothing_still_logs_why ;; write: no ;; b: An entry with no action and no HA actions logs fired 'nothing to do' -->
 
-### The run queue (Direct Connect only)
+<span id="the-run-queue-direct-connect-only"></span>
 
-**Direct Connect only.** Before it acts, the scheduler writes the run it expects into the
+### The run queue
+
+Before it acts, the scheduler writes the run it expects into the
 `occurrences` table: one row per schedule, gateway and occurrence. The row records attempts,
 the outcome and the reason. `GET /api/schedules/runs` lists the rows, newest first;
 `GET /api/schedules/stats` counts runs, ok, missed, failed, skipped, stopped and paused per
@@ -207,7 +209,7 @@ Notifications → Auto-notify triggers** (Scheduler group). See
 [Notifications](../ha-setup-and-notifications.md#scheduler).
 <!-- @b OUT-18 ;; src: scheduler.py (SCHEDULE_FAILED), notify_engine.py (schedule_failed, schedule_missed) ;; unclear ;; write: no ;; b: A failed run raises SCHEDULE_FAILED with the Run failed push; a missed run sends Run missed ;; test: — -->
 
-**Direct Connect only.** After a restart that interrupted a scheduled force, the boot
+After a restart that interrupted a scheduled force, the boot
 reconcile notifies your enabled notification devices ("FWH Direct Bridge · Scheduled dispatch
 …") when the policy is *notify*. See [Restarts and the clock](restarts-and-clock.md).
 
@@ -219,7 +221,7 @@ reconcile notifies your enabled notification devices ("FWH Direct Bridge · Sche
 |---|---|---|
 | **⋮ → Run now** | always (asks first) | Runs the battery action and the on-entry HA actions now. `POST /api/schedules/{id}/run` |
 | **⋮ → Stop** | while the schedule shows **● active** (first in the menu) | Releases the force this schedule started. `POST /api/schedules/{id}/stop` |
-| **Pause**, **Resume** | API only | See [Pause and Resume](#pause-and-resume-direct-connect-only). |
+| **Pause**, **Resume** | API only | See [Pause and Resume](#pause-and-resume). |
 
 **● active** (and so **Stop**) shows when the schedule is enabled, its window is open on
 the **container's** clock, and it has already fired in this occurrence
@@ -278,9 +280,11 @@ schedule firing again: it fires at its next occurrence. A schedule that had **no
 yet in this window (nothing to stop) can still fire later in the same window. To stop a
 schedule from firing at all, disable it: **Turn off** on the card.
 
-### Pause and Resume (Direct Connect only)
+<span id="pause-and-resume-direct-connect-only"></span>
 
-**Direct Connect only**, API only (`POST /api/schedules/{id}/pause` and `/resume`).
+### Pause and Resume
+
+API only (`POST /api/schedules/{id}/pause` and `/resume`).
 
 - **Pause** finds this schedule's open run (pending or failed, window still open), releases
   its recorded force if any, marks the run *paused* and logs *paused*.

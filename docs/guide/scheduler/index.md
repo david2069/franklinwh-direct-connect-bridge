@@ -357,7 +357,9 @@ the bridge host's zone.
 The **Monitor** card above it shows, tick by tick, why each schedule is or is not
 running ([Monitor](outcomes.md#monitor)).
 
-## Using schedules from Home Assistant (Direct Connect only)
+<span id="using-schedules-from-home-assistant-direct-connect-only"></span>
+
+## Using schedules from Home Assistant
 
 Everything the Scheduler tab does is also a REST call. Home Assistant can make those calls
 with `rest_command`, so automations and scripts can read, create, update, delete and run
@@ -464,5 +466,5 @@ The Scheduler used to be two pages. Their sections now live here:
 | <span id="run-now-stop-pause-and-resume"></span>Run now, Stop, Pause and Resume | [Outcomes → Run now and Stop](outcomes.md#run-now-and-stop) |
 | <span id="when-a-run-fails-is-missed-or-the-bridge-restarts"></span>When a run fails, is missed, or the bridge restarts | [Outcomes → Retries](outcomes.md#retries), [Restarts and the clock](restarts-and-clock.md) |
 | <span id="not-available-in-this-bridge"></span>What the Scheduler doesn't do | each page says so where it applies; several are tracked in [#162](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/162) |
-| <span id="7-using-schedules-from-home-assistant"></span>7. Using schedules from Home Assistant | [above](#using-schedules-from-home-assistant-direct-connect-only) |
+| <span id="7-using-schedules-from-home-assistant"></span>7. Using schedules from Home Assistant | [above](#using-schedules-from-home-assistant) |
 | <span id="multi-gateway-behaviour"></span>Multi-gateway behaviour | [Targets](targets.md) |

@@ -290,7 +290,7 @@ Checked with `gh issue view` on 2026-10-17. All four are open.
   the right site time.
 - **#128: the Scheduler in Home Assistant.** The REST half (create, update, delete, run,
   test, stop, pause, resume) exists, and the user guide has `rest_command` examples
-  ([Using schedules from Home Assistant](../guide/scheduler/index.md#using-schedules-from-home-assistant-direct-connect-only)).
+  ([Using schedules from Home Assistant](../guide/scheduler/index.md#using-schedules-from-home-assistant)).
   The MQTT half, with a switch, buttons and sensors per schedule, is planned and not
   built.
 
