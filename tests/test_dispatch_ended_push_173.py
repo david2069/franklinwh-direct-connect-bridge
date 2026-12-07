@@ -36,7 +36,7 @@ def test_an_external_dispatch_sends_started_and_ended(sent, monkeypatch):
     _run(IDLE, 1064.0, monkeypatch)
     assert [e for e, _ in sent] == ["dispatch_start", "dispatch_end"]
     end = sent[1][1]
-    assert end["gateway"] == "Home" and end["took"] == " after 54 s"
+    assert end["gateway"] == "Home" and end["took"] == " after 54s"
     assert "battery 0 W" in end["metrics"]
 
 
@@ -51,4 +51,4 @@ def test_this_bridges_own_force_is_notified_too(sent, monkeypatch):
 def test_ended_is_the_dispatch_trigger_and_has_a_default_text():
     assert notify_engine.TRIGGER["dispatch_end"] == "dispatch"
     ev = {e.key: e for e in notify_engine.EVENTS}["dispatch_end"]
-    assert "ENDED" in ev.message
+    assert "ended" in ev.message

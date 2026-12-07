@@ -12,7 +12,7 @@ def test_a_notification_with_no_devices_is_in_the_app_log(caplog, fake_notifier)
     fake_notifier(store)
     with caplog.at_level(logging.INFO, logger="franklinwh_direct_connect_bridge.notify_engine"):
         notify_engine.fire(store, "aGate_offline", gateway="gw")
-    rec = [r for r in caplog.records if "aGate is UNREACHABLE" in r.getMessage()]
+    rec = [r for r in caplog.records if "aGate is unreachable" in r.getMessage()]
     assert rec and rec[0].levelno == logging.WARNING
     assert store.notify_log(limit=1)[0]["device"] == "(no devices)"
 

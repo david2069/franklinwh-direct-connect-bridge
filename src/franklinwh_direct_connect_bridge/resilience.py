@@ -227,11 +227,11 @@ def _report(out: Outcome, *, audit, notifier, write: bool) -> Outcome:
     """
     line = out.render()
     if out.verdict is Verdict.UNKNOWN:
-        log.error("UNKNOWN OUTCOME · %s", line)
+        log.error("Unknown outcome · %s", line)
     elif out.verdict is Verdict.FAILED:
         log.warning("%s", line)
     elif out.attempts > 1:
-        log.info("recovered after retry · %s", line)
+        log.info("Recovered after retry · %s", line)
     else:
         log.debug("%s", line)
 
@@ -240,7 +240,7 @@ def _report(out: Outcome, *, audit, notifier, write: bool) -> Outcome:
             audit(out.action, detail=out.target, result=out.render(), ok=out.ok,
                   verdict=out.verdict.value, attempts=out.attempts)
         except Exception:  # noqa: BLE001 — auditing must never break the call
-            log.debug("audit hook failed for %s", out.action, exc_info=True)
+            log.debug("Audit hook failed for %s", out.action, exc_info=True)
 
     if write and out.needs_attention and notifier is not None:
         try:
@@ -248,5 +248,5 @@ def _report(out: Outcome, *, audit, notifier, write: bool) -> Outcome:
                      else "FranklinWH — action failed")
             notifier.notify(title, out.render())
         except Exception:  # noqa: BLE001 — notifying must never break the call
-            log.debug("notify hook failed for %s", out.action, exc_info=True)
+            log.debug("Notify hook failed for %s", out.action, exc_info=True)
     return out

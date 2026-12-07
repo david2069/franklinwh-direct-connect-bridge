@@ -128,14 +128,14 @@ def forecast(lat: float, lon: float, *, kwp: float = 5.0, tilt: float = 20.0,
             out = _compute(raw, kwp, calibration(store, cal_key))
         except Exception as e:                                   # noqa: BLE001
             if not streak:
-                log.warning("solar forecast fetch failed: %s (retrying with back-off)", e)
+                log.warning("Solar forecast fetch failed: %s (retrying with back-off)", e)
             else:
-                log.debug("solar forecast fetch failed again (%d): %s", streak + 1, e)
+                log.debug("Solar forecast fetch failed again (%d): %s", streak + 1, e)
             _fail[key] = (streak + 1, now + min(BACKOFF_S * 2 ** streak, BACKOFF_MAX_S))
             _fail_error[key] = str(e)
             return _failed(key, str(e))
         if streak:
-            log.info("solar forecast recovered after %d failed fetch(es)", streak)
+            log.info("Solar forecast recovered after %d failed fetch(es)", streak)
             _fail.pop(key, None); _fail_error.pop(key, None)
         _cache[key] = (now, out)
         return out
@@ -224,4 +224,4 @@ def observe(store, key: str, *, day: str, gateway_id: str, predicted_kwh, measur
             m[gateway_id] = max(float(measured_kwh), float(m.get(gateway_id) or 0))
         store.set_config(DAY_KEY.format(key=key), json.dumps(cur))
     except Exception as e:                                       # noqa: BLE001
-        log.debug("solar calibration not recorded: %s", e)
+        log.debug("Solar calibration not recorded: %s", e)

@@ -99,7 +99,7 @@ def test_vpp_dispatch_notification_names_the_gateway(st, fake_notifier):
     sends = fake_notifier(st)
     vpp_monitor.check("h1", st, snapshot={"vpp": False}, label="Shed")
     vpp_monitor.check("h1", st, snapshot={"vpp": True}, label="Shed")
-    assert sends and sends[0]["message"].startswith("Shed: Battery dispatch STARTED")
+    assert sends and sends[0]["message"].startswith("Shed: battery dispatch started")
     assert _ledger(st)[0][:3] == ("SENT", "dispatch_start", "Shed")
 
 

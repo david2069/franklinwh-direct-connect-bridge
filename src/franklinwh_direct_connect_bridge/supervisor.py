@@ -57,7 +57,7 @@ def worker_name(gw_id: str) -> str:
 async def start_poller(settings: Settings, gw: GatewayState) -> None:
     """Start one gateway's poller (idempotent — a running gateway is left alone)."""
     if _shutting_down:
-        log.debug("not starting the poller for %s: the bridge is shutting down", gw.id)
+        log.debug("Not starting the poller for %s: the bridge is shutting down", gw.id)
         return
     if is_running(gw.id):
         prev = registry.name_in_use(worker_name(gw.id))
@@ -85,7 +85,7 @@ async def start_poller(settings: Settings, gw: GatewayState) -> None:
         factory=lambda s=settings, g=gw: asyncio.create_task(start_poller(s, g)),
     ))._task = task
     registry.beat(worker_name(gw.id), state=WorkerState.RUNNING)
-    log.info("poller started for gateway %s (%s)", gw.id, gw.label)
+    log.info("Poller started for gateway %s (%s)", gw.id, gw.label)
 
 
 def _defer_start(settings: Settings, gw: GatewayState) -> None:
@@ -111,7 +111,7 @@ def _defer_start(settings: Settings, gw: GatewayState) -> None:
                     w = registry.get(worker_name(gw.id))
                     if w is not None:
                         state = await workers_abort(w)
-                        log.warning("old poller for %s did not stop in %.0fs — abort -> %s",
+                        log.warning("Old poller for %s did not stop in %.0fs — abort -> %s",
                                     gw.id, DEFER_WAIT_S, state.value)
                     else:
                         old.cancel()
@@ -127,10 +127,10 @@ def _defer_start(settings: Settings, gw: GatewayState) -> None:
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 — a lost restart must at least be loud
-            log.exception("deferred poller start for %s failed", gw.id)
+            log.exception("Deferred poller start for %s failed", gw.id)
 
     _deferred[gw.id] = asyncio.create_task(_later())
-    log.info("poller for %s is still winding down — will start it when it has stopped",
+    log.info("Poller for %s is still winding down — will start it when it has stopped",
              gw.id)
 
 
@@ -166,7 +166,7 @@ async def stop_poller(gw_id: str) -> None:
                 registry.unregister(_name)
 
         task.add_done_callback(_reap)
-    log.info("poller stop signalled for gateway %s (winding down)", gw_id)
+    log.info("Poller stop signalled for gateway %s (winding down)", gw_id)
 
 
 async def stop_all() -> None:
@@ -214,7 +214,7 @@ async def _stop_all() -> None:
                 task.cancel()
             else:
                 state = await workers_abort(w)
-                log.warning("poller for %s did not stop in %gs — abort -> %s",
+                log.warning("Poller for %s did not stop in %gs — abort -> %s",
                             gw_id, STOP_GRACE_S, state.value)
             continue
         except Exception:  # noqa: BLE001

@@ -132,7 +132,7 @@ def mode_and_reserve(gw, host) -> tuple[str | None, float | None]:
             if m.get("active"):
                 return _WORK_MODE.get(m.get("workMode")), m.get("soc")
     except Exception as e:  # noqa: BLE001 — Explain still answers without them
-        log.info("explain: mode and reserve not read: %s", e)
+        log.info("Explain: mode and reserve not read: %s", e)
     return None, None
 
 

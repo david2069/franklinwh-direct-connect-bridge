@@ -63,7 +63,7 @@ class MqttPublisher:
             return
         if not self.controls_on:
             # In flight when the group went off, or sent before the unsubscribe landed.
-            log.warning("[%s] control '%s' refused: the Controls group is off", self.node, key)
+            log.warning("[%s] Control '%s' refused: the Controls group is off", self.node, key)
             return
         try:
             payload = msg.payload.decode().strip()
@@ -196,7 +196,7 @@ class BridgeHeartbeat:
             from ..db import get_store
             identity.decide(settings, get_store(settings))
         except Exception as e:  # noqa: BLE001
-            log.debug("identity not decided: %s", e)
+            log.debug("Identity not decided: %s", e)
         self.config_topic, self.config = entities.heartbeat_config(
             identity.prefix(settings), settings.ha_discovery_prefix)
         self.problem_topic, self.problem_config = entities.bridge_problem_config(

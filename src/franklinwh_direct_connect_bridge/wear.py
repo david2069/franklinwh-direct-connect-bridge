@@ -143,7 +143,7 @@ def cloud(store, settings, gateway_id: str, serial: str | None, now: float, *,
                 cur = {"day": day, "warranty": got}
                 store.set_config(k, json.dumps(cur))
         except Exception as e:                                   # noqa: BLE001
-            log.debug("wear: cloud warranty not read: %s", e)
+            log.debug("Wear: cloud warranty not read: %s", e)
     return cur.get("warranty")
 
 
@@ -234,11 +234,11 @@ def history(store, settings, gateway_id: str, serial: str | None, now: float, *,
                     new["activated"] = (since or (lambda: cloud_status.read_since(
                         settings.fwh_cloud_email, settings.fwh_cloud_password, serial)))()
                 except Exception as e:                           # noqa: BLE001
-                    log.debug("wear: activation date not read: %s", e)
+                    log.debug("Wear: activation date not read: %s", e)
             cur = {"day": today.isoformat(), "history": new}
             store.set_config(k, json.dumps(cur))
         except Exception as e:                                   # noqa: BLE001
-            log.debug("wear: cloud history not read: %s", e)
+            log.debug("Wear: cloud history not read: %s", e)
     return cur.get("history")
 
 
@@ -267,7 +267,7 @@ def observe(store, gateway_id: str, ts: float, power: dict) -> None:
                                   power_w=bw if isinstance(bw, (int, float)) else None,
                                   temp_c=power.get("t_amb"))
     except Exception as e:                                       # noqa: BLE001
-        log.debug("[%s] wear sample not recorded: %s", gateway_id, e)
+        log.debug("[%s] Wear sample not recorded: %s", gateway_id, e)
 
 
 def cumulative(samples: list[dict]) -> list[dict]:

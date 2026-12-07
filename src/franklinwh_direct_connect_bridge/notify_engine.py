@@ -230,7 +230,7 @@ TRIGGER = {"aGate_online": "aGate_offline", "on_grid": "off_grid",
 #: gateway's label (#361).
 EVENTS = (
     Event("aGate_offline", "FranklinWH aGate",
-          "aGate is UNREACHABLE [{gateway}] — check network / WiFi / power."),
+          "aGate is unreachable [{gateway}] — check the network, Wi-Fi and power."),
     Event("aGate_online", "FranklinWH aGate", "aGate is reachable again [{gateway}]."),
     Event("agate_rebooting", "FranklinWH aGate",
           "aGate is rebooting [{gateway}]: requested {by}at {at}.", ("by", "at")),
@@ -240,9 +240,9 @@ EVENTS = (
           "aGate is not back {took} after a reboot [{gateway}]: check its network and power.",
           ("took",)),
     Event("off_grid", "FranklinWH off-grid",
-          "Gateway went OFF-GRID [{gateway}] ({reason}) — running on battery: {metrics}.",
+          "Gateway went off-grid [{gateway}] ({reason}) — running on battery: {metrics}.",
           ("reason", "metrics")),
-    Event("on_grid", "FranklinWH off-grid", "Gateway is back ON-GRID [{gateway}]."),
+    Event("on_grid", "FranklinWH off-grid", "Gateway is back on-grid [{gateway}]."),
     Event("soc_low", "FranklinWH battery",
           "Battery SoC dropped below {threshold}% [{gateway}] (now {soc}%).", ("threshold", "soc")),
     Event("soc_full", "FranklinWH battery",
@@ -253,10 +253,10 @@ EVENTS = (
           "bridge. This bridge will not auto-release it; use the Release button to override if "
           "you want to clear it.", ("metrics",)),
     Event("dispatch_start", "FranklinWH — battery dispatch started (VPP)",
-          "{gateway}: Battery dispatch STARTED — VPP mode active (source: {source}; {metrics}).",
+          "{gateway}: battery dispatch started — VPP mode active (source: {source}; {metrics}).",
           ("source", "metrics")),
     Event("dispatch_end", "FranklinWH — battery dispatch ended",
-          "{gateway}: Battery dispatch ENDED{took} — VPP mode cleared, battery back to normal "
+          "{gateway}: battery dispatch ended{took} — VPP mode cleared, battery back to normal "
           "({metrics}).", ("took", "metrics")),
     Event("dispatch_reconcile", "FranklinWH — scheduled dispatch {action}",
           "{gateway}: {detail}", ("action", "detail")),
@@ -296,7 +296,7 @@ EVENTS = (
     Event("wifi_auto_paused", "Wi-Fi tries paused",
           "{reason} [{gateway}]. Resume them on the bridge's Network → Gateway to cloud.", ("reason",)),
     Event("off_grid_reminder", "FranklinWH off-grid",
-          "Still OFF-GRID [{gateway}] ({reason}) for {duration} — {metrics}.",
+          "Still off-grid [{gateway}] ({reason}) for {duration} — {metrics}.",
           ("reason", "duration", "metrics")),
     # #1047: the app's title and text, as the FranklinWH app shows them.
     # Not "FranklinWH" in the title (owner 2026-12-01, test_notify_title_brand): "App:".
@@ -340,10 +340,8 @@ def bridge_up(store, version: str, now: float | None = None) -> tuple[str, dict]
 
 
 def _duration(s: int) -> str:
-    h, m = divmod(s // 60, 60)
-    if h:
-        return f"{h} h {m} min"
-    return f"{m} min {s % 60} s" if m else f"{s} s"
+    from .durations import fmt_duration       # one style everywhere (owner 2026-12-07)
+    return fmt_duration(s)
 
 
 def _kw(w) -> str:
@@ -492,11 +490,11 @@ def fire(store, event: str, *, gateway: str | None = None, cfg: dict | None = No
                                           gateway_id=gateway_id, **values):
                 return len(device_ids) if device_ids is not None else 1
         except Exception as e:  # noqa: BLE001 — fall back to the plain one
-            log.warning("notify [%s] with its button failed: %s", event, e)
+            log.warning("Notify [%s] with its button failed: %s", event, e)
     try:
         res = actionable.send(store, event, gateway=gateway, device_ids=device_ids, **values)
     except Exception as e:  # noqa: BLE001 — a notification never breaks its caller
-        log.warning("notify [%s] failed: %s", event, e)
+        log.warning("Notify [%s] failed: %s", event, e)
         return 0
     return res.delivered if res else 0
 
@@ -574,12 +572,12 @@ def _save_reminder(store, gateway_id: str, st: dict | None) -> None:
     try:
         store.set_config(REMIND_KEY, json.dumps(saved))
     except Exception as e:  # noqa: BLE001 — a reminder never breaks the poll
-        log.debug("off-grid reminder state not saved: %s", e)
+        log.debug("Off-grid reminder state not saved: %s", e)
 
 
 def _dur_min(s: float) -> str:
-    m = int(round(s / 60))
-    return f"{m} min" if m < 60 else f"{m // 60} h {m % 60} min" if m % 60 else f"{m // 60} h"
+    from .durations import fmt_duration
+    return fmt_duration(s, with_seconds=False)
 
 
 def offgrid_reminder(store, gateway_id: str, label: str, summ: dict, cfg: dict,

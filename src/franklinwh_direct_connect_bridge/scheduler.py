@@ -3266,7 +3266,7 @@ def _audit_command(action: dict, res: str, *, store, gateway_id, schedule_name) 
             store.log_control_event(act, gateway_id=gateway_id, source="scheduler",
                                     detail=detail, result=text[:200], ok=ok)
     except Exception as e:  # noqa: BLE001 — auditing never breaks a schedule
-        log.debug("scheduler command not audited: %s", e)
+        log.debug("Scheduler command not audited: %s", e)
 
 
 def _run_action_body(action: dict, *, settings, client, store, snapshot: dict,
@@ -3898,7 +3898,7 @@ def tick(*, settings, client, store, state: dict, host: str | None = None,
                     try:
                         store.set_prior_state(occ["id"], prior)
                     except Exception as e:  # noqa: BLE001
-                        log.warning("could not record the prior state for %s: %s",
+                        log.warning("Could not record the prior state for %s: %s",
                                     entry.get("id"), e)
         res = _fire_entry(entry, settings=settings, client=client, store=store,
                           snapshot=snapshot, host=host, gateway_id=gateway_id, now=now)
@@ -3955,7 +3955,7 @@ def _monitor_observe(seen: list[dict], mon: dict, *, snapshot: dict,
             sched_monitor.record(gateway_id=gateway_id, entry=e, state=state,
                                  detail=detail, snapshot=snapshot, now=ts)
     except Exception as e:  # noqa: BLE001
-        log.debug("scheduler monitor failed: %s", e)
+        log.debug("Scheduler monitor failed: %s", e)
 
 
 #: What each action actually DRIVES. Exclusivity is per RESOURCE, not per gateway —
@@ -4051,7 +4051,7 @@ def _restore_prior(entry: dict, *, store, settings, client, snapshot: dict,
                                   gateway_id=gateway_id or "",
                                   occurrence_key=wkey)
     except Exception as e:  # noqa: BLE001
-        log.warning("could not read the prior state for %s: %s", entry.get("id"), e)
+        log.warning("Could not read the prior state for %s: %s", entry.get("id"), e)
         return ""
     if not prior:
         return ""
@@ -4099,7 +4099,7 @@ def _settle_loser(entry: dict, *, store, gateway_id, now, reason: str) -> None:
         store.mark_schedule_fired(entry["id"], entry.get("_wkey")
                                   or now.date().isoformat(), "deferred")
     except Exception as e:  # noqa: BLE001
-        log.warning("could not record the skipped run for %s: %s", entry.get("id"), e)
+        log.warning("Could not record the skipped run for %s: %s", entry.get("id"), e)
 
 
 def _claim_run(entry: dict, *, store, gateway_id: str | None, now: dt.datetime):
@@ -4122,7 +4122,7 @@ def _claim_run(entry: dict, *, store, gateway_id: str | None, now: dt.datetime):
                     schedule_id=entry["id"], gateway_id=gateway_id or "",
                     keep_id=occ["id"], keep_due_ts=float(occ["due_ts"]),
                     now=now.timestamp()):
-                log.info("schedule %r: run %s coalesced into %s",
+                log.info("Schedule %r: run %s coalesced into %s",
                          entry.get("name"), old.get("occurrence_key"),
                          occ.get("occurrence_key"))
                 try:
@@ -4135,7 +4135,7 @@ def _claim_run(entry: dict, *, store, gateway_id: str | None, now: dt.datetime):
                     pass
         return occ
     except Exception as e:  # noqa: BLE001
-        log.warning("could not record the run for %s: %s", entry.get("id"), e)
+        log.warning("Could not record the run for %s: %s", entry.get("id"), e)
         return None
 
 
@@ -4285,7 +4285,7 @@ def _fire_entry(entry: dict, *, settings, client, store, snapshot: dict,
         # classification lives in one place rather than at every call site.
         store.log_schedule_event(entry["id"], entry["name"], "unknown", summary,
                                  gateway_id=gateway_id or "")
-        log.warning("[%s] schedule %r outcome UNKNOWN — the write may have landed; "
+        log.warning("[%s] Schedule %r outcome unknown — the write may have landed; "
                     "NOT retrying: %s", gateway_id or "-", entry.get("name"), summary)
         return {"id": entry["id"], "name": entry["name"], "result": summary,
                 "ok": False, "unknown": True}
@@ -4338,7 +4338,7 @@ def notify_run(store, event: str, name: str, gateway_id: str | None, detail: str
         notify_engine.fire(store, event, gateway=gw, device_ids=device_ids, logged=True,
                            schedule=name, detail=detail)
     except Exception as e:  # noqa: BLE001 — a notification never breaks the run
-        log.warning("notify [%s] failed: %s", event, e)
+        log.warning("Notify [%s] failed: %s", event, e)
 
 
 # ── "Ask before continuing" (#374 P4) ─────────────────────────────────────────
@@ -4429,7 +4429,7 @@ async def _ask(targets: list[Target], buttons: list[Button], timeout_s: int, gat
         try:
             await asyncio.to_thread(remember, req.id)
         except Exception as e:  # noqa: BLE001 — the wait goes on; only a restart loses it
-            log.warning("could not record the question on the run: %s", e)
+            log.warning("Could not record the question on the run: %s", e)
     return await n.wait(req, timeout_s), True
 
 
@@ -4581,7 +4581,7 @@ def _ask_step(entry: dict, *, store, gateway_id: str | None,
             store.set_occurrence_ask(occ_id, decision={"step": step, "detail": detail,
                                                        "answer": held["answer"]})
         except Exception as e:  # noqa: BLE001
-            log.warning("could not record the answer on the run: %s", e)
+            log.warning("Could not record the answer on the run: %s", e)
     store.log_schedule_event(entry["id"], entry["name"],
                              "continuing" if step == "fire" else "skipped", detail,
                              gateway_id=gid)

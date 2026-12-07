@@ -174,12 +174,8 @@ def _fmt_outage(seconds: float | None) -> str:
     """An outage length in words. '4920s' is a number; '1h 22m' is an answer."""
     if seconds is None:
         return "an outage of unknown length"
-    s = int(seconds)
-    if s < 60:
-        return f"{s}s"
-    if s < 3600:
-        return f"{s // 60}m {s % 60}s"
-    return f"{s // 3600}h {(s % 3600) // 60}m"
+    from .durations import fmt_duration
+    return fmt_duration(seconds)
 
 
 def _cache_summary(gw: GatewayState, summ: dict) -> None:
@@ -245,7 +241,7 @@ def _with_today(settings, gw, extras: dict | None) -> dict | None:
             st.set_config(key, json.dumps(base))
         extras["today_kwh"] = today
     except Exception as e:  # noqa: BLE001 — never break the poll loop
-        log.debug("[%s] circuit energy today not worked out: %s", gw.id, e)
+        log.debug("[%s] Circuit energy today not worked out: %s", gw.id, e)
     return extras
 
 #: Seconds after an HA write before the early poll (ha_commands): HA catches up in seconds.
@@ -291,7 +287,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                                   bool(gw.is_mock))
         if outcome in ("locked", "ok"):
             if outcome == "locked":
-                log.info("[%s] serial %s locked to this gateway", gw.id, detail)
+                log.info("[%s] Serial %s locked to this gateway", gw.id, detail)
             gw.serial, gw.serial_locked = detail, True
             return True
         if outcome == "unregistered":      # no roster row to lock it in
@@ -311,7 +307,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
         try:
             await asyncio.to_thread(notifier.notify, "FranklinWH gateway stopped", why)
         except Exception as e:  # noqa: BLE001
-            log.debug("[%s] identity notice not sent: %s", gw.id, e)
+            log.debug("[%s] Identity notice not sent: %s", gw.id, e)
         return False
 
     async def _resolve_identity() -> None:
@@ -332,7 +328,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
             if _hw is not None:
                 gw.sy_hd_version = _hw
         except Exception as e:  # noqa: BLE001 — never crash the loop on a read
-            log.warning("[%s] firmware read failed (using defaults): %s", gw.id, e)
+            log.warning("[%s] Firmware read failed (using defaults): %s", gw.id, e)
         gw.node = node
 
     await _resolve_identity()
@@ -348,10 +344,10 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
             from .publish import purge as _purge
             res = await asyncio.to_thread(_purge.purge, settings, node)
             if res.get("found"):
-                log.warning("[%s] publishing is off: removed %s retained topic(s) left in Home "
+                log.warning("[%s] Publishing is off: removed %s retained topic(s) left in Home "
                             "Assistant (%s left)", gw.id, res.get("removed"), len(res.get("left") or []))
         except Exception as e:  # noqa: BLE001 — a broker problem must not stop polling
-            log.debug("[%s] publish-off clean-up skipped: %s", gw.id, e)
+            log.debug("[%s] Publish-off clean-up skipped: %s", gw.id, e)
 
     def _start_mqtt():
         """Create + start an MqttPublisher (blocking connect). Raises on failure."""
@@ -368,7 +364,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
             try:
                 _move, _old = _identity.pending(node, settings, _store)
             except Exception as e:  # noqa: BLE001 — then it moves on a later start
-                log.info("[%s] identity: old topics not readable (%s)", gw.id, e)
+                log.info("[%s] Identity: old topics not readable (%s)", gw.id, e)
         device = entities.device_info(node, serial, fw, model=_model,
                                       is_mock=bool(getattr(gw, "is_mock", False)),
                                       moving=_move)
@@ -382,7 +378,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                        store=get_store(settings), worker=_cmd_worker,
                                        writes_enabled=client.writes_enabled(settings))
             except Exception as e:  # noqa: BLE001
-                log.warning("[%s] control %s failed: %s", gw.id, key, e)
+                log.warning("[%s] Control %s failed: %s", gw.id, key, e)
 
         pub = MqttPublisher(settings, node, device, command_handler=_on_control,
                             groups=entities.enabled_from_store(get_store(settings)),
@@ -409,9 +405,9 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                     res = _identity.move_node(settings, _store, node, keys, _old, _session)
                     _identity.record(_store, node, res)
                 except Exception as e:  # noqa: BLE001 — publishing goes on; retried next start
-                    log.warning("[%s] identity: moving to fwh_dc failed: %s", gw.id, e)
+                    log.warning("[%s] Identity: moving to fwh_dc failed: %s", gw.id, e)
             else:
-                log.warning("[%s] identity: %s", gw.id, _identity.NO_HA)
+                log.warning("[%s] Identity: %s", gw.id, _identity.NO_HA)
         return pub
 
     pub = None
@@ -463,7 +459,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
         #   (b) in a multi-gateway install make EVERY unidentified gateway publish as
         #       the same node, merging them into one device.
         # The self-heal block below retries the identity read and starts MQTT then.
-        log.warning("[%s] serial unknown — deferring MQTT discovery until the firmware "
+        log.warning("[%s] Serial unknown — deferring MQTT discovery until the firmware "
                     "manifest reads (retrying every %ds)", gw.id, _MQTT_RETRY_S)
         last_mqtt_try = time.time()
     elif settings.mqtt_enabled and getattr(gw, 'publish_ha', True):
@@ -482,7 +478,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
     # link probes are written here.
     store = get_store(settings) if metrics_active(settings) else None
     if store is not None:
-        log.info("[%s] metrics store active (%s)", gw.id, settings.metrics_db)
+        log.info("[%s] Metrics store active (%s)", gw.id, settings.metrics_db)
 
     net_state: dict = {}
     net_last = 0.0
@@ -535,7 +531,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                     if gw.identity_error:
                         break
                     if not serial:
-                        log.debug("[%s] serial still unknown — discovery stays deferred", gw.id)
+                        log.debug("[%s] Serial still unknown — discovery stays deferred", gw.id)
                 if serial:                       # never publish under the fallback node
                     try:
                         pub = await asyncio.to_thread(_start_mqtt)
@@ -564,7 +560,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         _grp = entities.enabled_from_store(get_store(settings))
                         await asyncio.to_thread(pub.rebuild_discovery, _grp)
                         gw.published_entities = len(pub.configs)
-                        log.info("[%s] re-published HA discovery (UI request)", gw.id)
+                        log.info("[%s] Re-published HA discovery (UI request)", gw.id)
                         gw.republish_requested = False
                         # The lock switches' state, if the Controls group just came on.
                         from . import control_lock as _cl
@@ -578,17 +574,17 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         gw.published_entities = len(pub.configs)
                     if gw.unpublish_requested:
                         await asyncio.to_thread(pub.clear_discovery)
-                        log.info("[%s] cleared HA discovery entities (UI request)", gw.id)
+                        log.info("[%s] Cleared HA discovery entities (UI request)", gw.id)
                         gw.unpublish_requested = False
                 except Exception as e:  # noqa: BLE001
-                    log.warning("[%s] discovery (re/un)publish failed: %s", gw.id, e)
+                    log.warning("[%s] Discovery (re/un)publish failed: %s", gw.id, e)
                 gw.mqtt_connected = pub.is_connected()
             # The Control Lock's re-arm, should its timer have been missed (it publishes).
             try:
                 from . import control_lock as _cl
                 _cl.rearm_due(get_store(settings), gw.id)
             except Exception as e:  # noqa: BLE001
-                log.debug("[%s] control lock re-arm check failed: %s", gw.id, e)
+                log.debug("[%s] Control lock re-arm check failed: %s", gw.id, e)
             # MQTT_DOWN (#271): only where this gateway is meant to publish and has an
             # identity to publish under; a deferred or switched-off publisher is not down.
             _want_mqtt = bool(settings.mqtt_enabled and getattr(gw, 'publish_ha', True)
@@ -613,7 +609,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                             _asum, _open, gw.id))
                         alerts_sig, alerts_pub_ts = _asig, time.time()
                 except Exception as e:  # noqa: BLE001 — never break the poll loop
-                    log.debug("[%s] bridge problem not published: %s", gw.id, e)
+                    log.debug("[%s] Bridge problem not published: %s", gw.id, e)
             try:
                 # One-session read; power already has entity keys + canonical mode label.
                 # Bound the cycle (DEF-POLLER-STALL fix 2): a full summary is ping+Modbus
@@ -682,7 +678,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         gw.net_read_ts = time.time()   # the 4G verdict's reading time (#728)
                         troubleshoot.note_local_network(gw.id, True, net_state)
                     except Exception as e:  # noqa: BLE001 — a network read never breaks the poll
-                        log.debug("[%s] network read failed: %s", gw.id, e)
+                        log.debug("[%s] Network read failed: %s", gw.id, e)
                 # A fresher read made elsewhere (the Network tab's probe, the read after a
                 # reconnect) replaces this loop's copy, so HA stops showing the old link.
                 if getattr(gw, "net_state", None) and (gw.net_read_ts or 0) > net_seen:
@@ -706,7 +702,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                             gw.agate_events = da.get("events")
                         gw.device_alarms_ts = time.time()
                     except Exception as e:  # noqa: BLE001 — an alarm read never breaks the poll
-                        log.debug("[%s] device alarm read failed: %s", gw.id, e)
+                        log.debug("[%s] Device alarm read failed: %s", gw.id, e)
                 # grid.offgrid_min (#463): when this off-grid period began, as this bridge
                 # first saw it. A restart while off-grid starts counting from that poll.
                 from .scheduler import off_grid_since as _ogs
@@ -727,7 +723,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                 try:            # capacity and Site Timezone (round 3); never breaks the poll
                     st.update(_site_payload(settings, gw, st))
                 except Exception as e:  # noqa: BLE001
-                    log.debug("[%s] capacity / timezone not worked out: %s", gw.id, e)
+                    log.debug("[%s] Capacity / timezone not worked out: %s", gw.id, e)
                 # Battery Command entities (#705): the force this bridge holds on this aGate
                 # and the staged values. In memory, no Modbus.
                 from . import battery_control as _bc
@@ -820,7 +816,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         # Log on the TRANSITION only. Logging the state every cycle is
                         # the alert-spam failure this design exists to prevent.
                         if link["transition"] == "down":
-                            log.warning("[%s] link DOWN after %d consecutive failed probes: %s",
+                            log.warning("[%s] Link down after %d consecutive failed probes: %s",
                                         gw.id, link["consecutive_failures"], err or "unreachable")
                             try:                       # #1095: what this bridge did before it
                                 from . import conn_monitor as _cm
@@ -830,9 +826,9 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                              network={**(getattr(gw, "net_state", None) or {}),
                                                       "read_ts": getattr(gw, "net_read_ts", None)})
                             except Exception as e:  # noqa: BLE001 — never stops the poll
-                                log.debug("[%s] black box not opened: %s", gw.id, e)
+                                log.debug("[%s] Black box not opened: %s", gw.id, e)
                         elif link["transition"] == "up":
-                            log.info("[%s] link RECOVERED after %s",
+                            log.info("[%s] Link recovered after %s",
                                      gw.id, _fmt_outage(link.get("outage_s")))
                             # The aGate may have restarted: read its DER switches afresh.
                             client.forget_der_comms(gw.active_host or gw.configured_host)
@@ -842,19 +838,19 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                 from . import conn_monitor as _cm
                                 _cm.box_close(gw.id, link.get("outage_s"))
                             except Exception as e:  # noqa: BLE001 — never stops the poll
-                                log.debug("[%s] black box not closed: %s", gw.id, e)
+                                log.debug("[%s] Black box not closed: %s", gw.id, e)
                     except Exception as e:  # noqa: BLE001 — bookkeeping must not stop polling
-                        log.debug("[%s] link history not recorded: %s", gw.id, e)
+                        log.debug("[%s] Link history not recorded: %s", gw.id, e)
                 if summ.get("ok"):
                     if fail_streak:
-                        log.info("[%s] poll recovered after %d failed cycle(s)", gw.id, fail_streak)
+                        log.info("[%s] Poll recovered after %d failed cycle(s)", gw.id, fail_streak)
                         fail_streak = 0
                 else:
                     fail_streak += 1
                     # First failure + every 10th thereafter — so an outage is self-evident in
                     # the (durable) log without flooding it. Recording pauses; last-good stays cached.
                     if fail_streak == 1 or fail_streak % 10 == 0:
-                        log.warning("[%s] poll failed (%d in a row): %s — recording paused, "
+                        log.warning("[%s] Poll failed (%d in a row): %s — recording paused, "
                                     "last-good cached", gw.id, fail_streak,
                                     summ.get("error") or "unreachable")
                 gw.fail_streak = fail_streak     # the top bar's pill reads it
@@ -877,7 +873,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                             if lf is not None:
                                 pub.publish_load_forecast(lf)
                         except Exception as e:  # noqa: BLE001
-                            log.debug("[%s] load forecast not published: %s", gw.id, e)
+                            log.debug("[%s] Load forecast not published: %s", gw.id, e)
                     # TOU entities (#421, #656): from the latest copy of the schedule,
                     # no cloud read; only while the cloud is set up for this gateway.
                     if (store is not None and time.time() - tou_last >= TOU_EVERY_S
@@ -901,7 +897,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                             pub.publish_own("prices", await asyncio.to_thread(
                                 dynamic_price.ha_payload, settings, store, gw.id, time.time()))
                         except Exception as e:  # noqa: BLE001
-                            log.debug("[%s] price entities not published: %s", gw.id, e)
+                            log.debug("[%s] Price entities not published: %s", gw.id, e)
                     # Smart Dispatch: Auto, the next action and today's cost, while it is
                     # set up for this gateway. Every 5 minutes; never breaks the poll.
                     if (store is not None and time.time() - sd_last >= SMART_DISPATCH_EVERY_S
@@ -927,7 +923,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                 gw.cloud_solar, gw.cloud_solar_ts, time.time(),
                                 cloud_status.STALE_AFTER_S))
                         except Exception as e:  # noqa: BLE001
-                            log.debug("[%s] cloud solar entities not published: %s", gw.id, e)
+                            log.debug("[%s] Cloud solar entities not published: %s", gw.id, e)
                     # Storm Hedge Active and Last FranklinWH Message (#1047): from what
                     # the cloud watcher stored, no cloud read; only while the cloud is set up.
                     if (store is not None and time.time() - app_msg_last >= TOU_EVERY_S
@@ -986,7 +982,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                 solar_fill.check_gateway, _st, settings, gw.id, gw.label or gw.id,
                                 (summ.get("power") or {}).get("soc"), time.time())
                 except Exception as e:  # noqa: BLE001 — never let notifications break the poll
-                    log.debug("notify engine pass failed: %s", e)
+                    log.debug("Notify engine pass failed: %s", e)
                 prev = summ
 
                 # Cloud-credential re-check. Reserve SoC is cloud-owned, so a revoked
@@ -1004,7 +1000,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                             asyncio.to_thread(providers.validate_cloud, settings),
                             timeout=providers.VALIDATE_TIMEOUT_S)).get("state")
                         if after != before:
-                            log.warning("cloud auth state %s -> %s", before, after)
+                            log.warning("Cloud auth state %s -> %s", before, after)
                             if after in ("invalid", "locked"):
                                 await asyncio.to_thread(
                                     notifier.notify,
@@ -1012,10 +1008,10 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                     "Reserve-SoC control is unavailable until the cloud "
                                     "credentials are corrected in Settings.")
                 except asyncio.TimeoutError:
-                    log.warning("cloud revalidation timed out after %ss — skipped",
+                    log.warning("Cloud revalidation timed out after %ss — skipped",
                                 providers.VALIDATE_TIMEOUT_S)
                 except Exception as e:  # noqa: BLE001 — never kill the loop over this
-                    log.debug("cloud revalidation skipped: %s", e)
+                    log.debug("Cloud revalidation skipped: %s", e)
 
                 # The scheduler no longer runs here. It was a passenger on this loop,
                 # which meant it inherited the poll interval as its resolution and died
@@ -1042,7 +1038,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                         bms_keep_days=settings.bms_keep_days,
                                         bms_max_mb=settings.bms_max_mb))
                         except Exception as e:  # noqa: BLE001
-                            log.warning("[%s] metrics write failed: %s", gw.id, e)
+                            log.warning("[%s] Metrics write failed: %s", gw.id, e)
 
                     fw_now = fwb2.get("IBG_VER")
                     if fw_now:
@@ -1053,7 +1049,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                                          gw.id, fw_now)
                                  if fw_now and not getattr(gw, "is_mock", False) else None)
                     if fw_before:
-                        log.warning("[%s] firmware changed: %s → %s", gw.id, fw_before, fw_now)
+                        log.warning("[%s] Firmware changed: %s → %s", gw.id, fw_before, fw_now)
                         fw_msg = firmware_watch.message(gw.label or gw.id, fw_before, fw_now)
                         await asyncio.to_thread(
                             notifier.notify, "FranklinWH firmware updated", fw_msg)
@@ -1090,7 +1086,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                                     notifier.notify, "FranklinWH aGate moved",
                                     f"{gw.label or gw.id} re-discovered on the LAN at {newhost}.")
             except Exception as e:  # noqa: BLE001
-                log.warning("[%s] poll failed: %s", gw.id, e)
+                log.warning("[%s] Poll failed: %s", gw.id, e)
                 if pub:
                     pub.publish_availability(False)
             await _wait_next(stop, _wake, settings.poll_interval)
@@ -1102,7 +1098,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
         # (until phase 1) scheduling for this gateway all stopped together, permanently,
         # while /api/live still reported healthy because it does no gateway I/O. The
         # supervisor now sees it, but it must also be stated plainly in the log.
-        log.exception("[%s] poller crashed — polling, metrics and publishing have STOPPED "
+        log.exception("[%s] Poller crashed — polling, metrics and publishing have stopped "
                       "for this gateway until it is restarted", gw.id)
         _workers.registry.beat(_wname, state=_workers.WorkerState.CRASHED,
                                detail=f"{type(exc).__name__}: {exc}")

@@ -119,7 +119,7 @@ class Notifier:
         # and we want one consistent view for this notification.
         enabled, token, base = self._target()
         if not (enabled and token and base):
-            log.info("notify (no HA API): %s — %s", title, message)
+            log.info("Notify (no HA API): %s — %s", title, message)
             return
         try:
             data = json.dumps({"title": brand(title), "message": message}).encode()

@@ -62,7 +62,7 @@ def cadence_for(settings: Settings) -> int:
     got = max(MIN_TICK_S, min(MAX_TICK_S, want))
     if got != want:
         log.warning(
-            "scheduler_tick_s=%ss is outside [%s, %s] and was clamped to %ss. Above %ss a "
+            "Scheduler_tick_s=%ss is outside [%s, %s] and was clamped to %ss. Above %ss a "
             "one-minute schedule window could be stepped over entirely and never fire.",
             want, MIN_TICK_S, MAX_TICK_S, got, MAX_TICK_S)
     return got
@@ -130,7 +130,7 @@ def sweep(settings: Settings, *, now: float | None = None) -> list[dict]:
     try:
         missed = store.sweep_missed(grace_s=MISFIRE_GRACE_S, now=now)
     except Exception as e:  # noqa: BLE001
-        log.warning("missed-run sweep failed: %s", e)
+        log.warning("Missed-run sweep failed: %s", e)
         return []
     for m in missed:
         name = m.get("name") or m.get("schedule_id")
@@ -175,7 +175,7 @@ def bms_schedule_tick(settings: Settings, *, now=None) -> list[dict]:
                 now = _dt.datetime.now()
         due = bms_record.due(store.bms_schedules(), now)
     except Exception as e:  # noqa: BLE001
-        log.warning("scheduled recordings: check failed: %s", e)
+        log.warning("Scheduled recordings: check failed: %s", e)
         return []
     started = []
     today = now.strftime("%Y-%m-%d")
@@ -183,12 +183,12 @@ def bms_schedule_tick(settings: Settings, *, now=None) -> list[dict]:
         store.set_bms_schedule_ran(sc["id"], today)
         rec = bms_record.get_recorder()
         if rec.status()["active"]:
-            log.info("scheduled recording %s at %s skipped: a recording is already running",
+            log.info("Scheduled recording %s at %s skipped: a recording is already running",
                      sc["id"], sc["at"])
             continue
         gw = get_gateway(sc.get("gateway_id") or "")
         if gw is None:
-            log.warning("scheduled recording %s skipped: gateway %s is not configured",
+            log.warning("Scheduled recording %s skipped: gateway %s is not configured",
                         sc["id"], sc.get("gateway_id"))
             continue
         host = gw.active_host or gw.configured_host
@@ -199,11 +199,11 @@ def bms_schedule_tick(settings: Settings, *, now=None) -> list[dict]:
                       gateway_id=gw.id, dev_id=dev, label=f"Scheduled {sc['at']}",
                       purge=(settings.bms_keep_days, settings.bms_max_mb),
                       by=f"scheduled recording {sc['id']}")
-            log.info("scheduled recording %s started: %d sample(s) every %gs",
+            log.info("Scheduled recording %s started: %d sample(s) every %gs",
                      sc["id"], sc["samples"], float(sc["interval_s"]))
             started.append(sc)
         except Exception as e:  # noqa: BLE001
-            log.warning("scheduled recording %s could not start: %s", sc["id"], e)
+            log.warning("Scheduled recording %s could not start: %s", sc["id"], e)
     return started
 
 
@@ -236,13 +236,13 @@ def tick_once(settings: Settings, *, client, now: float | None = None) -> list[d
     for gw in get_gateways():
         ok, why = eligible(gw, settings, now)
         if not ok:
-            log.debug("[%s] schedules not evaluated: %s", gw.id, why)
+            log.debug("[%s] Schedules not evaluated: %s", gw.id, why)
             continue
         try:
             fired += [dict(f, gateway_id=gw.id) for f in _sched.tick(
                 settings=settings, client=client, store=store, **_context(gw))]
         except Exception as e:  # noqa: BLE001 — one gateway must not stop the rest
-            log.warning("[%s] scheduler tick failed: %s", gw.id, e)
+            log.warning("[%s] Scheduler tick failed: %s", gw.id, e)
             # An unhandled failure in the tick is the bridge misbehaving, not a rule
             # being gated — it belongs in the `exception` class, which has its own
             # budget and cannot be evicted by routine chatter.
@@ -276,20 +276,20 @@ async def run(settings: Settings, stop: asyncio.Event, *, client) -> None:
         store = get_store(settings)
         if store is not None:
             for r in store.resolve_paused_on_boot():
-                log.warning("schedule %r was paused when the bridge stopped — "
+                log.warning("Schedule %r was paused when the bridge stopped — "
                             "resolved to stopped", r.get("name"))
     except Exception as e:  # noqa: BLE001
-        log.warning("could not resolve paused runs at startup: %s", e)
-    log.info("scheduler worker started (every %ds, independent of poll interval)", cadence)
+        log.warning("Could not resolve paused runs at startup: %s", e)
+    log.info("Scheduler worker started (every %ds, independent of poll interval)", cadence)
     try:
         while not stop.is_set():
             w.beat(state=_workers.WorkerState.RUNNING)
             try:
                 for f in await asyncio.to_thread(tick_once, settings, client=client):
-                    log.info("[%s] schedule '%s' fired: %s",
+                    log.info("[%s] Schedule '%s' fired: %s",
                              f.get("gateway_id", "?"), f["name"], f["result"])
             except Exception as e:  # noqa: BLE001 — never let one bad tick kill the loop
-                log.warning("scheduler tick failed: %s", e)
+                log.warning("Scheduler tick failed: %s", e)
             try:
                 await asyncio.wait_for(stop.wait(), timeout=cadence)
             except asyncio.TimeoutError:
@@ -299,7 +299,7 @@ async def run(settings: Settings, stop: asyncio.Event, *, client) -> None:
     finally:
         w.mark_stopped()
         _workers.registry.unregister(WORKER_NAME)
-        log.info("scheduler worker stopped")
+        log.info("Scheduler worker stopped")
 
 
 async def stop_then_release(stop: asyncio.Event, task: asyncio.Task, *,
@@ -315,12 +315,12 @@ async def stop_then_release(stop: asyncio.Event, task: asyncio.Task, *,
     try:
         await asyncio.wait_for(task, timeout)
     except asyncio.TimeoutError:
-        log.warning("scheduler still running after %.0f s at shutdown; releasing anyway",
+        log.warning("Scheduler still running after %.0f s at shutdown; releasing anyway",
                     timeout)
         result, ok = (f"still running after {timeout:.0f} s; its action in flight was "
                       "not waited for"), False
     except Exception as e:  # noqa: BLE001 — never block the release
-        log.warning("scheduler ended with %s at shutdown", e)
+        log.warning("Scheduler ended with %s at shutdown", e)
         result, ok = f"ended with {type(e).__name__}: {e}", False
     if store is not None:
         store.log_control_event("scheduler_stop", source="shutdown",

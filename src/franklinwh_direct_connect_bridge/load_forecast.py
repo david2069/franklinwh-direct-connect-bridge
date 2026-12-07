@@ -91,7 +91,7 @@ def archive_temps(store, loc: dict, tz: ZoneInfo, start: int, end: int, *,
             store.set_config(key, json.dumps({"day": today.isoformat(),
                                               "t": {str(k): v for k, v in have.items()}}))
         except Exception as e:                                   # noqa: BLE001
-            log.debug("load forecast: archive temperatures not fetched: %s", e)
+            log.debug("Load forecast: archive temperatures not fetched: %s", e)
     return have
 
 
@@ -220,7 +220,7 @@ def ha_payload(store, settings, gateway_id: str, now: float | None = None, *,
         return {"kw": series[0]["kw"], "method": pts[0]["method"],
                 "forecast": hforecast.haeo(series, tz=_zone(store))}
     except Exception as e:                                       # noqa: BLE001
-        log.debug("load forecast not worked out: %s", e)
+        log.debug("Load forecast not worked out: %s", e)
         return None
 
 
@@ -238,5 +238,5 @@ def backtest(store, settings, gateway_id: str, now: float, *, fetch=None) -> dic
         res = hforecast.backtest_load(rows, tz=tz)
         return res if res.get("days") else None
     except Exception as e:                                       # noqa: BLE001
-        log.debug("load forecast backtest failed: %s", e)
+        log.debug("Load forecast backtest failed: %s", e)
         return None

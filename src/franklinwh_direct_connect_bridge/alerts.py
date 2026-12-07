@@ -189,11 +189,11 @@ def forget_gateway(store, gateway_id: str, now: float | None = None) -> list[int
             cur = store.open_condition(gateway_id, code)
             if cur is not None:
                 store.resolve_alert(cur["id"], resolved_ts=ts)
-                log.info("alert #%s %s %sresolved: gateway removed", cur["id"], code,
+                log.info("Alert #%s %s %sresolved: gateway removed", cur["id"], _named(code),
                          _gw_tag(gateway_id))
                 closed.append(cur["id"])
         except Exception as e:  # noqa: BLE001
-            log.warning("alert %s %snot resolved on removal: %s", code, _gw_tag(gateway_id), e)
+            log.warning("Alert %s %snot resolved on removal: %s", _named(code), _gw_tag(gateway_id), e)
     return closed
 
 
@@ -202,6 +202,13 @@ def reset() -> None:
     with _facts_lock:
         _facts.clear()
     _next_try.clear()
+
+
+def _named(code: str) -> str:
+    """An alert for people to read: its title, then its code (owner 2026-12-07: no bare
+    AGATE_ON_4G in the log). The code stays, for search and filters."""
+    title = (CATALOGUE.get(code) or {}).get("title") if isinstance(code, str) else None
+    return f"{title} ({code})" if title else str(code)
 
 
 def _gw_tag(gateway_id: str) -> str:
@@ -232,22 +239,22 @@ def raise_event(store, gateway_id: str | None, code: str, message: str, *,
             prev = store.latest_alert(gw, code)
             if prev and ts - float(prev["opened_ts"]) < INTERNAL_ERROR_EVERY_S:
                 store.merge_alert(prev["id"], message=None, now=ts)
-                log.warning("alert %s %s(rate-limited, counted on #%s): %s",
+                log.warning("Alert %s %s(rate-limited, counted on #%s): %s",
                             code, _gw_tag(gw), prev["id"], message)
                 return int(prev["id"])
         prev = store.latest_alert(gw, code, unacked=True)
         if prev and ts - float(prev["last_ts"]) <= MERGE_WINDOW_S:
             store.merge_alert(prev["id"], message=message, now=ts)
-            log.warning("alert #%s %s %s(repeat %d): %s", prev["id"], code, _gw_tag(gw),
+            log.warning("Alert #%s %s %s(repeat %d): %s", prev["id"], _named(code), _gw_tag(gw),
                         int(prev["count"]) + 1, message)
             return int(prev["id"])
         aid = store.insert_alert(gateway_id=gw, kind=EVENT, severity=sev, code=code,
                                  title=ttl, message=message, opened_ts=ts)
-        log.warning("alert #%s %s %s%s: %s", aid, code, _gw_tag(gw), sev, message)
+        log.warning("Alert #%s %s %s%s: %s", aid, _named(code), _gw_tag(gw), sev, message)
         _queue_delivery(store, aid, sev)
         return aid
     except Exception as e:  # noqa: BLE001
-        log.warning("alert %s not recorded: %s — %s", code, e, message)
+        log.warning("Alert %s not recorded: %s — %s", _named(code), e, message)
         return None
 
 
@@ -258,7 +265,7 @@ def _queue_delivery(store, alert_id: int, severity: str) -> None:
         try:
             store.queue_delivery(alert_id, CH_HA_CREATE)
         except Exception as e:  # noqa: BLE001
-            log.warning("alert #%s delivery not queued: %s", alert_id, e)
+            log.warning("Alert #%s delivery not queued: %s", alert_id, e)
 
 
 # ── conditions ──────────────────────────────────────────────────────────────────
@@ -285,7 +292,7 @@ def evaluate(store, now: float | None = None) -> list[dict]:
                         gateway_id=gw, kind=CONDITION, severity=spec["severity"],
                         code=code, title=spec["title"], message=msg,
                         opened_ts=float(f["since"]), last_ts=ts)
-                    log.warning("alert #%s %s %s%s: %s", aid, code, _gw_tag(gw),
+                    log.warning("Alert #%s %s %s%s: %s", aid, _named(code), _gw_tag(gw),
                                 spec["severity"], msg)
                     _queue_delivery(store, aid, spec["severity"])
                     changes.append({"id": aid, "code": code, "gateway_id": gw,
@@ -293,12 +300,13 @@ def evaluate(store, now: float | None = None) -> list[dict]:
             elif cur is not None and held >= spec["resolve_s"]:
                 # Resolved at the moment it became good, for the same reason.
                 store.resolve_alert(cur["id"], resolved_ts=float(f["since"]))
-                log.info("alert #%s %s %sresolved after %ds", cur["id"], code, _gw_tag(gw),
-                         int(float(f["since"]) - float(cur["opened_ts"])))
+                from .durations import fmt_duration
+                log.info("Alert #%s %s %sresolved after %s", cur["id"], _named(code), _gw_tag(gw),
+                         fmt_duration(float(f["since"]) - float(cur["opened_ts"])))
                 changes.append({"id": cur["id"], "code": code, "gateway_id": gw,
                                 "change": "resolved"})
         except Exception as e:  # noqa: BLE001 — one bad fact must not stop the rest
-            log.warning("alert %s %snot evaluated: %s", code, _gw_tag(gw), e)
+            log.warning("Alert %s %snot evaluated: %s", _named(code), _gw_tag(gw), e)
     return changes
 
 
@@ -367,7 +375,7 @@ def ack(store, alert_id: int, source: str, now: float | None = None) -> dict | N
         return None
     row = store.ack_alert(alert_id, acked_by=f"source:{source}", now=ts)
     if before.get("acked_ts") is None:
-        log.info("alert #%s %s %sacknowledged by source:%s", alert_id, row["code"],
+        log.info("Alert #%s %s %sacknowledged by source:%s", alert_id, _named(row["code"]),
                  _gw_tag(row["gateway_id"]), source)
         if any(d["channel"] == CH_HA_CREATE for d in store.alert_deliveries(alert_id)):
             store.queue_delivery(alert_id, CH_HA_DISMISS)
@@ -386,7 +394,7 @@ def dismiss(store, alert_id: int, source: str, now: float | None = None) -> dict
     before = store.alert(alert_id)
     row = store.dismiss_alert(alert_id, dismissed_by=f"source:{source}", now=ts)
     if before.get("dismissed_ts") is None:
-        log.info("alert #%s %s %sdismissed by source:%s", alert_id, row["code"],
+        log.info("Alert #%s %s %sdismissed by source:%s", alert_id, _named(row["code"]),
                  _gw_tag(row["gateway_id"]), source)
     return row
 
@@ -412,7 +420,7 @@ def _ask_phones(store, row: dict) -> None:
         from . import notify_buttons
         notify_buttons.ask_alert(store, row)
     except Exception as e:  # noqa: BLE001 — the phones never stop the outbox
-        log.warning("alert #%s %s: not sent to devices: %s", row["id"], row["code"], e)
+        log.warning("Alert #%s %s: not sent to devices: %s", row["id"], _named(row["code"]), e)
 
 
 def deliver(store, notifier, now: float | None = None) -> int:
@@ -454,7 +462,7 @@ def deliver(store, notifier, now: float | None = None) -> int:
         if err.startswith("skipped:"):
             store.record_delivery(row["id"], d["channel"], ok=False, attempted=False,
                                   error=err, now=ts)
-            log.info("alert #%s %s: Home Assistant %s %s", row["id"], row["code"],
+            log.info("Alert #%s %s: Home Assistant %s %s", row["id"], _named(row["code"]),
                      service, err)
             continue
         store.record_delivery(row["id"], d["channel"], ok=not err, error=err, now=ts)
@@ -462,12 +470,12 @@ def deliver(store, notifier, now: float | None = None) -> int:
                       detail=f"Home Assistant did not answer: {err}" if err else "")
         if err:
             _next_try[key] = ts + retry_delay_s(int(d["attempts"]) + 1)
-            log.warning("alert #%s %s: Home Assistant %s failed (attempt %d): %s",
-                        row["id"], row["code"], service, int(d["attempts"]) + 1, err)
+            log.warning("Alert #%s %s: Home Assistant %s failed (attempt %d): %s",
+                        row["id"], _named(row["code"]), service, int(d["attempts"]) + 1, err)
         else:
             _next_try.pop(key, None)
             sent += 1
-            log.info("alert #%s %s: Home Assistant notification %s", row["id"], row["code"],
+            log.info("Alert #%s %s: Home Assistant notification %s", row["id"], _named(row["code"]),
                      "created" if service == "create" else "dismissed")
     return sent
 
@@ -518,7 +526,7 @@ class AlertMonitor:
                 hb.start()
                 self._hb = hb
             except Exception as e:  # noqa: BLE001 — MQTT_DOWN reports the broker
-                log.debug("bridge heartbeat: MQTT connect failed: %s", e)
+                log.debug("Bridge heartbeat: MQTT connect failed: %s", e)
         if self._hb is None or not self._hb.is_connected():
             return False
         if ts - self._hb_last < entities.HEARTBEAT_EVERY_S:
@@ -605,20 +613,20 @@ class AlertMonitor:
         try:
             self.heartbeat_once(now=ts)
         except Exception as e:  # noqa: BLE001 — a heartbeat never stops the monitor
-            log.debug("bridge heartbeat failed: %s", e)
+            log.debug("Bridge heartbeat failed: %s", e)
         store = self._store_fn()
         try:
             self.version_once(store, now=ts)
         except Exception as e:  # noqa: BLE001 — publishing never stops the monitor
-            log.debug("bridge version not published: %s", e)
+            log.debug("Bridge version not published: %s", e)
         try:
             self.status_once(now=ts)
         except Exception as e:  # noqa: BLE001 — publishing never stops the monitor
-            log.debug("bridge status not published: %s", e)
+            log.debug("Bridge status not published: %s", e)
         try:
             self.diagnostics_once(now=ts)
         except Exception as e:  # noqa: BLE001 — publishing never stops the monitor
-            log.debug("bridge diagnostics not published: %s", e)
+            log.debug("Bridge diagnostics not published: %s", e)
         if store is None:
             return
         check_workers(self.registry, now=ts)
@@ -627,25 +635,25 @@ class AlertMonitor:
             from . import notify_engine
             notify_engine.on_alert_changes(store, changes)
         except Exception as e:  # noqa: BLE001 — a push never stops the monitor
-            log.debug("alert change push failed: %s", e)
+            log.debug("Alert change push failed: %s", e)
         try:            # automatic Wi-Fi tries while still on 4G (#999); a try runs apart
             from . import wifi_auto
             wifi_auto.tick(store)
         except Exception as e:  # noqa: BLE001 — never stops the monitor
-            log.debug("automatic Wi-Fi tick failed: %s", e)
+            log.debug("Automatic Wi-Fi tick failed: %s", e)
         try:
             self.problem_once(store, now=ts)
         except Exception as e:  # noqa: BLE001 — publishing never stops the monitor
-            log.debug("bridge problem not published: %s", e)
+            log.debug("Bridge problem not published: %s", e)
         try:
             deliver(store, self.notifier, now=ts)
         except Exception as e:  # noqa: BLE001 — delivery never stops the monitor
-            log.warning("alert delivery pass failed: %s", e)
+            log.warning("Alert delivery pass failed: %s", e)
         if ts - self._last_prune >= PRUNE_EVERY_S:
             self._last_prune = ts
             n = store.prune_alerts(now=ts)
             if n:
-                log.info("pruned %d closed alert(s) older than %d days", n,
+                log.info("Pruned %d closed alert(s) older than %d days", n,
                          store.ALERT_RETENTION_DAYS)
 
     async def run(self, stop: asyncio.Event) -> None:
@@ -659,7 +667,7 @@ class AlertMonitor:
             try:
                 await asyncio.to_thread(self.run_once)
             except Exception:  # noqa: BLE001 — the monitor must outlive a bad pass
-                log.exception("alert monitor pass failed")
+                log.exception("Alert monitor pass failed")
             try:
                 await asyncio.wait_for(stop.wait(), timeout=MONITOR_EVERY_S)
             except asyncio.TimeoutError:

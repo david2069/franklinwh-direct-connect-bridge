@@ -168,7 +168,7 @@ def confirm_read(gateway_id: str) -> bool:
         nb = client.network_light(get_settings(), gw.active_host or gw.configured_host)
         return note_fresh_network(gw, net_state_from_reads(nb))
     except Exception as e:  # noqa: BLE001 — the poller's next read still comes
-        log.debug("[%s] confirming network read failed: %s", gateway_id, e)
+        log.debug("[%s] Confirming network read failed: %s", gateway_id, e)
         return False
 
 
@@ -410,7 +410,7 @@ def start(gateway_id: str, run, on_done=None, route: str = "cloud") -> bool:
             try:
                 schedule_confirm_read(gateway_id)
             except Exception as e:  # noqa: BLE001 — the poller's next read still comes
-                log.debug("[%s] confirming network read not scheduled: %s", gateway_id, e)
+                log.debug("[%s] Confirming network read not scheduled: %s", gateway_id, e)
         if on_done is not None:
             try:
                 on_done(res)

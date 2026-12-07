@@ -192,7 +192,7 @@ def gateway_alarms(gw, store, now: float) -> list[dict]:
         try:
             alarms += _alarms(store, gw.id)
         except Exception as e:  # noqa: BLE001 - the view is still worth drawing without them
-            log.debug("system view: alerts unread: %s", e)
+            log.debug("System view: alerts unread: %s", e)
     return alarms
 
 
@@ -355,7 +355,7 @@ def raw_payload(cfg=None, *, store=None) -> dict:
         try:
             members = _members(store)
         except Exception as e:  # noqa: BLE001 - the view is still worth drawing gateway by gateway
-            log.debug("system view: sites unread: %s", e)
+            log.debug("System view: sites unread: %s", e)
     out = []
     for g in gws:
         p = gateway_payload(g, store=store)

@@ -164,11 +164,11 @@ _TOU_SCHEMA = {
 }
 
 _MODE_SCHEMA = {
-    "soc":                  ("soc",                "getTouList",   "float", "SOC Limits"),
-    "maxSoc":               ("maxSoc",             "getTouList",   "float", "SOC Limits"),
-    "minSoc":               ("minSoc",             "getTouList",   "float", "SOC Limits"),
-    "dischargeDepthSoc":    ("dischargeDepthSoc",  "getTouList",   "float", "SOC Limits"),
-    "complianceSoc":        ("complianceSoc",      "getTouList",   "float", "SOC Limits"),
+    "soc":                  ("soc",                "getTouList",   "float", "SoC limits"),
+    "maxSoc":               ("maxSoc",             "getTouList",   "float", "SoC limits"),
+    "minSoc":               ("minSoc",             "getTouList",   "float", "SoC limits"),
+    "dischargeDepthSoc":    ("dischargeDepthSoc",  "getTouList",   "float", "SoC limits"),
+    "complianceSoc":        ("complianceSoc",      "getTouList",   "float", "SoC limits"),
 }
 
 _ALL_TABLES = (

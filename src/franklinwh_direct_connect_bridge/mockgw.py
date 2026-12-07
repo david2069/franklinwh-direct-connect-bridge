@@ -48,11 +48,11 @@ def start_mock(gw_id: str, *, seed: int, units: int,
             # missing — the mock simply keeps its own seeded clock. Measured on the live
             # add-on, 2026-10-15: this raised TypeError and the UI showed
             # "Internal Server Error" while leaving a half-built roster row behind.
-            log.info("mock gateway %s: installed library has no tz_offset_hours — "
+            log.info("Mock gateway %s: installed library has no tz_offset_hours — "
                      "using the seeded clock", gw_id)
             emu = Emulator(**kw).start()
         _mocks[gw_id] = emu
-        log.info("mock gateway %s: emulator on 127.0.0.1:%d (seed=%d units=%d tz=%s)",
+        log.info("Mock gateway %s: emulator on 127.0.0.1:%d (seed=%d units=%d tz=%s)",
                  gw_id, emu.port, seed, units,
                  "per-seed" if tz_offset_hours is None else f"UTC{tz_offset_hours:+g}")
     return f"127.0.0.1:{emu.port}"
@@ -65,7 +65,7 @@ def stop_mock(gw_id: str) -> None:
             emu.stop()
         except Exception:  # noqa: BLE001
             pass
-        log.info("mock gateway %s: emulator stopped", gw_id)
+        log.info("Mock gateway %s: emulator stopped", gw_id)
 
 
 def host_for(gw_id: str) -> str | None:

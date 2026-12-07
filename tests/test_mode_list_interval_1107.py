@@ -115,7 +115,7 @@ def test_a_mode_change_by_the_bridge_is_read_at_the_next_poll(agate):
 def test_a_drop_out_recovery_marks_it_due():
     src = (Path(__file__).resolve().parents[1] / "src" / "franklinwh_direct_connect_bridge"
            / "poller.py").read_text()
-    i = src.index('log.info("[%s] link RECOVERED after %s"')
+    i = src.index('log.info("[%s] Link recovered after %s"')
     assert "client.mode_list_due(" in src[i:i + 900]
 
 

@@ -1082,7 +1082,7 @@ def _seed_self_ha_instance(settings) -> bool:
             for r in rows:
                 if r.get("base_url") == me["base_url"] and r.get("token") != me["token"]:
                     store.update_ha_instance(r["id"], token=me["token"])
-                    log.info("refreshed this add-on's Home Assistant token (new container)")
+                    log.info("Refreshed this add-on's Home Assistant token (new container)")
                     from . import actionable
                     actionable.sync_instances(store)
             return False
@@ -1091,9 +1091,9 @@ def _seed_self_ha_instance(settings) -> bool:
                                  base_url=me["base_url"], token=me["token"],
                                  is_default=True, enabled=True)
     except Exception as e:  # noqa: BLE001 — never block startup over a convenience
-        log.warning("could not register this add-on's own Home Assistant: %s", e)
+        log.warning("Could not register this add-on's own Home Assistant: %s", e)
         return False
-    log.info("registered this add-on's own Home Assistant via the Supervisor")
+    log.info("Registered this add-on's own Home Assistant via the Supervisor")
     return True
 
 
@@ -1113,7 +1113,7 @@ def _site_tz_hours(store) -> float | None:
 def _log_adopted(moved: dict, gw_id: str) -> None:
     """Log what adopt_default_data gave the default gateway (#379); silent when nothing."""
     if moved.get("schedules") or moved.get("keys") or moved.get("billing_periods"):
-        log.info("bound to gateway '%s' (it ran on the default before): %d schedule(s), "
+        log.info("Bound to gateway '%s' (it ran on the default before): %d schedule(s), "
                  "%d billing period(s), saved data %s", gw_id, moved["schedules"],
                  moved["billing_periods"], ", ".join(moved["keys"]) or "none")
 
@@ -1269,16 +1269,16 @@ def create_app() -> FastAPI:
                 store.ensure_default_site_meter()   # default Home site + Meter 1; attach gateways
                 from . import tariff_plans
                 for _tid in tariff_plans.adopt_orphans(store):    # one meter: loose tariffs go on it (#650)
-                    log.info("tariff %s put on the only meter (it was on none)", _tid)
+                    log.info("Tariff %s put on the only meter (it was on none)", _tid)
                 flagged = [r["id"] for r in store.gateways() if r.get("is_default")]
                 default_id = store.ensure_one_default()   # exactly one stored default (#182)
                 if default_id and flagged != [default_id]:
-                    log.info("default gateway: marked '%s' (it was the default by roster order)",
+                    log.info("Default gateway: marked '%s' (it was the default by roster order)",
                              default_id)
                 _log_adopted(store.adopt_default_data(default_id), default_id)   # #379
                 moved = scheduler.migrate_notify_paths(store)      # one notify path (#576)
                 if moved:
-                    log.info("schedules: %d moved to Actionable notify rows (#576)", moved)
+                    log.info("Schedules: %d moved to Actionable notify rows (#576)", moved)
                 from . import aemo_nem
                 aemo_nem.migrate_region(store, s)      # the region is the site's (#582)
                 if entities.load_qos(store):           # #880
@@ -1307,7 +1307,7 @@ def create_app() -> FastAPI:
         elif env_entries:
             # Every gateway's id is generated and stored by the roster (#381). Without the
             # roster there is no id to give these, so none is made up from the host.
-            log.error("gateway roster could not be read — no gateway is polled until it can "
+            log.error("Gateway roster could not be read — no gateway is polled until it can "
                       "be (configured: %s)", ", ".join(h for h, _ in env_entries))
         # Actionable notifications (#374): one tap listener per HA instance. Before the
         # pollers and the VPP monitor, so their first pass can already ask (Release).
@@ -1326,7 +1326,7 @@ def create_app() -> FastAPI:
         _bridge_up_task = asyncio.create_task(asyncio.to_thread(_notify_bridge_up))  # noqa: F841
         if s.mqtt_enabled or metrics_active(s):
             gws = state.gateways()
-            log.info("starting %d poller(s) (mqtt=%s, metrics=%s)",
+            log.info("Starting %d poller(s) (mqtt=%s, metrics=%s)",
                      len(gws), s.mqtt_enabled, metrics_active(s))
             for gw in gws:
                 await supervisor.start_poller(s, gw)
@@ -1381,10 +1381,10 @@ def create_app() -> FastAPI:
                                         gateway=actionable.gateway_name(gateway_id),
                                         action=action, detail=detail))
                                 for r in reconciled:
-                                    log.warning("dispatch reconcile [%s]: %s",
+                                    log.warning("Dispatch reconcile [%s]: %s",
                                                 r.get("action"), r.get("detail"))
                             except Exception as e:  # noqa: BLE001
-                                log.error("dispatch reconcile failed: %s", e)
+                                log.error("Dispatch reconcile failed: %s", e)
                         # Skip the generic boot-orphan alert if we already handled a
                         # scheduled dispatch this boot (avoids double-notifying).
                         for _gw in gws:
@@ -1513,28 +1513,28 @@ def create_app() -> FastAPI:
                                 key = (mode, bool(data["is_vpp"]))
                                 if key != _last_status:
                                     _last_status = key
-                                    log.info("cloud status: %s%s", mode,
+                                    log.info("Cloud status: %s%s", mode,
                                              " (VPP)" if data["is_vpp"] else "")
                 except Exception as e:  # noqa: BLE001 — never let this loop die
-                    log.debug("cloud status loop pass failed: %s", e)
+                    log.debug("Cloud status loop pass failed: %s", e)
                 # Failure VISIBILITY for troubleshooting: the first failure (and the recovery)
                 # is WARNING/INFO so a down cloud link shows at the normal level; subsequent
                 # repeats stay DEBUG so a persistent outage can't spam the log every cycle.
                 if ok:
                     if _fail_streak:
-                        log.info("cloud link recovered after %d failed poll(s)", _fail_streak)
+                        log.info("Cloud link recovered after %d failed poll(s)", _fail_streak)
                         _fail_streak = 0
                 else:
                     _fail_streak += 1
                     reason = cloud_status.LAST_ERROR or "cloud unreachable / auth error"
                     if _fail_streak == 1:
-                        log.warning("cloud link failing — %s (backing off from %ds)",
+                        log.warning("Cloud link failing — %s (backing off from %ds)",
                                     reason, cloud_status.retry_delay(interval, 1))
                     else:
-                        log.debug("cloud link still failing (%d consecutive): %s", _fail_streak, reason)
+                        log.debug("Cloud link still failing (%d consecutive): %s", _fail_streak, reason)
                 # Back off to the breaker's own cadence once it has locked, so we never hammer.
                 if providers._cloud_auth.get("state") == "locked":
-                    log.warning("cloud auth breaker LOCKED after repeated failures — cloud polling "
+                    log.warning("Cloud auth breaker locked after repeated failures — cloud polling "
                                 "stopped; re-enter FranklinWH credentials to clear it")
                     _workers.registry.beat("cloud-status", state=_workers.WorkerState.PAUSED,
                                            detail="cloud auth locked — re-enter credentials")
@@ -1575,7 +1575,7 @@ def create_app() -> FastAPI:
                     _workers._supervise_once(_workers.registry,
                                              on_transition=_on_worker_transition)
                 except Exception:  # noqa: BLE001 — must outlive its subjects
-                    log.exception("supervisor pass failed")
+                    log.exception("Supervisor pass failed")
                 try:
                     await asyncio.wait_for(_sup_stop.wait(), timeout=5.0)
                 except asyncio.TimeoutError:
@@ -1601,7 +1601,7 @@ def create_app() -> FastAPI:
 
         _sup_task = asyncio.create_task(_supervisor_loop())
         _sup_worker._task = _sup_task
-        log.info("worker supervision active (%d workers registered)",
+        log.info("Worker supervision active (%d workers registered)",
                  len(_workers.registry.all()))
         try:
             yield
@@ -1618,7 +1618,7 @@ def create_app() -> FastAPI:
                 await scheduler_worker.stop_then_release(_sched_stop, _sched_task,
                                                          store=db.get_store(s))
             except Exception as e:  # noqa: BLE001
-                log.error("battery shutdown release failed: %s", e)
+                log.error("Battery shutdown release failed: %s", e)
             # Bridge stopped: recorded (so the next start says restarted), then sent while
             # notifications are still running, waiting at most 3 s.
             try:
@@ -1628,7 +1628,7 @@ def create_app() -> FastAPI:
                     await asyncio.wait_for(asyncio.to_thread(
                         notify_engine.fire, _st, "bridge_stopped", version=__version__), 3)
             except Exception as e:  # noqa: BLE001 — never block shutdown on a notification
-                log.warning("bridge stopped notification failed: %s", e)
+                log.warning("Bridge stopped notification failed: %s", e)
             await actionable.stop()
             await supervisor.stop_all()
             mockgw.stop_all()
@@ -1894,7 +1894,7 @@ def create_app() -> FastAPI:
     def api_live():
         """Liveness probe for the container HEALTHCHECK / HA watchdog. Confirms the web
         app is serving — deliberately does NO device I/O, so an unreachable aGate does
-        NOT mark the container unhealthy (the bridge stays up by design when the gateway
+        not mark the container unhealthy (the bridge stays up by design when the gateway
         is down). Use /api/health for actual gateway reachability."""
         return {"status": "ok", "service": "franklinwh-direct-connect-bridge", "version": __version__}
 
@@ -2216,7 +2216,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/providers")
     def api_providers():
-        """Hybrid capability report (HYBRID-CAPABILITIES Phase 1): which local hard walls
+        """Hybrid capability report (``HYBRID-CAPABILITIES`` Phase 1): which local hard walls
         (battery dispatch, reserve/cloud writes) are fillable, and via which provider — an
         installed sibling bridge's REST or a fallback library. Detection only (no writes
         yet). Runs short health probes; never 500s."""
@@ -2296,7 +2296,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health/link")
     def api_health_link(gateway: str = Depends(_gateway_q), limit: int = Query(20, ge=1, le=200)):
-        """The link's HISTORY, not another probe of this instant (RUNTIME_DESIGN §6.9).
+        """The link's history, not another probe of this instant (RUNTIME_DESIGN §6.9).
 
         `/api/health` re-probes and tells you about now; it cannot say when the gateway
         first connected, how long the current outage has run, or how many retries it
@@ -2433,7 +2433,7 @@ def create_app() -> FastAPI:
     def api_integrations():
         """The Integration Mapping page: protocols, saved mappings, and probe targets.
 
-        A mapping is a NAME this bridge uses paired with WHERE the value comes from.
+        A mapping is a name this bridge uses paired with where the value comes from.
         The page exists because "which frame carries this field" was repeatedly guessed
         rather than looked up, and three of those guesses were wrong.
         """
@@ -2470,7 +2470,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/probe")
     def api_probe(req: ProbeReq):
-        """Read one field from the device NOW, and show the request that fetched it.
+        """Read one field from the device now, and show the request that fetched it.
 
         The point is to make "what does this actually read?" a two-second question
         instead of an inference. It returns the live value, the frame it came from, the
@@ -2543,13 +2543,13 @@ def create_app() -> FastAPI:
                                hours: int = Query(24, ge=1, le=720)):
         """Hourly rollup per gateway and leg — the before/after measurement.
 
-        `/api/health/link` says what is true NOW and when it was last down.
+        `/api/health/link` says what is true now and when it was last down.
         **Neither answers "is this getting better or worse"**, which is what any claim
         that a change helped actually requires. This does.
 
         Latency percentiles are derived from a capped reservoir (64 samples/hour), so
         they describe the sampled probes rather than every probe — `lat_sampled` says
-        how many. Percentiles are deliberately NOT pre-computed and stored: they cannot
+        how many. Percentiles are deliberately not pre-computed and stored: they cannot
         be merged across buckets, so a stored p95 would make the daily and weekly views
         quietly wrong.
         """
@@ -2670,7 +2670,7 @@ def create_app() -> FastAPI:
                                       f"{result}. The gateway was not disabled."))
         for d in mine:
             st.end_dispatch(d["id"], status="stopped")
-        log.info("gateway '%s' disabled: force released (%s)", row["label"], result)
+        log.info("Gateway '%s' disabled: force released (%s)", row["label"], result)
         return result
 
     async def _clear_gateway_ha(row: dict, node: str | None) -> None:
@@ -2691,9 +2691,9 @@ def create_app() -> FastAPI:
         try:
             res = await asyncio.to_thread(_purge.purge, s, node)
         except Exception as e:  # noqa: BLE001 — the disable/delete itself has happened
-            log.warning("gateway '%s': could not remove its HA entities: %s", row["label"], e)
+            log.warning("Gateway '%s': could not remove its HA entities: %s", row["label"], e)
             return
-        log.info("gateway '%s': removed %s retained HA topic(s)%s", row["label"],
+        log.info("Gateway '%s': removed %s retained HA topic(s)%s", row["label"],
                  res.get("removed"), (f", {len(res['left'])} left" if res.get("left") else ""))
 
     async def _reconcile_gateway(row: dict) -> None:
@@ -2753,7 +2753,7 @@ def create_app() -> FastAPI:
         # makes it the default, so the bridge doesn't stay on the mock.
         if not req.is_mock and current is not None and current.get("is_mock"):
             row = st.update_gateway(gid, is_default=True)
-            log.info("default gateway: '%s' (was the mock '%s')", row["label"], current["label"])
+            log.info("Default gateway: '%s' (was the mock '%s')", row["label"], current["label"])
         state.set_default(st.ensure_one_default())
         if current is None:     # the first gateway: it takes what ran on "no gateway" (#379)
             _log_adopted(st.adopt_default_data(gid), gid)
@@ -2814,7 +2814,7 @@ def create_app() -> FastAPI:
         was = _default_row(st)
         row = st.update_gateway(gw_id, is_default=True)
         state.set_default(st.ensure_one_default())
-        log.info("default gateway: '%s' (was '%s')", row["label"], was["label"] if was else "none")
+        log.info("Default gateway: '%s' (was '%s')", row["label"], was["label"] if was else "none")
         return _gw_merged(row)
 
     @app.delete("/api/gateways/{gw_id}")
@@ -3419,7 +3419,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/billing/close")
     def api_billing_close(gateway: str = Depends(_gateway_q)):
-        """Manually close the CURRENT billing period now — snapshots its itemised breakdown
+        """Manually close the current billing period now — snapshots its itemised breakdown
         into history immediately (rather than waiting for the cycle to roll over). The
         automatic rollover later replaces that row with the final numbers, so there is no
         duplicate. Returns {ok, closed, period} or {ok:false, reason}."""
@@ -3504,7 +3504,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/gateways/scan/default")
     def api_scan_default():
-        """What Discover will sweep if you do not change it, and WHERE that came from."""
+        """What Discover will sweep if you do not change it, and where that came from."""
         subnet, source = _default_scan_subnet_with_source()
         return {"subnet": subnet, "source": source, "label": {
             "gateway": "from a gateway you already have",
@@ -3830,7 +3830,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/firmware/all")
     def api_firmware_all(gateway: str = Depends(_gateway_q)):
-        """Gateway firmware PLUS per-battery firmware and serials.
+        """Gateway firmware plus per-battery firmware and serials.
 
         ``/api/firmware`` returns the flat 1101 manifest and is left alone — its shape
         is already consumed elsewhere. This adds the per-device half (1833), which the
@@ -3916,7 +3916,7 @@ def create_app() -> FastAPI:
         search, topic preset, and exposed-only.
 
         The domain list and the totals (entities / exposed / instances) reflect the
-        WHOLE instance set, not the filtered page, so the dropdown does not shrink as
+        whole instance set, not the filtered page, so the dropdown does not shrink as
         you filter. One unreachable instance reports its error alongside the rest.
         """
         st = _ha_store()
@@ -3939,7 +3939,7 @@ def create_app() -> FastAPI:
         from franklinwh_ha_notify import friendly
 
         from . import notify_engine
-        """``notify.*`` services, optionally for ONE instance — these are services, not
+        """``notify.*`` services, optionally for one instance — these are services, not
         entities, so they never appear in an entity list.
 
         Each target carries what is needed to tell NEAR-DUPLICATES apart. Home Assistant
@@ -4061,7 +4061,7 @@ def create_app() -> FastAPI:
     @app.post("/api/ha/notify-devices/test")
     def api_notify_device_test(req: NotifyTestReq):
         """Send a test notification — to a saved device, or to an unsaved
-        instance+service so it can be confirmed BEFORE saving."""
+        instance+service so it can be confirmed before saving."""
         st = _ha_store()
         instance_id, service = req.instance_id, req.service
         if req.device_id:
@@ -4451,12 +4451,12 @@ def create_app() -> FastAPI:
 
     @app.post("/api/setup/timezone")
     async def api_setup_timezone(req: SetupTimezoneReq):
-        """Set the site timezone — ONE zone for the whole site.
+        """Set the site timezone — one zone for the whole site.
 
         Mock gateways are restarted onto it, because the bridge owns their clock: a mock
         site whose gateways disagree about the hour is not a site. Real gateways are not
         touched — there is no verified write for the aGate's clock, so a mismatch is
-        REPORTED by the wizard's timezone step rather than silently 'fixed'.
+        reported by the wizard's timezone step rather than silently 'fixed'.
         """
         _guard_writes()
         st = db.get_store(get_settings())
@@ -4485,7 +4485,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/setup/cloud")
     def api_setup_cloud(req: SetupCloudReq):
-        """Check FranklinWH app credentials by SIGNING IN, and store them only if that works.
+        """Check FranklinWH app credentials by signing in, and store them only if that works.
 
         Optional throughout: everything the bridge reads from the aGate works without an
         account. What an account adds is the writes the local channel physically cannot do
@@ -4569,9 +4569,10 @@ def create_app() -> FastAPI:
                                      serials=serials, richo_dismissed=dismissed,
                                      purge_ready=bool(s.mqtt_enabled), richo_activity=activity)
 
-    @app.post("/api/setup/ha-entities/richo-note")
+    @app.post("/api/setup/ha-entities/richo-note", summary="Keep both integrations' entities")
     def api_setup_richo_note(req: RichoNoteReq):
-        """Keep both: the richo note is not shown again. Changes nothing in HA."""
+        """Keep both: the note about Home Assistant's FranklinWH integration (``franklin_wh``)
+        is not shown again. Changes nothing in Home Assistant. (The path keeps its old name.)"""
         from . import ha_entities
         st = db.get_store(get_settings())
         if st is None:
@@ -4756,7 +4757,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/setup/capabilities")
     def api_setup_capabilities(gateway: str = Depends(_gateway_q)):
-        """Which capability-gated tabs apply to this SITE. Not a permissions answer."""
+        """Which capability-gated tabs apply to this site. Not a permissions answer."""
         from . import system_setup
         s = get_settings()
         st = db.get_store(s)
@@ -5051,7 +5052,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/constants/modes")
     def api_constants_modes(gateway: str = Depends(_gateway_q)):
-        """Operating-mode options for the Default-Mode picker, DERIVED from what this
+        """Operating-mode options for the Default-Mode picker, derived from what this
         aGate actually reports (mode_list). Falls back to the full catalogue if the
         device can't be reached, so the picker is never empty."""
         from . import constants
@@ -5114,7 +5115,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/schedules")
     def api_schedules():
-        """Schedules plus the action catalogue — including what is NOT available
+        """Schedules plus the action catalogue — including what is not available
         and why, so the UI never offers a control that does nothing."""
         from . import battery_control
         _force_ok, _force_why = battery_control.available()
@@ -5321,7 +5322,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/schedules/{sid}/stop")
     def api_schedule_stop(sid: str):
-        """Release just THIS schedule's running battery dispatch (leaves it enabled),
+        """Release just this schedule's running battery dispatch (leaves it enabled),
         vs the global topbar Release. No-op with a clear message if it owns nothing."""
         _guard_writes()
         st = _ha_store()
@@ -5369,7 +5370,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/schedules/{sid}/pause")
     def api_schedule_pause(sid: str):
-        """Release control but KEEP this run, so Resume can re-enter it.
+        """Release control but keep this run, so Resume can re-enter it.
 
         Distinct from Stop, which ends the run (BR-18). One verb cannot mean both
         "I am finished with this" and "hold my place" without the operator having to
@@ -5467,7 +5468,7 @@ def create_app() -> FastAPI:
                              dry_run: bool = Query(True),
                              gateway: str = Depends(_gateway_q)):
         """Validate a bundle; with ``dry_run=false`` create the valid entries
-        DISABLED for review. An entry whose gateway is missing or not on this bridge is
+        disabled for review. An entry whose gateway is missing or not on this bridge is
         bound to ``gateway`` (the UI's active gateway, #379), and a missing notify device
         is flagged rather than blocking the import."""
         target = _gw_or_404(gateway).id
@@ -5598,7 +5599,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/schedules/{sid}/test")
     def api_schedule_test(sid: str, gateway: str | None = Depends(_gateway_opt)):
-        """Evaluate the conditions against live values WITHOUT firing anything —
+        """Evaluate the conditions against live values without firing anything —
         the 'Test verification' the user asked for."""
         st = _ha_store()
         entry = st.schedule(sid)
@@ -5623,7 +5624,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/schedules/evaluate")
     def api_schedule_evaluate(req: ConditionEvalReq, gateway: str = Depends(_gateway_q)):
-        """Evaluate an UNSAVED condition tree against live values — the editor's
+        """Evaluate an unsaved condition tree against live values — the editor's
         Test Verification. Returns per-leaf pass/fail (`result` + `live_value`) so
         the UI can outline each row green/red/amber, plus the overall result."""
         st = _ha_store()
@@ -5635,7 +5636,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/schedules/{sid}/run")
     def api_schedule_run(sid: str, gateway: str | None = Depends(_gateway_opt)):
-        """Run a schedule's actions NOW, ignoring its window. Still honours the
+        """Run a schedule's actions now, ignoring its window. Still honours the
         write gate — this performs real actions."""
         _guard_writes()
         st = _ha_store()
@@ -5763,7 +5764,7 @@ def create_app() -> FastAPI:
     def api_battery_command(req: BatteryCmdReq, dry: bool = Query(False),
                             gateway: str = Depends(_gateway_q)):
         """Store a control value, or (on the `battery_command` slug) execute it.
-        Executing actually moves the battery, so it is gated on allow_writes AND a
+        Executing actually moves the battery, so it is gated on allow_writes and a
         reachable, configured Modbus path — otherwise it refuses with the reason."""
         slug, value = req.slug, req.value
         from . import battery_control
@@ -5799,7 +5800,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/ha/published")
     def api_ha_published():
-        """What THIS bridge publishes to HA, so the two directions are not confused."""
+        """What this bridge publishes to HA, so the two directions are not confused."""
         from .publish import entities as pub
         s = get_settings()
         return {
@@ -6335,7 +6336,7 @@ def create_app() -> FastAPI:
             try:
                 troubleshoot.note_fresh_network(gw, troubleshoot.net_state_from_reads(nb))
             except Exception as e:  # noqa: BLE001 — never fails the Network tab
-                log.debug("[%s] network probe not noted: %s", gw.id, e)
+                log.debug("[%s] Network probe not noted: %s", gw.id, e)
         raw_if = nb.pop("interfaces_raw", None)
         nb["interfaces"] = cloud_compat.network_from_interfaces(raw_if) if isinstance(raw_if, dict) else None
         nb["cloud"] = _redact_cloud_config(nb.get("cloud"))
@@ -6512,7 +6513,7 @@ def create_app() -> FastAPI:
     @app.get("/api/diagnostics/link")
     def api_diagnostics_link(gateway: str | None = Depends(_gateway_opt)):
         """Reachability and load (#123): per gateway (or the one named), a timed ping and a
-        timed TCP connect to :9000, and how many TCP connections THIS bridge holds to it by
+        timed TCP connect to :9000, and how many TCP connections this bridge holds to it by
         port — Direct Connect :9000 and the aGate Modbus TCP Server :502 (counted from
         existing sockets, never opened). Plus the bridge process's CPU, memory, threads and
         open files. Read-only; mocks are listed without probing."""
@@ -6553,7 +6554,7 @@ def create_app() -> FastAPI:
         """The Troubleshoot panel's verdict (#614): the bridge's own LAN link to the aGate,
         and what the FranklinWH cloud says it is connected through (Wi-Fi / Ethernet / 4G,
         online or offline). On 4G while the LAN works it publishes the AGATE_ON_4G fact.
-        Read-only: connection type and status, and the stored Wi-Fi network's NAME for
+        Read-only: connection type and status, and the stored Wi-Fi network's name for
         Reconnect to Wi-Fi — never its password. A cloud failure is shown, never a 500."""
         gw = _gw_or_404(gateway)
         lan = troubleshoot.lan_state(db.get_store(get_settings()), gw.id,
@@ -6567,7 +6568,7 @@ def create_app() -> FastAPI:
                 got = cloud_status.read_connectivity(s.fwh_cloud_email, s.fwh_cloud_password,
                                                      gw.serial)
             except Exception as e:  # noqa: BLE001 — shown in the panel
-                log.warning("cloud call failed: connectivity — %s: %s", type(e).__name__, e)
+                log.warning("Cloud call failed: connectivity — %s: %s", type(e).__name__, e)
                 why, asked = f"The FranklinWH cloud didn't answer: {type(e).__name__}", True
         cloud = troubleshoot.cloud_block(got, reason=why, asked=asked)
         v = troubleshoot.verdict(lan, cloud, (gw.last_state or {}).get("net_cloud_via"),
@@ -6892,7 +6893,7 @@ def create_app() -> FastAPI:
     def api_grid(gateway: str = Depends(_gateway_q)):
         """Grid & Inverter profile (read-only): grid connection + import/export power-plane limits
         from install_profile (1701), and the inverter's real max charge/discharge kW from Modbus
-        SunSpec 702 (1701's fhpRatePower reads 0 on this firmware, so it is NOT the source)."""
+        SunSpec 702 (1701's fhpRatePower reads 0 on this firmware, so it is not the source)."""
         from . import battery_control
         s = get_settings()
         host = _gw_host(gateway)
@@ -7004,17 +7005,17 @@ def create_app() -> FastAPI:
             from . import cloud_status
             pcs = cloud_status.read_power_control(
                 s.fwh_cloud_email, s.fwh_cloud_password, _gw_or_404(gateway).serial)
-            log.debug("cloud call ok: get_power_control_settings")
+            log.debug("Cloud call ok: get_power_control_settings")
             return {"available": True, "settings": pcs,
                     "note": "cloud GLOBAL caps — a separate plane; need not reflect a local 1701 write"}
         except Exception as e:  # noqa: BLE001 — the witness is optional; never fail the write
-            log.warning("cloud call failed: get_power_control_settings — %s: %s", type(e).__name__, e)
+            log.warning("Cloud call failed: get_power_control_settings — %s: %s", type(e).__name__, e)
             return {"available": False, "reason": f"{type(e).__name__}: {e}"}
 
     @app.post("/api/grid/limits")
     def api_set_grid_limits(req: GridLimitsReq, gateway: str = Depends(_gateway_q)):
         """Write the 1701 grid import/export power-plane limits (the FWHAI PCS modal) by
-        full-block read-modify-write with a self-verifying read-back. **UNVERIFIED local
+        full-block read-modify-write with a self-verifying read-back. **Unverified local
         write** — see client.set_grid_limits. ``dry_run`` previews the exact frame. A real
         write needs ``confirm`` (428 otherwise) and is audited; when cloud creds exist it also
         returns the cloud global caps as an independent witness."""
@@ -7149,9 +7150,9 @@ def create_app() -> FastAPI:
 
     @app.get("/api/tariff/spot")
     def api_tariff_spot(region: str | None = Query(None)):
-        """Live dynamic-tariff price — the two providers in one view (see FEAT-BILLING-WHOLESALE):
+        """Live dynamic-tariff price — the two providers in one view (see ``FEAT-BILLING-WHOLESALE``):
         the AusNEM built-in (AEMO NEM regional spot, c/kWh) and an HA price entity. Reports each
-        plus the ACTIVE source (HA entity wins over NEM when both are configured), and the exposed
+        plus the active source (HA entity wins over NEM when both are configured), and the exposed
         HA entities so the picker can offer them. Region defaults to the configured nem_region."""
         from . import aemo_nem
         st = get_settings()
@@ -7193,7 +7194,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/host/timezone")
     def api_host_timezone():
-        """The INTEGRATION-HOST timezone (the bridge process's own zone: TZ env / /etc/localtime).
+        """The integration-host timezone (the bridge process's own zone: TZ env / /etc/localtime).
         Used for the bridge's system-of-record — audit trail, app logs, notification log,
         scheduler activity log, connection observations. Defaults to UTC unless TZ is set on the
         container. See docs/TIMEZONES.md."""
@@ -7206,7 +7207,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/site/timezone")
     def api_site_timezone(gateway: str = Depends(_gateway_q)):
-        """The SITE's timezone from the aGate (1201), so charts show aGate-local time — not the
+        """The site's timezone from the aGate (1201), so charts show aGate-local time — not the
         browser's (which may be in a different country). The authoritative offset is the aGate's
         own wall-clock minus UTC (DST-correct); ``timezoneStr`` is usually empty so we don't rely
         on an IANA name. Falls back to the ``timezone`` base-offset hours if the time won't parse."""
@@ -7319,7 +7320,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/offgrid/status")
     def api_offgrid_status(gateway: str | None = Depends(_gateway_opt)):
-        """Every off-grid gateway (or just ``gateway``) for the OFF-GRID pill's modal: why,
+        """Every off-grid gateway (or just ``gateway``) for the off-grid pill's modal: why,
         since when, the reconnect SoC (user requested only), and the same metrics line as
         the off-grid push. ``notify``: a push is sent when the aGate switches."""
         s = get_settings()
@@ -7346,7 +7347,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/offgrid/details")
     def api_offgrid_details(gateway: str = Depends(_gateway_q)):
-        """The OFF-GRID dialog's Details for one gateway: the cached summary plus a live
+        """The off-grid dialog's Details for one gateway: the cached summary plus a live
         read of the smart circuits (watts, V2L) and, when installed, the generator. Reads
         only; a read that fails leaves its rows out and says so in ``errors``."""
         from . import offgrid_details, system_setup
@@ -7412,7 +7413,7 @@ def create_app() -> FastAPI:
         """A copy-paste Home Assistant dashboard card for the entities we publish.
 
         Every id is one Home Assistant actually reports. Entities we publish but cannot find
-        in HA are returned under ``missing`` and are NOT written into the YAML — a guessed id
+        in HA are returned under ``missing`` and are not written into the YAML — a guessed id
         produces a card full of dashes that looks like broken hardware.
         """
         if layout not in ("grouped", "single"):
@@ -7789,9 +7790,9 @@ def create_app() -> FastAPI:
     def api_cloud_set_mode(req: SetModeReq, gateway: str = Depends(_gateway_q)):
         """Cloud ``set_mode``. Maps requestedOperatingMode (cloud workMode 1=Time-of-Use /
         2=Self-Consumption / 3=Emergency Backup, or a name/alias) to the local mode write
-        (1727). Reserve SOC is cloud-owned; backup-forever / next-mode / duration are
+        (1727). Reserve SoC is cloud-owned; backup-forever / next-mode / duration are
         cloud-only — any provided are surfaced in ``not_applied_locally`` (honest partial
-        success), NOT silently pretended-applied."""
+        success), not silently pretended-applied."""
         _guard_consequential(req.confirm, "set operating mode (cloud)")
         host = _gw_host(gateway)   # SAFETY: the write must hit the SELECTED gateway
         local_mode, _wm = _resolve_cloud_mode(req.requestedOperatingMode)
@@ -7808,7 +7809,7 @@ def create_app() -> FastAPI:
         out = _mode_outcome(result)
         out["not_applied_locally"] = not_applied
         if not_applied:
-            out["note"] = ("reserve SOC is cloud-owned (the local API silently discards it); "
+            out["note"] = ("Reserve SoC is cloud-owned (the local API silently discards it); "
                            "backup-forever / next-mode / duration are cloud-only — set these "
                            "via the Cloud API. The operating-mode switch above was applied "
                            "locally.")
@@ -7842,7 +7843,7 @@ def create_app() -> FastAPI:
         """Cloud ``set_smart_circuit_state`` → local 1409 full-block read-modify-write.
         Read-back self-verified: ``ok`` is True only when the re-read confirms the mode
         flipped. The write path was live-verified on a real aGate (2026-08-08: Sw2 toggled
-        0→1→0, read-back confirmed each time). ``confirmed`` is THIS call's read-back and
+        0→1→0, read-back confirmed each time). ``confirmed`` is this call's read-back and
         may be false on a delayed-apply — re-read to confirm."""
         _guard_writes()
         host = _gw_host(gateway)   # SAFETY: the write must hit the SELECTED gateway
@@ -7887,7 +7888,7 @@ def create_app() -> FastAPI:
     def api_capabilities():
         """What this bridge can actually do right now, and why not where it cannot.
 
-        Local features are always available. Cloud features exist ONLY while the
+        Local features are always available. Cloud features exist only while the
         cloud credentials are valid — the UI uses this to disable them with a
         reason rather than offering a control that will fail.
         """
@@ -7976,7 +7977,7 @@ def create_app() -> FastAPI:
             return cloud_status.read_energy(s.fwh_cloud_email, s.fwh_cloud_password,
                                             gw.serial, period, on, today, refresh)
         except Exception as e:  # noqa: BLE001 — shown in the panel, never a 500
-            log.warning("cloud call failed: energy history — %s: %s", type(e).__name__, e)
+            log.warning("Cloud call failed: energy history — %s: %s", type(e).__name__, e)
             return {"error": f"The FranklinWH cloud didn't answer: {type(e).__name__}: {e}"}
 
     @app.get("/api/analytics/cloud/since")
@@ -7996,7 +7997,7 @@ def create_app() -> FastAPI:
             return {"since": cloud_status.read_since(s.fwh_cloud_email, s.fwh_cloud_password,
                                                      gw.serial)}
         except Exception as e:  # noqa: BLE001 — shown in the card, never a 500
-            log.warning("cloud call failed: activation date — %s: %s", type(e).__name__, e)
+            log.warning("Cloud call failed: activation date — %s: %s", type(e).__name__, e)
             return {"error": f"The FranklinWH cloud didn't answer: {type(e).__name__}"}
 
     @app.get("/api/analytics/insights")
@@ -8091,7 +8092,7 @@ def create_app() -> FastAPI:
             try:
                 current = cloud(on, first)
             except Exception as e:  # noqa: BLE001 — shown in the dialog, never a 500
-                log.warning("cloud call failed: explain — %s: %s", type(e).__name__, e)
+                log.warning("Cloud call failed: explain — %s: %s", type(e).__name__, e)
                 return {"error": f"The FranklinWH cloud didn't answer: {type(e).__name__}"}
             previous = last_year = None
             if res and not (res.current and first is None):
@@ -8100,7 +8101,7 @@ def create_app() -> FastAPI:
                     ly = on.replace(year=on.year - 1) if (on.month, on.day) != (2, 29) else on.replace(year=on.year - 1, day=28)
                     last_year = cloud(ly, first)
                 except Exception as e:  # noqa: BLE001 — trends need them, the rest doesn't
-                    log.info("explain: an earlier cloud period wasn't read: %s", e)
+                    log.info("Explain: an earlier cloud period wasn't read: %s", e)
             month = on.month
         else:
             raise HTTPException(status_code=400, detail="source is local or cloud")
@@ -8143,7 +8144,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/cloud/reserve")
     def api_cloud_reserve(req: ReserveReq, gateway: str = Depends(_gateway_q)):
-        """Set a mode's reserve SoC via the CLOUD provider (HYBRID Phase 3) — the local API
+        """Set a mode's reserve SoC via the cloud provider (hybrid phase 3) — the local API
         silently discards this write (reserve is cloud-owned), so it routes to the cloud
         ``updateSocV2``. Gated by allow_writes. 503 = no cloud provider configured · 501 =
         FWHAI path not wired · 422 = bad mode/soc · 502 = cloud unreachable/error."""
@@ -8219,7 +8220,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/cloud/validate")
     def api_cloud_validate():
-        """Check the stored cloud credentials with ONE login + a permissioned read.
+        """Check the stored cloud credentials with one login + a permissioned read.
 
         Never auto-retried here — this is the explicit user action. Honours the
         breaker: after ``_MAX_AUTH_FAILS`` consecutive failures it refuses to attempt
@@ -8228,7 +8229,7 @@ def create_app() -> FastAPI:
 
         Returns the auth snapshot: ``state``, ``error``, ``checked_at``, ``age_s``,
         ``stale``, ``fail_count``, ``max_fails``. Not a write to the device, so it is
-        deliberately NOT behind allow_writes.
+        deliberately not behind allow_writes.
         """
         out = providers.validate_cloud(get_settings())
         # A cloud API call made from a UI control — surface it on the Logs screen.
@@ -8241,7 +8242,7 @@ def create_app() -> FastAPI:
     @app.get("/api/battery")
     def api_battery(gateway: str = Depends(_gateway_q),
                     id: int = Query(1, ge=1, le=32)):
-        """Full BMS view for one aPower in a SINGLE aGate session.
+        """Full BMS view for one aPower in a single aGate session.
 
         Cells (1705) + electrical (1703) + states (1835) + firmware (1833) + unit list
         (1105). Calling the four /api/cmd/* endpoints separately would open four
@@ -8418,7 +8419,7 @@ def create_app() -> FastAPI:
                 }
             return out
         except Exception as e:  # never 500 — the catalog is optional metadata
-            log.warning("catalog build failed: %s", e)
+            log.warning("Catalog build failed: %s", e)
             return {}
 
     # -- full raw read surface: one GET per DirectConnectClient read method ------------
@@ -8530,7 +8531,7 @@ def create_app() -> FastAPI:
         """Write DER comms toggles (SunSpec Modbus / IEEE 2030.5). Delayed-apply — the
         device reply is not proof; verify at the interface level (:502 / status2030_5).
 
-        **This is a GATEWAY setting, not a bridge setting.** Disabling `sunsMdEn` stops
+        **This is a gateway setting, not a bridge setting.** Disabling `sunsMdEn` stops
         the aGate listening for SunSpec Modbus from *every* client — the Modbus Bridge,
         Energipay, the installer's tools — not just this bridge. It is a cross-system
         outage from one API call, and nothing downstream would say why: those clients
@@ -8583,11 +8584,11 @@ def create_app() -> FastAPI:
                                    gateway_id=gateway, by=(f"by {who} " if who else ""),
                                    at=time.strftime("%H:%M"))
         except Exception as e:  # noqa: BLE001 — never fails the reboot itself
-            log.warning("reboot window not opened: %s", e)
+            log.warning("Reboot window not opened: %s", e)
 
     @app.post("/api/reboot")
     def api_reboot(req: RebootReq, request: Request, gateway: str = Depends(_gateway_q)):
-        """DESTRUCTIVE — reboot the aGate. Needs confirm=true. The
+        """Destructive — reboot the aGate. Needs confirm=true. The
         gateway drops the connection while it restarts and may trigger 4G failover."""
         _guard_writes()
         host = _gw_host(gateway)   # SAFETY: the write must hit the SELECTED gateway
@@ -8610,8 +8611,8 @@ def create_app() -> FastAPI:
 
     @app.post("/api/dispatch")
     def api_dispatch(req: DispatchReq):
-        """HYBRID-CAPABILITIES Phase 2 — battery dispatch (force charge/discharge/standby/
-        release, target-SoC) via the resolved Modbus provider. This is a HARD WALL for the
+        """``HYBRID-CAPABILITIES`` Phase 2 — battery dispatch (force charge/discharge/standby/
+        release, target-SoC) via the resolved Modbus provider. This is a hard wall for the
         local API, so it delegates to an installed Modbus Bridge (whose watchdog makes it
         safe). Gated by allow_writes. 503 = no provider, 501 = library path not wired,
         422 = bad action, 409 = named gateway the bridge cannot address, 502 = provider
@@ -8663,9 +8664,9 @@ def create_app() -> FastAPI:
 
     @app.get("/api/mqtt/conflicts")
     def api_mqtt_conflicts(request: Request, gateway: str = Depends(_gateway_q)):
-        """Scan the shared broker for OTHER FranklinWH producers (a Modbus bridge, FWHAI, or a
+        """Scan the shared broker for other FranklinWH producers (a Modbus bridge, FWHAI, or a
         second Local bridge). On a shared broker each producer names the aGate under its own
-        node, so the SAME device shows up as duplicate HA cards — this surfaces them (and any
+        node, so the same device shows up as duplicate HA cards — this surfaces them (and any
         true identifier collision) so setup can warn. Read-only; ~2.5s broker sniff."""
         from .publish import mqtt_scan
         s = get_settings()
@@ -8695,13 +8696,13 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health/workers")
     def api_health_workers():
-        """Every DECLARED background worker: state, liveness, restart safety (BR-38).
+        """Every declared background worker: state, liveness, restart safety (BR-38).
 
         Declared, not discovered: enumerating raw asyncio tasks would fill this with
         framework plumbing and bury the three rows that matter. Anything doing
         background work without appearing here is itself the bug.
 
-        `ok` is false when any worker is failed or has stopped beating. It does NOT
+        `ok` is false when any worker is failed or has stopped beating. It does not
         feed /api/live — a failed worker deliberately does not fail the container
         (RUNTIME_DESIGN decision 4), because restarting the world hides the cause."""
         return _workers.registry.snapshot()
@@ -8908,12 +8909,12 @@ def create_app() -> FastAPI:
 
     @app.get("/api/mqtt/orphans")
     def api_mqtt_orphans():
-        """DRY RUN — what a purge would clear, and what it would leave alone.
+        """Dry run — what a purge would clear, and what it would leave alone.
 
         Retained discovery configs never expire, so a node this bridge no longer
         publishes (a changed serial, a torn-down mock, the old "agate" fallback)
         leaves Home Assistant re-creating dead entities on every restart. This
-        reports them. Publishes NOTHING; ~2.5s broker sniff."""
+        reports them. Publishes nothing; ~2.5s broker sniff."""
         from .publish import mqtt_scan
         s = get_settings()
         if not s.mqtt_enabled:
@@ -9006,7 +9007,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/mqtt/entities")
     def api_mqtt_entities(gateway: str = Depends(_gateway_q)):
-        """Entities for the SELECTED gateway (multi-gateway; mocks included). Values come
+        """Entities for the selected gateway (multi-gateway; mocks included). Values come
         from that gateway's last poll (so a mock shows its synthetic values); the row set
         reflects the enabled publish groups and includes the writable Controls. `publishing`
         says whether this gateway is actually sending to HA (a mock with publish_ha off is
@@ -9068,7 +9069,7 @@ def create_app() -> FastAPI:
     @app.post("/api/mqtt/unpublish")
     async def api_mqtt_unpublish(request: Request, gateway: str = Depends(_gateway_q),
                                  dry_run: bool = Query(False)):
-        """Remove THIS gateway from Home Assistant and keep it removed (#119).
+        """Remove this gateway from Home Assistant and keep it removed (#119).
 
         Turns its publishing off (saved), waits for its poller to stop, then removes every
         retained topic this bridge can publish for it — discovery configs of all groups,
@@ -9366,7 +9367,7 @@ def create_app() -> FastAPI:
     # -- Logs tab (in-memory ring buffer, P6) ---------------------------------
     @app.get("/api/apower-specs")
     def api_apower_specs(gateway: str = Depends(_gateway_q)):
-        """aPower model spec table (usable/rated kWh, kW) + the selected gateway's aPower COUNT
+        """aPower model spec table (usable/rated kWh, kW) + the selected gateway's aPower count
         and model, so the UI can derive battery capacity = usable_kwh × count. Count and model
         come from the cached firmware (FHP_SN; PE_HW_VER via the catalogue, #496); the
         model's ratings from the cloud's aPower table when it names it (owner, 2026-12-05)."""
@@ -9407,7 +9408,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/support-info")
     def api_support_info():
-        """A REDACTED diagnostic bundle to paste into a GitHub issue — models, firmware,
+        """A redacted diagnostic bundle to paste into a GitHub issue — models, firmware,
         counts, modes and settings, with NO serials, hosts, IPs, location, or credentials.
         Timestamped; carries no user identity."""
         import time as _t
@@ -9605,7 +9606,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/disclaimer/ack")
     def api_disclaimer_ack(request: Request, req: DisclaimerAckReq):
-        """Record that a user AGREED to the disclaimer: persist to the DB (source of truth for
+        """Record that a user agreed to the disclaimer: persist to the DB (source of truth for
         don't-show-again) and write an agreement line to the durable log (audit trail)."""
         ip = (request.client.host if request.client else "unknown")
         cid = (req.client_id or "").strip()
@@ -9619,7 +9620,7 @@ def create_app() -> FastAPI:
             except Exception:  # noqa: BLE001
                 persisted = False
         # Audit line — WARNING so it stands out in the trail, like the Modbus bridge's notice.
-        log.warning("User AGREED to the unofficial-app disclaimer (client=%s, ip=%s, v=%s). %s",
+        log.warning("User agreed to the unofficial-app disclaimer (client=%s, ip=%s, v=%s). %s",
                     cid or "?", ip, __version__, DISCLAIMER_LINE)
         return {"ok": True, "persisted": persisted}
 
@@ -9631,7 +9632,7 @@ def create_app() -> FastAPI:
                  until: float | None = Query(None),
                  source: str | None = Query(None),
                  q: str | None = Query(None)):
-        """Bridge log lines, NEWEST-FIRST, from the durable SQLite store (falls back to the
+        """Bridge log lines, newest first, from the durable SQLite store (falls back to the
         in-memory ring when the store is disabled). Supports offset pagination + filters:
         ``level`` (minimum level), ``since``/``until`` (epoch-second window), ``source``
         (logger name), ``q`` (message substring). Returns ``total``/``has_more`` for the
@@ -9693,7 +9694,7 @@ def create_app() -> FastAPI:
         gateway: str = Depends(_gateway_q),
     ):
         """Directional energy flows (the Sankey's data) for a local day or an
-        explicit span. Flows are RECONSTRUCTED from the bridge's power samples by a
+        explicit span. Flows are reconstructed from the bridge's power samples by a
         merit-order split — a well-founded estimate, not a meter (the gateway reports
         node scalars, never the arcs). ``quality.coverage`` says how much of the span
         actually had samples. Never 500s."""
@@ -9832,7 +9833,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/solar/sync-location")
     def api_solar_sync_location(gateway: str = Depends(_gateway_q)):
-        """Read the aGate's OWN configured location (cmd 1201 time_location) and save it
+        """Read the aGate's own configured location (cmd 1201 time_location) and save it
         as the solar-forecast location — no cloud needed. NB the firmware key for
         latitude is misspelled 'laitude'."""
         host = _gw_host(gateway)
@@ -10066,7 +10067,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/admin/backup/{name}/restore")
     def api_admin_backup_restore(name: str, req: RestoreReq):
-        """DESTRUCTIVE — replace the live DB with a backup. Confirm-gated (428)."""
+        """Destructive — replace the live DB with a backup. Confirm-gated (428)."""
         _guard_consequential(req.confirm, "restore a database backup")
         path = _safe_backup_path(name)
         if not _os.path.exists(path):

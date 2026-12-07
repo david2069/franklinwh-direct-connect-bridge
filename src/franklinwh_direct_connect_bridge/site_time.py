@@ -57,7 +57,7 @@ def _offset_from_reading(tl: dict) -> int | None:
                 return off
             # The clock is wrong, not the zone. Fall through to the base offset rather
             # than returning a number no caller can build a timezone from.
-            log.warning("site clock implausible: aGate says %s, which is %d minutes from "
+            log.warning("Site clock implausible: aGate says %s, which is %d minutes from "
                         "UTC — ignoring it and using the reported base offset", t, off)
         except (ValueError, TypeError):
             pass
@@ -118,7 +118,7 @@ def now_site(settings, host: str | None = None) -> tuple[dt.datetime, int | None
         if off is None:
             return dt.datetime.now().astimezone(), None
         if first:
-            log.warning("site clock unreadable for %s — using its last known offset, "
+            log.warning("Site clock unreadable for %s — using its last known offset, "
                         "%+d minutes from UTC", host or "the default gateway", off)
     return dt.datetime.now(dt.timezone(dt.timedelta(minutes=off))), off
 

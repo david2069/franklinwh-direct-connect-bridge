@@ -20,6 +20,8 @@ import logging
 import threading
 import time
 
+from .durations import fmt_duration as _fmt_duration
+
 log = logging.getLogger(__name__)
 
 #: Guardrails. The aGate is slow and shared, so nothing reads it faster than every 5 s.
@@ -80,7 +82,7 @@ class Recorder:
                 target=self._run, args=(store, fetch, sid, samples, interval_s, purge),
                 daemon=True, name=f"bms-record-{sid}")
             self._thread.start()
-            log.info("bms record: session %s started by %s: %d sample(s) every %gs, unit %s%s",
+            log.info("BMS record: session %s started by %s: %d sample(s) every %gs, unit %s%s",
                      sid, by, samples, interval_s, dev_id, f" ({label})" if label else "")
             return dict(self._state)
 
@@ -89,7 +91,7 @@ class Recorder:
         with self._lock:
             if self._state["active"] and not self._stop.is_set():
                 self._stop_by = by
-                log.info("bms record: session %s stop requested by %s",
+                log.info("BMS record: session %s stop requested by %s",
                          self._state["session_id"], by)
         self._stop.set()
         return self.status()
@@ -111,8 +113,8 @@ class Recorder:
                     with self._lock:
                         self._state["captured"] = captured
                     if down_since is not None:
-                        log.info("bms record: session %s: aGate back after %.0fs, recording "
-                                 "resumes", sid, time.monotonic() - down_since)
+                        log.info("BMS record: session %s: aGate back after %s, recording "
+                                 "resumes", sid, _fmt_duration(time.monotonic() - down_since))
                         down_since = None
                 except Exception as e:  # noqa: BLE001
                     # A dropped read must not abort the session — this link drops
@@ -120,7 +122,7 @@ class Recorder:
                     with self._lock:
                         self._state["errors"] += 1
                         self._state["last_error"] = str(e)
-                    log.warning("bms record: session %s: sample failed: %s", sid, e)
+                    log.warning("BMS record: session %s: sample failed: %s", sid, e)
                     if down_since is None:
                         down_since = time.monotonic()
                     elif time.monotonic() - down_since >= GIVE_UP_AFTER_S:
@@ -138,19 +140,19 @@ class Recorder:
             try:
                 store.end_bms_session(sid, reason=reason)
             except Exception as e:  # noqa: BLE001
-                log.warning("bms record: could not close session %s: %s", sid, e)
+                log.warning("BMS record: could not close session %s: %s", sid, e)
             # The purge first: until it has run the recorder is still busy (#648), so
             # nothing sees the session as done, or starts another, while it prunes.
             if purge:
                 try:
                     store.prune_bms(*purge)
                 except Exception as e:  # noqa: BLE001 — the recording itself is saved
-                    log.warning("bms record: purge after session %s failed: %s", sid, e)
+                    log.warning("BMS record: purge after session %s failed: %s", sid, e)
             with self._lock:
                 self._state["active"] = False
                 self._state["end_reason"] = reason
                 errors = self._state["errors"]
-            log.info("bms record: session %s ended: %s (%d of %d sample(s), %d failed read(s))",
+            log.info("BMS record: session %s ended: %s (%d of %d sample(s), %d failed read(s))",
                      sid, reason, captured, samples, errors)
 
 
