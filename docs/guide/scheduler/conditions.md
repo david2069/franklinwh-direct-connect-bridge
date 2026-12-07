@@ -1,9 +1,5 @@
 # Conditions
 
-Direct Connect Bridge. Mirrors the Modbus Bridge page
-[Conditions](https://david2069.github.io/franklinwh-modbus-bridge/user/scheduler/conditions/)
-section for section.
-
 Conditions let a schedule react to the battery, the grid, prices, the weather, Home Assistant
 and more. This is how you schedule **by sensor** or **by event**: a trigger opens the window,
 the conditions decide whether to act inside it.
@@ -50,8 +46,7 @@ or a **Lookup** of another sensor.
 
 ![The operator list](../../images/scheduler/06-operators.png)
 
-Thirteen operators, the same set and spelling as the Modbus Bridge (`ops` from
-`GET /api/schedules`):
+Thirteen operators (`ops` from `GET /api/schedules`):
 
 | Operator | Right-hand side | True when | Example |
 |---|---|---|---|
@@ -322,8 +317,7 @@ Assistant values exposed, narrow it down:
 
 ![The sensor picker on a phone (mock bridge)](../../images/scheduler/10-what-you-can-gate-on-390.png){ width="260" }
 
-This bridge's picker groups its sensors differently from the Modbus Bridge. The groups, in
-the order the picker shows them: **Gateway** first, then the others alphabetically, then one
+The picker groups the sensors. The groups, in the order the picker shows them: **Gateway** first, then the others alphabetically, then one
 group **per Home Assistant instance**:
 
 | Group | Count | Where it comes from |
@@ -363,8 +357,8 @@ is false) unless what it needs is set up.
 **Gateway** group: `battery.soc_pct`, `battery.power_w` (+ discharging, − charging). **Derived
 Battery** group: `battery.status`, `battery.capacity_kwh`, `battery.stored_kwh`,
 `battery.remaining_kwh` and four ETAs. `reserve.soc_pct` (Gateway) is the Reserve SoC of the
-current operating mode, as the gateway's last poll lists it. The Modbus Bridge's
-`battery.reserve_*` are **not in this bridge**.
+current operating mode, as the gateway's last poll lists it; there are no other
+`battery.reserve_*` sensors.
 
 ### Solar / PV
 
@@ -441,7 +435,7 @@ with a condition such as `circuit.1.on == 1`: it fires when the condition become
 
 ### Inverter
 
-**Not in this bridge.** There are no `inverter.*` sensors. The run status is
+There are no `inverter.*` sensors. The run status is
 `status.run_status` (number) and `status.run_status_desc` (text); documented values 0
 Standby, 1 Charging, 2 Discharging, 5–7 off-grid, 8 Debug, 9 VPP.
 
@@ -512,8 +506,7 @@ calculators, and `tariff.spot_price` / `tariff.feed_in_price` (c/kWh).
 - The rates and windows come from the tariff of **the meter this gateway connects to** (else
   the default meter). Tiered pricing uses the first tier in the snapshot.
 - A window that the tariff does **not define** reads **None**, so a gate on it fails closed.
-  With no tariff at all, every tariff sensor is None. (The Modbus Bridge reads `False`/`0`
-  here; this bridge does not.)
+  With no tariff at all, every tariff sensor is None, not `False` or `0`.
   <!-- @b SEN-08 ;; src: scheduler.py:1438-1463, scheduler.py:1481-1518 ;; tested: tests/test_billing_windows.py::test_billing_snapshot_windows_active ;; write: yes ;; b: window flags are 1/0 when the tariff defines that window and None otherwise; an unconfigured meter gives an empty snapshot ;; test: — -->
 - `tariff.import_billable` is 1 or 0 from the rate model, and None when the rate model gives
   no answer.
@@ -524,8 +517,8 @@ calculators, and `tariff.spot_price` / `tariff.feed_in_price` (c/kWh).
   Dynamic tariff**, #582). A Home Assistant demand-window entity there wins over the tariff's
   window for `tariff.demand_window_active`.
 - `tariff.spot_price` is the AEMO NEM 5-minute price for your site's region, cached about
-  4 minutes. On a fetch error the **last good price is kept, however old**; it is not dropped
-  after 30 minutes as on the Modbus Bridge. A Home Assistant price entity wins over NEM. An
+  4 minutes. On a fetch error the **last good price is kept, however old**; it is never
+  dropped for its age. A Home Assistant price entity wins over NEM. An
   active **dynamic** tariff overrides both, and also sets `tariff.buy_rate`/`sell_rate`.
   <!-- @b SEN-10 ;; src: scheduler.py:1171-1182, aemo_nem.py:19, aemo_nem.py:33-47, scheduler.py:1285-1304 ;; tested: tests/test_aemo_nem.py::test_nem_snapshot ;; write: yes ;; b: tariff.spot_price is the NEM c/kWh price for nem_region, empty without a region ;; test: — -->
   <!-- @b SEN-19 ;; src: aemo_nem.py:19, aemo_nem.py:29-47, scheduler.py:1950-1957 ;; untested ;; write: yes ;; b: the NEM price is cached 240 s and the last good value is kept on a fetch error with no age limit; an HA price entity then an active dynamic tariff override it ;; test: unit: spot_price after a failed fetch an hour later returns None (expected) -->
@@ -545,7 +538,7 @@ permission that is not set reads **1** (allowed). There is no `service.tz_matche
 
 ### Other
 
-**Not in this bridge.** There are no `dispatch.*` sensors saying what is driving the battery.
+There are no `dispatch.*` sensors saying what is driving the battery.
 The nearest are `status.vpp` (programme id 9) and `battery.status`.
 
 ### Energy
