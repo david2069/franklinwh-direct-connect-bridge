@@ -11,17 +11,19 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
-### Changed
-
-- **Wording:** one style everywhere you read the bridge. Notifications and the Bridge log no longer shout: "Battery dispatch ended", "aGate is unreachable … check the network, Wi-Fi and power", "Link recovered", "went off-grid". Every log message starts with a capital. Alert lines name the alert before its code: "Alert #80 aGate is using 4G — Wi-Fi is on standby (AGATE_ON_4G) resolved after 6m 33s". The API docs no longer use capitals for emphasis. Alert codes, event keys and API fields are unchanged.
-- **Durations** read one way everywhere, e.g. **1h 39m 1s**, **3m 37s**, **45s**. Before, it could be 5941 s, 1 h 39 min or 3m 37s, depending on where you looked.
-- **Home Assistant:** three entity names use the bridge's one spelling of SoC: **Active Reserve SoC**, **TOU Reserve SoC**, **Self-Consumption Reserve SoC** (they were "… SOC"). Only the names change; entity ids and automations are unchanged.
-
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
 
 ## 2026-12-07
+
+### [0.5.85](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.85.md)
+
+Changed 3
+
+- Notifications, Bridge log and API docs → Sentence case, no shouting
+- Durations → one format everywhere (1h 39m 1s)
+- Home Assistant → **Active / TOU / Self-Consumption Reserve SoC**
 
 ### [0.5.84](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.84.md)
 
