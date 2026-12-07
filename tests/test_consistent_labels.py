@@ -51,7 +51,7 @@ GLOSSARY = {
 
 #: Variants in the code on 2026-12-01. No sweep: a change that touches one fixes it and lowers
 #: its count here.
-BASELINE = {"WiFi": 12, "Wifi": 1, "VPP mode": 7, "SOC": 11, "Reserve SOC": 5,
+BASELINE = {"WiFi": 12, "Wifi": 1, "VPP mode": 7, "SOC": 1, "Reserve SOC": 1,
             "Force charge": 12, "Force discharge": 1, "Idle": 8, "Off-Grid": 9,
             "Operating Mode": 9, "Audit Trail": 6, "Battery control": 1, "Energy flow": 3,
             "System setup": 5}

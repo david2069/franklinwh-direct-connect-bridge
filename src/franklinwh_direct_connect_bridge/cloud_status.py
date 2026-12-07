@@ -207,7 +207,7 @@ def verify_credentials(email: str, password: str, gateway: str | None = None) ->
         return {"ok": False, "gateways": list(getattr(e, "serials", []) or []), "gateway": None,
                 "detail": f"Signed in. {e}"}
     except Exception as e:  # noqa: BLE001 — after the login: choosing the aGate
-        log.info("cloud credential check failed after login: %s: %s", type(e).__name__, e)
+        log.info("Cloud credential check failed after login: %s: %s", type(e).__name__, e)
         return {"ok": False, "detail": f"{type(e).__name__}: {e}"}
     return {"ok": True, "gateways": [chosen], "gateway": chosen,
             "detail": f"Signed in to the FranklinWH cloud; using aGate {chosen}."}
@@ -442,12 +442,12 @@ def poll(s: Settings) -> dict | None:
         LAST_ERROR = f"{type(e).__name__}: {e}"
         # DEBUG here (full-trace at debug level); the status LOOP raises the first failure
         # + recovery to WARNING/INFO so a down cloud is visible without 5-min spam.
-        log.debug("cloud call failed: get_stats — %s", LAST_ERROR)
+        log.debug("Cloud call failed: get_stats — %s", LAST_ERROR)
         LAST_PASS_OK = False
         return None
     LAST_ERROR = None
     LAST_OK_TS, LAST_PASS_OK = time.time(), True
-    log.debug("cloud call ok: get_stats + programme + metrics (%d ms)",
+    log.debug("Cloud call ok: get_stats + programme + metrics (%d ms)",
               (time.monotonic() - _t0) * 1000)
 
     # Persist the CloudFront PoP edge for the Network tab's drill-down (best-effort).

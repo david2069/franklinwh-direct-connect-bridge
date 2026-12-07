@@ -101,7 +101,7 @@ def _load(store, gid: str) -> dict:
             try:
                 rows = store.control_locks(gid) or {}
             except Exception as e:  # noqa: BLE001 — unreadable: the defaults, which guard the grid
-                log.warning("[%s] control locks not read (%s): defaults in force", gid, e)
+                log.warning("[%s] Control locks not read (%s): defaults in force", gid, e)
         for key, row in rows.items():
             if key in KEYS:
                 rec["on"][key] = bool(row.get("on"))
@@ -119,7 +119,7 @@ def _save(store, gid: str, key: str, rec: dict) -> None:
         store.set_control_lock(gid, key, rec["on"][key], rec["ts"][key],
                                rearm_at=rec["rearm_at"] if key == MASTER_SLUG else None)
     except Exception as e:  # noqa: BLE001 — in force now; lost on a restart
-        log.warning("[%s] control lock %s not saved: %s", gid, key, e)
+        log.warning("[%s] Control lock %s not saved: %s", gid, key, e)
 
 
 def _notify(gid: str, store) -> None:
@@ -129,7 +129,7 @@ def _notify(gid: str, store) -> None:
     try:
         fn(payload(gid, store))
     except Exception as e:  # noqa: BLE001 — publishing never breaks a lock change
-        log.debug("[%s] control lock state not published: %s", gid, e)
+        log.debug("[%s] Control lock state not published: %s", gid, e)
 
 
 def subscribe(gid: str, fn, store=None, now: float | None = None) -> None:
@@ -184,8 +184,9 @@ def rearm_due(store, gid: str, now: float | None = None) -> bool:
         t = _timers.pop(gid, None)
         if t is not None:
             t.cancel()
-    log.info("[%s] control lock: re-armed after %ds; locked categories are guarded again",
-             gid, UNLOCK_TTL_SECONDS)
+    from .durations import fmt_duration
+    log.info("[%s] Control lock: re-armed after %s; locked categories are guarded again",
+             gid, fmt_duration(UNLOCK_TTL_SECONDS))
     _notify(gid, store)
     return True
 
@@ -209,13 +210,14 @@ def set_lock(store, gid: str, key: str, on: bool, now: float | None = None) -> N
                 t = _timers.pop(gid, None)
                 if t is not None:
                     t.cancel()
-            log.info("[%s] control lock: master ON; locked categories are guarded", gid)
+            log.info("[%s] Control lock: master ON; locked categories are guarded", gid)
         else:
             _schedule(store, gid, UNLOCK_TTL_SECONDS)
-            log.warning("[%s] control lock: master OFF; locked commands are allowed for %ds, "
-                        "then it re-arms itself", gid, UNLOCK_TTL_SECONDS)
+            from .durations import fmt_duration
+            log.warning("[%s] Control lock: master off; locked commands are allowed for %s, "
+                        "then it re-arms itself", gid, fmt_duration(UNLOCK_TTL_SECONDS))
     else:
-        log.info("[%s] control lock: %s %s", gid, NAMES[key], "on" if on else "off")
+        log.info("[%s] Control lock: %s %s", gid, NAMES[key], "on" if on else "off")
     _notify(gid, store)
 
 

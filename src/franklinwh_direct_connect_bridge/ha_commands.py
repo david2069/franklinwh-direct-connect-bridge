@@ -82,14 +82,14 @@ def run(key: str, payload: str, *, settings, gw, client, store, publish_state=No
             try:
                 publish_state(st)
             except Exception as e:  # noqa: BLE001
-                log.debug("[%s] state not republished: %s", gid, e)
+                log.debug("[%s] State not republished: %s", gid, e)
 
     def _poll():
         if request_poll is not None:
             try:
                 request_poll()
             except Exception as e:  # noqa: BLE001
-                log.debug("[%s] early poll not requested: %s", gid, e)
+                log.debug("[%s] Early poll not requested: %s", gid, e)
 
     locked = control_lock.check(store, gid, key, payload)
     if locked:
@@ -111,7 +111,7 @@ def run(key: str, payload: str, *, settings, gw, client, store, publish_state=No
         action, detail = audit_action(key, payload)
         short = "aGate not reachable" if _unreachable(e) else type(e).__name__
         res = f"failed: {type(e).__name__}: {e}"
-        log.warning("[%s] control %s failed: %s", gid, key, e)
+        log.warning("[%s] Control %s failed: %s", gid, key, e)
         if store is not None and is_command(key):
             store.log_control_event(action, gateway_id=gid, source="ha", detail=detail,
                                     result=res[:200], ok=False,
@@ -120,7 +120,7 @@ def run(key: str, payload: str, *, settings, gw, client, store, publish_state=No
         _publish(reported_state(gw))
         _poll()
         return res
-    log.info("[%s] control %s=%s -> %s", gid, key, payload, result)
+    log.info("[%s] Control %s=%s -> %s", gid, key, payload, result)
 
     if key in ("operating_mode", "off_grid") or key.startswith("smart_circuit_"):
         st = reported_state(gw)
@@ -171,7 +171,7 @@ class CommandWorker:
                                                     name=f"ha-commands:{self.name}")
                     self._thread.start()
         if dup:
-            log.warning("[%s] control %s=%s ignored: the same command is already pending "
+            log.warning("[%s] Control %s=%s ignored: the same command is already pending "
                         "or running", self.name, key, payload)
             if self._on_duplicate is not None:
                 try:
@@ -191,7 +191,7 @@ class CommandWorker:
                 try:
                     self._runner(*item)
                 except Exception as e:  # noqa: BLE001 — a bad command never kills the worker
-                    log.warning("[%s] control %s failed: %s", self.name, item[0], e)
+                    log.warning("[%s] Control %s failed: %s", self.name, item[0], e)
                 finally:
                     with self._lock:
                         if item in self._pending:
@@ -221,7 +221,7 @@ def on_message(key: str, payload: str, *, settings, gw, store, worker: CommandWo
         control_lock.set_lock(store, gid, key, on)
         return
     if not writes_enabled:
-        log.warning("[%s] control '%s' ignored — writes are disabled", gid, key)
+        log.warning("[%s] Control '%s' ignored — writes are disabled", gid, key)
         if is_command(key):
             command_feedback.refused(gid, "Refused: writes are off in the bridge",
                                      "writes are disabled (set allow_writes to enable)")

@@ -86,8 +86,8 @@ def test_the_messages():
     _, m = t.render("agate_on_4g", gateway="aGate")
     assert "4G" in m and "[aGate]" in m
     _, m = t.render("off_grid_reminder", gateway="aGate", reason="user requested",
-                    duration="15 min", metrics="SoC 80%")
-    assert m == "Still OFF-GRID [aGate] (user requested) for 15 min — SoC 80%."
+                    duration="15m", metrics="SoC 80%")
+    assert m == "Still off-grid [aGate] (user requested) for 15m — SoC 80%."
 
 
 # ── aGate on 4G: from the existing alert, opened / resolved ─────────────────────
@@ -119,7 +119,7 @@ def test_reminder_every_interval_while_off_grid(st, sent):
     assert ne.offgrid_reminder(st, "g1", "aGate", OFF, cfg, None, t0 + 15 * 60) is True
     ev, trig, ids, gid, vals = sent["asks"][-1]
     assert ev == "off_grid_reminder" and gid == "g1"
-    assert vals["reason"] == "user requested" and vals["duration"] == "15 min"
+    assert vals["reason"] == "user requested" and vals["duration"] == "15m"
     assert ne.offgrid_reminder(st, "g1", "aGate", OFF, cfg, None, t0 + 20 * 60) is False
     assert ne.offgrid_reminder(st, "g1", "aGate", OFF, cfg, None, t0 + 30 * 60) is True
     # back on-grid: the count starts again next time
@@ -250,4 +250,4 @@ def test_a_restart_keeps_the_count(st, sent):
     ne._REMIND.clear()                                                # the bridge restarts
     assert ne.offgrid_reminder(st, "g4", "aGate", OFF, cfg, None, t0 + 16 * 60) is False
     assert ne.offgrid_reminder(st, "g4", "aGate", OFF, cfg, None, t0 + 30 * 60) is True
-    assert sent["asks"][-1][4]["duration"] == "30 min"
+    assert sent["asks"][-1][4]["duration"] == "30m"

@@ -409,9 +409,9 @@ def apply_host_timezone() -> str | None:
         os.environ["TZ"] = tz
         time.tzset()
     except Exception as e:  # noqa: BLE001
-        log.warning("could not apply host timezone %r: %s", tz, e)
+        log.warning("Could not apply host timezone %r: %s", tz, e)
         return None
-    log.info("timezone set from the Supervisor: %s", tz)
+    log.info("Timezone set from the Supervisor: %s", tz)
     return tz
 
 

@@ -53,8 +53,8 @@ back every poll.
 | `smart_circuit_1` | Smart Circuit 1 | `switch.franklinwh_direct_<id>_smart_circuit_1` | `switch` | ON / OFF | Each poll | local |
 | `smart_circuit_2` | Smart Circuit 2 | `switch.franklinwh_direct_<id>_smart_circuit_2` | `switch` | ON / OFF | Each poll | local |
 | `smart_circuit_3` | Smart Circuit 3 | `switch.franklinwh_direct_<id>_smart_circuit_3` | `switch` | ON / OFF | Each poll | local |
-| `reserve_soc_tou` | TOU Reserve SOC | `number.franklinwh_direct_<id>_tou_reserve_soc` | `number` | 0–100 % | Each poll | cloud |
-| `reserve_soc_self` | Self-Consumption Reserve SOC | `number.franklinwh_direct_<id>_self_consumption_reserve_soc` | `number` | 0–100 % | Each poll | cloud |
+| `reserve_soc_tou` | TOU Reserve SoC | `number.franklinwh_direct_<id>_tou_reserve_soc` | `number` | 0–100 % | Each poll | cloud |
+| `reserve_soc_self` | Self-Consumption Reserve SoC | `number.franklinwh_direct_<id>_self_consumption_reserve_soc` | `number` | 0–100 % | Each poll | cloud |
 | `off_grid` | Go Off-Grid | `switch.franklinwh_direct_<id>_go_off_grid` | `switch` | ON / OFF | Each poll | local |
 | `battery_command` | Battery Command | `select.franklinwh_direct_<id>_battery_command` | `select` | Not Active · Force Charge · Force Discharge · Force Standby · Release | Each poll | modbus |
 | `battery_command_power` | Command Power | `number.franklinwh_direct_<id>_command_power` | `number` | 0–5000 W in steps of 100 | Each poll | modbus |
@@ -212,7 +212,7 @@ flows** and **Energy** groups.
 | `load_today_kwh` | Home Load Today | `sensor.franklinwh_direct_<id>_home_load_today` | kWh | energy | Each poll | local |
 | `battery_status` | Battery State | `sensor.franklinwh_direct_<id>_battery_state` | — | power | Each poll | local |
 | `status_grid_status` | Grid Status | `sensor.franklinwh_direct_<id>_grid_status` | — | core | Each poll | local |
-| `active_reserve_pct` | Active Reserve SOC | `sensor.franklinwh_direct_<id>_active_reserve_soc` | % | core | Each poll | local |
+| `active_reserve_pct` | Active Reserve SoC | `sensor.franklinwh_direct_<id>_active_reserve_soc` | % | core | Each poll | local |
 | `grid_voltage_v` | Grid Voltage | `sensor.franklinwh_direct_<id>_grid_voltage` | V | power | Each poll | local |
 | `grid_frequency_hz` | Grid Frequency | `sensor.franklinwh_direct_<id>_grid_frequency` | Hz | power | Each poll | local |
 | `status_vpp` | VPP Active (binary sensor) | `binary_sensor.franklinwh_direct_<id>_vpp_active` | — | core | Each poll | local |
@@ -258,7 +258,7 @@ before #770).
 **Grid Status** is *SimulatedOffGrid* when the aGate is off grid because someone asked it
 to be, and *Outage* when it is off grid with no request the bridge knows about. A real
 outage has not been measured yet, so *Outage* means "not requested", not a confirmed
-outage. *OffGrid* means off grid with the cause unknown. **Active Reserve SOC** is the
+outage. *OffGrid* means off grid with the cause unknown. **Active Reserve SoC** is the
 reserve of the operating mode in use. **Grid Voltage** is the aGate's service voltage
 (1707 `gridLineVol`), and **Grid Frequency** the grid frequency (1707 `gridFreq`).
 

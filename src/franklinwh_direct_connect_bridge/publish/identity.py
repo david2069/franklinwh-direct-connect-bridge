@@ -130,7 +130,7 @@ def _save(store, st: dict) -> None:
         if store is not None:
             store.set_config(KEY, json.dumps(st))
     except Exception as e:                                       # noqa: BLE001
-        log.warning("could not record the Home Assistant identity: %s", e)
+        log.warning("Could not record the Home Assistant identity: %s", e)
 
 
 def view(store) -> dict:
@@ -416,7 +416,7 @@ def move_node(settings, store, node: str, new_keys: set[str], old: dict[str, byt
                 try:
                     ws.call({"type": "config/entity_registry/remove", "entity_id": e["entity_id"]})
                 except Exception as ex:                          # noqa: BLE001
-                    log.info("identity: could not remove %s: %s", e["entity_id"], ex)
+                    log.info("Identity: could not remove %s: %s", e["entity_id"], ex)
         reg = _registry(ws)
         still = {str(e["unique_id"])[len(old_pfx):] for e in reg
                  if str(e.get("unique_id") or "").startswith(old_pfx)}

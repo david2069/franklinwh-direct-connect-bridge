@@ -81,7 +81,7 @@ def _save(store) -> None:
     try:
         store.set_config(CONFIG_KEY, json.dumps(_state))
     except Exception as e:  # noqa: BLE001 — state is best kept, never fatal
-        log.debug("wifi auto state not saved: %s", e)
+        log.debug("Wi-Fi auto state not saved: %s", e)
 
 
 def _gw(store, gid: str) -> dict:
@@ -300,7 +300,7 @@ def _pause(store, gid: str, st: dict, text: str, now: float) -> None:
     try:
         _notify_paused(store, gid, text)
     except Exception as e:  # noqa: BLE001 — a notification never breaks the tries
-        log.warning("[%s] pause notification not sent: %s", gid, e)
+        log.warning("[%s] Pause notification not sent: %s", gid, e)
 
 
 # ── the hold after a connected try (#1079) ───────────────────────────────────
@@ -365,7 +365,7 @@ def tick(store=None, *, sync: bool = False) -> None:
         try:
             _tick_one(store, gw, sync)
         except Exception as e:  # noqa: BLE001 — one gateway never stops the others
-            log.warning("[%s] automatic Wi-Fi tick failed: %s", gw.id, e)
+            log.warning("[%s] Automatic Wi-Fi tick failed: %s", gw.id, e)
 
 
 def _tick_one(store, gw, sync: bool) -> None:
@@ -431,7 +431,7 @@ def _try(store, gid: str, host: str) -> None:
                 st["next_ts"], st["now"] = clock() + RECHECK_S, False
                 _hist(st, clock(), "Not tried: the aGate didn't answer")
                 _save(store)
-            log.info("[%s] automatic Wi-Fi try skipped: %s", gid, type(e).__name__)
+            log.info("[%s] Automatic Wi-Fi try skipped: %s", gid, type(e).__name__)
             return
         with _lock:
             st = _gw(store, gid)
@@ -450,7 +450,7 @@ def _try(store, gid: str, host: str) -> None:
                 try:
                     _notify_started(store, gid, ssid)
                 except Exception as e:  # noqa: BLE001
-                    log.warning("[%s] still-on-4G notification not sent: %s", gid, e)
+                    log.warning("[%s] Still-on-4G notification not sent: %s", gid, e)
         try:
             scan = wifi_lan.scan(s, host, gid)
         except Exception as e:  # noqa: BLE001 — not counted: no scan came back
@@ -459,7 +459,7 @@ def _try(store, gid: str, host: str) -> None:
                 st["next_ts"], st["now"] = clock() + RECHECK_S, False
                 _hist(st, clock(), "Not tried: the aGate didn't answer the scan")
                 _save(store)
-            log.info("[%s] automatic Wi-Fi scan failed: %s", gid, type(e).__name__)
+            log.info("[%s] Automatic Wi-Fi scan failed: %s", gid, type(e).__name__)
             return
         now = clock()
         nets = scan.get("networks") or []

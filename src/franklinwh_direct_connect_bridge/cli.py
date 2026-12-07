@@ -54,7 +54,7 @@ def main(argv: list[str] | None = None, *, ask=input, ask_secret=getpass.getpass
     try:
         first_start_banner(s)
     except Exception as e:  # noqa: BLE001 — the banner must never stop the bridge starting
-        log.warning("startup banner not shown: %s", e)
+        log.warning("Startup banner not shown: %s", e)
     asyncio.run(serve(s))
     return 0
 

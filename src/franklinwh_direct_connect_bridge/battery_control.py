@@ -119,12 +119,12 @@ def _release_now(host: str, key: float, reason: str) -> None:
         finally:
             _close(c)
     except Exception as e:                                       # noqa: BLE001
-        log.error("battery force auto-release FAILED (%s): %s", reason, e)
+        log.error("Battery force auto-release failed (%s): %s", reason, e)
     with _lock:
         rec = _active.get(_host_part(host))
         if rec and rec["key"] == key:
             del _active[_host_part(host)]
-    log.warning("battery force: released on %s (%s)", _host_part(host), reason)
+    log.warning("Battery force: released on %s (%s)", _host_part(host), reason)
     _fire("dispatch-end", f"released — {reason}", rec)
 
 
@@ -351,12 +351,12 @@ def release_held(reason: str, *, store=None) -> None:
     the aGate's read-back, sent but not confirmed, or failed."""
     for host in held_hosts():
         active = current(host).get("active")
-        log.warning("battery force: releasing %s on %s (%s)", active, host, reason)
+        log.warning("Battery force: releasing %s on %s (%s)", active, host, reason)
         try:
             out = execute("Release", host=host)
         except Exception as e:                                   # noqa: BLE001
             out = {"ok": False, "result": f"{type(e).__name__}: {e}"}
-        log.warning("battery force: release on %s: %s", host, out.get("result"))
+        log.warning("Battery force: release on %s: %s", host, out.get("result"))
         if store is None:
             continue
         if out.get("ok") and out.get("confirmed", True):
@@ -1021,7 +1021,7 @@ def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
                                   f"{type(e).__name__})"}
             _record(host, "ready", "release")
             if still:
-                log.warning("battery release: the aGate still reports the force enabled")
+                log.warning("Battery release: the aGate still reports the force enabled")
                 return {"ok": False, "confirmed": True, "active": was or "Not Active",
                         "result": "release sent, but the aGate still reports a force "
                                   "enabled (WSetEna on)"}
@@ -1048,7 +1048,7 @@ def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
             # the direction, and say so.
             if base > limit:
                 clamp_note = f" (requested {base}W, limited to the {limit}W rating)"
-                log.warning("battery %s: %sW exceeds the %sW rating — limited to %sW",
+                log.warning("Battery %s: %sW exceeds the %sW rating — limited to %sW",
                             cmd, base, limit, limit)
                 base = limit
             watts = base if cmd == "Force Charge" else -base

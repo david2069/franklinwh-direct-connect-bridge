@@ -282,7 +282,7 @@ async def abort(worker: Worker, *, timeout: float = ABORT_CONFIRM_S) -> WorkerSt
         worker.mark_zombie(
             f"survived abort — still running {timeout:.0f}s after cancel; "
             "restart the bridge to clear it")
-        log.error("worker %s is a ZOMBIE: %s", worker.name, worker.last_error)
+        log.error("Worker %s is a zombie: %s", worker.name, worker.last_error)
     return worker.state
 
 
@@ -327,7 +327,7 @@ class Registry:
                 # listed, still producing side effects. Name it for what it is.
                 existing.state = WorkerState.ZOMBIE
                 existing.last_error = "superseded while still running"
-                log.error("worker %s superseded while still running — ZOMBIE", existing.name)
+                log.error("Worker %s superseded while still running — zombie", existing.name)
             if existing is not None:
                 # Re-registering after a restart keeps the history that makes a crash
                 # loop visible; dropping it would reset the evidence each time.
@@ -385,7 +385,7 @@ async def supervise(reg: Registry, *, stop: asyncio.Event, interval_s: float = 5
         try:
             _supervise_once(reg, on_transition=on_transition)
         except Exception:  # noqa: BLE001 — the supervisor must outlive its subjects
-            log.exception("supervisor pass failed")
+            log.exception("Supervisor pass failed")
         try:
             await asyncio.wait_for(stop.wait(), timeout=interval_s)
         except asyncio.TimeoutError:
@@ -442,9 +442,9 @@ def _transition(w: Worker, state: WorkerState, reason: str, on_transition) -> No
         return
     w.state = state
     w.last_error = reason
-    log.error("worker %s -> %s: %s", w.name, state.value, reason)
+    log.error("Worker %s -> %s: %s", w.name, state.value, reason)
     if on_transition is not None:
         try:
             on_transition(w, reason)
         except Exception:  # noqa: BLE001 — observing must never break supervising
-            log.debug("worker transition hook failed for %s", w.name, exc_info=True)
+            log.debug("Worker transition hook failed for %s", w.name, exc_info=True)

@@ -22,7 +22,7 @@ def test_off_grid_says_user_requested_or_grid_outage():
         ("off_grid", {"reason": "reason unknown", "metrics": "SoC 50%"})]
     _, msg = notify_engine.actionable.templates().render(
         "off_grid", gateway="Home", reason="user requested", metrics="SoC 50%")
-    assert msg == "Gateway went OFF-GRID [Home] (user requested) — running on battery: SoC 50%."
+    assert msg == "Gateway went off-grid [Home] (user requested) — running on battery: SoC 50%."
 
 
 # ── bridge lifecycle ─────────────────────────────────────────────────────────
@@ -32,7 +32,7 @@ def test_first_start_is_started_and_clean_stop_then_start_is_restarted(tmp_path)
         "bridge_started", {"version": "0.5.36"})
     notify_engine.bridge_down(st, "0.5.36", now=2000.0)
     assert notify_engine.bridge_up(st, "0.5.36", now=2095.0) == (
-        "bridge_restarted", {"version": "0.5.36", "down": "1 min 35 s", "update": ""})
+        "bridge_restarted", {"version": "0.5.36", "down": "1m 35s", "update": ""})
     # the stop is used once: a later start without a clean stop is a plain start
     assert notify_engine.bridge_up(st, "0.5.36", now=3000.0)[0] == "bridge_started"
 
@@ -42,9 +42,9 @@ def test_restart_into_a_new_version_says_updated(tmp_path):
     notify_engine.bridge_down(st, "0.5.35", now=0.0)
     ev, vals = notify_engine.bridge_up(st, "0.5.36", now=20.0)
     assert ev == "bridge_restarted" and vals["update"] == ", updated from 0.5.35"
-    assert vals["down"] == "20 s"
+    assert vals["down"] == "20s"
     _, msg = notify_engine.actionable.templates().render("bridge_restarted", **vals)
-    assert msg == "Bridge restarted (v0.5.36, updated from 0.5.35) after 20 s down."
+    assert msg == "Bridge restarted (v0.5.36, updated from 0.5.35) after 20s down."
 
 
 def test_lifecycle_has_its_own_trigger_on_by_default(tmp_path):

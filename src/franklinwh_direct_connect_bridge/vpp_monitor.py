@@ -119,8 +119,9 @@ def check(host: str, store, *, boot: bool = False, notify: bool = True,
 
     if prev and not vpp:
         since, last["since"] = last["since"], None
-        took = f" after {now - since:.0f} s" if since else ""
-        msg = (f"{who}Battery dispatch ENDED{took} — VPP mode cleared, battery back to normal "
+        from .durations import fmt_duration       # "1h 39m 1s", not "5941 s" (owner 2026-12-07)
+        took = f" after {fmt_duration(now - since)}" if since else ""
+        msg = (f"{who}battery dispatch ended{took} — VPP mode cleared, battery back to normal "
                f"({_metrics(snap)}).")
         log.info(msg)
         _log_event(store, "vpp-stop", msg)

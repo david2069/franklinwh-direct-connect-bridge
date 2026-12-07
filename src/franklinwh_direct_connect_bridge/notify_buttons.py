@@ -92,7 +92,7 @@ def _ask_from_thread(store, event: str, buttons: list[Button], ttl_s: float, *,
     try:
         return fut.result(timeout=SEND_WAIT_S) is not None
     except Exception as e:  # noqa: BLE001 - the caller falls back to its plain send
-        log.warning("notification with buttons not sent (%s): %s", event, e)
+        log.warning("Notification with buttons not sent (%s): %s", event, e)
         return False
 
 
@@ -234,7 +234,7 @@ async def _on_turn_off(request, answer) -> str:
     if not notify_engine.config(st)["triggers"][key].get("enabled"):
         return "already off"
     await asyncio.to_thread(notify_engine.turn_off, st, key)
-    log.info("notifications '%s' turned off from a notification", key)
+    log.info("Notifications '%s' turned off from a notification", key)
     return "turned off"
 
 
@@ -248,7 +248,7 @@ async def _on_stop_reminders(request, answer) -> str:
     if st is None or not gid:
         return "not found"
     await asyncio.to_thread(notify_engine.mute_reminders, st, gid)
-    log.info("off-grid reminders stopped for %s until back on-grid", gid)
+    log.info("Off-grid reminders stopped for %s until back on-grid", gid)
     return "reminders stopped until back on-grid"
 
 

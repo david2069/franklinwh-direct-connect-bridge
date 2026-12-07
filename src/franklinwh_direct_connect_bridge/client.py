@@ -288,7 +288,7 @@ def _read_mode_list(c, host: str) -> tuple[Any, list, dict | None, float | None]
         try:
             ml = c.mode_list()
         except (OSError, TransportError, TimeoutError, ValueError) as e:
-            log.info("mode list not read (%s): the last reading is kept", e)
+            log.info("Mode list not read (%s): the last reading is kept", e)
         else:
             cur, modes, active = _resolve_mode_list(host, ml)
             hit = _mode_cache.get(host)
@@ -410,14 +410,14 @@ def rediscover(s: Settings, host: str | None = None,
     target = _need_host(host)
     known_serial = serial
     if not known_serial:
-        log.warning("not re-discovering %s: its serial has not been read yet", target)
+        log.warning("Not re-discovering %s: its serial has not been read yet", target)
         return None
     subnet = s.fwh_subnet or (target.rsplit(".", 1)[0] + ".0/24")
     try:
         targets = discover.expand_targets(subnet)
     except ValueError:
         return None
-    log.info("re-discovering aGate on %s ...", subnet)
+    log.info("Re-discovering aGate on %s ...", subnet)
     # Direct Connect :9000 ONLY. The library's default also probes :502 — that swept the
     # aGate Modbus TCP Server (single client) and :502 on every host of the /24, once a
     # minute during an outage (#123).
@@ -1621,7 +1621,7 @@ def summary(s: Settings, host: str | None = None, *, mock: bool = False,
                     if run.get(k) is not None:
                         out.setdefault("relays", {})[k] = run[k]
             except (OSError, TransportError, TimeoutError, ValueError) as e:
-                log.debug("grid voltage not read this cycle: %s", e)
+                log.debug("Grid voltage not read this cycle: %s", e)
             # 1723 — the gateway's OWN off-grid state, and the only signal that was
             # simply correct during the 2026-10-15 island (#45). One more cmdType inside
             # the session that is already open, not another connection.
@@ -1632,7 +1632,7 @@ def summary(s: Settings, host: str | None = None, *, mock: bool = False,
                     out["power"]["offgrid_requested"] = og.get("offgridSet")
                     out["power"]["offgrid_reconnect_soc"] = og.get("offgridSoc")
             except (OSError, TransportError, TimeoutError) as e:
-                log.debug("off-grid state not read this cycle: %s", e)
+                log.debug("Off-grid state not read this cycle: %s", e)
             # 1701 grid limits and 1709 relays for Home Assistant (#1030): from the
             # slow-read cache, read in this session only when it has run out.
             out.update(_slow_reads(c, host))

@@ -182,7 +182,7 @@ ENTITIES: list[dict[str, Any]] = [
     # where it has the entity, else FWHAI.
     {"key": "status_grid_status", "name": "Grid Status", "unit": None, "device_class": "enum", "state_class": None, "group": "core",
      "options": ["Connected", "SimulatedOffGrid", "Outage", "OffGrid"]},
-    {"key": "active_reserve_pct", "name": "Active Reserve SOC", "unit": "%", "device_class": None, "state_class": "measurement", "group": "core"},
+    {"key": "active_reserve_pct", "name": "Active Reserve SoC", "unit": "%", "device_class": None, "state_class": "measurement", "group": "core"},
     {"key": "device_firmware", "name": "Firmware Version", "unit": None, "device_class": None, "state_class": None, "group": "diagnostic"},
     # 1707 gridLineVol / gridFreq, read every poll (#386). The Modbus Bridge's slugs.
     {"key": "grid_voltage_v", "name": "Grid Voltage", "unit": "V", "device_class": "voltage", "state_class": "measurement", "group": "power"},
@@ -360,9 +360,9 @@ CONTROLS: list[dict[str, Any]] = [
     # when it is set up for this gateway. Their state is the local 1726 read every poll
     # already makes. Names follow the Modbus Bridge's. No Emergency Backup number: that
     # mode's reserve is fixed at 100 % and can't be changed, so a control would do nothing.
-    {"key": "reserve_soc_tou", "name": "TOU Reserve SOC", "ha_type": "number",
+    {"key": "reserve_soc_tou", "name": "TOU Reserve SoC", "ha_type": "number",
      "state_key": "reserve_tou_pct", "reserve_mode": "tou", "source": "cloud"},
-    {"key": "reserve_soc_self", "name": "Self-Consumption Reserve SOC", "ha_type": "number",
+    {"key": "reserve_soc_self", "name": "Self-Consumption Reserve SoC", "ha_type": "number",
      "state_key": "reserve_self_pct", "reserve_mode": "self", "source": "cloud"},
     # Go off-grid / reconnect (1723), as Control → Off-grid does, without its confirm step
     # (owner, 2026-11-03). State is 1723 offgridSet, what was REQUESTED: an outage islands

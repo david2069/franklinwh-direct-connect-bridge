@@ -98,7 +98,7 @@ def send(store, event: str, *, gateway: str | None = None,
     from . import notify_links
     n = _notifier
     if n is None:
-        log.info("notify [%s] not sent: notifications are not running", event)
+        log.info("Notify [%s] not sent: notifications are not running", event)
         return None
     if on_tap is None:
         kw = notify_links.url_kw(event)
@@ -108,7 +108,7 @@ def send(store, event: str, *, gateway: str | None = None,
             kw["links"] = links
     fut = submit(n.notify(event, targets(store, device_ids), gateway=gateway, **kw, **values))
     if fut is None:
-        log.info("notify [%s] not sent: notifications are not running", event)
+        log.info("Notify [%s] not sent: notifications are not running", event)
         return None
     return fut.result(timeout=SEND_TIMEOUT_S)
 
@@ -178,10 +178,10 @@ async def start(store, settings) -> Notifier | None:
         _notifier = build(store, settings, _conn)
         _loop = asyncio.get_running_loop()
         _notifier.listen()
-        log.info("actionable notifications: listening on %d Home Assistant instance(s)",
+        log.info("Actionable notifications: listening on %d Home Assistant instance(s)",
                  len(_notifier.instances))
     except Exception as e:  # noqa: BLE001 - notifications must never stop the bridge
-        log.error("actionable notifications could not start: %s", e)
+        log.error("Actionable notifications could not start: %s", e)
         _notifier = None
         _close_conn()
     return _notifier

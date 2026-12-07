@@ -89,5 +89,5 @@ def check_gateway(store, settings, gateway_id: str, gateway_name: str, soc,
         return check(store, gateway_id, gateway_name, fc, soc=soc, capacity_kwh=cap,
                      now_ts=now_ts)
     except Exception as e:  # noqa: BLE001 — a notification never breaks the poll
-        log.debug("solar fill check failed: %s", e)
+        log.debug("Solar fill check failed: %s", e)
         return False

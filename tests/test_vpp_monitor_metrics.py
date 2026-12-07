@@ -37,7 +37,7 @@ def test_started_and_ended_carry_metrics_and_duration(monkeypatch, caplog):
     assert _run(IDLE, 1064.0, monkeypatch)["event"] == "stop"
     start, end = [r.getMessage() for r in caplog.records][-2:]
     assert "battery 4954 W, grid -4729 W, solar 0 W, load 225 W, SoC 95.0%" in start
-    assert "ENDED after 54 s" in end
+    assert "ended after 54s" in end
     assert "battery 0 W, grid 292 W, solar 0 W, load 292 W, SoC 94.0%" in end
 
 
@@ -46,7 +46,7 @@ def test_a_dispatch_already_running_at_start_has_no_made_up_duration(monkeypatch
     _run(DISPATCH, 1000.0, monkeypatch)            # first sight: already dispatching
     _run(IDLE, 1300.0, monkeypatch)
     end = caplog.records[-1].getMessage()
-    assert end.startswith("Battery dispatch ENDED —"), end
+    assert end.startswith("battery dispatch ended —"), end
 
 
 def test_a_missing_value_is_left_out_not_shown_as_zero():

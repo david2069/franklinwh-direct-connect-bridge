@@ -44,6 +44,6 @@ def test_message_and_poller_passes_capacity():
     _, msg = notify_engine.actionable.templates().render(
         "off_grid", gateway="Home", reason="grid outage",
         metrics="SoC 80%, home 2.0 kW — about 5 h 26 min left at current usage")
-    assert msg == ("Gateway went OFF-GRID [Home] (grid outage) — running on battery: "
+    assert msg == ("Gateway went off-grid [Home] (grid outage) — running on battery: "
                    "SoC 80%, home 2.0 kW — about 5 h 26 min left at current usage.")
     assert "capacity_kwh=" in POLLER

@@ -108,17 +108,17 @@ def explanations(store, gw, host: str | None) -> dict:
         from . import battery_control
         out["force"] = bool(host and battery_control.holds_force(host))
     except Exception as e:  # noqa: BLE001
-        log.debug("grid charge check: force state not read: %s", e)
+        log.debug("Grid charge check: force state not read: %s", e)
     if store is None:
         return out
     try:
         out["scheduled"] = bool(host and store.active_dispatches(host=host))
     except Exception as e:  # noqa: BLE001
-        log.debug("grid charge check: dispatches not read: %s", e)
+        log.debug("Grid charge check: dispatches not read: %s", e)
     try:
         from . import cloud_tou, site_time
         out["tou_charge"] = tou_charging(cloud_tou.latest(store, gw.id),
                                          site_time.now_known(host))
     except Exception as e:  # noqa: BLE001
-        log.debug("grid charge check: TOU schedule not read: %s", e)
+        log.debug("Grid charge check: TOU schedule not read: %s", e)
     return out

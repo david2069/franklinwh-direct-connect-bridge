@@ -32,7 +32,7 @@ def test_disclaimer_ack_persists_and_gates(monkeypatch):
     assert store.disclaimer_agreed(cid) is True
     # the agreement was written to the durable log
     msgs = [e["message"] for e in store.logs(limit=50)]
-    assert any("AGREED to the unofficial-app disclaimer" in m for m in msgs)
+    assert any("agreed to the unofficial-app disclaimer" in m for m in msgs)
 
 
 def test_one_acceptance_covers_the_installation():
