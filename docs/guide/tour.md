@@ -416,8 +416,25 @@ read from the FranklinWH cloud while it is signed in (read-only; see
 - **Live** / **Paused** — click to stop the 10-second refresh, so the view holds still
   while you read. Click again to resume.
 - **Export** — downloads the lines currently shown, with your filters, as a `.log` file.
+  <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.86</span> It's a menu: **Text (.log)** as before, **CSV** or **JSON**.
 
 The footer says how many lines are shown, and when the range holds more than were loaded.
+<span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.86</span> Lines come in pages of 100, with **Newer** and **Older** in the footer.
+
+**One layout on every sub-tab** <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.86</span> (#1104). Audit trail, Notifications and FranklinWH app
+messages use the Bridge log's table: **Time · Result · Source · Message**, a day row where
+the day changes, pages of 100, a search box and an **Export** menu (**CSV** or **JSON** of
+exactly what's shown, every page, each time in host time with its UTC offset). Each has its
+own filters:
+
+- **Audit trail:** result (ok, failed, sent) and source. It loads the latest 500 actions
+  (it was 50). Account emails are shown, and exported, masked.
+- **Notifications:** result, event and device. <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.86</span> One row per send, listing the devices
+  it went to; it was one row per device, so the same text repeated.
+- **FranklinWH app messages:** category. Times stay on the aGate's clock; the export says so
+  (`time_zone`: *aGate clock*) and adds when the bridge first saw each one (`seen`).
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.86</span> The sidebar lists the four sub-tabs under **Logs**, as it does for Network.
 To find a scheduler decision, the Scheduler's **History** view is usually quicker; see
 [Scheduler → Outcomes and audit](scheduler/outcomes.md#activity-log-results).
 

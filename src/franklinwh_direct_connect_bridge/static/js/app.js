@@ -2058,6 +2058,9 @@ document.addEventListener('alpine:init', () => {
            { id: 'published', label: 'Published by bridge' }, { id: 'ha-dashboard-card', label: 'Dashboard card' }],
       health: [{ id: 'overview', label: 'Overview' }, { id: 'reports', label: 'Reports' },
                { id: 'connection', label: 'Connection' }, { id: 'firmware', label: 'Firmware' }],   // #1112
+      // #1104: Logs' four sub-tabs, as Network's are.
+      logs: [{ id: 'log', label: 'Bridge log' }, { id: 'audit', label: 'Audit trail' },
+             { id: 'notify', label: 'Notifications' }, { id: 'appmsg', label: 'FranklinWH app messages' }],
       control: [{ id: 'control-mode', label: 'Operating mode' }, { id: 'control-reserve', label: 'Reserve SoC' },
                 { id: 'control-battery', label: 'Battery Control' }, { id: 'control-gateway', label: 'Gateway' },
                 { id: 'control-offgrid', label: 'Off-grid' }],
@@ -2106,6 +2109,7 @@ document.addEventListener('alpine:init', () => {
       if (group === 'smart_dispatch') return this.smartDispatchView === c.id;
       if (group === 'ha') return c.id === 'ha-dashboard-card' ? false : this.haView === c.id;
       if (group === 'health') return this.healthView === c.id;
+      if (group === 'logs') return this.logsView === c.id;
       return false;
     },
     openNavChild(group, c) {
@@ -2128,6 +2132,9 @@ document.addEventListener('alpine:init', () => {
         if (card) setTimeout(() => { const el = document.getElementById(c.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
       } else if (group === 'health') {
         window.dispatchEvent(new CustomEvent('fwh-open-health', { detail: { view: c.id } }));
+      } else if (group === 'logs') {
+        this.logsView = c.id;                         // logs_tab.js loads it when shown
+        if (c.id === 'audit') this.loadControlLog();
       } else if (group === 'control') {
         setTimeout(() => { const el = document.getElementById(c.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
       }
@@ -2435,7 +2442,8 @@ document.addEventListener('alpine:init', () => {
     controlLog: [],
     async loadControlLog() {
       try {
-        const d = await (await fetch('api/control-log?limit=50')).json();
+        // 500: Logs → Audit trail pages it, 100 a page (#1104); it loaded 50.
+        const d = await (await fetch('api/control-log?limit=500')).json();
         this.controlLog = (d && d.events) || [];
       } catch (e) { this.controlLog = []; }
     },

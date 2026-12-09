@@ -48,7 +48,8 @@ def test_recent_notifications_scroll_in_a_fixed_height_with_the_full_list_in_log
     assert 'data-testid="notify-recent"' in block and "overflow-y-auto" in block
     assert "logsView = 'notify'" in block
     logs = (ROOT / "templates/tabs/logs.html").read_text()
-    assert "logsView === 'notify'" in logs and "notifyLog" in logs
+    assert "logsView === 'notify'" in logs and "viewPage($store.app.logsView)" in logs
+    assert "for (const e of this.notifyLog || [])" in (ROOT / "static/js/logs_tab.js").read_text()
     assert "async loadNotifyLog(" in (ROOT / "static/js/logs_tab.js").read_text()
     from franklinwh_direct_connect_bridge import tab_access
     assert tab_access.read_allowed(("logs",), "/api/notify/log")

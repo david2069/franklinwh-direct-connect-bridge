@@ -4255,8 +4255,14 @@ def create_app() -> FastAPI:
 
     @app.get("/api/notify/log")
     def api_notify_log(limit: int = Query(100, ge=1, le=500), event: str | None = Query(None)):
+        from . import notify_engine
         st = _ha_store()
-        return {"events": (st.notify_log(limit=limit, event=event) if st else [])}
+        # Each event's label, as Settings → Notifications names it, so Logs shows it without
+        # reading the trigger settings, which a Logs-only role can't (#1104).
+        labels = {k: v.get("label") or k
+                  for k, v in (notify_engine.config(st).get("triggers") or {}).items()}
+        return {"events": (st.notify_log(limit=limit, event=event) if st else []),
+                "labels": labels}
 
     @app.get("/api/notify/recent")
     def api_notify_recent(hours: int = Query(24, ge=1, le=168)):

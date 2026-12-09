@@ -15,9 +15,18 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 - **Bridge log: a day row wherever the day changes** (#1120), so lines either side of
   midnight no longer read as one day.
+- **Logs: one layout on every sub-tab** (#1104). Audit trail, Notifications and FranklinWH
+  app messages now use the Bridge log's table, with a day row where the day changes, a
+  search box, their own filters (result, source, event, device, category) and pages of
+  100 (the Bridge log too). Every sub-tab has an **Export** menu: **CSV** or **JSON** of
+  what's shown, times in host time with the UTC offset; the Bridge log keeps its .log
+  export. The sidebar lists the four sub-tabs under Logs.
 
 ### Changed
 
+- **Logs → Notifications shows one row per send** (#1104), with the devices it went to; it
+  showed one row per device, so the same text repeated. **Logs → Audit trail** loads the
+  latest 500 actions (it was 50).
 - **Smart Energy Dispatch can be switched to through the FranklinWH Cloud API** (#1145),
   from the top bar, Control, the Dashboard, the mode API, Home Assistant's Operating Mode
   select and a schedule's mode step. The bridge first checks with the cloud that the
