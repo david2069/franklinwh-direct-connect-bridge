@@ -139,6 +139,25 @@ function logsTab() {
       });
     },
 
+    // The shown lines with a day row wherever the calendar day changes, and before the
+    // first line (#1120): "Last 7 days" showed times only, so 11:55 PM and 12:12 AM read
+    // as one day. Host time, as the Time column.
+    rowsWithDays() {
+      let prev = null;
+      return this.filtered().map((e) => {
+        const day = this.fmtDay(e.ts);
+        const out = { e, day: day !== prev ? day : '' };
+        prev = day;
+        return out;
+      });
+    },
+
+    fmtDay(ts) {
+      if (ts == null) return '';
+      try { return this.$store.app._fmtHostTime(ts, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); }
+      catch (e) { return ''; }
+    },
+
     // Download the currently-shown lines as a plain .log (respects all filters).
     exportLogs() {
       const lines = this.filtered().slice().reverse().map((e) => {  // oldest-first in the file
