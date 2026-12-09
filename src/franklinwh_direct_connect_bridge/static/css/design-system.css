@@ -255,6 +255,11 @@ body {
   font-size: .75rem; font-weight: 400; line-height: 1.45; white-space: normal;
   box-shadow: 0 8px 24px rgba(0,0,0,.35);
 }
+/* On a phone a (?) near the right edge would open off-screen: show it as a strip above the
+   bottom bar instead, the full width less a margin. */
+@media (max-width: 640px) {
+  .help-pop { position: fixed; top: auto; left: 12px; right: 12px; bottom: 92px; width: auto; }
+}
 .chip.vpp     { background: hsla(265,85%,66%,.18);  color: #b388ff; }
 /* Off-grid: unmissable, solid red with a soft pulse — the aGate is islanded. */
 .chip.offgrid { background: hsla(343,88%,55%,.9);   color: #fff; box-shadow: 0 0 0 0 hsla(343,88%,55%,.55); animation: chip-pulse 2s infinite; }

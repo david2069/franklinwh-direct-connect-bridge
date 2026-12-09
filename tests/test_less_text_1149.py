@@ -1,0 +1,44 @@
+"""#1149 (owner, 2026-12-10): "Too much verse in mobile … (?) for hover text or click for
+mobile will save space … In generally too long text in many fields describing useless info."
+
+A long description becomes a short lead plus a (?) that holds the full text: hover opens it
+where there is a mouse, a tap on a phone. Nothing is removed. Warnings and confirmations
+stay visible."""
+from pathlib import Path
+
+from jinja2 import Environment, FileSystemLoader
+
+ROOT = Path(__file__).resolve().parents[1] / "src" / "franklinwh_direct_connect_bridge"
+TPL = ROOT / "templates"
+MACRO = (TPL / "partials/help.html").read_text()
+SETTINGS = (TPL / "tabs/settings.html").read_text()
+CSS = (ROOT / "static/css/design-system.css").read_text()
+
+
+def test_the_macro_opens_on_hover_with_a_mouse_and_on_a_tap():
+    assert "{% macro help(" in MACRO and "{{ caller() }}" in MACRO
+    assert "matchMedia('(hover: hover)').matches" in MACRO       # a tap is not a hover
+    assert '@click.stop="hov ? (hov = false) : (tip = !tip)"' in MACRO
+    assert '@click.outside="tip = false"' in MACRO
+
+
+def test_on_a_phone_the_text_opens_on_screen():
+    assert "@media (max-width: 640px)" in CSS
+    i = CSS.index("@media (max-width: 640px)")
+    assert ".help-pop { position: fixed;" in CSS[i:i + 200]
+
+
+def test_settings_renders_and_its_descriptions_are_behind_help():
+    env = Environment(loader=FileSystemLoader(str(TPL)))
+    out = env.get_template("tabs/settings.html").render(request=None)
+    assert out.count('class="help-tip"') == 13
+    assert SETTINGS.startswith('{% from "partials/help.html" import help %}')
+    # the full text is still there, behind the (?)
+    assert "{% call help() %}A <strong>mock</strong> is an in-process emulated aGate" in SETTINGS
+    assert "An emulated aGate, for trying the bridge without hardware. {% call help() %}" in SETTINGS
+
+
+def test_warnings_and_confirmations_stay_visible():
+    for keep in ("Security is off (quick start", "Turn off local history?"):
+        i = SETTINGS.index(keep)
+        assert "{% call help() %}" not in SETTINGS[i - 200:i], keep

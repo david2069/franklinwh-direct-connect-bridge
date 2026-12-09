@@ -1,0 +1,14 @@
+{#- (?) help (#1149, owner 2026-12-10: "Too much verse in mobile … (?) for hover text or click
+    for mobile will save space"). A description behind a small button: hover opens it where
+    there is a mouse, a tap toggles it on a phone (a tap also fires mouseenter, so hover-open
+    is only on devices that can hover). Usage:
+      {% from "partials/help.html" import help %}
+      {% call help() %}What this card does.{% endcall %}
+-#}
+{% macro help(testid="") -%}
+<span class="help" x-data="{ tip: false, hov: false }"
+      @mouseenter="if (matchMedia('(hover: hover)').matches) { tip = true; hov = true }"
+      @mouseleave="if (hov) { tip = false; hov = false }"><button type="button" class="help-tip"
+      @click.stop="hov ? (hov = false) : (tip = !tip)" aria-label="More about this">?</button><span
+      x-show="tip" x-cloak @click.outside="tip = false" class="help-pop"{% if testid %} data-testid="{{ testid }}"{% endif %}>{{ caller() }}</span></span>
+{%- endmacro %}

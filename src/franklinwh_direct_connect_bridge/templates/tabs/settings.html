@@ -1,3 +1,4 @@
+{% from "partials/help.html" import help %}
 {% from "partials/dialog_msg.html" import dialog_msg %}
 {% from "partials/device_multiselect.html" import device_multiselect %}
 <!-- ── Settings Tab (read-only) ───────────────────────────── -->
@@ -217,10 +218,8 @@
     <span class="text-[10px] uppercase tracking-wide" style="color:var(--text-faint)">const.* sensors</span>
   </div>
   <div class="card space-y-3">
-    <p class="text-xs" style="color:var(--text-faint)">
-      SoC parameters your automations use — available as <span class="font-mono">const.*</span>
-      condition sensors in the Schedule builder. Not read from the aGate; set them here.
-    </p>
+    <p class="text-xs" style="color:var(--text-faint)">Values your automations use (<span class="font-mono">const.*</span>). {% call help() %}SoC parameters your automations use — available as <span class="font-mono">const.*</span>
+      condition sensors in the Schedule builder. Not read from the aGate; set them here.{% endcall %}</p>
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
       <label class="flex flex-col gap-1"><span class="text-xs" style="color:var(--text-secondary)">Min Discharge SoC (%)</span>
         <input type="number" min="0" max="100" step="1" class="form-control form-control-sm" x-model.number="constants.min_discharge_soc"></label>
@@ -355,7 +354,7 @@
                    :placeholder="'ports (' + $store.app.ports.dc + ')'" title="Blank = the Direct Connect port. A port, list or range finds emulators: 9020, 9000,9020 or 9020-9030">
             <button class="btn btn-secondary btn-sm ml-auto" @click="cancelAddGateway()">Close</button>
           </div>
-          <p class="text-[10px] mt-1" style="color:var(--text-faint)">Sweeps TCP <span x-text="$store.app.ports.dc"></span>, where every aGate listens, and confirms each with a Direct-Connect Local-API login. No manual entry needed — finds 0, 1 or more. To find emulators, give a port, list or range (9020, 9000,9020 or 9020-9030): a gateway on any other port is an emulator.</p>
+          <p class="text-[10px] mt-1" style="color:var(--text-faint)">Finds the aGates on your network. {% call help() %}Sweeps TCP <span x-text="$store.app.ports.dc"></span>, where every aGate listens, and confirms each with a Direct-Connect Local-API login. No manual entry needed — finds 0, 1 or more. To find emulators, give a port, list or range (9020, 9000,9020 or 9020-9030): a gateway on any other port is an emulator.{% endcall %}</p>
           <template x-if="scanCands !== null">
             <div class="mt-2 space-y-1">
               <template x-if="!confirmedCands().length">
@@ -399,16 +398,14 @@
         <!-- Mock gateway (in-process emulator) — OPTIONAL, for testing only -->
         <details class="border-t pt-3" style="border-color:var(--border)">
           <summary class="text-xs uppercase tracking-wide cursor-pointer" style="color:var(--text-secondary)">Add a mock gateway (testing) <span class="text-[9px] px-1.5 rounded ml-1" style="background:rgba(167,139,250,.2);color:#c4b5fd">OPTIONAL</span></summary>
-          <p class="text-[11px] text-slate-500 my-2 leading-relaxed">
-            A <strong>mock</strong> is an in-process emulated aGate — no hardware, no network, running inside
+          <p class="text-[11px] text-slate-500 my-2 leading-relaxed">An emulated aGate, for trying the bridge without hardware. {% call help() %}A <strong>mock</strong> is an in-process emulated aGate — no hardware, no network, running inside
             the bridge — for trying the UI and dashboards. Each mock is a deterministic
             <em>seed-derived</em> site: it simulates <strong>battery + aPowers, live power flow, operating
             modes, Smart Circuits and daily energy history</strong>. It does <strong>not</strong> simulate a
             Generator or V2L (those read as absent). Set the number of aPowers (1–8); an optional seed makes
             the profile reproducible (leave blank for a random one). A mock is <strong>never published to
             Home Assistant</strong>, so synthetic data never pollutes your HA statistics. Remove it anytime with the
-            gateway's <em>Edit → Remove</em>.
-          </p>
+            gateway's <em>Edit → Remove</em>.{% endcall %}</p>
           <div class="flex flex-wrap items-end gap-3">
             <label class="text-xs" style="color:var(--text-secondary)">Name
               <input class="form-control form-control-sm block mt-1" style="width:9rem" x-model="mockForm.label" placeholder="Mock"></label>
@@ -476,7 +473,7 @@
             <span x-show="gwEdit.is_default" class="chip ok" style="font-size:.6rem">default</span>
             <button x-show="!gwEdit.is_default" type="button" class="btn btn-secondary btn-sm"
                     :disabled="!gwEdit.was_enabled" @click="makeDefaultGateway()">Make default</button></div>
-          <p class="text-[10px]" style="color:var(--text-faint)">The default gateway is listed first and is the active gateway when the page opens, and whenever the active one is disabled or offline.<span x-show="!gwEdit.is_default && !gwEdit.was_enabled"> Enable this gateway before making it the default.</span></p>
+          <p class="text-[10px]" style="color:var(--text-faint)">The default gateway is the one that opens first. {% call help() %}The default gateway is listed first and is the active gateway when the page opens, and whenever the active one is disabled or offline.<span x-show="!gwEdit.is_default && !gwEdit.was_enabled"> Enable this gateway before making it the default.</span>{% endcall %}</p>
         </div>
         <p x-show="gwEdit.is_mock" class="text-[10px]" style="color:var(--text-faint)">Mock host/port are managed by the in-process emulator. Changing aPowers restarts it. A mock is never published to Home Assistant.</p>
         <p class="text-[10px]" style="color:var(--text-faint)">Poll interval &amp; timeout are global (Connection, above) and apply on reconnect.</p>
@@ -520,7 +517,7 @@
     <span class="text-[10px] uppercase tracking-wide" style="color:var(--text-faint)">system.* sensors</span>
   </div>
   <div class="card space-y-3">
-    <p class="text-xs" style="color:var(--text-faint)">Install characteristics for this gateway — derived from the aGate where possible, editable below. Exposed as <span class="font-mono">system.*</span> schedule sensors. Storing overrides does not write to the device.</p>
+    <p class="text-xs" style="color:var(--text-faint)">This gateway's install details (<span class="font-mono">system.*</span>). {% call help() %}Install characteristics for this gateway — derived from the aGate where possible, editable below. Exposed as <span class="font-mono">system.*</span> schedule sensors. Storing overrides does not write to the device.{% endcall %}</p>
     <div class="grid grid-cols-2 gap-3">
       <label class="flex flex-col gap-1"><span class="text-xs" style="color:var(--text-secondary)">Solar type <span x-show="sysDerived('solar_type')" class="text-[9px] uppercase tracking-wide" style="color:var(--text-faint)" :title="(systemSetup._sources || {}).solar || ''">derived</span></span>
         <select class="form-control form-control-sm" x-model="systemSetup.solar_type" x-init="$nextTick(() => { $el.value = systemSetup.solar_type })"><option value="none">None</option><option value="ac">AC-coupled</option><option value="dc">DC (aPower S)</option><option value="remote">Remote / MPPT</option></select></label>
@@ -568,7 +565,7 @@
     <div class="flex-1 border-t border-white/[0.08]"></div>
   </div>
   <div class="card space-y-3" data-testid="wear-setup">
-    <p class="text-xs" style="color:var(--text-faint)">From your battery warranty. The FranklinWH cloud, when signed in, fills the end date and warranted throughput; check them against your warranty and save. Nothing here writes to the device.</p>
+    <p class="text-xs" style="color:var(--text-faint)">From your battery warranty. {% call help() %}From your battery warranty. The FranklinWH cloud, when signed in, fills the end date and warranted throughput; check them against your warranty and save. Nothing here writes to the device.{% endcall %}</p>
     <template x-if="wear">
       <div class="space-y-3">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -816,10 +813,8 @@
         </div>
       </template>
     </div>
-    <p class="text-[11px]" style="color:var(--text-faint)">
-      Azimuth (Open-Meteo convention): 0=south · −90=east · 90=west · ±180=north. Tilt = degrees
-      from horizontal (roof pitch is typically ~20–25°).
-    </p>
+    <p class="text-[11px]" style="color:var(--text-faint)">Panel direction and tilt. {% call help() %}Azimuth (Open-Meteo convention): 0=south · −90=east · 90=west · ±180=north. Tilt = degrees
+      from horizontal (roof pitch is typically ~20–25°).{% endcall %}</p>
   </div>
   </div>
   <div x-show="sub==='billing'" x-cloak class="space-y-6">
@@ -911,11 +906,9 @@
         <button @click="$store.app.setAccent('')" class="chip muted" style="font-size:.6rem" title="Reset to default green">reset</button>
       </div>
     </div>
-    <p class="text-xs text-slate-500 pt-1">
-      Display preferences only — stored in this browser, applied live. Theme and accent are the same
+    <p class="text-xs text-slate-500 pt-1">Stored in this browser. {% call help() %}Display preferences only — stored in this browser, applied live. Theme and accent are the same
       settings the top-bar sun/moon button and the terminal header expose. Navigation: Auto uses the
-      sidebar on tablets/desktop (≥ 768 px) and the bottom bar on phones; override to force either. Accent recolours the whole UI; a very pale custom colour can reduce contrast.
-    </p>
+      sidebar on tablets/desktop (≥ 768 px) and the bottom bar on phones; override to force either. Accent recolours the whole UI; a very pale custom colour can reduce contrast.{% endcall %}</p>
   </div>
 
   </div>
@@ -1105,8 +1098,7 @@
     </div>
     <p class="text-xs text-slate-500" x-show="history.info.bms_bytes != null" x-cloak
        x-text="'Battery tab recordings take about ' + ((history.info.bms_bytes || 0) / 1048576).toFixed(1) + ' MB now. Older ones are deleted first when either limit is passed; one still recording is kept.'"></p>
-    <p class="text-xs text-slate-500" x-show="history.info.is_ha_addon" x-cloak>
-      In Home Assistant, the recorder also keeps the values this bridge publishes over MQTT, so this is a second copy of them. It stays on because the bridge's own charts read only this one.</p>
+    <p class="text-xs text-slate-500" x-show="history.info.is_ha_addon" x-cloak>Home Assistant keeps a second copy. {% call help() %}In Home Assistant, the recorder also keeps the values this bridge publishes over MQTT, so this is a second copy of them. It stays on because the bridge's own charts read only this one.{% endcall %}</p>
     {{ dialog_msg('history.msg') }}
   </div>
 
@@ -2111,15 +2103,13 @@
         <option value="resume">Resume — re-arm for the remaining window (else release)</option>
       </select>
     </label>
-    <p class="text-[11px]" style="color:var(--text-faint)">
-      On startup the bridge checks for a scheduled dispatch it left in-flight and applies this
+    <p class="text-[11px]" style="color:var(--text-faint)">What happens to a dispatch left running at a restart. {% call help() %}On startup the bridge checks for a scheduled dispatch it left in-flight and applies this
       policy. <strong>Release</strong> (the default) clears a force this bridge started and never
       released once its window has passed, and re-arms the auto-release if the window is still
       open. A force with no record here (another Modbus client's) is never touched.
       <strong>Notify</strong> only alerts your notification devices and never commands the
       battery on boot. <strong>Resume</strong> re-forces for whatever time is left in the
-      window. Interruptions are always logged (Schedule → activity log, battery-dispatch filter).
-    </p>
+      window. Interruptions are always logged (Schedule → activity log, battery-dispatch filter).{% endcall %}</p>
   </div>
 
   </div>
@@ -2251,11 +2241,9 @@
             </span>
           </template>
         </div>
-        <p class="text-[11px]" style="color:var(--text-faint)">
-          Leave the host blank to use each gateway's own IP (the usual case — the aGate's
+        <p class="text-[11px]" style="color:var(--text-faint)">Blank uses each gateway's own IP. {% call help() %}Leave the host blank to use each gateway's own IP (the usual case — the aGate's
           Modbus TCP Server is on the same IP). Set it only when the <strong>default gateway's</strong>
-          Modbus TCP Server is reachable at a different host/port; other gateways always use their own.
-        </p>
+          Modbus TCP Server is reachable at a different host/port; other gateways always use their own.{% endcall %}</p>
       </div>
     </div>
   </div>
@@ -2368,10 +2356,8 @@
     <div class="flex items-center justify-between gap-3 flex-wrap">
       <div>
         <div class="text-[10px] uppercase tracking-widest text-slate-500">Mapping <a :href="$store.app.guideUrl('tour/#integration-mapping-and-the-probe')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a></div>
-        <p class="text-sm text-slate-500">
-          Where each value comes from, and a <span class="font-medium">Probe</span> that reads it live.
-          Probe before you trust a mapping — a field's name does not tell you which frame carries it.
-        </p>
+        <p class="text-sm text-slate-500">Where each value comes from, with a live Probe. {% call help() %}Where each value comes from, and a <span class="font-medium">Probe</span> that reads it live.
+          Probe before you trust a mapping — a field's name does not tell you which frame carries it.{% endcall %}</p>
       </div>
       <div class="flex items-center gap-2">
         <button class="btn btn-secondary btn-sm" @click="load()" :disabled="loading"
@@ -2477,11 +2463,9 @@
       </template>
     </div>
 
-    <p class="text-[11px]" style="color:var(--text-faint)">
-      A probe reads the device now and shows the frame it used and the exact request sent, so a mapping
+    <p class="text-[11px]" style="color:var(--text-faint)">A probe reads the device now. {% call help() %}A probe reads the device now and shows the frame it used and the exact request sent, so a mapping
       can be checked rather than assumed. SunSpec note: this aGate's map starts at offset <span class="font-mono">0</span>,
-      not <span class="font-mono">40000</span> — a 4xxxx address must be converted first.
-    </p>
+      not <span class="font-mono">40000</span> — a 4xxxx address must be converted first.{% endcall %}</p>
   </div>
 
   <!-- Everything editable here auto-saves on change (persisted across restarts). -->
