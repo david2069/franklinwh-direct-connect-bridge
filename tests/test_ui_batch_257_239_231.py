@@ -62,7 +62,7 @@ def test_logs_api_carries_short_and_full_name():
 
 def test_logs_cell_shows_short_name_with_full_name_tooltip():
     t = (TPL / "tabs/logs.html").read_text()
-    assert ':title="e.name" x-text="e.short || e.name"' in t
+    assert ':title="r.e.name" x-text="r.e.short || r.e.name"' in t
     assert "hidden sm:inline\" x-text=\"e.name\"" not in t   # shown on phones too
 
 
