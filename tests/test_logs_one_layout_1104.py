@@ -209,7 +209,7 @@ def test_on_a_phone_the_message_gets_its_own_wrapped_line():
     assert "flex flex-wrap sm:flex-nowrap" in block
     assert 'basis-full sm:basis-auto sm:flex-1 min-w-0 whitespace-normal break-words' in block
     assert "min-w-max" not in block and "whitespace-nowrap sm:whitespace-normal" not in block
-    assert 'class="chip whitespace-nowrap"' in block
+    assert 'class="chip chip-sm whitespace-nowrap"' in block
 
 
 def test_the_sidebar_lists_the_four_sub_tabs():
@@ -233,3 +233,32 @@ def test_the_notification_log_carries_each_events_label(tmp_path, monkeypatch):
     d = TestClient(app_module.create_app()).get("/api/notify/log?limit=5").json()
     assert d["labels"]["mode_change"] == "Operating mode changed"
     assert "/api/notify/triggers" not in JS
+
+
+# ── Owner, 2026-12-10 (phone): less chrome above the log ────────────────────────────────
+
+TABS = ROOT / "templates/tabs"
+
+
+@pytest.mark.parametrize("tab", ["logs", "solar", "circuits"])
+def test_the_hidden_live_notice_takes_no_space(tab):
+    """A hidden first child still took the space-y gap: the title sat 30 px down."""
+    t = (TABS / f"{tab}.html").read_text()
+    assert '<template x-if="liveCapped" hidden>' in t and 'x-show="liveCapped"' not in t
+
+
+def test_each_sub_tabs_description_is_behind_the_help_button():
+    assert 'data-testid="logs-help"' in LOGS and 'data-testid="logs-help-text"' in LOGS
+    assert "matchMedia('(hover: hover)').matches" in LOGS            # a tap isn't a hover
+    assert '@click="hov ? (hov = false) : (tip = !tip)"' in LOGS
+    for gone in ("Stored in the metrics", "Every consequential control invoked",
+                 "with each cloud status check (every 5 minutes by default)"):
+        assert gone not in LOGS, gone
+    assert "Sign in to the FranklinWH cloud" in LOGS            # what needs action stays
+    assert "Storm Hedge active" in LOGS
+
+
+def test_log_tables_use_the_small_chip():
+    css = (ROOT / "static/css/design-system.css").read_text()
+    assert ".chip.chip-sm {" in css and ".help-pop {" in css
+    assert LOGS.count('class="chip chip-sm') == 2

@@ -235,6 +235,26 @@ body {
 .chip.error   { background: hsla(343,88%,60%,.15); color: var(--danger); }
 .chip.warn    { background: hsla(43,96%,56%,.15);  color: var(--warn); }
 .chip.muted   { background: var(--surface-2);      color: var(--text-muted); }
+/* A smaller chip for dense tables, such as Logs (owner, 2026-12-10: the pill was too big
+   on a phone). */
+.chip.chip-sm { padding: 0 6px; font-size: .6rem; line-height: 1.5; }
+
+/* (?) help: a page's description behind a small button, opened by hover on a desktop and
+   by a tap on a phone, so a phone shows content rather than prose (owner, 2026-12-10). */
+.help { position: relative; display: inline-flex; }
+.help-tip {
+  width: 18px; height: 18px; border-radius: 99px; font-size: .7rem; font-weight: 600;
+  line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); color: var(--text-secondary); background: transparent;
+}
+.help-tip:hover { color: var(--text-primary); border-color: var(--text-secondary); }
+.help-pop {
+  position: absolute; top: 24px; left: 0; z-index: 30; width: min(18rem, 80vw);
+  padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface-1, #1e293b); color: var(--text-secondary);
+  font-size: .75rem; font-weight: 400; line-height: 1.45; white-space: normal;
+  box-shadow: 0 8px 24px rgba(0,0,0,.35);
+}
 .chip.vpp     { background: hsla(265,85%,66%,.18);  color: #b388ff; }
 /* Off-grid: unmissable, solid red with a soft pulse — the aGate is islanded. */
 .chip.offgrid { background: hsla(343,88%,55%,.9);   color: #fff; box-shadow: 0 0 0 0 hsla(343,88%,55%,.55); animation: chip-pulse 2s infinite; }
