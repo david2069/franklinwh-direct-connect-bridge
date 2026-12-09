@@ -1,0 +1,27 @@
+name: PII check
+# CLAUDE.md "What evidence can be published": no serials, MACs, home paths or real emails.
+# tools/pii_check.py was a PR-template tick-box only, and a real aGate serial reached main
+# twice (#1141). Now every pull request and every push to main runs it.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pii:
+    name: PII check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Scan tracked files
+        env:
+          PII_DENYLIST: ${{ secrets.PII_DENYLIST }}
+        run: python3 tools/pii_check.py
