@@ -20,6 +20,8 @@ import time
 from hems import forecast as hforecast
 from hems.adapters import open_meteo
 
+from .durations import fmt_duration
+
 log = logging.getLogger(__name__)
 
 OPEN_METEO = "https://api.open-meteo.com/v1/forecast"
@@ -40,10 +42,14 @@ WEATHER_CODES = {
 
 _cache: dict = {}   # key -> (ts, data)
 # A failing fetch is remembered (#927): no new fetch for the key until its back-off has
-# passed (1 min, doubling to 15), and one fetch at a time per key, so callers share it.
-BACKOFF_S, BACKOFF_MAX_S = 60, 900
+# passed (1 min, doubling to 30, #1121), and one fetch at a time per key, so callers share it.
+BACKOFF_S, BACKOFF_MAX_S = 60, 1800
 _fail: dict = {}    # key -> (failures in a row, next try ts)
 _fail_error: dict = {}   # key -> the last failure's text
+# One outage for the whole forecast, not one per key (#1121): the first failure is logged
+# once, with when it started, and the recovery once. Several keys (each site, the 48-hour
+# model) used to log a warning each, and again after every brief success.
+_outage: dict = {"since": None, "fails": 0}
 _locks: dict = {}   # key -> Lock
 _locks_guard = threading.Lock()
 
@@ -127,18 +133,33 @@ def forecast(lat: float, lon: float, *, kwp: float = 5.0, tilt: float = 20.0,
                    else _fetch(lat, lon, tilt, azimuth, days=days))
             out = _compute(raw, kwp, calibration(store, cal_key))
         except Exception as e:                                   # noqa: BLE001
-            if not streak:
-                log.warning("Solar forecast fetch failed: %s (retrying with back-off)", e)
+            _outage["fails"] += 1
+            if _outage["since"] is None:
+                _outage["since"] = now
+                log.warning("Solar forecast unavailable since %s (%s); retrying with back-off",
+                            time.strftime("%H:%M", time.localtime(now)), _reason(e))
             else:
-                log.debug("Solar forecast fetch failed again (%d): %s", streak + 1, e)
+                log.debug("Solar forecast fetch failed again (%d): %s", _outage["fails"], e)
             _fail[key] = (streak + 1, now + min(BACKOFF_S * 2 ** streak, BACKOFF_MAX_S))
             _fail_error[key] = str(e)
             return _failed(key, str(e))
         if streak:
-            log.info("Solar forecast recovered after %d failed fetch(es)", streak)
             _fail.pop(key, None); _fail_error.pop(key, None)
+        if _outage["since"] is not None:
+            log.info("Solar forecast recovered after %s (%d failed fetches)",
+                     fmt_duration(now - _outage["since"]), _outage["fails"])
+            _outage["since"], _outage["fails"] = None, 0
         _cache[key] = (now, out)
         return out
+
+
+def _reason(e: Exception) -> str:
+    """A failure in words: a name that would not resolve is a DNS failure (#1121)."""
+    import socket
+    err = getattr(e, "reason", e)
+    if isinstance(err, socket.gaierror) or "Errno -3" in str(e) or "Errno -2" in str(e):
+        return "DNS lookup failed"
+    return str(e)[:120]
 
 
 def _failed(key: str, err: str) -> dict:
