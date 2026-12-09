@@ -33,11 +33,15 @@ def test_control_shows_sed_when_the_aGate_lists_it():
     assert f"reserveFor('{SED}')" in card
 
 
-def test_control_sed_is_read_only():
+def test_control_sed_switches_only_to_sed_and_only_when_the_cloud_can():
+    """#1145 (owner 2026-12-09) replaced read-only with a switch through the FranklinWH
+    Cloud API. Still never another mode: the only switch on the card is to 'sed', guarded
+    by modeSwitchKey(), which is null without the cloud."""
     card = _mode_card()
     sed = card[card.index(f"<!-- {SED}"):]
-    assert "setMode(" not in sed
-    assert "FranklinWH app" in sed
+    assert re.findall(r"setMode\('([a-z]+)'\)", sed) == ["sed"]
+    assert "$store.app.modeSwitchKey('Smart Energy Dispatch') && $store.app.setMode('sed')" in sed
+    assert "Energy Optimiser in the FranklinWH app" in sed
 
 
 def test_dashboard_disables_switch_and_reserve_for_a_mode_the_bridge_cannot_set():

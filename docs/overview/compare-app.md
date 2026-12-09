@@ -39,7 +39,7 @@ side on the same aGate.
 | | FranklinWH app | Direct Connect Bridge |
 |---|---|---|
 | Self-Consumption, Time-of-Use, Emergency Backup | Yes | Yes |
-| **Energy Optimiser** (Smart Energy Dispatch) | Yes: switch it on, see its plan and savings | Shows the mode by the aGate's name; can't switch to it yet (see below) |
+| **Energy Optimiser** (Smart Energy Dispatch) | Yes: switch it on, see its plan and savings | Shows the mode by the aGate's name; switches to it through the FranklinWH Cloud API from 0.5.86 (see below) |
 | Reserve SoC | Yes | Yes, through the FranklinWH cloud (the aGate ignores a local write) |
 | TOU schedule | Edit it; utility tariff lists | Edit it (admins, with writes on), with a backup before every save, a read-back check and Restore |
 | Force charge / discharge at a set power | No | Yes, through the aGate's Modbus TCP Server (SunSpec Model 704); off until you turn the Modbus client on |
@@ -103,9 +103,11 @@ What the Bridge does with it today:
   can use it.
 - **Operating mode changed** tells you when the aGate moves in or out of it (on by default
   from 0.5.68).
-- The Bridge **can't switch to it yet**, and it doesn't show the plan or savings. Use the
-  app to turn it on or off. This is tracked in
-  [#988](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/988).
+- <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.86</span> The Bridge **switches to it through the FranklinWH Cloud API** when that is
+  signed in for the gateway
+  ([#1145](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/1145)).
+  Direct Connect has no way to switch to it. The Bridge doesn't show the plan or savings
+  yet ([#988](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/988)).
 
 !!! warning "Don't run a forced dispatch alongside it"
     A **Force charge** or **Force discharge** from the Bridge (or from another Modbus

@@ -32,12 +32,14 @@ def page():
     p.stop()
 
 
-def _choices(page, modes):
+def _choices(page, modes, sed_refusal="no cloud"):
+    """``sed_refusal``: the summary's ``sed_switch_refusal`` (#1145); None = the cloud can."""
     getter = _src("    get modeChoices() {", "    async setMode(alias) {")
     alias = _src("    modeAlias(name) {", "    get battery() {")
-    js = ("(modes) => { const o = { get modes() { return modes; }, " + alias + ", " + getter
+    js = ("([modes, why]) => { const o = { get modes() { return modes; }, "
+          "summary: { sed_switch_refusal: why }, " + alias + ", " + getter
           + " }; return o.modeChoices; }")
-    return page.evaluate(js, modes)
+    return page.evaluate(js, [modes, sed_refusal])
 
 
 def _m(name, active=False):
@@ -72,6 +74,7 @@ def test_no_mode_list_yet_gives_no_invented_modes(page):
 def test_the_menu_shows_the_app_only_note_and_the_empty_state():
     assert ':disabled="m.active || !m.settable"' in TOP
     assert "if (!m.active && m.settable) $store.app.setMode(m.alias)" in TOP
-    assert 'data-testid="topbar-mode-app-only">Switch to it in the FranklinWH app.' in TOP
+    assert 'data-testid="topbar-mode-app-only" x-text="m.whyNot"' in TOP
     assert "Waiting for the aGate's mode list." in TOP
-    assert "Switch to it there." in CONTROL           # the Control page says the same thing
+    # the Control page says the same thing, from the same helper (#1145)
+    assert "$store.app.modeWhyNot('Smart Energy Dispatch')" in CONTROL

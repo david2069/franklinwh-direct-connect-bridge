@@ -652,6 +652,81 @@ def _cloud_set_reserve(email: str, password: str, gateway: str | None,
     return asyncio.run(_run())
 
 
+#: Cloud ``set_mode`` reply code for a switch queued while the gateway is offline: accepted,
+#: applied when it is back (franklinwh-cloud 0.7.0; seen 2026-12-09 in the library's test).
+CLOUD_QUEUED_CODE = 176
+
+
+def _cloud_switch_sed(email: str, password: str, gateway: str) -> dict:
+    """Switch the gateway to Smart Energy Dispatch through franklinwh-cloud (#1145).
+
+    Checks enrolment first, without writing (``get_smart_energy_dispatch_status``), then
+    sends ``set_mode(7)``. Returns ``{"refused": why}`` when nothing was sent, else
+    ``{"accepted", "code", "message"}``. Accepted is not switched: the caller reads back."""
+    import asyncio
+    from franklinwh_cloud.exceptions import InvalidOperatingModeOption
+    from franklinwh_cloud.wrapper import FranklinWHCloud
+    gw = gateway.upper()                       # the cloud is case-sensitive (code 181)
+
+    async def _run():
+        cloud = FranklinWHCloud(email=email, password=password, gateway=gw)
+        await cloud.login()
+        await cloud.select_gateway(gw)
+        st = await cloud.get_smart_energy_dispatch_status()
+        if not st.get("enrolled"):
+            return {"refused": "This gateway isn't enrolled in Smart Energy Dispatch: accept "
+                               "the invitation in the FranklinWH app first."}
+        if st.get("can_enable") is False:
+            return {"refused": "The FranklinWH cloud says it can't be turned on here: "
+                               + (st.get("disable_reason") or "no reason given")}
+        try:
+            accepted = await cloud.set_mode(SED_WORKMODE)
+        except InvalidOperatingModeOption as e:     # the library's own check, before a write
+            return {"refused": str(e) or "The FranklinWH cloud library refused it."}
+        reply = getattr(cloud, "last_set_mode_response", None) or {}
+        return {"accepted": bool(accepted), "code": reply.get("code"),
+                "message": reply.get("message") or reply.get("msg") or ""}
+
+    return asyncio.run(_run())
+
+
+def switch_to_sed(s: Settings, *, serial: str) -> dict:
+    """Ask the FranklinWH cloud to switch ``serial`` to Smart Energy Dispatch (#1145, owner
+    2026-12-09: "use cloud API to switch to SED"). Direct Connect has no equivalent: a local
+    1727 write to it held once and fell back to Time-of-Use once (#1015). Same guards as
+    the reserve write: the breaker and the sign-in hold. Returns ``{"ok", "queued", "code",
+    "detail"}``; raises on a transport or sign-in failure."""
+    if not (s.fwh_cloud_email and s.fwh_cloud_password):
+        raise ReserveUnavailable("no FranklinWH Cloud API sign-in")
+    if not (serial or "").strip():
+        raise ValueError("no aGate serial: the switch is sent to one named gateway")
+    if _cloud_auth["state"] == "locked":
+        raise ReserveLocked(
+            "cloud sign-in is temporarily disabled after repeated failures — re-enter your "
+            "FranklinWH credentials to try again")
+    guard_login(s.fwh_cloud_email, "mode switch")    # raises while the hold is on
+    try:
+        out = _cloud_switch_sed(s.fwh_cloud_email, s.fwh_cloud_password, serial)
+    except Exception as e:  # noqa: BLE001 — feed the breaker so bad creds don't hammer cloud
+        note_login_result(s.fwh_cloud_email, "mode switch", e)
+        _note_auth_failure(str(e) or type(e).__name__, counts=_is_auth_rejection(e))
+        raise
+    note_login_result(s.fwh_cloud_email, "mode switch", None)
+    _note_auth_success()
+    if out.get("refused"):
+        return {"ok": False, "queued": False, "code": None, "detail": out["refused"]}
+    code, msg = out.get("code"), out.get("message") or ""
+    if not out.get("accepted"):
+        why = f"code {code}" + (f": {msg}" if msg else "")
+        return {"ok": False, "queued": False, "code": code,
+                "detail": f"The FranklinWH cloud refused it ({why})."}
+    queued = code == CLOUD_QUEUED_CODE
+    return {"ok": True, "queued": queued, "code": code,
+            "detail": ("The FranklinWH cloud queued it: the aGate is offline, and it applies "
+                       "when the aGate is back." if queued
+                       else "The FranklinWH cloud accepted it.")}
+
+
 def cloud_target_refusal(s: Settings, *, serial: str | None, serial_locked: bool,
                          is_mock: bool) -> str | None:
     """Why the cloud can't act for this gateway, or None (#351, #379): the call goes to the

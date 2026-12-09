@@ -1749,6 +1749,20 @@ document.addEventListener('alpine:init', () => {
       if (n.includes('self')) return 'self';
       return null;                                      // e.g. Smart Energy Dispatch: not settable here
     },
+    //: The mode to send to switch to ``name``: its alias, or 'sed' for Smart Energy Dispatch
+    //  when the FranklinWH cloud can switch this gateway (#1145); null when it can't.
+    modeSwitchKey(name) {
+      const alias = this.modeAlias(name);
+      if (alias) return alias;
+      if (name === 'Smart Energy Dispatch' && this.summary.sed_switch_refusal === null) return 'sed';
+      return null;
+    },
+    //: Why ``name`` can't be switched to here (#1015, #1145).
+    modeWhyNot(name) {
+      if (name === 'Smart Energy Dispatch')
+        return 'Needs the FranklinWH Cloud API: Direct Connect has no way to switch to it.';
+      return 'Switch to it in the FranklinWH app.';
+    },
     get battery() {
       return this.summary.battery || {};
     },
@@ -2214,13 +2228,15 @@ document.addEventListener('alpine:init', () => {
     //  clickable. Empty until the first mode list is read.
     get modeChoices() {
       return this.modes.map(m => {
-        const alias = this.modeAlias(m.name);
-        return { key: m.name, alias, label: m.name, active: !!m.active, settable: !!alias };
+        const alias = this.modeSwitchKey(m.name);
+        return { key: m.name, alias, label: m.name, active: !!m.active, settable: !!alias,
+                 whyNot: alias ? '' : this.modeWhyNot(m.name) };
       });
     },
 
     async setMode(alias) {
-      const labels = { self: 'Self-Consumption', tou: 'Time-of-Use', backup: 'Emergency Backup' };
+      const labels = { self: 'Self-Consumption', tou: 'Time-of-Use', backup: 'Emergency Backup',
+                       sed: 'Smart Energy Dispatch' };
       const label = labels[alias] || alias;
       if (!await this.confirmDialog(`Switch operating mode to ${label}?`,
                                     { title: 'Switch mode' })) return;

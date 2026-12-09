@@ -156,10 +156,12 @@ Backup offers only that, and **Smart Energy Dispatch** appears when the aGate li
 Until the gateway's first poll the select offers Time-of-Use, Self-Consumption and
 Emergency Backup, as before. The entity and its id are unchanged.
 
-The bridge can't switch to Smart Energy Dispatch yet (#1015): choosing it is **refused**.
-Nothing is written to the aGate, the select goes back to the mode the aGate reports, and
-the refusal is in the bridge's log (a warning) and the Audit trail. Switch to it in the
-FranklinWH app. A mode the aGate doesn't list is refused the same way.
+<span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.86</span> Choosing **Smart Energy Dispatch** switches it through the FranklinWH Cloud API
+when that is signed in for the gateway (#1145), and the Audit trail records the outcome.
+Direct Connect has no way to switch to it (#1015), so without the Cloud API choosing it
+is **refused**: nothing is written to the aGate, the select goes back to the mode the
+aGate reports, and the refusal is in the bridge's log (a warning) and the Audit trail. A
+mode the aGate doesn't list is refused the same way.
 
 There is an **Operating Mode** sensor as well as the select:
 [Why Operating Mode appears twice](home-assistant.md#why-operating-mode-appears-twice).

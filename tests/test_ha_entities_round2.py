@@ -4,7 +4,8 @@
    published so "off" shows.
 2. Each aPower: SoC (1705 batSoc), and no bridge version as its firmware.
 3. Operating Mode offers the modes the aGate's mode list names; a listed mode the bridge
-   can't switch to (Smart Energy Dispatch, #1015) is refused, never silently ignored.
+   can't switch to (Smart Energy Dispatch without the Cloud API, #1015, #1145) is refused,
+   never silently ignored.
 4. Import / Export Price Now and Tariff Type: negative prices pass through, unknown is
    unavailable, not 0.
 5. Smart Dispatch: Auto, the next action and its time, today's cost and credit; published
@@ -253,7 +254,7 @@ def test_sed_is_refused_not_silently_ignored(caplog):
         res = handle_command("operating_mode", SED, settings=config.Settings(), client=c,
                              store=st, gateway=gw)
     assert c.calls == []                                       # nothing written
-    assert ": refused: " in res and "FranklinWH app" in res
+    assert ": refused: " in res and "Cloud API" in res          # #1145: no cloud, no switch
     assert st.rows and st.rows[0][1]["ok"] is False            # the Audit trail
     assert any("refused" in r.message for r in caplog.records)
     # a mode the aGate doesn't list is refused too

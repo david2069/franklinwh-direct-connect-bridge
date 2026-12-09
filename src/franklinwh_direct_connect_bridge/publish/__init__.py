@@ -15,15 +15,20 @@ def handle_command(key: str, payload: str, *, settings, client, store=None,
     from .entities import MODE_ALIAS, mode_options
 
     if key == "operating_mode":
+        from .. import sed_switch
         alias = MODE_ALIAS.get(payload)
         listed = mode_options(getattr(gateway, "last_summary", None))
+        sed = sed_switch.is_sed(payload)
         why = None
         if listed is not None and payload not in listed:
             why = "not in this aGate's mode list"
+        elif sed:
+            # #1145: through the FranklinWH cloud when it is signed in for this gateway;
+            # Direct Connect has no way to switch to it (#1015).
+            why = sed_switch.refusal(settings, gateway)
         elif not alias and listed is not None:
-            # Listed by the aGate, but the library switches only TOU / Self / Backup:
-            # Smart Energy Dispatch is switched in the FranklinWH app (#1015).
-            why = (f"the bridge can't switch to {payload} yet; switch to it in the "
+            # Listed by the aGate, but the library switches only TOU / Self / Backup.
+            why = (f"the bridge can't switch to {payload}; switch to it in the "
                    "FranklinWH app")
         elif not alias:
             return f"unknown mode '{payload}'"
@@ -37,6 +42,20 @@ def handle_command(key: str, payload: str, *, settings, client, store=None,
                 st.log_control_event("set_mode", gateway_id=getattr(gateway, "id", None),
                                      source="ha", detail=f"mode={payload}",
                                      result=res[:200], ok=False)
+            return res
+        if sed:
+            try:
+                out = sed_switch.switch(settings, gateway, host)
+            except Exception as e:  # noqa: BLE001 — sign-in/transport: reported, never raised
+                out = {"ok": False, "detail": str(e) or type(e).__name__}
+            ok = bool(out.get("ok"))
+            res = (f"mode -> {payload} (cloud): "
+                   + ("ok, confirmed" if out.get("confirmed") else
+                      f"ok: {out.get('detail')}" if ok else f"failed: {out.get('detail')}"))
+            if st is not None:
+                st.log_control_event("set_mode", gateway_id=getattr(gateway, "id", None),
+                                     source="ha", detail=f"mode={payload}",
+                                     result=res[:200], ok=ok)
             return res
         out = client.set_mode(settings, alias, host=host)
         ok = bool(out.get("ok", True))
