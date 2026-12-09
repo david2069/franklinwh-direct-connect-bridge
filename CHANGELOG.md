@@ -27,6 +27,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 - **Settings: shorter descriptions** (#1149). Each long description is now one short line
   with a **(?)** that holds the full text (hover on a desktop, tap on a phone; on a phone
   it opens above the bottom bar). Warnings and confirmations stay as they were.
+- **Scheduler: shorter descriptions** (#1149). The same short line and **(?)** for the TOU
+  advice, the TOU editor, Always-on, exit conditions, Ask replies and message values. That
+  saving replaces the FranklinWH cloud schedule stays visible.
 - **Logs on a phone: less above the log** (#1149). Each sub-tab's description is behind a
   **(?)** by the Logs title (hover on a desktop, tap on a phone), the result and level
   pills are smaller, and the gap above the page title on Logs, Solar and Smart Circuits is
