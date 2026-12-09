@@ -3,6 +3,7 @@
 [![version](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdavid2069/franklinwh-direct-connect-bridge%2Fmain%2Fpyproject.toml&query=%24.project.version&label=version&color=blue)](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/CHANGELOG.md)
 [![Install smoke](https://img.shields.io/github/actions/workflow/status/david2069/franklinwh-direct-connect-bridge/install-smoke.yml?branch=main&label=build)](https://github.com/david2069/franklinwh-direct-connect-bridge/actions/workflows/install-smoke.yml)
 [![Docs](https://img.shields.io/github/actions/workflow/status/david2069/franklinwh-direct-connect-bridge/docs.yml?branch=main&label=docs)](https://github.com/david2069/franklinwh-direct-connect-bridge/actions/workflows/docs.yml)
+[![PII check](https://img.shields.io/github/actions/workflow/status/david2069/franklinwh-direct-connect-bridge/pii-check.yml?branch=main&label=PII%20check)](https://github.com/david2069/franklinwh-direct-connect-bridge/actions/workflows/pii-check.yml)
 [![Add-on image](https://img.shields.io/github/actions/workflow/status/david2069/franklinwh-direct-connect-bridge/publish-image.yml?branch=main&label=image)](https://github.com/david2069/franklinwh-direct-connect-bridge/actions/workflows/publish-image.yml)
 [![Release](https://img.shields.io/github/actions/workflow/status/david2069/franklinwh-direct-connect-bridge/release.yml?label=packaging)](https://github.com/david2069/franklinwh-direct-connect-bridge/actions/workflows/release.yml)
 

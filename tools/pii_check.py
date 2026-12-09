@@ -14,7 +14,12 @@ Checks every file git would commit (tracked plus untracked-but-not-ignored) for:
 
 The denylist lives outside git so the things it blocks (for example a real name) are never
 committed. A line can opt out with the marker ``pii: allow``; use it sparingly and only for
-placeholders the patterns misjudge.
+placeholders the patterns misjudge. The marker does **not** cover serial numbers: a made-up
+serial ends in zeros or nines (``10060006A02F00000001``, ``10060006A02F99999999``) and needs no
+marker, and any other one is reported wherever it is (#1141: a real serial sat behind the
+marker, labelled "documentation placeholder", for seven weeks).
+
+CI runs this on every pull request (``.github/workflows/pii-check.yml``).
 
 Exit status: 0 clean, 1 findings.
 """
@@ -36,7 +41,10 @@ DENYLIST_FILE = ".pii-denylist"
 # The lookbehind stops prose like "solar/home/grid" matching: a real path starts at a
 # line break, whitespace, a quote or a bracket, never mid-word or mid-path.
 HOME_PATH = re.compile(r"(?<![\w/])(?:/Users/|/home/|[A-Za-z]:\\Users\\)[A-Za-z0-9._-]+")
-SERIAL = re.compile(r"\b\d{8}[A-Z]\d{2}[A-Z]\d{8}\b")
+# Not \b: an underscore is a word character, so "franklinwh_<serial>" (an MQTT id) slipped past.
+SERIAL = re.compile(r"(?<![A-Za-z0-9])\d{8}[A-Z]\d{2}[A-Z]\d{8}(?![A-Za-z0-9])", re.I)
+#: A made-up serial: the last eight digits are zeros then at most two digits, or all nines.
+FAKE_SERIAL_TAIL = re.compile(r"(?:000000\d\d|99999999)$")
 MAC = re.compile(r"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b")
 IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -46,6 +54,8 @@ DOC_NETWORKS = tuple(
     for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24", "127.0.0.0/8", "0.0.0.0/32")
 )
 DOC_MAC_PREFIX = "00:00:5e:00:53"
+#: Placeholder MACs nobody could mistake for a device's.
+PLACEHOLDER_MACS = frozenset({"aa:bb:cc:dd:ee:ff", "00:00:00:00:00:00"})
 #: Packaging manifests are expected to carry a maintainer address; it is published on the
 #: package index anyway, so flagging it there is noise rather than a leak.
 PACKAGING_FILES = frozenset({
@@ -60,6 +70,8 @@ ALLOWED_EMAIL_SUFFIXES = (
     "@example.net",
     "@github.com",
 )
+#: RFC 2606 reserved top-level domains: never deliverable, so never a real address.
+RESERVED_EMAIL_TLDS = (".invalid", ".example", ".test")
 
 
 @dataclass(frozen=True)
@@ -86,21 +98,24 @@ def scan_text(path: str, text: str, denylist: Iterable[str] = (),
     packaging = Path(path).name in PACKAGING_FILES
     terms = [t.lower() for t in denylist if t]
     for lineno, line in enumerate(text.splitlines(), start=1):
+        for m in SERIAL.finditer(line):
+            if not FAKE_SERIAL_TAIL.search(m.group()):
+                yield Finding(path, lineno, "serial number", m.group())
         if ALLOW_MARKER in line:
             continue
         for m in HOME_PATH.finditer(line):
             yield Finding(path, lineno, "home path", m.group())
-        for m in SERIAL.finditer(line):
-            yield Finding(path, lineno, "serial number", m.group())
         for m in MAC.finditer(line):
-            if not m.group().lower().replace("-", ":").startswith(DOC_MAC_PREFIX):
+            mac = m.group().lower().replace("-", ":")
+            if not mac.startswith(DOC_MAC_PREFIX) and mac not in PLACEHOLDER_MACS:
                 yield Finding(path, lineno, "MAC address", m.group())
         if check_ips:
             for m in IPV4.finditer(line):
                 if not _ip_allowed(m.group()):
                     yield Finding(path, lineno, "IP address", m.group())
         for m in EMAIL.finditer(line):
-            if not packaging and not m.group().lower().endswith(ALLOWED_EMAIL_SUFFIXES):
+            addr = m.group().lower()
+            if not packaging and not addr.endswith(ALLOWED_EMAIL_SUFFIXES + RESERVED_EMAIL_TLDS):
                 yield Finding(path, lineno, "email", m.group())
         lowered = line.lower()
         for term in terms:
@@ -151,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
     if findings:
         print(
             f"\npii_check: {len(findings)} finding(s). Replace with placeholders "
-            "(FWH-SN-REDACTED, 00:00:5E:00:53:00; 192.0.2.10 with --ips).",
+            "(serial 10060006A02F00000001, MAC 00:00:5E:00:53:00; 192.0.2.10 with --ips).",
             file=sys.stderr,
         )
         return 1
