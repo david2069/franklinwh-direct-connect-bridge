@@ -35,7 +35,7 @@ test/mqtt-shared/run.sh --down   # tear down
 full lowercased serial (`franklinwh_<serial>`), Modbus uses its gateway_id / short serial — so
 zero shared `unique_id`/`state_topic`. Confirmed against a real HA registry: the same aGate
 shows as **two device cards** whose identifiers differ only by serial CASE
-(`…A02F24170091` vs `…a02f24170091`), with different names. The real-world effect is a
+(`…A02F00000001` vs `…a02f00000001`), with different names. The real-world effect is a
 **duplicate HA device** (one per bridge), not a topic clash.
 
 Two incidental findings: the Modbus bridge defaults MQTT publishing **off** in a fresh DB

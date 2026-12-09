@@ -114,7 +114,7 @@ A worker is a named unit of background work with one concern:
 
 ```
 Worker:
-  name          stable identity, e.g. "poller:10060006a02f24170091", "scheduler"
+  name          stable identity, e.g. "poller:10060006a02f00000001", "scheduler"
   scope         global | gateway:<id>
   concern       one sentence; if it needs two, it is two workers
   cadence       the interval it intends to run at
@@ -206,7 +206,7 @@ zombie · crashed · unresponsive   →  degraded · stopping  →  running · r
 and stay alphabetical **within** a band. Stable while healthy, and whatever needs a human
 is already at the top when it is not.
 
-**Group by family, do not flatten.** FWHAI shows `gateway-24170091` next to
+**Group by family, do not flatten.** FWHAI shows `gateway-00000001` next to
 `ha_event_listener` and `ha_event_listener:Home Assistant (this instance)` — a parent and
 its per-instance child, side by side as peers. We have the same shape (`poller:<gw>` per
 gateway, one HA listener per configured instance), and `scope` already carries it. Render

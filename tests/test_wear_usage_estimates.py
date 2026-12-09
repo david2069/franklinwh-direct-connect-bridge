@@ -20,7 +20,7 @@ NOW = dt.datetime(2026, 11, 18, 12).timestamp()
 
 CLOUD = {"expirationTime": "2036-07-22", "throughput": 43, "remainThroughput": 34903.64,
          "deviceExpirationList": [
-             {"sn": "10060006A02F24170091", "model": "aGate X-01-AU", "type": 1,
+             {"sn": "10060006A02F00000001", "model": "aGate X-01-AU", "type": 1,
               "expirationTime": "2036-07-22"},
              {"sn": "APWR0000000000001234", "model": "aPower X-01-AU", "type": 2,
               "expirationTime": "2036-07-22", "subModuleExpirationTime": "2031-07-22"}]}
@@ -147,11 +147,11 @@ def test_soh_is_compared_with_the_guaranteed_end_soh_when_set(st, monkeypatch):
 def test_each_units_warranty_end_is_listed_with_its_serial_masked(st, monkeypatch):
     devs = _report(st, monkeypatch)["devices"]
     assert devs == [
-        {"model": "aGate X-01-AU", "serial": "…0091", "expiry": "2036-07-22", "sub_module_expiry": None},
+        {"model": "aGate X-01-AU", "serial": "…0001", "expiry": "2036-07-22", "sub_module_expiry": None},
         {"model": "aPower X-01-AU", "serial": "…1234", "expiry": "2036-07-22",
          "sub_module_expiry": "2031-07-22"}]
     import json
-    assert "24170091" not in json.dumps(_report(st, monkeypatch))
+    assert "00000001" not in json.dumps(_report(st, monkeypatch))
 
 
 def test_without_the_cloud_history_nothing_is_guessed(st, monkeypatch):

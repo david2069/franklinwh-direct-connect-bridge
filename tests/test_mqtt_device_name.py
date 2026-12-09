@@ -12,15 +12,15 @@ not change.
 """
 from franklinwh_direct_connect_bridge.publish import entities, mqtt_scan
 
-SERIAL = "10060006A02F24170091"      # pii: allow — documentation placeholder
+SERIAL = "10060006A02F00000001"      # fake serial (zeros)
 
 
 def test_the_device_is_named_after_the_serial_tail():
-    assert entities.device_name(SERIAL) == "FranklinWH Direct 24170091"
+    assert entities.device_name(SERIAL) == "FranklinWH Direct 00000001"
 
 
 def test_two_gateways_get_two_distinguishable_names():
-    other = "10060006A02F24170092"   # pii: allow — documentation placeholder
+    other = "10060006A02F00000002"      # fake serial (zeros)
     assert entities.device_name(SERIAL) != entities.device_name(other)
 
 
@@ -34,7 +34,7 @@ def test_the_identifiers_do_not_change_with_the_name():
     """THE thing that must not move: identifiers are the device's identity in HA."""
     d = entities.device_info("abc123", SERIAL)
     assert d["identifiers"] == ["fwh_dc_abc123"]
-    assert d["name"] == "FranklinWH Direct 24170091"
+    assert d["name"] == "FranklinWH Direct 00000001"
     assert d["serial_number"] == SERIAL
 
 
