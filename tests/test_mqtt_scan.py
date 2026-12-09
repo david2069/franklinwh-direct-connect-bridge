@@ -15,13 +15,13 @@ def _cfg(ident, name, sw):
 
 
 def test_analyze_coexist_duplicate_device():
-    own = "franklinwh_10060006a02f24170091"
+    own = "franklinwh_10060006a02f00000001"
     msgs = {
         "homeassistant/sensor/a/soc/config": _cfg(own, "FranklinWH aGate (Local Bridge)", "Local Bridge v0.1.0 · aGate X"),
         "homeassistant/sensor/a/pwr/config": _cfg(own, "FranklinWH aGate (Local Bridge)", "Local Bridge v0.1.0 · aGate X"),
         "homeassistant/sensor/b/soc/config": _cfg("franklinwh_10060006A00X00000001", "FranklinWH 00000001", "Modbus Bridge v0.1.0 · aGate X"),
     }
-    r = mqtt_scan.analyze(msgs, own, "homeassistant", "10060006a02f24170091")
+    r = mqtt_scan.analyze(msgs, own, "homeassistant", "10060006a02f00000001")
     assert r["ok"] and r["foreign_count"] == 1 and r["collision"] is False
     self_p = [p for p in r["producers"] if p["is_self"]]
     assert len(self_p) == 1 and self_p[0]["identifier"] == own and self_p[0]["entities"] == 2
