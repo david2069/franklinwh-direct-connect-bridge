@@ -166,9 +166,9 @@
               <span class="block text-sm"
                     :style="m.active ? 'color:#34d399' : (m.settable ? 'color:var(--text-primary)' : 'color:var(--text-faint)')"
                     x-text="m.label"></span>
-              <!-- Same words as the Control page's card (#1015) -->
+              <!-- Same words as the Control page's card (#1015, #1145) -->
               <span x-show="!m.settable" class="block text-[10px] mt-0.5" style="color:var(--text-secondary)"
-                    data-testid="topbar-mode-app-only">Switch to it in the FranklinWH app.</span>
+                    data-testid="topbar-mode-app-only" x-text="m.whyNot"></span>
             </span>
             <span x-show="m.active" class="text-[10px] shrink-0" style="color:#34d399">active</span>
           </button>

@@ -18,11 +18,21 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Changed
 
+- **Smart Energy Dispatch can be switched to through the FranklinWH Cloud API** (#1145),
+  from the top bar, Control, the Dashboard, the mode API, Home Assistant's Operating Mode
+  select and a schedule's mode step. The bridge first checks with the cloud that the
+  gateway is enrolled and the mode can be turned on, then waits for the aGate to report
+  it. If the aGate is offline the cloud queues it. Without the Cloud API it is refused
+  with the reason, because Direct Connect has no way to switch to it (#1015). Other modes
+  are switched locally, as before.
+- **franklinwh-cloud 0.7.0** (was 0.6.5), for the switch above. Its other changes don't
+  touch what the bridge uses: the bridge doesn't switch modes through the cloud for
+  anything else.
 - **The top bar's mode menu lists your aGate's own modes** (#1138), in the FranklinWH app's
   order, as the Control page and Home Assistant do. It was a fixed three, so Smart Energy
   Dispatch never appeared and an aGate without Time-of-Use still offered it. Smart Energy
-  Dispatch is listed but can't be picked there ("Switch to it in the FranklinWH app."), and
-  is marked when it's active.
+  Dispatch is marked when it's active, and can be picked when the Cloud API can switch it
+  (#1145, below).
 - **A solar forecast outage is one line in the Bridge log when it starts and one when it
   ends** (#1121), saying since when and why ("DNS lookup failed"). With the bridge host's
   internet down, it used to log a warning every few seconds. Retries now back off to 30

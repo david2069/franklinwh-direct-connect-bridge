@@ -49,8 +49,13 @@ with Advanced tools on), Off-grid. The sidebar's Control entry opens to each of 
   notification is on by default from 0.5.69, so your phone hears of a change made anywhere.
 - **Smart Energy Dispatch** — when the aGate lists it (the FranklinWH app calls it Energy
   Optimiser), Control and the Dashboard show it with its reserve and, when active, the
-  tick. The bridge can switch only Time-of-Use, Self-Consumption and Emergency Backup, so
-  switch to it in the FranklinWH app. <span class="fwh-pill fwh-pill--added">Added</span>
+  tick. <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.86</span> With the FranklinWH Cloud API signed in for the gateway, tap it to switch:
+  the bridge first checks with the FranklinWH cloud that the gateway is enrolled and the
+  mode can be turned on, sends the switch through the cloud, then waits for the aGate to
+  report it. If the aGate is offline, the cloud queues the switch and it applies when the
+  aGate is back. Without the Cloud API the card says *Needs the FranklinWH Cloud API:
+  Direct Connect has no way to switch to it.* All other modes are still switched locally
+  (#1145). <span class="fwh-pill fwh-pill--added">Added</span>
   <span class="fwh-pill fwh-pill--version">0.5.81</span> Its **reserve** can be set here,
   through the FranklinWH cloud, like the Self-Consumption and Time-of-Use reserves: the
   bridge first checks that the gateway is enrolled, that the cloud allows changing it, and

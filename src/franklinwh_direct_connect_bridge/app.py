@@ -25,7 +25,7 @@ from starlette.requests import Request
 
 from franklinwh_direct_connect_api.transport import TransportError
 
-from . import __version__, client, db
+from . import __version__, client, db, sed_switch
 from . import environment
 from . import install_identity
 from .publish import identity as _identity
@@ -1844,6 +1844,9 @@ def create_app() -> FastAPI:
         # address it was set up with. A mock is never re-discovered, so n/a.
         summ["rediscovered"] = None if gw.is_mock else bool(
             gw.active_host and gw.configured_host and gw.active_host != gw.configured_host)
+        # #1145: why this gateway can't be switched to Smart Energy Dispatch (no I/O), or
+        # None when the FranklinWH cloud can do it. The UI's mode menus read it.
+        summ["sed_switch_refusal"] = sed_switch.refusal(get_settings(), gw)
         return _apply_capabilities(_apply_vpp(summ, gw))
 
     def _apply_capabilities(summ: dict) -> dict:
@@ -7309,6 +7312,25 @@ def create_app() -> FastAPI:
     def api_set_mode(req: ModeReq, gateway: str = Depends(_gateway_q)):
         _guard_consequential(req.confirm, "set operating mode")
         host = _gw_host(gateway)   # SAFETY: the write must hit the SELECTED gateway
+        if sed_switch.is_sed(req.mode):
+            # #1145: through the FranklinWH cloud, or refused; never a local write.
+            gw = _gw_or_404(gateway)
+            why = sed_switch.refusal(get_settings(), gw)
+            if why:
+                _audit("set_mode", gateway=gateway, detail=f"mode={req.mode}", result=why, ok=False)
+                raise HTTPException(status_code=409, detail=why)
+            try:
+                res = sed_switch.switch(get_settings(), gw, host)
+            except (providers.ReserveLocked, providers.CloudLoginHeld) as e:
+                _audit("set_mode", gateway=gateway, detail=f"mode={req.mode}", result=str(e), ok=False)
+                raise HTTPException(status_code=409, detail=str(e))
+            except Exception as e:  # noqa: BLE001 — transport/sign-in: a 502, never a 500
+                _audit("set_mode", gateway=gateway, detail=f"mode={req.mode}", result=str(e), ok=False)
+                raise HTTPException(status_code=502, detail=f"FranklinWH cloud: {e}")
+            out = _outcome(res)
+            _audit("set_mode", gateway=gateway, detail=f"mode={req.mode} (cloud)",
+                   result=res, ok=bool(res.get("ok")))
+            return out
         try:
             res = _mode_outcome(client.set_mode(get_settings(), req.mode, host=host))
             _audit("set_mode", gateway=gateway, detail=f"mode={req.mode}",

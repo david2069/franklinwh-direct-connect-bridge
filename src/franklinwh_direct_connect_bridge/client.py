@@ -702,7 +702,13 @@ def writes_enabled(s: Settings) -> bool:
 
 def set_mode(s: Settings, mode: str, host: str | None = None) -> dict[str, Any]:
     """Switch operating mode (1727) — accepts id / full name / alias (tou/self/backup),
-    the same convention as the CLI and franklinwh-cloud. Verified by the current_id change."""
+    the same convention as the CLI and franklinwh-cloud. Verified by the current_id change.
+
+    Never Smart Energy Dispatch: Direct Connect has no reliable switch to it (#1015), so it
+    goes through the cloud (:mod:`.sed_switch`, #1145) and is refused here."""
+    from .sed_switch import NO_CLOUD, is_sed
+    if is_sed(mode):
+        raise ValueError(NO_CLOUD)
     with _client(s, host) as c:
         c.login()
         before = c.mode_list().get("current_id")
@@ -711,6 +717,17 @@ def set_mode(s: Settings, mode: str, host: str | None = None) -> dict[str, Any]:
         mode_list_due(host)                             # the next poll reads it (#1107)
         return {"ok": reply.get("result") == 0, "result": reply.get("result"),
                 "current_id_before": before, "current_id_after": after}
+
+
+def mode_now(s: Settings, host: str | None = None) -> tuple[Any, str | None]:
+    """``(current_id, active mode's canonical name or None)`` from one 1726 read: the
+    read-back after a cloud switch (#1145). Raises on a transport failure."""
+    with _client(s, host) as c:
+        c.login()
+        ml = c.mode_list()
+    ml = ml if isinstance(ml, dict) else {}
+    act = next((m for m in modes_from_list(ml) if m["active"]), None)
+    return ml.get("current_id"), (act or {}).get("name")
 
 
 def set_offgrid(s: Settings, on: bool, soc: int = 5,

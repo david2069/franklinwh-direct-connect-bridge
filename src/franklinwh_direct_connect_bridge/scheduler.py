@@ -3289,6 +3289,24 @@ def _run_action_body(action: dict, *, settings, client, store, snapshot: dict,
                                    window_end_ts=window_end_ts)
 
         if kind == "set_mode":
+            from . import sed_switch
+            if sed_switch.is_sed(action["mode"]):
+                # #1145: through the FranklinWH cloud, or skipped with the reason.
+                from . import state as _gw_state   # (``_state`` is local further down)
+                gw = (_gw_state.get_gateway(gateway_id) if gateway_id
+                      else _gw_state.default_gateway())
+                if gw is None:
+                    return "set_mode skipped: no gateway"
+                why = sed_switch.refusal(settings, gw)
+                if why:
+                    return f"set_mode skipped: {why}"
+                if dry_run:
+                    return f"mode -> {action['mode']} (dry run): not sent"
+                out = sed_switch.switch(settings, gw, host)
+                if not out.get("ok"):
+                    return f"mode -> {action['mode']}: failed: {out.get('detail')}"
+                return (f"mode -> {action['mode']} (cloud): "
+                        + ("ok, confirmed" if out.get("confirmed") else f"ok: {out.get('detail')}"))
             out = client.set_mode(settings, action["mode"], host=host)
             return f"mode -> {action['mode']}: {'ok' if out.get('ok', True) else f'failed: {out}'}"
 

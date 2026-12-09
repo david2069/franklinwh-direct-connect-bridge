@@ -457,11 +457,11 @@
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
               <button type="button" class="font-medium text-left"
-                      :class="(!m.active && $store.app.summary.writes_enabled && $store.app.modeAlias(m.name)) ? 'hover:underline cursor-pointer' : 'cursor-default'"
+                      :class="(!m.active && $store.app.summary.writes_enabled && $store.app.modeSwitchKey(m.name)) ? 'hover:underline cursor-pointer' : 'cursor-default'"
                       :style="m.active ? 'color:var(--accent)' : 'color:var(--text-primary)'"
-                      :title="!$store.app.modeAlias(m.name) ? 'Switch to this mode in the FranklinWH app' : ''"
-                      :disabled="m.active || !$store.app.summary.writes_enabled || !$store.app.modeAlias(m.name)"
-                      @click="$store.app.setMode($store.app.modeAlias(m.name))">
+                      :title="!$store.app.modeSwitchKey(m.name) ? $store.app.modeWhyNot(m.name) : ''"
+                      :disabled="m.active || !$store.app.summary.writes_enabled || !$store.app.modeSwitchKey(m.name)"
+                      @click="$store.app.setMode($store.app.modeSwitchKey(m.name))">
                 <span x-text="m.name"></span>
               </button>
               <span x-show="m.active" class="chip ok" style="font-size:.55rem">Active now</span>
