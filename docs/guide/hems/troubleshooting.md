@@ -6,7 +6,7 @@
 Settings → Location & Prices → Location & Solar (**Sync from gateway** reads the location).
 
 **The solar forecast says stale.** Open-Meteo couldn't be reached; the last forecast is kept
-until the next fetch works. The log shows `solar forecast fetch failed`.
+until the next fetch works. The log shows `Solar forecast unavailable since HH:MM (…)` once, then `Solar forecast recovered after …` when it's back (from 0.5.86). **DNS lookup failed** means the bridge's host couldn't resolve Open-Meteo's name: its network or internet was down, not the aGate.
 
 **The solar forecast is too high or too low.** It calibrates itself after 5 days with real
 sun. Check the array size, tilt and direction first: changing any of them starts the

@@ -13,11 +13,11 @@ from franklinwh_direct_connect_bridge import solar_forecast as sf
 
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
-    sf._cache.clear(); sf._fail.clear()
+    sf._cache.clear(); sf._fail.clear(); sf._outage.update(since=None, fails=0)
     monkeypatch.setattr(sf, "_compute", lambda raw, kwp, cal: {"days": [1], "hourly": [], "current": {}})
     monkeypatch.setattr(sf, "calibration", lambda store, key: 1.0)
     yield
-    sf._cache.clear(); sf._fail.clear()
+    sf._cache.clear(); sf._fail.clear(); sf._outage.update(since=None, fails=0)
 
 
 def _failing(monkeypatch, calls):
@@ -48,14 +48,20 @@ def test_a_failure_is_not_retried_until_the_back_off(monkeypatch):
     assert len(calls) == 3
 
 
-def test_the_back_off_stops_at_15_minutes(monkeypatch):
+def test_the_back_off_stops_at_30_minutes(monkeypatch):
+    """#1121: the cap is 30 minutes (it was 15)."""
     calls, now = [], [0.0]
     monkeypatch.setattr(sf.time, "time", lambda: now[0])
     _failing(monkeypatch, calls)
     for _ in range(12):
         sf.forecast(1, 2)
-        now[0] += 901
-    assert len(calls) == 12                       # never more than 15 min apart
+        now[0] += 1801
+    assert len(calls) == 12                       # never more than 30 min apart
+    gaps = []
+    calls.clear()
+    for _ in range(40):                           # once capped, 15 min is not enough
+        now[0] += 901; sf.forecast(1, 2); gaps.append(len(calls))
+    assert gaps[-1] == 20
 
 
 def test_the_last_good_forecast_is_served_stale_meanwhile(monkeypatch):

@@ -2207,13 +2207,16 @@ document.addEventListener('alpine:init', () => {
     },
 
     get selectedGatewayLabel() { const g = (this.gateways || []).find(x => x.id === this.selectedGateway); return g ? (g.label || g.host) : 'Gateway'; },
+    //: The top bar's mode menu: the aGate's own mode list (1726), in the app's order, as the
+    //  Control page and Home Assistant show it (#1138). It was a fixed three, so Smart
+    //  Energy Dispatch never appeared and an aGate without Time-of-Use still offered it.
+    //  A mode this bridge cannot switch to (Smart Energy Dispatch, #1015) is listed, not
+    //  clickable. Empty until the first mode list is read.
     get modeChoices() {
-      const active = this.activeMode;
-      return [
-        { alias: 'self',   label: 'Self-Consumption' },
-        { alias: 'tou',    label: 'Time-of-Use' },
-        { alias: 'backup', label: 'Emergency Backup' },
-      ].map(m => ({ ...m, active: m.label === active }));
+      return this.modes.map(m => {
+        const alias = this.modeAlias(m.name);
+        return { key: m.name, alias, label: m.name, active: !!m.active, settable: !!alias };
+      });
     },
 
     async setMode(alias) {

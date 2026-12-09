@@ -219,7 +219,7 @@ reordered, from **Topbar cog → Customise → Top bar** (Centre indicators / Ri
 | **Gateway selector** | The active gateway: the one every tab shows and controls. Always shown, even with one gateway. Pick another gateway here, or **All gateways…** for every gateway at a glance (see [Multi-gateway](multi-gateway.md)). |
 | **Connection** | The active gateway's link: **Starting up**, **Online**, **Reconnecting**, **Offline** or **Paused**. Hover for each connection; click for the Status dialog. See [Connection and Status](#connection-and-status). |
 | **Clock** | The gateway's time with its zone (`23:48 AEDT`) and, when your browser is in another zone, yours too (`your time 01:48 NZDT`). Before the gateway has said its zone: your time only, said as such. Charts' time axes say the same zone, as `Time (AEDT)`. |
-| **Operating mode** | The active mode. Tap to switch. <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.81</span> The bridge reads it from the aGate every 5 minutes, straight after a change the bridge makes, and after a drop-out. If a read fails it keeps the last mode and shows its age, e.g. **Self-Consumption · 7 min**. |
+| **Operating mode** | The active mode. Tap to switch. <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.81</span> The bridge reads it from the aGate every 5 minutes, straight after a change the bridge makes, and after a drop-out. If a read fails it keeps the last mode and shows its age, e.g. **Self-Consumption · 7 min**. <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.86</span> The menu lists the aGate's own modes, in the FranklinWH app's order, as Control and Home Assistant do. **Smart Energy Dispatch** is listed but can't be picked here (*Switch to it in the FranklinWH app.*); it's marked when active. Until the first mode list is read, the menu says *Waiting for the aGate's mode list.* |
 | **OFF-GRID** | Islanded. Distinguishes `OFF-GRID · OUTAGE` (the grid went) from `OFF-GRID · SIMULATED` (someone asked for it). Tap it for the Off-grid dialog: why, how long, time left, and Reconnect. |
 | **Alerts** | The badge counts open alerts; a grid outage is one (`OFF_GRID_OUTAGE`), an off-grid you requested is not. Tap it for **Open alerts**, which ends with **Recent notifications**: what was sent in the last 24 hours, not counted in the badge. See [Alerts](ha-setup-and-notifications.md#alerts). |
 | **FORCE** | This bridge is holding a force (Battery force or a schedule). |
@@ -392,7 +392,7 @@ get an implicit `--host`, and anything that writes requires `--yes`.
 ![Logs on a phone (mock bridge)](../images/tour/10-logs-390.png){ width="260" }
 
 The **Logs** tab has four sub-tabs. **Bridge log** shows the bridge's own log lines, newest
-first, in bridge-host time, and refreshes every 10 seconds. **Audit trail** lists every
+first, in bridge-host time, and refreshes every 10 seconds. <span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.86</span> A day row (e.g. *Sunday, December 6, 2026*) goes before the first line and wherever the day changes, so lines either side of midnight don't read as one day. **Audit trail** lists every
 consequential control (off-grid, reconnect, reboot, mode and Modbus changes, cloud sign-ins,
 setup) with its source, detail and result; see [Control](control.md). **Notifications**
 lists every notification the bridge sent, newest first, with its gateway, the device it

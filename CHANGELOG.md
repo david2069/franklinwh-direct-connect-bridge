@@ -11,6 +11,23 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- **Bridge log: a day row wherever the day changes** (#1120), so lines either side of
+  midnight no longer read as one day.
+
+### Changed
+
+- **The top bar's mode menu lists your aGate's own modes** (#1138), in the FranklinWH app's
+  order, as the Control page and Home Assistant do. It was a fixed three, so Smart Energy
+  Dispatch never appeared and an aGate without Time-of-Use still offered it. Smart Energy
+  Dispatch is listed but can't be picked there ("Switch to it in the FranklinWH app."), and
+  is marked when it's active.
+- **A solar forecast outage is one line in the Bridge log when it starts and one when it
+  ends** (#1121), saying since when and why ("DNS lookup failed"). With the bridge host's
+  internet down, it used to log a warning every few seconds. Retries now back off to 30
+  minutes (was 15).
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
