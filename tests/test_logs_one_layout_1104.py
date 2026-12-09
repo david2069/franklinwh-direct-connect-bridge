@@ -196,10 +196,20 @@ def test_every_sub_tab_has_search_filters_export_and_pages():
 def test_the_three_views_share_the_bridge_logs_columns_and_day_rows():
     i = LOGS.index('data-testid="log-view"')
     block = LOGS[i:LOGS.index("$store.app.logsView === 'log'\" class=\"space-y-4\"")]
-    for col in ('<span class="w-20 shrink-0">Time</span>', 'class="w-16 shrink-0"',
-                'class="w-28 shrink-0"', '<span class="flex-1">Message</span>',
-                'data-testid="log-day"', 'max-height:60vh'):
+    for col in ('<span class="w-20 shrink-0">Time</span>', 'class="w-24 shrink-0"',
+                'class="w-28 shrink-0"', 'data-testid="log-day"', 'max-height:60vh'):
         assert col in block, col
+
+
+def test_on_a_phone_the_message_gets_its_own_wrapped_line():
+    """Owner, 2026-12-10 (screenshot): on a phone the message was off to the right and the
+    category chip ran into it. A row wraps: time, result and source, then the message."""
+    i = LOGS.index('data-testid="log-view"')
+    block = LOGS[i:LOGS.index("$store.app.logsView === 'log'\" class=\"space-y-4\"")]
+    assert "flex flex-wrap sm:flex-nowrap" in block
+    assert 'basis-full sm:basis-auto sm:flex-1 min-w-0 whitespace-normal break-words' in block
+    assert "min-w-max" not in block and "whitespace-nowrap sm:whitespace-normal" not in block
+    assert 'class="chip whitespace-nowrap"' in block
 
 
 def test_the_sidebar_lists_the_four_sub_tabs():

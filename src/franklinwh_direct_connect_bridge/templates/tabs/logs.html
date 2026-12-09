@@ -117,31 +117,32 @@
     <!-- The table -->
     <div class="card" style="padding:0;overflow:hidden">
       <div class="font-mono text-[11px] leading-relaxed overflow-auto" style="max-height:60vh">
-        <div class="min-w-max sm:min-w-0">
+        <!-- On a phone each row is two lines: time, result and source, then the message,
+             wrapped, so nothing needs a sideways swipe (owner, 2026-12-10). -->
+        <div class="min-w-0">
           <div class="sticky top-0 z-10 flex items-center gap-3 px-4 py-2 border-b border-white/[0.08] text-[10px] uppercase tracking-wide font-sans"
                style="color:var(--text-faint);background:var(--surface-0)">
             <span class="w-20 shrink-0">Time</span>
-            <span class="w-16 shrink-0" x-text="$store.app.logsView === 'appmsg' ? 'Category' : 'Result'"></span>
+            <span class="w-24 shrink-0" x-text="$store.app.logsView === 'appmsg' ? 'Category' : 'Result'"></span>
             <span x-show="$store.app.logsView !== 'appmsg'" class="w-28 shrink-0" x-text="$store.app.logsView === 'notify' ? 'Event' : 'Source'"></span>
-            <span class="flex-1">Message</span>
+            <span class="hidden sm:inline flex-1">Message</span>
           </div>
           <template x-for="(row, i) in viewPage($store.app.logsView)" :key="$store.app.logsView + i">
             <div>
               <div x-show="row.day" class="px-4 pt-3 pb-1 text-[11px] font-sans font-semibold border-b border-white/[0.08]"
                    style="color:var(--text-secondary)" data-testid="log-day" x-text="row.day"></div>
-              <div class="flex items-start gap-3 px-4 py-1.5 border-b border-white/[0.04]"
+              <div class="flex flex-wrap sm:flex-nowrap items-start gap-x-3 gap-y-0.5 px-4 py-1.5 border-b border-white/[0.04]"
                    :data-testid="{audit: 'audit-trail', notify: 'notify-log-row', appmsg: 'app-message-row'}[$store.app.logsView]">
                 <span class="w-20 shrink-0 text-slate-500 tabular-nums" x-text="row.time"></span>
-                <span class="w-16 shrink-0">
+                <span class="w-24 shrink-0">
                   <span class="chip whitespace-nowrap" :class="row.r.statusCls" style="text-transform:none;letter-spacing:0"
                         :data-testid="$store.app.logsView === 'appmsg' ? 'app-message-category' : null"
                         x-text="row.r.status"></span>
                 </span>
                 <span x-show="$store.app.logsView !== 'appmsg'" class="w-28 shrink-0 text-slate-500 truncate"
                       :title="row.r.source" x-text="row.r.source"></span>
-                <!-- No whitespace between the spans: on a phone a line stays on one row
-                     (nowrap) and the list swipes sideways, as the Bridge log's does. -->
-                <span class="flex-1 min-w-0 whitespace-nowrap sm:whitespace-normal sm:break-words"><span
+                <!-- No whitespace between the spans: it would show as gaps. -->
+                <span class="basis-full sm:basis-auto sm:flex-1 min-w-0 whitespace-normal break-words"><span
                       x-show="row.r.title" class="text-slate-200 font-semibold font-sans" x-text="row.r.title"></span><span
                       x-show="row.r.title && row.r.message" class="text-slate-500"> · </span><span
                       class="text-slate-200" x-text="row.r.message"></span><span
