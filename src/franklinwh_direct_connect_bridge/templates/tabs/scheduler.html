@@ -1,3 +1,4 @@
+{% from "partials/help.html" import help %}
 {% from "partials/dialog_msg.html" import dialog_msg %}
 {% from "partials/device_multiselect.html" import device_multiselect %}
 {% from "partials/value_picker.html" import value_picker %}
@@ -359,9 +360,9 @@
       </div>
       {{ dialog_msg('touMsg') }}
       <p class="text-xs rounded px-3 py-2 border" style="color:var(--warn);border-color:var(--warn)" data-testid="tou-advice">
-        This bridge's schedules are recommended instead of FranklinWH TOU. TOU's one advantage is that the
+        Bridge schedules are recommended instead of FranklinWH TOU. {% call help() %}TOU's one advantage is that the
         aGate runs it without the bridge. That is also its drawback: the bridge can't see it, add conditions
-        to it or notify on it, and a bridge schedule can work against it.</p>
+        to it or notify on it, and a bridge schedule can work against it.{% endcall %}</p>
       <template x-if="tou && !tou.available">
         <p class="text-xs" style="color:var(--text-secondary)" x-text="tou.reason"></p>
       </template>
@@ -581,10 +582,10 @@
         <div class="text-sm font-semibold" style="color:var(--text-primary)"><svg data-testid="tou-edit-cloud-icon" role="img" aria-label="From the FranklinWH cloud" class="inline-block w-3.5 h-3.5 align-text-bottom mr-1" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><title>From the FranklinWH cloud: needs the FranklinWH Cloud API in Settings → Integrations</title><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z"/></svg><span x-text="(touEd.creating ? 'Create' : 'Edit') + ' TOU schedule · ' + touEd.title"></span></div>
         <button class="btn btn-secondary btn-sm" @click="touEd.open = false">Close</button>
       </div>
-      <p class="text-xs" style="color:var(--text-secondary)">Blocks run end to end from 00:00 to 24:00. Saving replaces the schedule in
-        the FranklinWH cloud; the schedule as it was is kept as a backup first, and the result is read back and compared.
+      <p class="text-xs" style="color:var(--text-secondary)">Saving replaces the schedule in the FranklinWH cloud. {% call help() %}Blocks run end to end from 00:00 to 24:00.
+        The schedule as it was is kept as a backup first, and the result is read back and compared.
         Saving doesn't change the operating mode: the aGate runs the schedule only in Time-of-Use.
-        Block settings such as grid limits are kept as they are.
+        Block settings such as grid limits are kept as they are.{% endcall %}
         <a :href="$store.app.guideUrl('scheduler/tou-dispatch-reference/')" target="_blank" rel="noopener" class="underline">Dispatch codes</a></p>
       <div class="space-y-2">
         <template x-for="(b, i) in touEd.blocks" :key="i">
@@ -982,8 +983,8 @@
 
       <!-- Always -->
       <p x-show="showAlways" class="text-[11px] rounded p-2" style="color:var(--text-secondary);background:var(--surface-1)">
-        No time trigger — this dispatches whenever the <strong>entry conditions</strong> hold and releases
-        when they stop. Set the entry conditions below to define when it acts.</p>
+        No time trigger: it runs while the <strong>entry conditions</strong> hold. {% call help() %}It dispatches whenever the entry conditions hold and releases
+        when they stop. Set the entry conditions below to define when it acts.{% endcall %}</p>
 
       <!-- Advanced: restrict to a date range (for recurring types) -->
       <div x-show="!showAlways && !showDate">
@@ -1293,9 +1294,9 @@
         </template>
 
         <p x-show="!form.exit_conditions.length" class="text-xs" style="color:var(--text-secondary)">
-          No exit conditions — the window ends on time (fire + duration). Add a rule to end it early,
+          No exit conditions: the window ends on time. {% call help() %}The window ends at fire time + duration. Add a rule to end it early,
           e.g. stop a force discharge when <span class="font-mono">battery.soc_pct ≤ 20</span>. On early
-          exit the force is released and any exit-tagged HA actions run.
+          exit the force is released and any exit-tagged HA actions run.{% endcall %}
         </p>
         <div class="flex items-center justify-between flex-wrap gap-2 pt-1">
           <span x-show="exitTestResult" class="text-xs font-semibold inline-flex items-center gap-1"
@@ -1484,9 +1485,9 @@
                   </div>
                 </template>
                 <p class="text-xs" style="color:var(--text-secondary)">
-                  The answer (the button's label, or the text of a reply) is the
+                  The answer is the <span class="font-mono">Ask: answer</span> sensor. {% call help() %}The answer (the button's label, or the text of a reply) is the
                   <span class="font-mono">Ask: answer</span> sensor in exit conditions and guards,
-                  and <span class="font-mono">%ask.answer%</span> in messages.</p>
+                  and <span class="font-mono">%ask.answer%</span> in messages.{% endcall %}</p>
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <label class="block text-xs" style="color:var(--text-secondary)">Wait for a reply (minutes)
@@ -1621,10 +1622,10 @@
           </div>
         </template>
         <p class="text-xs" style="color:var(--text-secondary)">
-          Insert live values with <span class="font-mono">%sensor.id%</span> (or the <span class="font-mono">{x}</span> button) — the same ids the
+          Insert live values with <span class="font-mono">%sensor.id%</span> or the <span class="font-mono">{x}</span> button. {% call help() %}The same ids the
           conditions use. An unreadable value renders as <span class="font-mono">?</span> rather
           than blocking the message. Add <span class="font-mono">|0</span> to round:
-          <span class="font-mono">%battery.soc_pct|0%</span>.
+          <span class="font-mono">%battery.soc_pct|0%</span>.{% endcall %}
         </p>
       </div>
       </div><!-- /scroll body -->

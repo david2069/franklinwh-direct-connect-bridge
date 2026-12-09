@@ -42,3 +42,26 @@ def test_warnings_and_confirmations_stay_visible():
     for keep in ("Security is off (quick start", "Turn off local history?"):
         i = SETTINGS.index(keep)
         assert "{% call help() %}" not in SETTINGS[i - 200:i], keep
+
+
+SCHED = (TPL / "tabs/scheduler.html").read_text()
+
+
+def test_scheduler_renders_and_its_descriptions_are_behind_help():
+    env = Environment(loader=FileSystemLoader(str(TPL)))
+    out = env.get_template("tabs/scheduler.html").render(request=None)
+    assert out.count('class="help-tip"') == 6
+    assert SCHED.startswith('{% from "partials/help.html" import help %}')
+    # the full text is still there, behind the (?)
+    for full in ("TOU's one advantage is that the", "Blocks run end to end from 00:00 to 24:00.",
+                 "On early\n          exit the force is released", "An unreadable value renders as"):
+        i = SCHED.index(full)
+        assert "{% call help() %}" in SCHED[i - 300:i], full
+
+
+def test_scheduler_warnings_stay_visible():
+    # saving overwrites the cloud schedule: that stays in the lead, not behind the (?)
+    i = SCHED.index("Saving replaces the schedule in the FranklinWH cloud.")
+    assert SCHED[i:].index("{% call help() %}") < 80
+    assert "{% call help() %}" not in SCHED[i - 120:i]
+    assert "Bridge schedules are recommended instead of FranklinWH TOU. {% call help() %}" in SCHED
