@@ -663,7 +663,7 @@ Dynamic tariff source. The card, and the hover lines, show only when exporting i
 
 ![Settings → Location & Prices → Location & Solar](../images/energy-and-costs/08-solar-forecast.png)
 
-Optional, and off until the bridge has a location. The forecast comes from Open-Meteo. It is fetched at most every 15 minutes. If Open-Meteo can't be reached, the last forecast is shown marked stale, and the bridge waits before trying again: 1 minute, doubling up to 15. The log records the first failure and the recovery, not every try.
+Optional, and off until the bridge has a location. The forecast comes from Open-Meteo. It is fetched at most every 15 minutes. If Open-Meteo can't be reached, the last forecast is shown marked stale, and the bridge waits before trying again: 1 minute, doubling up to 30 <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.86</span>. The log records one line when the outage starts, with when and why (*Solar forecast unavailable since 12:04 (DNS lookup failed); retrying with back-off*), and one when it ends (*Solar forecast recovered after 3m 37s (4 failed fetches)*), however many sites and forecasts are waiting.
 
 **How it is worked out.** From Open-Meteo's sunlight on your panels and the air temperature,
 scaled to your array and then calibrated against the solar your gateways measured. The
