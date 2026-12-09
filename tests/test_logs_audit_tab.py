@@ -10,12 +10,14 @@ ALERTS = (ROOT / "static/js/alerts.js").read_text()
 
 
 def _audit_block(html):
-    start = html.index('data-testid="audit-trail"')
-    return html[start:html.index("</template>", start)]
+    """The row the audit trail shares with Notifications and app messages (#1104)."""
+    start = html.index("audit: 'audit-trail'")
+    return html[start - 400:html.index("</template>", start)]
 
 
 def test_the_audit_trail_is_a_logs_sub_tab():
-    assert 'data-testid="audit-trail"' in LOGS
+    # #1104: one table for the three sub-tabs; each row is still marked as the audit trail's
+    assert "audit: 'audit-trail'" in LOGS
     assert "$store.app.logsView === 'audit'" in LOGS and "$store.app.logsView === 'log'" in LOGS
     assert "loadControlLog()" in LOGS
 
@@ -25,8 +27,11 @@ def test_the_control_tab_no_longer_carries_it():
 
 
 def test_rows_are_not_shaded():
+    """Owner: a shaded card behind each row was hard to read. #1104 made the rows the
+    Bridge log's table rows, which split by a rule and have no shading."""
     block = _audit_block(LOGS)
-    assert "surface-2" not in block and "text-slate-500" not in block and "truncate" not in block
+    assert "surface-2" not in block and "bg-" not in block
+    assert "border-b border-white/[0.04]" in block
 
 
 def test_alerts_open_logs_on_the_audit_trail():

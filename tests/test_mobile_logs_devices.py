@@ -23,14 +23,14 @@ def test_a_log_line_stays_on_one_row_on_a_phone_and_the_list_scrolls_sideways():
     # Header and rows share one wrapper as wide as the widest line.
     assert '<div class="min-w-max sm:min-w-0" data-testid="log-rows">' in t
     w = t.index('data-testid="log-rows"')
-    assert w < t.index(">Message</span>") < t.index('x-for="(r, i) in rowsWithDays()"')
+    assert w < t.index(">Message</span>", w) < t.index('x-for="(r, i) in rowsWithDays()"')
 
 
 def test_the_log_header_scrolls_with_the_columns():
     t = _logs()
     s = t.index('data-testid="log-scroller"')
-    assert s < t.index(">Message</span>")                                # header inside the scroller
-    assert "sticky top-0" in t[s:t.index(">Message</span>")]
+    m = t.index(">Message</span>", s)                                   # header inside the scroller
+    assert "sticky top-0" in t[s:m]
 
 
 def test_the_device_row_and_header_wrap_on_a_phone():

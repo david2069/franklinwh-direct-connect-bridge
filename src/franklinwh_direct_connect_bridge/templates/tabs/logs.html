@@ -45,118 +45,129 @@
             @click="$store.app.logsView = 'appmsg'">FranklinWH app messages</button>
   </div>
 
-  <!-- FranklinWH app messages (#1047): the app's push messages, read from the FranklinWH
-       cloud while it is signed in, newest first. Read-only. -->
-  <div x-show="$store.app.logsView === 'appmsg'" x-cloak class="card" style="padding:0;overflow:hidden"
-       data-testid="app-messages">
-    <div class="px-5 py-3 border-b border-white/[0.06] flex items-center justify-between gap-2">
-      <div class="card-label" style="margin-bottom:0">FranklinWH app messages</div>
-      <button @click="loadAppMsgs()"
-              class="text-xs text-slate-400 hover:text-slate-200">Refresh</button>
-    </div>
-    <div class="p-5">
-      <p class="text-xs mb-3" style="color:var(--text-secondary)">
-        The messages the FranklinWH app shows, such as Emergency Backup activated for a storm,
-        read from the FranklinWH cloud with each cloud status check (every 5 minutes by default). Times are on the aGate's clock.
-        Each has the app's category (such as Grid outage or Storm); a message for every account is a FranklinWH announcement.
-        <span x-show="appMsgStorm === true" x-cloak class="chip warn ml-1">Storm Hedge active</span>
-      </p>
-      <div x-show="!appMsgCloud" x-cloak class="text-sm py-4 text-center" style="color:var(--text-secondary)">
-        Sign in to the FranklinWH cloud in Settings → Integrations → FranklinWH Cloud API to see them.
-      </div>
-      <div x-show="appMsgCloud && !appMsgs.length" class="text-sm py-4 text-center" style="color:var(--text-secondary)">
-        No messages yet. The first read keeps the app's existing messages; new ones are also notified.
-      </div>
-      <div class="divide-y divide-white/[0.06]" x-show="appMsgs.length">
-        <template x-for="(m, i) in appMsgs" :key="m.gateway_id + ':' + m.msg_id">
-          <div class="flex items-start justify-between gap-3 py-2.5" data-testid="app-message-row">
-            <div class="min-w-0">
-              <div class="text-sm font-medium break-words" style="color:var(--text-primary)" x-text="m.title || 'Message'"></div>
-              <div class="text-xs break-words" style="color:var(--text-secondary)" x-text="m.content"></div>
-            </div>
-            <div class="text-right shrink-0 flex flex-col items-end gap-1">
-              <span class="chip muted" style="font-size:.6rem" data-testid="app-message-category"
-                    x-text="m.category || 'Other'"
-                    :title="m.type != null ? 'Message type ' + m.type : ''"></span>
-              <span class="text-[10px]" style="color:var(--text-secondary)"
-                    x-text="m.time || $store.app.fmtTime(m.seen_ts)"></span>
-            </div>
-          </div>
-        </template>
-      </div>
-    </div>
-  </div>
+  <!-- Audit trail, Notifications and FranklinWH app messages: one table, laid out as the
+       Bridge log is (#1104): Time · Status · Source · Message, a day row where the day
+       changes, search and filters, pages of 100 and an Export menu. -->
+  <div x-show="['audit', 'notify', 'appmsg'].includes($store.app.logsView)" x-cloak class="space-y-4"
+       x-init="$store.app.loadControlLog()" data-testid="log-view">
 
-  <!-- Notifications (#845): every delivery, newest first; Settings → Notifications shows
-       the latest few. -->
-  <div x-show="$store.app.logsView === 'notify'" x-cloak class="card" style="padding:0;overflow:hidden">
-    <div class="px-5 py-3 border-b border-white/[0.06] flex items-center justify-between gap-2">
-      <div class="card-label" style="margin-bottom:0">Notifications</div>
-      <button @click="loadNotifyLog()"
-              class="text-xs text-slate-400 hover:text-slate-200">Refresh</button>
+    <!-- What each one is (kept from the cards they replace) -->
+    <p x-show="$store.app.logsView === 'audit'" class="text-xs" style="color:var(--text-secondary)">
+      Every consequential control invoked — off-grid, reconnect, reboot, mode and Modbus
+      changes, cloud sign-ins, setup — with its source, detail and result. Newest first.
+      Account emails are shown, and exported, masked.
+      <a :href="$store.app.guideUrl('control/#the-control-tab')" target="_blank" rel="noopener" class="underline" title="Opens the user guide at this topic">Guide</a>
+      <span x-show="$store.app.hostTzLabel" x-cloak>Times in host time (<span x-text="$store.app.hostTzLabel"></span>).</span>
+    </p>
+    <p x-show="$store.app.logsView === 'notify'" class="text-xs" style="color:var(--text-secondary)">
+      Every notification sent, newest first, one row per send with the devices it went to.
+      <span x-show="$store.app.hostTzLabel" x-cloak>Times in host time (<span x-text="$store.app.hostTzLabel"></span>).</span>
+    </p>
+    <p x-show="$store.app.logsView === 'appmsg'" class="text-xs" style="color:var(--text-secondary)" data-testid="app-messages">
+      The messages the FranklinWH app shows, such as Emergency Backup activated for a storm,
+      read from the FranklinWH cloud with each cloud status check (every 5 minutes by default). Times are on the aGate's clock.
+      Each has the app's category (such as Grid outage or Storm); a message for every account is a FranklinWH announcement.
+      <span x-show="appMsgStorm === true" x-cloak class="chip warn ml-1">Storm Hedge active</span>
+    </p>
+    <div x-show="$store.app.logsView === 'appmsg' && !appMsgCloud" x-cloak class="text-sm py-2" style="color:var(--text-secondary)">
+      Sign in to the FranklinWH cloud in Settings → Integrations → FranklinWH Cloud API to see them.
     </div>
-    <div class="p-5">
-      <div x-show="!notifyLog.length" class="text-sm py-4 text-center" style="color:var(--text-secondary)">
-        No notifications sent yet.
-      </div>
-      <div class="divide-y divide-white/[0.06]" x-show="notifyLog.length">
-        <template x-for="(e, i) in notifyLog" :key="i">
-          <div class="flex items-start justify-between gap-3 py-2.5" data-testid="notify-log-row">
-            <div class="min-w-0">
-              <div class="text-sm break-words" style="color:var(--text-primary)" x-text="e.message"></div>
-              <div class="text-xs" style="color:var(--text-secondary)"
-                   x-text="[e.gateway, e.device].filter(Boolean).join(' · ')"></div>
-            </div>
-            <div class="text-right shrink-0">
-              <span class="chip" :class="e.ok === 1 ? 'ok' : (e.ok === 0 ? 'error' : 'muted')"
-                    x-text="e.ok === 1 ? 'sent' : (e.ok === 0 ? 'failed' : '—')"></span>
-              <div class="text-[10px] mt-1" style="color:var(--text-secondary)" x-text="$store.app.fmtTime(e.ts)"></div>
-            </div>
-          </div>
-        </template>
-      </div>
-    </div>
-  </div>
 
-  <!-- Audit trail -->
-  <div x-show="$store.app.logsView === 'audit'" x-cloak class="card" style="padding:0;overflow:hidden"
-       x-init="$store.app.loadControlLog()">
-    <div class="px-5 py-3 border-b border-white/[0.06] flex items-center justify-between gap-2">
-      <div class="flex items-baseline gap-2">
-        <div class="card-label" style="margin-bottom:0">Audit trail <a :href="$store.app.guideUrl('control/#the-control-tab')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a></div>
-        <span x-show="$store.app.hostTzLabel" x-cloak class="text-[10px]" style="color:var(--text-faint)">host time · <span x-text="$store.app.hostTzLabel"></span></span>
-      </div>
-      <button @click="$store.app.loadControlLog()"
-              class="text-xs text-slate-400 hover:text-slate-200 inline-flex items-center gap-1">
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5"/>
-          <path stroke-linecap="round" d="M20 9A8 8 0 006 5.3L4 7m16 10l-2 1.7A8 8 0 014 15"/></svg>
-        Refresh
-      </button>
-    </div>
-    <div class="p-5">
-      <p class="text-xs mb-3" style="color:var(--text-secondary)">
-        Every consequential control invoked — off-grid, reconnect, reboot, mode and Modbus
-        changes, cloud sign-ins, setup — with its source, detail and result. Newest first.
-      </p>
-      <div x-show="!$store.app.controlLog.length" class="text-sm py-4 text-center" style="color:var(--text-secondary)">
-        No control actions recorded yet.
-      </div>
-      <!-- Plain rows split by a rule: no shaded card behind each (owner: hard to read). -->
-      <div class="divide-y divide-white/[0.06]" x-show="$store.app.controlLog.length">
-        <template x-for="(e, i) in $store.app.controlLog" :key="i">
-          <div class="flex items-start justify-between gap-3 py-2.5" data-testid="audit-trail">
-            <div class="min-w-0">
-              <div class="text-sm font-medium" style="color:var(--text-primary)" x-text="$store.app.controlActionLabel(e.action)"></div>
-              <div class="text-xs break-words" style="color:var(--text-secondary)" x-text="(e.detail || '') + (e.result ? ' · ' + e.result : '')"></div>
-            </div>
-            <div class="text-right shrink-0">
-              <span class="chip" :class="e.ok === 1 ? 'ok' : (e.ok === 0 ? 'error' : 'muted')"
-                    x-text="e.ok === 1 ? 'ok' : (e.ok === 0 ? 'failed' : 'sent')"></span>
-              <div class="text-[10px] mt-1" style="color:var(--text-secondary)" x-text="$store.app.fmtTime(e.ts)"></div>
-            </div>
+    <!-- Controls: search, the sub-tab's filters, Refresh, Export -->
+    <template x-for="v in ['audit', 'notify', 'appmsg']" :key="v">
+      <div x-show="$store.app.logsView === v" class="flex items-stretch gap-2 flex-wrap" :data-testid="'log-controls-' + v">
+        <input type="text" x-model="f[v].q" placeholder="Search…" class="form-control form-control-sm flex-1" style="min-width:12rem">
+        <select x-show="v !== 'appmsg'" x-model="f[v].status" class="form-control form-control-sm" style="width:auto">
+          <option value="">All results</option>
+          <template x-for="o in (v === 'audit' ? ['ok', 'failed', 'sent'] : ['sent', 'failed'])" :key="o">
+            <option :value="o" x-text="$store.app.sentence(o)"></option>
+          </template>
+        </select>
+        <select x-show="v === 'audit'" x-model="f.audit.source" class="form-control form-control-sm" style="width:auto">
+          <option value="">All sources</option>
+          <template x-for="o in options('audit', 'source')" :key="o"><option :value="o" x-text="o"></option></template>
+        </select>
+        <select x-show="v === 'notify'" x-model="f.notify.event" class="form-control form-control-sm" style="width:auto">
+          <option value="">All events</option>
+          <template x-for="o in options('notify', 'event')" :key="o"><option :value="o" x-text="o"></option></template>
+        </select>
+        <select x-show="v === 'notify'" x-model="f.notify.device" class="form-control form-control-sm" style="width:auto">
+          <option value="">All devices</option>
+          <template x-for="o in options('notify', 'device')" :key="o"><option :value="o" x-text="o"></option></template>
+        </select>
+        <select x-show="v === 'appmsg'" x-model="f.appmsg.category" class="form-control form-control-sm" style="width:auto">
+          <option value="">All categories</option>
+          <template x-for="o in options('appmsg', 'category')" :key="o"><option :value="o" x-text="o"></option></template>
+        </select>
+        <button class="btn btn-secondary btn-sm"
+                @click="v === 'audit' ? $store.app.loadControlLog() : (v === 'notify' ? loadNotifyLog() : loadAppMsgs())">Refresh</button>
+        <div class="relative">
+          <button class="btn btn-secondary btn-sm" :disabled="!viewFiltered(v).length" :data-testid="'log-export-' + v"
+                  @click="exportOpen = exportOpen === v ? '' : v">Export ▾</button>
+          <div x-show="exportOpen === v" x-cloak @click.outside="exportOpen = ''"
+               class="absolute right-0 mt-1 z-20 rounded-lg border py-1 text-sm"
+               style="background:var(--surface-1,#1e293b);border-color:var(--border);min-width:8rem">
+            <button class="block w-full text-left px-3 py-1.5 hover:bg-white/[0.05]" @click="exportAs(v, 'csv')">CSV</button>
+            <button class="block w-full text-left px-3 py-1.5 hover:bg-white/[0.05]" @click="exportAs(v, 'json')">JSON</button>
           </div>
-        </template>
+        </div>
+      </div>
+    </template>
+
+    <!-- The table -->
+    <div class="card" style="padding:0;overflow:hidden">
+      <div class="font-mono text-[11px] leading-relaxed overflow-auto" style="max-height:60vh">
+        <div class="min-w-max sm:min-w-0">
+          <div class="sticky top-0 z-10 flex items-center gap-3 px-4 py-2 border-b border-white/[0.08] text-[10px] uppercase tracking-wide font-sans"
+               style="color:var(--text-faint);background:var(--surface-0)">
+            <span class="w-20 shrink-0">Time</span>
+            <span class="w-16 shrink-0" x-text="$store.app.logsView === 'appmsg' ? 'Category' : 'Result'"></span>
+            <span x-show="$store.app.logsView !== 'appmsg'" class="w-28 shrink-0" x-text="$store.app.logsView === 'notify' ? 'Event' : 'Source'"></span>
+            <span class="flex-1">Message</span>
+          </div>
+          <template x-for="(row, i) in viewPage($store.app.logsView)" :key="$store.app.logsView + i">
+            <div>
+              <div x-show="row.day" class="px-4 pt-3 pb-1 text-[11px] font-sans font-semibold border-b border-white/[0.08]"
+                   style="color:var(--text-secondary)" data-testid="log-day" x-text="row.day"></div>
+              <div class="flex items-start gap-3 px-4 py-1.5 border-b border-white/[0.04]"
+                   :data-testid="{audit: 'audit-trail', notify: 'notify-log-row', appmsg: 'app-message-row'}[$store.app.logsView]">
+                <span class="w-20 shrink-0 text-slate-500 tabular-nums" x-text="row.time"></span>
+                <span class="w-16 shrink-0">
+                  <span class="chip whitespace-nowrap" :class="row.r.statusCls" style="text-transform:none;letter-spacing:0"
+                        :data-testid="$store.app.logsView === 'appmsg' ? 'app-message-category' : null"
+                        x-text="row.r.status"></span>
+                </span>
+                <span x-show="$store.app.logsView !== 'appmsg'" class="w-28 shrink-0 text-slate-500 truncate"
+                      :title="row.r.source" x-text="row.r.source"></span>
+                <!-- No whitespace between the spans: on a phone a line stays on one row
+                     (nowrap) and the list swipes sideways, as the Bridge log's does. -->
+                <span class="flex-1 min-w-0 whitespace-nowrap sm:whitespace-normal sm:break-words"><span
+                      x-show="row.r.title" class="text-slate-200 font-semibold font-sans" x-text="row.r.title"></span><span
+                      x-show="row.r.title && row.r.message" class="text-slate-500"> · </span><span
+                      class="text-slate-200" x-text="row.r.message"></span><span
+                      x-show="row.r.sub" class="block text-slate-500" x-text="row.r.sub"></span></span>
+              </div>
+            </div>
+          </template>
+          <div x-show="!viewFiltered($store.app.logsView).length" class="px-4 py-6 text-center text-slate-500 text-xs">
+            <span x-show="!viewRows($store.app.logsView).length"
+                  x-text="{audit: 'No control actions recorded yet.', notify: 'No notifications sent yet.', appmsg: appMsgCloud ? 'No messages yet. The first read keeps the app\'s existing messages; new ones are also notified.' : ''}[$store.app.logsView]"></span>
+            <span x-show="viewRows($store.app.logsView).length">Nothing matches the current search or filter.</span>
+          </div>
+        </div>
+      </div>
+      <!-- Footer: count and pages -->
+      <div class="px-4 py-2 border-t border-white/[0.06] flex items-center justify-between gap-2 text-[11px] text-slate-500"
+           data-testid="log-pager">
+        <span><span class="tabular-nums" x-text="viewFiltered($store.app.logsView).length"></span> shown<span
+              x-show="viewFiltered($store.app.logsView).length !== viewRows($store.app.logsView).length"> of <span class="tabular-nums" x-text="viewRows($store.app.logsView).length"></span></span></span>
+        <span x-show="pages($store.app.logsView, viewFiltered($store.app.logsView)) > 1" class="flex items-center gap-2">
+          <button class="btn btn-secondary btn-sm" @click="goPage($store.app.logsView, viewFiltered($store.app.logsView), -1)"
+                  :disabled="pageNo($store.app.logsView, viewFiltered($store.app.logsView)) === 1">Newer</button>
+          <span class="tabular-nums">Page <span x-text="pageNo($store.app.logsView, viewFiltered($store.app.logsView))"></span> of <span x-text="pages($store.app.logsView, viewFiltered($store.app.logsView))"></span></span>
+          <button class="btn btn-secondary btn-sm" @click="goPage($store.app.logsView, viewFiltered($store.app.logsView), 1)"
+                  :disabled="pageNo($store.app.logsView, viewFiltered($store.app.logsView)) === pages($store.app.logsView, viewFiltered($store.app.logsView))">Older</button>
+        </span>
       </div>
     </div>
   </div>
@@ -226,13 +237,23 @@
       </svg>
       Refresh
     </button>
-    <button @click="exportLogs()" class="btn btn-secondary btn-sm" :disabled="!entries.length"
-            title="Download the shown lines as a .log file">
-      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
-      </svg>
-      Export
-    </button>
+    <div class="relative">
+      <button class="btn btn-secondary btn-sm" :disabled="!entries.length" data-testid="log-export-log"
+              @click="exportOpen = exportOpen === 'log' ? '' : 'log'" title="Download the shown lines">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+        </svg>
+        Export ▾
+      </button>
+      <!-- Text (.log) as before, plus CSV and JSON (#1104) -->
+      <div x-show="exportOpen === 'log'" x-cloak @click.outside="exportOpen = ''"
+           class="absolute right-0 mt-1 z-20 rounded-lg border py-1 text-sm"
+           style="background:var(--surface-1,#1e293b);border-color:var(--border);min-width:8rem">
+        <button class="block w-full text-left px-3 py-1.5 hover:bg-white/[0.05]" @click="exportAs('log', 'log')">Text (.log)</button>
+        <button class="block w-full text-left px-3 py-1.5 hover:bg-white/[0.05]" @click="exportAs('log', 'csv')">CSV</button>
+        <button class="block w-full text-left px-3 py-1.5 hover:bg-white/[0.05]" @click="exportAs('log', 'json')">JSON</button>
+      </div>
+    </div>
   </div>
 
   <!-- Log table -->
@@ -283,7 +304,14 @@
       <span><span class="tabular-nums" x-text="filtered().length"></span> shown<span
             x-show="levelFilter || source || query"> of <span class="tabular-nums" x-text="entries.length"></span> loaded</span><span
             x-show="total !== null && total > entries.length" style="color:var(--text-faint)"> · <span class="tabular-nums" x-text="total"></span> in range (narrow the time range to see older)</span></span>
-      <span x-show="paused" class="text-amber-400">auto-refresh paused</span>
+      <span class="flex items-center gap-2">
+        <span x-show="paused" class="text-amber-400">auto-refresh paused</span>
+        <span x-show="pages('log', filtered()) > 1" class="flex items-center gap-2" data-testid="log-pager-log">
+          <button class="btn btn-secondary btn-sm" @click="goPage('log', filtered(), -1)" :disabled="pageNo('log', filtered()) === 1">Newer</button>
+          <span class="tabular-nums">Page <span x-text="pageNo('log', filtered())"></span> of <span x-text="pages('log', filtered())"></span></span>
+          <button class="btn btn-secondary btn-sm" @click="goPage('log', filtered(), 1)" :disabled="pageNo('log', filtered()) === pages('log', filtered())">Older</button>
+        </span>
+      </span>
     </div>
   </div>
 

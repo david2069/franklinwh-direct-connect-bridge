@@ -270,7 +270,10 @@ def test_the_logs_view_shows_a_category():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1] / "src/franklinwh_direct_connect_bridge"
     html = (root / "templates/tabs/logs.html").read_text()
-    assert 'data-testid="app-message-category"' in html and "m.category" in html
+    # #1104: the shared table marks the category chip on app messages; the row carries it
+    assert "'app-message-category'" in html
+    js = (root / "static/js/logs_tab.js").read_text()
+    assert "status: m.category || 'Other'" in js
 
 
 def test_old_rows_gain_the_column(tmp_path):
