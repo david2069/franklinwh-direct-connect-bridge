@@ -434,7 +434,8 @@ own filters:
 - **FranklinWH app messages:** category. Times stay on the aGate's clock; the export says so
   (`time_zone`: *aGate clock*) and adds when the bridge first saw each one (`seen`).
 
-<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.86</span> The sidebar lists the four sub-tabs under **Logs**, as it does for Network.
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.86</span> The sidebar lists the four sub-tabs under **Logs**, as it does for Network. What each sub-tab holds is behind the **(?)** next to the Logs title: hover over it on a
+desktop, tap it on a phone.
 To find a scheduler decision, the Scheduler's **History** view is usually quicker; see
 [Scheduler → Outcomes and audit](scheduler/outcomes.md#activity-log-results).
 

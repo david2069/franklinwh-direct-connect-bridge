@@ -2,7 +2,10 @@
 <div x-data="circuitsTab" class="space-y-4">
 
   <!-- real-time auto-paused notice -->
-  <div x-show="liveCapped"
+  <!-- x-if, not x-show: a hidden first child still took the space-y gap, so the
+       page title sat 30 px down on a phone (owner, 2026-12-10). -->
+  <template x-if="liveCapped" hidden>
+  <div
        class="flex items-center justify-between gap-3 px-3 py-2 rounded text-sm"
        style="background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.35);color:var(--text)">
     <span>
@@ -11,6 +14,7 @@
     </span>
     <button class="btn btn-primary btn-sm shrink-0" @click="resumeLive()">Resume live</button>
   </div>
+  </template>
 
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>

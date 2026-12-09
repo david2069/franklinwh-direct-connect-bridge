@@ -24,6 +24,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Changed
 
+- **Logs on a phone: less above the log** (#1149). Each sub-tab's description is behind a
+  **(?)** by the Logs title (hover on a desktop, tap on a phone), the result and level
+  pills are smaller, and the gap above the page title on Logs, Solar and Smart Circuits is
+  halved.
 - **Logs → Notifications shows one row per send** (#1104), with the devices it went to; it
   showed one row per device, so the same text repeated. **Logs → Audit trail** loads the
   latest 500 actions (it was 50).
