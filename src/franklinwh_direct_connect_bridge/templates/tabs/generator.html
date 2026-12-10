@@ -1,3 +1,4 @@
+{% from "partials/help.html" import help %}
 {% from "partials/dialog_msg.html" import dialog_msg %}
 <div x-data="generatorTab" class="space-y-4">
 
@@ -36,10 +37,10 @@
         does not.</p>
       <p x-show="data.install_state !== 'installed'" class="text-sm mt-1"
          style="color:var(--text-secondary)">The settings below are read-only.</p>
-      <p class="text-xs mt-2" style="color:var(--text-muted)">Installing or removing a
+      <p class="text-xs mt-2" style="color:var(--text-muted)">Your installer sets up the generator. {% call help() %}Installing or removing a
         generator is done by your installer in the FranklinWH app, and what these modules
         can do varies between versions. To configure it, contact
-        FranklinWH Support or your authorised installer.</p>
+        FranklinWH Support or your authorised installer.{% endcall %}</p>
     </div>
   </template>
 
@@ -155,10 +156,10 @@
             </div>
           </template>
           <p class="text-xs pt-2 border-t" style="border-color:var(--border);color:var(--text-secondary)">
-            FranklinWH documents up to 3 non-overlapping operating periods for the
+            Up to 3 non-overlapping operating periods. {% call help() %}FranklinWH documents up to 3 non-overlapping operating periods for the
             generator, which is what these are. Writes here are hardware-verified: they
             apply and read back. A stored window does not imply an active schedule —
-            window 1 is set on this system, which has no generator fitted.
+            window 1 is set on this system, which has no generator fitted.{% endcall %}
           </p>
         </div>
       </div>

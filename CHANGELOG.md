@@ -35,6 +35,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 - **Grid: shorter descriptions** (#1149). The grid connection and import/export limit notes
   are one short line with a **(?)**. That limit enforcement is untested, and that the enable
   fields can stop grid export, stays visible.
+- **Generator: shorter descriptions** (#1149). The installer note and the operating
+  periods note are one short line with a **(?)**.
 - **Logs on a phone: less above the log** (#1149). Each sub-tab's description is behind a
   **(?)** by the Logs title (hover on a desktop, tap on a phone), the result and level
   pills are smaller, and the gap above the page title on Logs, Solar and Smart Circuits is
