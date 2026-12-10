@@ -114,6 +114,26 @@ one before it.
 **Last Command** and **Last Command Result** ([Sensors](#sensors)) say what was last sent
 to the aGate and what came of it, from Home Assistant, the web UI or the scheduler.
 
+<span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">From 0.5.86</span>
+
+A refused operating mode says why in **Last Command Result** itself, in a few words: for
+example *Refused: needs the FranklinWH Cloud API* for Smart Energy Dispatch without the Cloud
+API (#1154). The full reason is the entity's `detail` attribute.
+
+### Unavailable entities
+
+<span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">From 0.5.86</span>
+
+The gateway's entities go **unavailable** after 3 failed polls in a row (about a minute
+at the default interval), not after one. A short aGate drop-out keeps the last good values
+(#1163). A bridge started while the aGate is unreachable shows them unavailable at once,
+since there is nothing to keep.
+
+The bridge's own entities, Last Command, Last Command Result, the prices, Smart Dispatch and
+the Control Locks, don't follow the aGate at all. They stay available through a drop-out and
+go unavailable when the bridge stops. Before, each drop-out made them unavailable, and the
+value coming back was logged as a new entry, so one command read as several.
+
 ### Control Locks
 
 <span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>

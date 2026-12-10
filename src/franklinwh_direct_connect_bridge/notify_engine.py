@@ -397,6 +397,21 @@ def _mode_key(summ: dict) -> dict | None:
             "name": active.get("name")}
 
 
+#: gateway id -> its last good summary that named the operating mode (#1144): a mode change
+#: is compared with it, so a change made across a drop-out is notified once it is back.
+_last_mode: dict[str, dict] = {}
+
+
+def _names_mode(summ: dict | None) -> bool:
+    return bool(summ and summ.get("ok")
+                and (_mode_key(summ) is not None or (summ.get("power") or {}).get("mode")))
+
+
+def _remember_mode(gateway_id: str | None, summ: dict) -> None:
+    if gateway_id is not None and _names_mode(summ):
+        _last_mode[gateway_id] = summ
+
+
 def evaluate(summ: dict, prev: dict | None, cfg: dict,
              capacity_kwh: float | None = None,
              gateway_id: str | None = None,
@@ -405,6 +420,7 @@ def evaluate(summ: dict, prev: dict | None, cfg: dict,
     ``prev``/``summ`` are /api/summary snapshots; ``prev`` None on the first pass = no events.
     ``capacity_kwh``: the Battery capacity constant, for the off-grid runtime estimate."""
     if prev is None or not cfg.get("master", True):
+        _remember_mode(gateway_id, summ)
         return []
     out: list[tuple[str, dict]] = []
     p, c = prev.get("power") or {}, summ.get("power") or {}
@@ -425,13 +441,18 @@ def evaluate(summ: dict, prev: dict | None, cfg: dict,
     # Operating mode changed (#763): both readings name a mode, and the MODE differs —
     # its 1726 id or scheduling type, not its label (owner 2026-12-06: one TOU mode
     # labelled "Time-of-Use" and then its plan's name sent four false notifications).
-    pk, ck = _mode_key(prev), _mode_key(summ)
-    pm, cm = p.get("mode") or (pk or {}).get("name"), c.get("mode") or (ck or {}).get("name")
+    # Compared with the last good reading that named a mode, not the last poll (#1144): after
+    # a drop-out the previous poll failed, and a change made meanwhile was never notified.
+    base = prev if _names_mode(prev) else _last_mode.get(gateway_id or "", prev)
+    bp = base.get("power") or {}
+    pk, ck = _mode_key(base), _mode_key(summ)
+    pm, cm = bp.get("mode") or (pk or {}).get("name"), c.get("mode") or (ck or {}).get("name")
     if pk and ck:
         changed = (pk["id"], pk["workmode"]) != (ck["id"], ck["workmode"])
     else:   # a reading without mode_list: only when neither has one (no 1726 at all)
-        changed = "mode" not in prev and "mode" not in summ and pm != cm
-    if (_enabled(cfg, "mode_change") and prev.get("ok") and summ.get("ok")
+        changed = "mode" not in base and "mode" not in summ and pm != cm
+    _remember_mode(gateway_id, summ)
+    if (_enabled(cfg, "mode_change") and base.get("ok") and summ.get("ok")
             and pm and cm and changed
             and "unknown" not in (str(pm).lower(), str(cm).lower())):
         out.append(("mode_change", {"from": pm, "to": cm}))
