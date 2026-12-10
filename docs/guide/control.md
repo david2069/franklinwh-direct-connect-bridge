@@ -49,7 +49,9 @@ with Advanced tools on), Off-grid. The sidebar's Control entry opens to each of 
   notification is on by default from 0.5.69, so your phone hears of a change made anywhere.
 - **Smart Energy Dispatch** — when the aGate lists it (the FranklinWH app calls it Energy
   Optimiser), Control and the Dashboard show it with its reserve and, when active, the
-  tick. <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.86</span> With the FranklinWH Cloud API signed in for the gateway, tap it to switch:
+  tick. It carries the **Cloud** marker Reserve SoC has (*needs Cloud* until the Cloud API
+  is set up), here, on the Dashboard and in the top bar's mode menu: only the Cloud API
+  switches to it. <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.86</span> With the FranklinWH Cloud API signed in for the gateway, tap it to switch:
   the bridge first checks with the FranklinWH cloud that the gateway is enrolled and the
   mode can be turned on, sends the switch through the cloud, then waits for the aGate to
   report it. If the aGate is offline, the cloud queues the switch and it applies when the

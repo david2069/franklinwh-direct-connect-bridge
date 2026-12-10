@@ -123,8 +123,27 @@ def ha_facts(settings: Settings, gw: GatewayState) -> dict:
         cur = dynamic_price.currency(get_store(settings), gw.id)
     except Exception:  # noqa: BLE001 — a unit is a label; without it, it is left out
         cur = None
-    return {"mode_options": entities.mode_options(gw.last_summary),
+    return {"mode_options": _ha_mode_options(settings, gw),
             "currency": cur, "price_unit": f"{cur}/kWh" if cur else None}
+
+
+def _ha_mode_options(settings: Settings, gw: GatewayState) -> list[str] | None:
+    """The aGate's own modes, without Smart Energy Dispatch when it can't be switched to:
+    only the FranklinWH Cloud API switches to it, so without the Cloud API for this gateway
+    the select doesn't offer it (owner 2026-12-10), as cloud entities aren't published
+    without it (#711). Kept while it is the active mode, so the select's state is one of its
+    options. No I/O."""
+    from . import sed_switch
+    opts = entities.mode_options(gw.last_summary)
+    if not opts or sed_switch.NAME not in opts:
+        return opts
+    if entities.active_mode_name(gw.last_summary) == sed_switch.NAME:
+        return opts
+    try:
+        why = sed_switch.refusal(settings, gw)
+    except Exception:  # noqa: BLE001 — unknown: not offered, as a cloud entity isn't
+        why = "unknown"
+    return opts if not why else ([o for o in opts if o != sed_switch.NAME] or None)
 
 
 def _apower_model(settings: Settings, gw: GatewayState) -> str | None:

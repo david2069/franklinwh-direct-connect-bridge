@@ -49,7 +49,7 @@ back every poll.
 
 | Key | Name | Entity id | HA type | Options | State read every | Source |
 |---|---|---|---|---|---|---|
-| `operating_mode` | Operating Mode | `select.franklinwh_direct_<id>_operating_mode` | `select` | The modes the aGate lists: Time-of-Use · Self-Consumption · Emergency Backup · Smart Energy Dispatch (refused, see below) | Each poll | local |
+| `operating_mode` | Operating Mode | `select.franklinwh_direct_<id>_operating_mode` | `select` | The modes the aGate lists: Time-of-Use · Self-Consumption · Emergency Backup · Smart Energy Dispatch (with the Cloud API, see below) | Each poll | local |
 | `smart_circuit_1` | Smart Circuit 1 | `switch.franklinwh_direct_<id>_smart_circuit_1` | `switch` | ON / OFF | Each poll | local |
 | `smart_circuit_2` | Smart Circuit 2 | `switch.franklinwh_direct_<id>_smart_circuit_2` | `switch` | ON / OFF | Each poll | local |
 | `smart_circuit_3` | Smart Circuit 3 | `switch.franklinwh_direct_<id>_smart_circuit_3` | `switch` | ON / OFF | Each poll | local |
@@ -178,10 +178,13 @@ Emergency Backup, as before. The entity and its id are unchanged.
 
 <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.86</span> Choosing **Smart Energy Dispatch** switches it through the FranklinWH Cloud API
 when that is signed in for the gateway (#1145), and the Audit trail records the outcome.
-Direct Connect has no way to switch to it (#1015), so without the Cloud API choosing it
-is **refused**: nothing is written to the aGate, the select goes back to the mode the
-aGate reports, and the refusal is in the bridge's log (a warning) and the Audit trail. A
-mode the aGate doesn't list is refused the same way.
+Direct Connect has no way to switch to it (#1015), so without the Cloud API the select
+**doesn't offer it**, as cloud entities aren't published without the Cloud API. While it is
+the active mode (switched in the FranklinWH app) it stays in the list, so the select shows
+it. A choice the bridge can't make anyway, such as a mode the aGate doesn't list, is
+**refused**: nothing is written to the aGate, the select goes back to the mode the aGate
+reports, and the refusal is in the bridge's log (a warning), the Audit trail and **Last
+Command Result**.
 
 There is an **Operating Mode** sensor as well as the select:
 [Why Operating Mode appears twice](home-assistant.md#why-operating-mode-appears-twice).

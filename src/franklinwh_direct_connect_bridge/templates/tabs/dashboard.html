@@ -464,6 +464,7 @@
                       @click="$store.app.setMode($store.app.modeSwitchKey(m.name))">
                 <span x-text="m.name"></span>
               </button>
+              <template x-if="$store.app.modeCloudOnly(m.name)"><span data-testid="dash-mode-cloud-only">{% with kind='cloud', label='Cloud' %}{% include 'partials/cap-marker.html' %}{% endwith %}</span></template>
               <span x-show="m.active" class="chip ok" style="font-size:.55rem">Active now</span>
             </div>
             <div class="text-[0.7rem] text-slate-500 truncate" x-show="m.tariff" x-text="m.tariff"></div>

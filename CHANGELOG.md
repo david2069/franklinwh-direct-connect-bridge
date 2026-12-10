@@ -59,6 +59,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 - **franklinwh-cloud 0.7.0** (was 0.6.5), for the switch above. Its other changes don't
   touch what the bridge uses: the bridge doesn't switch modes through the cloud for
   anything else.
+- **Smart Energy Dispatch is marked Cloud** (#1145) in the top bar's mode menu, on Control
+  and on the Dashboard, with the marker Reserve SoC has (*needs Cloud* until the Cloud API
+  is set up). Home Assistant's Operating Mode select offers it only when the Cloud API can
+  switch this gateway, as cloud entities are published only then; while it is the active
+  mode it stays in the list.
 - **The top bar's mode menu lists your aGate's own modes** (#1138), in the FranklinWH app's
   order, as the Control page and Home Assistant do. It was a fixed three, so Smart Energy
   Dispatch never appeared and an aGate without Time-of-Use still offered it. Smart Energy

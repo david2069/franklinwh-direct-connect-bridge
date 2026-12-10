@@ -597,6 +597,14 @@ def mode_options(summary: dict | None) -> list[str] | None:
     return list(dict.fromkeys(names)) or None
 
 
+def active_mode_name(summary: dict | None) -> str | None:
+    """The name of the mode the aGate's mode list (1726) marks active, or None."""
+    for m in ((summary or {}).get("mode") or {}).get("modes") or []:
+        if m.get("active") and isinstance(m.get("name"), str):
+            return m["name"]
+    return None
+
+
 #: The Battery Command entities (#705). A mock has no Modbus TCP Server, so none for it.
 BATTERY_KEYS = frozenset(c["key"] for c in CONTROLS if c.get("battery"))
 

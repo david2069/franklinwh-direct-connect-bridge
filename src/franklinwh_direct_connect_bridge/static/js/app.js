@@ -1757,6 +1757,11 @@ document.addEventListener('alpine:init', () => {
       if (name === 'Smart Energy Dispatch' && this.summary.sed_switch_refusal === null) return 'sed';
       return null;
     },
+    //: Whether ``name`` is switched only through the FranklinWH Cloud API (#1145): it gets
+    //  the Cloud marker wherever it is offered (owner 2026-12-10), as Reserve SoC has.
+    modeCloudOnly(name) {
+      return name === 'Smart Energy Dispatch';
+    },
     //: Why ``name`` can't be switched to here (#1015, #1145).
     modeWhyNot(name) {
       if (name === 'Smart Energy Dispatch')
@@ -2237,6 +2242,7 @@ document.addEventListener('alpine:init', () => {
       return this.modes.map(m => {
         const alias = this.modeSwitchKey(m.name);
         return { key: m.name, alias, label: m.name, active: !!m.active, settable: !!alias,
+                 cloudOnly: this.modeCloudOnly(m.name),
                  whyNot: alias ? '' : this.modeWhyNot(m.name) };
       });
     },
