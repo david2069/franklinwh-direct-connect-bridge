@@ -149,11 +149,14 @@ class Recorder:
                 except Exception as e:  # noqa: BLE001 — the recording itself is saved
                     log.warning("BMS record: purge after session %s failed: %s", sid, e)
             with self._lock:
-                self._state["active"] = False
-                self._state["end_reason"] = reason
                 errors = self._state["errors"]
+            # Logged before the session reads as done (#1157): whoever waits for "not active"
+            # then finds the line already written.
             log.info("BMS record: session %s ended: %s (%d of %d sample(s), %d failed read(s))",
                      sid, reason, captured, samples, errors)
+            with self._lock:
+                self._state["active"] = False
+                self._state["end_reason"] = reason
 
 
 def due(schedules: list[dict], now) -> list[dict]:

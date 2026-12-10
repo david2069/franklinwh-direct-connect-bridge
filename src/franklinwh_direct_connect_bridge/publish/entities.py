@@ -597,6 +597,14 @@ def mode_options(summary: dict | None) -> list[str] | None:
     return list(dict.fromkeys(names)) or None
 
 
+def active_mode_name(summary: dict | None) -> str | None:
+    """The name of the mode the aGate's mode list (1726) marks active, or None."""
+    for m in ((summary or {}).get("mode") or {}).get("modes") or []:
+        if m.get("active") and isinstance(m.get("name"), str):
+            return m["name"]
+    return None
+
+
 #: The Battery Command entities (#705). A mock has no Modbus TCP Server, so none for it.
 BATTERY_KEYS = frozenset(c["key"] for c in CONTROLS if c.get("battery"))
 
@@ -665,6 +673,14 @@ def load_forecast_topic(node: str, prefix: str) -> str:
 
 def tou_topic(node: str, prefix: str) -> str:
     return f"{prefix}/{node}/tou"
+
+
+def bridge_avail_topic(node: str, prefix: str) -> str:
+    """The availability of the bridge's own entities on a gateway (``source: bridge``: Last
+    Command, prices, Smart Dispatch, the Control Locks), #1163. Online while the gateway's
+    publisher runs, offline when it stops: an aGate drop-out doesn't make them unavailable,
+    since they are the bridge's record, not readings from the aGate."""
+    return f"{prefix}/{node}/bridge_availability"
 
 
 def own_topic(node: str, prefix: str, name: str) -> str:
@@ -1299,7 +1315,8 @@ def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: st
             "object_id": f"franklinwh_{node}_{e['key']}",
             "state_topic": state_topic,
             "value_template": "{{ value_json.%s }}" % e["key"],
-            "availability_topic": avail_topic,
+            "availability_topic": (bridge_avail_topic(node, prefix)
+                                   if e.get("source") == "bridge" else avail_topic),
             "device": device,
         }
         n = e.get("apower")
@@ -1318,10 +1335,9 @@ def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: st
             cfg["json_attributes_template"] = e["attributes"]
         if e.get("available_key"):
             # Unavailable, not 0 or unknown, while the value is not known: available only
-            # while the gateway is and the value is there.
-            del cfg["availability_topic"]
+            # while the gateway (the bridge, for its own) is and the value is there.
             cfg["availability"] = [
-                {"topic": avail_topic},
+                {"topic": cfg.pop("availability_topic")},
                 {"topic": cfg["state_topic"],
                  "value_template": ("{{ 'online' if value_json.%s is not none else 'offline' }}"
                                     % e["available_key"])}]
@@ -1361,7 +1377,8 @@ def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: st
             "state_topic": state_topic,
             "value_template": "{{ value_json.%s }}" % c["state_key"],
             "command_topic": cmd_topic,
-            "availability_topic": avail_topic,
+            "availability_topic": (bridge_avail_topic(node, prefix)
+                                   if c.get("source") == "bridge" else avail_topic),
             "device": device,
         }
         if c["ha_type"] == "select":

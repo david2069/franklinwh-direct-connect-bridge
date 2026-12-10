@@ -117,3 +117,10 @@ def test_the_battery_tab_shows_why_a_recording_ended():
     assert html.count("'Ended: ' + s.end_reason") == 1          # the recordings list
     assert html.count("'Ended: ' + session.end_reason") == 1    # the open recording
     assert "this.rec.end_reason" in js                          # "Recording saved: …"
+
+
+def test_the_ended_line_is_logged_before_the_session_reads_as_done():
+    # #1157: the test above failed once when it read the log between the two
+    src = open(bms_record.__file__).read()
+    assert src.index("BMS record: session %s ended") < src.index('self._state["active"] = False\n'
+                                                                 '                self._state["end_reason"] = reason')

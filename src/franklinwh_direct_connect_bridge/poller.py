@@ -123,8 +123,27 @@ def ha_facts(settings: Settings, gw: GatewayState) -> dict:
         cur = dynamic_price.currency(get_store(settings), gw.id)
     except Exception:  # noqa: BLE001 — a unit is a label; without it, it is left out
         cur = None
-    return {"mode_options": entities.mode_options(gw.last_summary),
+    return {"mode_options": _ha_mode_options(settings, gw),
             "currency": cur, "price_unit": f"{cur}/kWh" if cur else None}
+
+
+def _ha_mode_options(settings: Settings, gw: GatewayState) -> list[str] | None:
+    """The aGate's own modes, without Smart Energy Dispatch when it can't be switched to:
+    only the FranklinWH Cloud API switches to it, so without the Cloud API for this gateway
+    the select doesn't offer it (owner 2026-12-10), as cloud entities aren't published
+    without it (#711). Kept while it is the active mode, so the select's state is one of its
+    options. No I/O."""
+    from . import sed_switch
+    opts = entities.mode_options(gw.last_summary)
+    if not opts or sed_switch.NAME not in opts:
+        return opts
+    if entities.active_mode_name(gw.last_summary) == sed_switch.NAME:
+        return opts
+    try:
+        why = sed_switch.refusal(settings, gw)
+    except Exception:  # noqa: BLE001 — unknown: not offered, as a cloud entity isn't
+        why = "unknown"
+    return opts if not why else ([o for o in opts if o != sed_switch.NAME] or None)
 
 
 def _apower_model(settings: Settings, gw: GatewayState) -> str | None:
@@ -197,6 +216,18 @@ def _cache_summary(gw: GatewayState, summ: dict) -> None:
 REDISCOVER_AFTER_FAILS = 3
 SWEEP_GAP_MIN_S = 300
 SWEEP_GAP_MAX_S = 3600
+
+#: Home Assistant marks the gateway's entities unavailable only after this many failed polls
+#: in a row (#1163, owner 2026-12-10): a short aGate drop-out keeps the last good values.
+HA_OFFLINE_AFTER_FAILS = 3
+
+
+def ha_online(ok: bool, fail_streak: int, had_good: bool) -> bool:
+    """Whether Home Assistant shows the gateway available after this poll (#1163): a good
+    poll, or a failed one within the first HA_OFFLINE_AFTER_FAILS - 1 after a good one.
+    ``fail_streak`` counts this poll when it failed."""
+    return bool(ok) or (had_good and fail_streak < HA_OFFLINE_AFTER_FAILS)
+
 
 #: How often the aGate's network state is read for Home Assistant (#134).
 NET_EVERY_S = 600
@@ -495,6 +526,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
     prev: dict | None = None
     inserts = 0
     fail_streak = 0   # consecutive failed polls (DEF-POLLER-STALL fix 1)
+    had_good = False  # a good poll since the start: the grace needs a value to keep (#1163)
     starting_since: float | None = None   # first all-zero start-up frame of a run (#309)
     off_grid_since: float | None = None   # start of this off-grid period, as first seen (#463)
     alerts_sig: tuple | None = None   # last alert summary published to MQTT (#271)
@@ -842,6 +874,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                     except Exception as e:  # noqa: BLE001 — bookkeeping must not stop polling
                         log.debug("[%s] Link history not recorded: %s", gw.id, e)
                 if summ.get("ok"):
+                    had_good = True
                     if fail_streak:
                         log.info("[%s] Poll recovered after %d failed cycle(s)", gw.id, fail_streak)
                         fail_streak = 0
@@ -861,7 +894,8 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                     # good state stays retained until a poll succeeds.
                     if not starting and summ.get("ok"):
                         pub.publish_state(st)
-                    pub.publish_availability(bool(summ.get("ok")))
+                    pub.publish_availability(ha_online(bool(summ.get("ok")), fail_streak,
+                                                       had_good))
                     # Load Forecast (#713): hems on the stored history, off the poll's
                     # thread, every half hour. Never breaks the poll.
                     if store is not None and time.time() - load_fc_last >= LOAD_FORECAST_EVERY_S:

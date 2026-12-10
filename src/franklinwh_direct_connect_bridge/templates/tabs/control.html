@@ -110,7 +110,10 @@
           </svg>
         </div>
         <div class="flex-1">
-          <div class="font-semibold text-sm text-slate-100">Smart Energy Dispatch</div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-semibold text-sm text-slate-100">Smart Energy Dispatch</span>
+            <span data-testid="control-mode-sed-cloud-only">{% with kind='cloud', label='Cloud' %}{% include 'partials/cap-marker.html' %}{% endwith %}</span>
+          </div>
           <div class="text-xs text-slate-500">Energy Optimiser in the FranklinWH app.
             <span data-testid="control-mode-sed-how"
                   x-text="$store.app.modeSwitchKey('Smart Energy Dispatch') ? 'Switched through the FranklinWH Cloud API.' : $store.app.modeWhyNot('Smart Energy Dispatch')"></span></div>

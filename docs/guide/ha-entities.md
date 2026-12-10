@@ -49,7 +49,7 @@ back every poll.
 
 | Key | Name | Entity id | HA type | Options | State read every | Source |
 |---|---|---|---|---|---|---|
-| `operating_mode` | Operating Mode | `select.franklinwh_direct_<id>_operating_mode` | `select` | The modes the aGate lists: Time-of-Use · Self-Consumption · Emergency Backup · Smart Energy Dispatch (refused, see below) | Each poll | local |
+| `operating_mode` | Operating Mode | `select.franklinwh_direct_<id>_operating_mode` | `select` | The modes the aGate lists: Time-of-Use · Self-Consumption · Emergency Backup · Smart Energy Dispatch (with the Cloud API, see below) | Each poll | local |
 | `smart_circuit_1` | Smart Circuit 1 | `switch.franklinwh_direct_<id>_smart_circuit_1` | `switch` | ON / OFF | Each poll | local |
 | `smart_circuit_2` | Smart Circuit 2 | `switch.franklinwh_direct_<id>_smart_circuit_2` | `switch` | ON / OFF | Each poll | local |
 | `smart_circuit_3` | Smart Circuit 3 | `switch.franklinwh_direct_<id>_smart_circuit_3` | `switch` | ON / OFF | Each poll | local |
@@ -114,6 +114,26 @@ one before it.
 **Last Command** and **Last Command Result** ([Sensors](#sensors)) say what was last sent
 to the aGate and what came of it, from Home Assistant, the web UI or the scheduler.
 
+<span class="fwh-pill fwh-pill--fixed">Fixed</span> <span class="fwh-pill fwh-pill--version">From 0.5.86</span>
+
+A refused operating mode says why in **Last Command Result** itself, in a few words: for
+example *Refused: needs the FranklinWH Cloud API* for Smart Energy Dispatch without the Cloud
+API (#1154). The full reason is the entity's `detail` attribute.
+
+### Unavailable entities
+
+<span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">From 0.5.86</span>
+
+The gateway's entities go **unavailable** after 3 failed polls in a row (about a minute
+at the default interval), not after one. A short aGate drop-out keeps the last good values
+(#1163). A bridge started while the aGate is unreachable shows them unavailable at once,
+since there is nothing to keep.
+
+The bridge's own entities, Last Command, Last Command Result, the prices, Smart Dispatch and
+the Control Locks, don't follow the aGate at all. They stay available through a drop-out and
+go unavailable when the bridge stops. Before, each drop-out made them unavailable, and the
+value coming back was logged as a new entry, so one command read as several.
+
 ### Control Locks
 
 <span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.76</span>
@@ -158,10 +178,13 @@ Emergency Backup, as before. The entity and its id are unchanged.
 
 <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.86</span> Choosing **Smart Energy Dispatch** switches it through the FranklinWH Cloud API
 when that is signed in for the gateway (#1145), and the Audit trail records the outcome.
-Direct Connect has no way to switch to it (#1015), so without the Cloud API choosing it
-is **refused**: nothing is written to the aGate, the select goes back to the mode the
-aGate reports, and the refusal is in the bridge's log (a warning) and the Audit trail. A
-mode the aGate doesn't list is refused the same way.
+Direct Connect has no way to switch to it (#1015), so without the Cloud API the select
+**doesn't offer it**, as cloud entities aren't published without the Cloud API. While it is
+the active mode (switched in the FranklinWH app) it stays in the list, so the select shows
+it. A choice the bridge can't make anyway, such as a mode the aGate doesn't list, is
+**refused**: nothing is written to the aGate, the select goes back to the mode the aGate
+reports, and the refusal is in the bridge's log (a warning), the Audit trail and **Last
+Command Result**.
 
 There is an **Operating Mode** sensor as well as the select:
 [Why Operating Mode appears twice](home-assistant.md#why-operating-mode-appears-twice).

@@ -321,7 +321,8 @@ def test_price_entities_are_unavailable_while_unknown_and_take_the_currency():
     assert imp["name"] == "Import Price Now" and imp["unit_of_measurement"] == "AUD/kWh"
     assert imp["state_topic"] == f"fwh_dc/{NODE}/prices"
     assert "availability_topic" not in imp and imp["availability_mode"] == "all"
-    assert imp["availability"][0] == {"topic": f"fwh_dc/{NODE}/availability"}
+    # the bridge's own: its availability, not the aGate's (#1163)
+    assert imp["availability"][0] == {"topic": f"fwh_dc/{NODE}/bridge_availability"}
     assert "value_json.import_price is not none" in imp["availability"][1]["value_template"]
     exp = cfgs["homeassistant/sensor/fwh_dc_testagate0002/export_price_now/config"]
     assert exp["unit_of_measurement"] == "AUD/kWh"

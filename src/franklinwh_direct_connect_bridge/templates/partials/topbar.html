@@ -170,7 +170,10 @@
               <span x-show="!m.settable" class="block text-[10px] mt-0.5" style="color:var(--text-secondary)"
                     data-testid="topbar-mode-app-only" x-text="m.whyNot"></span>
             </span>
-            <span x-show="m.active" class="text-[10px] shrink-0" style="color:#34d399">active</span>
+            <span class="flex items-center gap-1.5 shrink-0">
+              <template x-if="m.cloudOnly"><span data-testid="topbar-mode-cloud-only">{% with kind='cloud', label='Cloud' %}{% include 'partials/cap-marker.html' %}{% endwith %}</span></template>
+              <span x-show="m.active" class="text-[10px] shrink-0" style="color:#34d399">active</span>
+            </span>
           </button>
         </template>
         <div x-show="!$store.app.modeChoices.length" class="px-3 py-2.5 text-xs"

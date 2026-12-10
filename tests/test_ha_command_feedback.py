@@ -424,3 +424,50 @@ def test_the_dashboard_card_lists_the_new_entities():
     from franklinwh_direct_connect_bridge import ha_dashboard
     keys = {r["key"] for r in ha_dashboard.rows_for_node("abc")}
     assert {"last_command", "last_command_result", *entities.LOCK_KEYS} <= keys
+
+
+# ── #1154: a refusal says why in Last Command Result's state ────────────────────────────
+def _refused_sed(store, monkeypatch, why):
+    from franklinwh_direct_connect_bridge import sed_switch
+    monkeypatch.setattr(sed_switch, "refusal", lambda s, gw: why)
+    got = _feed()
+    control_lock.set_lock(store, GW, "lock_operating_mode", False)
+    res = _run("operating_mode", "Smart Energy Dispatch", _Client(), store)
+    return res, got
+
+
+def test_a_sed_refusal_says_it_needs_the_cloud_api(store, monkeypatch):
+    from franklinwh_direct_connect_bridge import sed_switch
+    res, got = _refused_sed(store, monkeypatch, sed_switch.NO_CLOUD)
+    assert res.startswith("mode -> Smart Energy Dispatch: refused:")
+    assert got[-1]["result"] == "refused"
+    assert got[-1]["message"] == "Refused: needs the FranklinWH Cloud API"
+    assert got[-1]["command"] == "Operating mode → Smart Energy Dispatch"
+    assert "can only be switched through the FranklinWH Cloud API" in got[-1]["detail"]
+    assert store.control_log(gateway_id=GW)[0]["ok"] == 0
+
+
+@pytest.mark.parametrize("why, short", [
+    ("A mock gateway has no FranklinWH cloud account.", "a mock gateway has no cloud account"),
+    ("This gateway's serial hasn't been read yet. Try again once it's connected.",
+     "the aGate's serial isn't read yet"),
+    ("The cloud credentials are for a different gateway.", "the Cloud API is for another aGate"),
+    ("Something new.", "the Cloud API can't switch this aGate"),
+])
+def test_every_cloud_refusal_has_a_short_reason(store, monkeypatch, why, short):
+    _res, got = _refused_sed(store, monkeypatch, why)
+    assert got[-1]["message"] == f"Refused: {short}"
+    assert len(got[-1]["message"]) <= command_feedback.MESSAGE_MAX
+    assert why in got[-1]["detail"]
+
+
+def test_a_mode_the_agate_doesnt_list_says_so(store):
+    got = _feed()
+    control_lock.set_lock(store, GW, "lock_operating_mode", False)
+    gw = _gw()
+    gw.last_summary = {"mode": {"current_id": 1, "modes": [
+        {"name": "Self-Consumption", "workmode": 2, "active": True}]}}
+    ha_commands.run("operating_mode", "Time-of-Use", settings=config.get_settings(), gw=gw,
+                    client=_Client(), store=store)
+    assert got[-1]["result"] == "refused"
+    assert got[-1]["message"] == "Refused: not in this aGate's mode list"

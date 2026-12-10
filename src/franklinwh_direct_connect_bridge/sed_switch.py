@@ -53,6 +53,21 @@ def refusal(settings, gw) -> str | None:
         is_mock=bool(getattr(gw, "is_mock", False)))
 
 
+def short_refusal(why: str) -> str:
+    """The reason in a few words, for Home Assistant's Last Command Result (#1154): its
+    state holds 64 characters, and the full text stays in its ``detail``."""
+    if why == NO_CLOUD:
+        return "needs the FranklinWH Cloud API"
+    low = str(why or "").lower()
+    if "mock" in low:
+        return "a mock gateway has no cloud account"
+    if "serial" in low:
+        return "the aGate's serial isn't read yet"
+    if "different gateway" in low:
+        return "the Cloud API is for another aGate"
+    return "the Cloud API can't switch this aGate"
+
+
 def _now(settings, host):
     """``(current_id, active mode name)`` from one local read; ``(None, None)`` on failure."""
     try:

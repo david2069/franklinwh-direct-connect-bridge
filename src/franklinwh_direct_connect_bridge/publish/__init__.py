@@ -19,17 +19,19 @@ def handle_command(key: str, payload: str, *, settings, client, store=None,
         alias = MODE_ALIAS.get(payload)
         listed = mode_options(getattr(gateway, "last_summary", None))
         sed = sed_switch.is_sed(payload)
-        why = None
+        why = short = None
         if listed is not None and payload not in listed:
-            why = "not in this aGate's mode list"
+            why = short = "not in this aGate's mode list"
         elif sed:
             # #1145: through the FranklinWH cloud when it is signed in for this gateway;
             # Direct Connect has no way to switch to it (#1015).
             why = sed_switch.refusal(settings, gateway)
+            short = sed_switch.short_refusal(why) if why else None
         elif not alias and listed is not None:
             # Listed by the aGate, but the library switches only TOU / Self / Backup.
             why = (f"the bridge can't switch to {payload}; switch to it in the "
                    "FranklinWH app")
+            short = "switch to it in the FranklinWH app"
         elif not alias:
             return f"unknown mode '{payload}'"
         st = store if store is not None else _store(settings)
@@ -39,9 +41,13 @@ def handle_command(key: str, payload: str, *, settings, client, store=None,
             res = f"mode -> {payload}: refused: {why}"
             log.warning("[%s] Home Assistant %s", getattr(gateway, "id", "?"), res)
             if st is not None:
+                # Last Command Result says why in its state (#1154), not only "Refused".
                 st.log_control_event("set_mode", gateway_id=getattr(gateway, "id", None),
                                      source="ha", detail=f"mode={payload}",
-                                     result=res[:200], ok=False)
+                                     result=res[:200], ok=False,
+                                     outcome={"result": "refused",
+                                              "message": f"Refused: {short}",
+                                              "detail": res})
             return res
         if sed:
             try:

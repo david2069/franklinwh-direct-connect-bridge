@@ -24,6 +24,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Changed
 
+- **Home Assistant: fewer Unavailable entities** (#1163). The gateway's entities go
+  unavailable after 3 failed polls in a row, not one, so a short aGate drop-out keeps the
+  last good values. The bridge's own entities (Last Command, Last Command Result, prices,
+  Smart Dispatch, the Control Locks) no longer follow the aGate: they stay available through
+  a drop-out, and one command no longer reads as several in their history.
 - **Settings: shorter descriptions** (#1149). Each long description is now one short line
   with a **(?)** that holds the full text (hover on a desktop, tap on a phone; on a phone
   it opens above the bottom bar). Warnings and confirmations stay as they were.
@@ -54,6 +59,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 - **franklinwh-cloud 0.7.0** (was 0.6.5), for the switch above. Its other changes don't
   touch what the bridge uses: the bridge doesn't switch modes through the cloud for
   anything else.
+- **Smart Energy Dispatch is marked Cloud** (#1145) in the top bar's mode menu, on Control
+  and on the Dashboard, with the marker Reserve SoC has (*needs Cloud* until the Cloud API
+  is set up). Home Assistant's Operating Mode select offers it only when the Cloud API can
+  switch this gateway, as cloud entities are published only then; while it is the active
+  mode it stays in the list.
 - **The top bar's mode menu lists your aGate's own modes** (#1138), in the FranklinWH app's
   order, as the Control page and Home Assistant do. It was a fixed three, so Smart Energy
   Dispatch never appeared and an aGate without Time-of-Use still offered it. Smart Energy
@@ -63,6 +73,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
   ends** (#1121), saying since when and why ("DNS lookup failed"). With the bridge host's
   internet down, it used to log a warning every few seconds. Retries now back off to 30
   minutes (was 15).
+
+### Fixed
+
+- **Last Command Result says why a mode was refused** (#1154), in a few words: "Refused:
+  needs the FranklinWH Cloud API" for Smart Energy Dispatch without the Cloud API. The full
+  reason stays in its `detail` attribute.
+- **Operating mode changed: a change made during an aGate drop-out is notified** once the
+  aGate is back (#1144). It used to be dropped, because the poll before had failed.
 
 ## Releases
 

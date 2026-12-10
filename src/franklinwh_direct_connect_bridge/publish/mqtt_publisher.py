@@ -80,6 +80,7 @@ class MqttPublisher:
         self.client.connect(self.s.mqtt_host, self.s.mqtt_port)
         self.client.loop_start()
         self.client.publish(self.avail_topic, "online", qos=entities.qos(), retain=True)
+        self.publish_bridge_availability(True)
         self.publish_discovery()
 
     def publish_discovery(self) -> None:
@@ -173,9 +174,15 @@ class MqttPublisher:
     def publish_availability(self, online: bool) -> None:
         self.client.publish(self.avail_topic, "online" if online else "offline", qos=entities.qos(), retain=True)
 
+    def publish_bridge_availability(self, online: bool) -> None:
+        """The bridge's own entities (#1163): online while this publisher runs."""
+        self.client.publish(entities.bridge_avail_topic(self.node, identity.prefix(self.s)),
+                            "online" if online else "offline", qos=entities.qos(), retain=True)
+
     def stop(self) -> None:
         try:
             self.publish_availability(False)
+            self.publish_bridge_availability(False)
             self.client.loop_stop()
             self.client.disconnect()
         except Exception:
