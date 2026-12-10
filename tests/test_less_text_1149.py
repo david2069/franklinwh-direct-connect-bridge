@@ -106,3 +106,18 @@ def test_grid_limits_warning_stays_visible():
     i = GRID.index("Whether the aGate <strong>enforces</strong> them is not yet tested")
     j = GRID.index("{% call help() %}1701 stores")
     assert i < j and "{% call help() %}" not in GRID[i - 120:i]
+
+
+GEN = (TPL / "tabs/generator.html").read_text()
+
+
+def test_generator_renders_and_its_descriptions_are_behind_help():
+    env = Environment(loader=FileSystemLoader(str(TPL)))
+    out = env.get_template("tabs/generator.html").render(request=None)
+    assert out.count('class="help-tip"') == 2
+    assert GEN.startswith('{% from "partials/help.html" import help %}')
+    for full in ("Installing or removing a\n        generator", "FranklinWH documents up to 3 non-overlapping"):
+        i = GEN.index(full)
+        assert "{% call help() %}" in GEN[i - 40:i], full
+    # the state messages stay as they were
+    assert "V2L is installed, so the generator is unavailable.</p>" in GEN
