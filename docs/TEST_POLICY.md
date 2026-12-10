@@ -63,6 +63,10 @@ Reviewed by the franklinwh-modbus-bridge session on 2026-10-16. Its review is fo
   stored token). **A version published to PyPI can never be reused**, even if deleted: if G1s fails, or
   the release branch changes after the tag, that version is spent and the fix ships as the next patch,
   as with a GHCR tag. The release PR is merged with a merge commit, so the tagged commit is on `main`.
+  Once PyPI has the version, the same run creates the **GitHub Release** for the tag (owner,
+  2026-12-11): its notes are `docs/changelog/X.Y.Z.md` as `tools/release_notes.py` renders it (pills as
+  bold text, links to the docs page and PyPI), with the wheel and sdist attached. The changelog page
+  stays the one source of the notes: fix them there, not on the Release.
   Until the owner has set up the PyPI trusted publisher and the `pypi` environment, no tag is pushed and
   G1s installs the release ref.
 - **Anything that changes how HA identifies things** (device identifiers, `unique_id`, device or entity
