@@ -1,3 +1,4 @@
+{% from "partials/help.html" import help %}
 {% from "partials/dialog_msg.html" import dialog_msg %}
 <div x-data="gridTab()" class="space-y-4 max-w-4xl">
 
@@ -69,7 +70,7 @@
             <div class="text-[10px]" style="color:var(--text-faint)" x-show="grid.grid_connection.live_freq_hz != null" x-text="'live ' + (grid.grid_connection.live_freq_hz != null ? grid.grid_connection.live_freq_hz.toFixed(2) : '–') + ' Hz'"></div>
           </div>
         </div>
-        <p class="text-[10px] mt-2" style="color:var(--text-faint)"><span class="font-mono">electricSupply</span> = your actual supply/main amperage (e.g. a 63 A single-phase main); <span class="font-mono">airSwitchCur</span> is the aGate air-switch's hardware RATING. Voltage &amp; frequency come from live telemetry (1708 <span class="font-mono">gridLineVol</span>/<span class="font-mono">dspSettingFreq</span>) — 1701's <span class="font-mono">ratedGridHz</span>/<span class="font-mono">ratedGridVolt</span> are region ENUM codes (your <span class="font-mono">ratedGridHz=<span x-text="val(grid.grid_connection.rated_hz_code)"></span></span> means the 50 Hz region, not 1 Hz).</p>
+        <p class="text-[10px] mt-2" style="color:var(--text-faint)">Supply is your main's amperage; air switch is the aGate's rating. {% call help() %}<span class="font-mono">electricSupply</span> = your actual supply/main amperage (e.g. a 63 A single-phase main); <span class="font-mono">airSwitchCur</span> is the aGate air-switch's hardware RATING. Voltage &amp; frequency come from live telemetry (1708 <span class="font-mono">gridLineVol</span>/<span class="font-mono">dspSettingFreq</span>) — 1701's <span class="font-mono">ratedGridHz</span>/<span class="font-mono">ratedGridVolt</span> are region ENUM codes (your <span class="font-mono">ratedGridHz=<span x-text="val(grid.grid_connection.rated_hz_code)"></span></span> means the 50 Hz region, not 1 Hz).{% endcall %}</p>
       </div>
 
       <!-- Grid import / export limits (power plane) -->
@@ -95,7 +96,7 @@
             <div class="text-[11px] mt-0.5" style="color:var(--text-secondary)" x-text="'PCS discharge: ' + (grid.grid_limits.pcs_discharge ? 'on' : 'off')"></div>
           </div>
         </div>
-        <p class="text-[10px] mt-2" style="color:var(--text-faint)">1701 stores these in W (shown here in kW); -1 = unlimited (same convention as the cloud global charge/discharge caps). <span style="color:var(--warn)">Set limits</span> writes 1701 by full-block read-modify-write with a read-back verify. With Debug Mode on it has been <strong>stored</strong> (V12R02B60D00, one test); with it off, earlier firmware ignored it. Whether the aGate <strong>enforces</strong> it is not yet tested, and the enable fields can stop grid export/discharge. Confirm-gated; booleans tested last.</p>
+        <p class="text-[10px] mt-2" style="color:var(--text-faint)">In kW; -1 = unlimited. Whether the aGate <strong>enforces</strong> them is not yet tested, and the enable fields can stop grid export/discharge. {% call help() %}1701 stores these in W (shown here in kW); -1 = unlimited (same convention as the cloud global charge/discharge caps). <span style="color:var(--warn)">Set limits</span> writes 1701 by full-block read-modify-write with a read-back verify. With Debug Mode on it has been <strong>stored</strong> (V12R02B60D00, one test); with it off, earlier firmware ignored it. Whether the aGate <strong>enforces</strong> it is not yet tested, and the enable fields can stop grid export/discharge. Confirm-gated; booleans tested last.{% endcall %}</p>
       </div>
 
       <!-- Inverter limits (Modbus SunSpec 702) -->
