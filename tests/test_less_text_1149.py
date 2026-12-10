@@ -65,3 +65,25 @@ def test_scheduler_warnings_stay_visible():
     assert SCHED[i:].index("{% call help() %}") < 80
     assert "{% call help() %}" not in SCHED[i - 120:i]
     assert "Bridge schedules are recommended instead of FranklinWH TOU. {% call help() %}" in SCHED
+
+
+SOLAR = (TPL / "tabs/solar.html").read_text()
+
+
+def test_solar_renders_and_its_descriptions_are_behind_help():
+    env = Environment(loader=FileSystemLoader(str(TPL)))
+    out = env.get_template("tabs/solar.html").render(request=None)
+    assert out.count('class="help-tip"') == 4
+    assert SOLAR.startswith('{% from "partials/help.html" import help %}')
+    for full in ("estimated from the bridge's power samples", "so these are most likely",
+                 "FranklinWH inverts the usual electrical convention", "Left undecoded rather than"):
+        i = SOLAR.index(full)
+        assert "{% call help() %}" in SOLAR[i - 400:i], full
+
+
+def test_a_help_is_never_inside_a_faded_paragraph():
+    # opacity is inherited: a (?) inside an opacity-70 paragraph opens see-through
+    import re
+    for f in (TPL / "tabs").glob("*.html"):
+        for m in re.finditer(r'<p\b([^>]*)>((?:(?!</p>).)*?\{% call help\(\) %\})', f.read_text(), re.S):
+            assert "opacity-" not in m.group(1), f.name
