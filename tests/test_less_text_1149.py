@@ -87,3 +87,22 @@ def test_a_help_is_never_inside_a_faded_paragraph():
     for f in (TPL / "tabs").glob("*.html"):
         for m in re.finditer(r'<p\b([^>]*)>((?:(?!</p>).)*?\{% call help\(\) %\})', f.read_text(), re.S):
             assert "opacity-" not in m.group(1), f.name
+
+
+GRID = (TPL / "tabs/grid.html").read_text()
+
+
+def test_grid_renders_and_its_descriptions_are_behind_help():
+    env = Environment(loader=FileSystemLoader(str(TPL)))
+    out = env.get_template("tabs/grid.html").render(request=None)
+    assert out.count('class="help-tip"') == 2
+    assert GRID.startswith('{% from "partials/help.html" import help %}')
+    for full in ("= your actual supply/main amperage", "1701 stores these in W"):
+        i = GRID.index(full)
+        assert "{% call help() %}" in GRID[i - 200:i], full
+
+
+def test_grid_limits_warning_stays_visible():
+    i = GRID.index("Whether the aGate <strong>enforces</strong> them is not yet tested")
+    j = GRID.index("{% call help() %}1701 stores")
+    assert i < j and "{% call help() %}" not in GRID[i - 120:i]
