@@ -1,3 +1,4 @@
+{% from "partials/help.html" import help %}
 {% from "partials/solar_forecast_card.html" import solar_forecast_card %}
 <div x-data="solarTab" class="space-y-4">
 
@@ -108,8 +109,8 @@
                  x-text="exportNow === null ? '—' : exportNow.toFixed(1) + ' c/kWh'"></div>
           </div>
           <p class="text-[11px]" style="grid-column:1/-1;color:var(--text-secondary)">
-            Solar sent to the grid (estimated from the bridge's power samples, as Energy Flow) at the
-            feed-in price of <span x-text="exportBasisLabel"></span>. Hover the forecast chart for each hour.
+            Solar sent to the grid at the feed-in price. {% call help() %}Solar sent to the grid (estimated from the bridge's power samples, as Energy Flow) at the
+            feed-in price of <span x-text="exportBasisLabel"></span>. Hover the forecast chart for each hour.{% endcall %}
           </p>
         </div>
       </div>
@@ -209,11 +210,11 @@
                 <span x-show="!io(data.remote_solar.digital_out)" class="text-xs"
                       style="color:var(--text-secondary)">unavailable</span>
               </div>
-              <p class="text-xs mt-2 opacity-70" style="color:var(--text-secondary)">
-                Undocumented, and shown raw. Grouped here because the cloud pairs them with
+              <p class="text-xs mt-2" style="color:var(--text-faint)">
+                Undocumented, and shown raw. {% call help() %}Grouped here because the cloud pairs them with
                 remote-solar detection — but the aPbox manual lists only TB1/TB2/TB3
                 (grid, inverter, aGate comms) and no dry contacts, so these are most likely
-                the gateway's own I/O rather than the aPbox's.
+                the gateway's own I/O rather than the aPbox's.{% endcall %}
               </p>
             </div>
           </div>
@@ -252,12 +253,12 @@
               <span class="font-mono text-xs" style="color:var(--text-primary)"
                     x-text="`grid ${data.system_relays.main_sw.grid} · gen ${data.system_relays.main_sw.generator} · solar ${data.system_relays.main_sw.solar}`"></span>
             </div>
-            <p class="text-xs pt-2 border-t opacity-70" style="border-color:var(--border);color:var(--text-secondary)">
-              From 1707. <span class="font-mono">main_sw</span> duplicates the grid/generator/solar
+            <p class="text-xs pt-2 border-t" style="border-color:var(--border);color:var(--text-faint)">
+              <strong>OPEN</strong> = energised and conducting. {% call help() %}From 1707. <span class="font-mono">main_sw</span> duplicates the grid/generator/solar
               relays (cloud <span class="font-mono">API_COOKBOOK.md:36</span>).
               <br><strong>OPEN</strong> = raw 1 = energised and conducting (grid connected,
               solar producing) — FranklinWH inverts the usual electrical convention.
-              Hover any badge for the raw value.
+              Hover any badge for the raw value.{% endcall %}
             </p>
           </div>
         </div>
@@ -283,9 +284,9 @@
 
       <p class="text-xs" x-show="view === 'inputs'" style="color:var(--text-secondary)">
         <span class="font-mono">solarPowerGen</span> =
-        <span class="font-mono" x-text="data.undecoded.solarPowerGen"></span> — held constant
+        <span class="font-mono" x-text="data.undecoded.solarPowerGen"></span>: not live output. {% call help() %}Held constant
         while generation changed across samples, so it is configuration of some kind, not
-        live output. Left undecoded rather than mislabelled.
+        live output. Left undecoded rather than mislabelled.{% endcall %}
       </p>
     </div>
   </template>
