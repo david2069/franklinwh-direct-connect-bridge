@@ -41,6 +41,17 @@ class _Client:
     def close(self):
         pass
 
+    # franklinwh-modbus 0.17.0+ wraps the client's read and write on connect to count
+    # connections (link_stats, its #180), so the fake needs both. Each is recorded as the
+    # frame it would send.
+    def read(self, addr, count, *a, **kw):
+        self.socket.sendall(struct.pack(">HHHBBHH", 0, 0, 6, 1, 3, addr, count))
+        return b"\x00\x01" * count
+
+    def write(self, addr, data, *a, **kw):
+        self.socket.sendall(struct.pack(">HHHBBHH", 0, 0, 7 + len(data), 1, 16, addr,
+                                        len(data) // 2) + bytes(data))
+
 
 class _Device:
     frames: list = []
