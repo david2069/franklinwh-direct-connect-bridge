@@ -121,3 +121,25 @@ def test_generator_renders_and_its_descriptions_are_behind_help():
         assert "{% call help() %}" in GEN[i - 40:i], full
     # the state messages stay as they were
     assert "V2L is installed, so the generator is unavailable.</p>" in GEN
+
+
+NET = (TPL / "tabs/network.html").read_text()
+
+
+def test_network_renders_and_its_descriptions_are_behind_help():
+    env = Environment(loader=FileSystemLoader(str(TPL)))
+    out = env.get_template("tabs/network.html").render(request=None)
+    assert out.count('class="help-tip"') == 4
+    assert NET.startswith('{% from "partials/help.html" import help %}')
+    for full in ("active = carrying traffic · available", "Direct Connect = the aGate's local API",
+                 "The middle is the link in use", "The <span class=\"font-medium\">AWS IoT</span> block is the aGate's real"):
+        i = NET.index(full)
+        assert "{% call help() %}" in NET[i - 40:i], full
+    # short leads stay visible
+    assert "A red cross shows which side failed. {% call help() %}" in NET
+    assert "Lines: <span style=\"color:#34d399\">green</span> connected" in NET
+
+
+def test_network_self_report_warning_stays_visible():
+    i = NET.index("The gateway's self-report (cmdType 339) says AWS/internet disconnected")
+    assert "{% call help() %}" not in NET[i - 300:i + 300]
