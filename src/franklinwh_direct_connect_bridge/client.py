@@ -15,7 +15,7 @@ import logging
 
 from franklinwh_direct_connect_api import catalog, discover
 from franklinwh_direct_connect_api.client import DirectConnectClient
-from franklinwh_direct_connect_api.transport import TransportError
+from franklinwh_direct_connect_api.transport import EmptyReply, GatewayRejected, TransportError
 
 try:  # franklinwh-direct-connect-api >= 0.7: accessory writes refused while not installed
     from franklinwh_direct_connect_api import AccessoryNotInstalled
@@ -1447,6 +1447,39 @@ def modes_from_list(ml: dict) -> list[dict]:
     return sorted(modes, key=lambda m: rank.get(m["workmode"], len(rank)))
 
 
+class _StopAtFirstFailure:
+    """The poll's session stops at its first connection failure (#1097 B6).
+
+    A best-effort read that fails is caught and the poll goes on, but each later read on
+    the same session used to pay the full connect-and-retry cycle again against an aGate
+    that had just stopped answering. After a timeout, a refused or dropped socket or any
+    other TransportError, every later call raises at once, sends nothing, and lands in the
+    same ``except`` the caller already has. An empty reply or an error frame is the aGate
+    answering, so the session goes on.
+    """
+
+    def __init__(self, c):
+        self._c, self.failed = c, None
+
+    def __getattr__(self, name):
+        v = getattr(self._c, name)
+        if not callable(v):
+            return v
+
+        def call(*a, **k):
+            if self.failed is not None:
+                raise TransportError(f"{name} not sent: this session already failed "
+                                     f"({self.failed})")
+            try:
+                return v(*a, **k)
+            except (EmptyReply, GatewayRejected):
+                raise
+            except (TransportError, OSError) as e:      # TimeoutError is an OSError
+                self.failed = e
+                raise
+        return call
+
+
 def summary(s: Settings, host: str | None = None, *, mock: bool = False,
             extras: bool = False) -> dict[str, Any]:
     """Everything the dashboard needs in ONE aGate session (one login) — efficient on the
@@ -1488,7 +1521,8 @@ def summary(s: Settings, host: str | None = None, *, mock: bool = False,
     out["modbus_502_at"] = None if _mb is None else _mb.get("ts")
     out["modbus_502_source"] = None if _mb is None else _mb.get("source")
     try:
-        with _client(s, host) as c:
+        with _client(s, host) as _c:
+            c = _StopAtFirstFailure(_c)
             t0 = time.time()
             manifest = c.login()
             out["connects"] = 1          # a fresh socket AND a fresh login, every poll

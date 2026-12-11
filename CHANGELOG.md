@@ -32,6 +32,15 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
   are behind a **(?)**. "The tab never controls the battery", "Read-only", "Your own schedules
   are never changed" and the error messages stay visible.
 
+### Fixed
+
+- **Fewer connection attempts to an aGate that has stopped answering** (#1097). When a poll's
+  connection fails (a timeout, or the connection refused or dropped), the rest of that poll's
+  reads are skipped instead of each one connecting and retrying again; what was already read
+  is kept. An aGate that answers with an empty or error reply doesn't end the poll. A failed
+  read of the aGate's clock now waits a minute before anything asks again, instead of every
+  caller trying at once.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
