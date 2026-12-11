@@ -575,6 +575,9 @@ A mode the gateway doesn't have is refused, with the modes it has:
 HTTP 502  {"detail":"unknown mode 'Turbo'; available: ['Self-Consumption', 'Time-of-Use', 'Emergency Backup']"}
 ```
 
+This should be **422**, a bad value, not 502; it's queued as #1170. A script should treat
+both as "not done".
+
 The summary shows the new mode after the next poll.
 
 ### Reserve SoC (Cloud API)
