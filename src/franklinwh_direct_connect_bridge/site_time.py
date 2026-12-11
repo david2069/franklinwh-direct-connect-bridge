@@ -38,6 +38,10 @@ _cache: dict[str | None, tuple[float, int]] = {}      # host -> (expires_at, off
 #: site is still in the zone it was in a moment ago — far likelier than the container's (#161).
 _last: dict[str | None, int] = {}
 _fallback_logged: set = set()
+#: A failed read is remembered this long (#1097 B7): every caller used to start its own
+#: connect-and-retry cycle against an aGate that was down.
+FAIL_TTL_SECONDS = 60
+_failed_until: dict[str | None, float] = {}
 
 
 def _offset_from_reading(tl: dict) -> int | None:
@@ -85,16 +89,21 @@ def offset_minutes(settings, host: str | None = None, *, store=None) -> int | No
         hit = _cache.get(host)
         if hit and hit[0] > now:
             return hit[1]
+        if _failed_until.get(host, 0) > now:
+            return None
     try:
         from . import client as _client
         tl = _client.read(settings, "time_location", host=host)
     except Exception:                                          # noqa: BLE001 — never fail a tick
+        with _lock:
+            _failed_until[host] = now + FAIL_TTL_SECONDS
         return None
     off = _offset_from_reading(tl or {})
     if off is None:
         return None
     with _lock:
         _cache[host] = (now + TTL_SECONDS, off)
+        _failed_until.pop(host, None)
         _last[host] = off
         _fallback_logged.discard(host)
     return off
@@ -147,3 +156,4 @@ def reset_cache() -> None:
         _cache.clear()
         _last.clear()
         _fallback_logged.clear()
+        _failed_until.clear()
