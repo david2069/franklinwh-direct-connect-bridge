@@ -311,6 +311,15 @@ the battery do, and the next change (attributes: start, end). **TOU Tariff Now**
 **Next** are the price band (*Off-peak*, *Mid-peak*, *On-peak*, *Super off-peak*) and the
 next change (attributes: buy, sell, start, and end for now, and the rate unit).
 
+<span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">From 0.5.87</span>
+
+**TOU Schedule** and the five **TOU Dispatch** entities are **unavailable while the aGate
+isn't in Time-of-Use** (the active mode in the aGate's mode list), and come back as soon as
+it is (#1165). They aren't removed, so dashboard cards and automations that use them keep
+working. **TOU Tariff Now**, **TOU Tariff Next** and **Tariff Type** stay available in
+every mode: the utility's rates apply whatever the mode. During an aGate drop-out, when
+the mode isn't known, they keep their last state.
+
 The TOU entities are worked out once a minute from the bridge's latest copy of the
 TOU schedule (Scheduler → FranklinWH TOU), so they cost no cloud read. The copy is read
 at start-up, when TOU mode is set, once a day and on **Sync now**. The cloud gives the

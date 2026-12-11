@@ -17,6 +17,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
   repository's Releases page, with the same notes as its changelog page and the wheel and
   sdist attached, so "Watch → Releases" notifies you of a new version.
 
+### Changed
+
+- **Home Assistant: TOU Schedule and TOU Dispatch are Unavailable outside Time-of-Use**
+  (#1165). While the aGate is in another mode they show Unavailable rather than a schedule
+  that isn't running; they come back as soon as it switches to Time-of-Use. They aren't
+  removed, so cards and automations keep working. TOU Tariff Now and Next, and Tariff Type,
+  stay available in every mode.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
