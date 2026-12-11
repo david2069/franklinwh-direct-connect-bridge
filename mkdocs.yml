@@ -176,6 +176,7 @@ nav:
   - Developers Guide:
       - developers/index.md
       - developers/rest-api.md
+      - developers/headless.md
       - developers/api-examples.md
       - developers/api-endpoints.md
       - developers/web-ui.md
