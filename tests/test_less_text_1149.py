@@ -143,3 +143,29 @@ def test_network_renders_and_its_descriptions_are_behind_help():
 def test_network_self_report_warning_stays_visible():
     i = NET.index("The gateway's self-report (cmdType 339) says AWS/internet disconnected")
     assert "{% call help() %}" not in NET[i - 300:i + 300]
+
+
+SD = (TPL / "tabs/smart_dispatch.html").read_text()
+
+
+def test_smart_dispatch_renders_and_its_descriptions_are_behind_help():
+    env = Environment(loader=FileSystemLoader(str(TPL)))
+    out = env.get_template("tabs/smart_dispatch.html").render(request=None)
+    assert out.count('class="help-tip"') == 4
+    assert SD.startswith('{% from "partials/help.html" import help %}')
+    for full in ("The plan comes from prices, solar, home load and SoC",
+                 "Solar, home load, the battery and the grid, hour by hour, with what they cost",
+                 "Export bonus: export pays more than its lowest rate",
+                 "<b>Create schedules</b> adds them to the Scheduler; creating again"):
+        i = SD.index(full)
+        assert "{% call help() %}" in SD[i - 20:i], full
+    # short leads, and the never-controls promises, stay visible
+    assert "The tab never controls the battery. {% call help() %}" in SD
+    assert "Modelled from now, hour by hour. Read-only. {% call help() %}" in SD
+    assert "Your own schedules are never changed. {% call help() %}" in SD
+
+
+def test_smart_dispatch_errors_stay_visible():
+    for warn in ("Couldn\\'t model the next 48 hours: ", "aren\\'t in the cost."):
+        before = SD[:SD.index(warn)]                    # not inside an open help call
+        assert before.rfind("{% call help() %}") < before.rfind("{% endcall %}"), warn
