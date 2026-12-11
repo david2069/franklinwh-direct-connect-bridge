@@ -57,6 +57,23 @@ _active: dict[str, dict] = {}  # host part -> {command, watts, host, started, du
                                #   target_soc, key, stop, soc_getter, on_event}
 _lock = threading.Lock()
 
+#: How long a Modbus client connection waits for its turn on an aGate (#1099 B5).
+MODBUS_WAIT_S = 30.0
+_modbus_locks: dict[str, threading.RLock] = {}
+_modbus_locks_guard = threading.Lock()
+
+
+def _modbus_lock(host: str) -> threading.RLock:
+    """One Modbus client (this bridge) connection per aGate at a time (#1099 B5): the
+    watchdog's release, the poller's ratings read, the web UI's status and the scheduler's
+    commands each opened their own connection to the Modbus TCP Server (aGate :502), at
+    the same time. Re-entrant in one thread, so a caller holding it can connect."""
+    with _modbus_locks_guard:
+        lk = _modbus_locks.get(host)
+        if lk is None:
+            lk = _modbus_locks[host] = threading.RLock()
+        return lk
+
 
 def _view(rec: dict) -> dict:
     rem = None
@@ -801,21 +818,37 @@ def _connect(host: str):
         raise PausedError(f"Modbus client (this bridge) {paused_text(rec, host)}")
     FranklinWHController, BatteryCommand = _lib()
     eff_host, eff_port = effective_target(host)
-    # persistent=False (#895): franklinwh-modbus 0.14 holds one session open by default;
-    # the bridge connects per call so the aGate's Modbus TCP Server stays free for others.
-    c = FranklinWHController(eff_host, port=eff_port, unit_id=unit_id_for(host), persistent=False)
-    _no_connect_writes(c)
+    # Every _connect holds this aGate's lock until its _close (#1099).
+    lk = _modbus_lock(eff_host)
+    t0 = time.monotonic()
+    if not lk.acquire(timeout=MODBUS_WAIT_S):
+        raise ConnectionError(f"the Modbus client (this bridge) is busy with another request "
+                              f"to {eff_host} (waited {MODBUS_WAIT_S:.0f} s)")
+    if time.monotonic() - t0 >= 1.0:
+        log.info("Modbus client: waited %.1f s for its turn on %s", time.monotonic() - t0,
+                 eff_host)
     from . import conn_monitor
     try:
-        ok = c.connect()
-    except Exception as e:                                       # noqa: BLE001
-        _record(host, "unreachable", "connect", str(e))
-        _monitor_failed(conn_monitor, eff_host)
+        # persistent=False (#895): the bridge connects per call so the aGate's Modbus TCP
+        # Server stays free for others. From franklinwh-modbus 0.17.0 one call uses one
+        # TCP connection for all its reads and writes (#1099 B4).
+        c = FranklinWHController(eff_host, port=eff_port, unit_id=unit_id_for(host),
+                                 persistent=False)
+        _no_connect_writes(c)
+        try:
+            ok = c.connect()
+        except Exception as e:                                   # noqa: BLE001
+            _record(host, "unreachable", "connect", str(e))
+            _monitor_failed(conn_monitor, eff_host)
+            raise
+        if not ok:
+            _record(host, "unreachable", "connect", "connect failed")
+            _monitor_failed(conn_monitor, eff_host)
+            raise ConnectionError(f"could not connect to aGate Modbus at {eff_host}:{eff_port}")
+    except BaseException:
+        lk.release()
         raise
-    if not ok:
-        _record(host, "unreachable", "connect", "connect failed")
-        _monitor_failed(conn_monitor, eff_host)
-        raise ConnectionError(f"could not connect to aGate Modbus at {eff_host}:{eff_port}")
+    c._fwh_lock = lk
     try:                                   # recorded with the part that asked (#1095)
         c._fwh_conn_id = conn_monitor.opened(eff_host, eff_port, "Modbus")
     except Exception:  # noqa: BLE001 — the monitor never breaks a connection
@@ -854,30 +887,46 @@ def capability(host: str | None) -> dict:
     Confirmation is a SunSpec read that returns, because that is the only evidence that a
     dispatch would land. Nothing here writes.
     """
-    def _out(state, reason=""):
-        return {"state": state, "reason": reason, "hint": CAPABILITY_HINTS.get(state, ""),
-                "ready": state == "ready"}
-
-    if not host:
-        return _out("not_configured", "no gateway host to reach over Modbus")
-    ok, why = _gate(host)
-    if not ok:
-        return _out("not_configured", why)
-    if is_mock_target(host):
-        return _out("not_configured", MOCK_REASON)
+    pre = _not_configured(host)
+    if pre:
+        return _cap_out("not_configured", pre)
     try:
         c, _ = _connect(host)
     except Exception as e:                                       # noqa: BLE001
-        return _out("unreachable", str(e))
+        return _cap_out("unreachable", str(e))
     try:
-        c.read_control_status()                  # a real SunSpec read — the confirmation
-    except Exception as e:                                       # noqa: BLE001
-        _record(host, "no_sunspec", "capability", f"{type(e).__name__}: {e}")
-        return _out("no_sunspec", f"{type(e).__name__}: {e}")
+        return _confirm(c, host)
     finally:
         _close(c)
+
+
+def _cap_out(state: str, reason: str = "") -> dict:
+    return {"state": state, "reason": reason, "hint": CAPABILITY_HINTS.get(state, ""),
+            "ready": state == "ready"}
+
+
+def _not_configured(host: str | None) -> str:
+    """Why there is nothing to connect to, or "" when there is."""
+    if not host:
+        return "no gateway host to reach over Modbus"
+    ok, why = _gate(host)
+    if not ok:
+        return why
+    if is_mock_target(host):
+        return MOCK_REASON
+    return ""
+
+
+def _confirm(c, host: str) -> dict:
+    """A real SunSpec read on an open connection: the only confirmation that a dispatch
+    would land. Nothing here writes."""
+    try:
+        c.read_control_status()
+    except Exception as e:                                       # noqa: BLE001
+        _record(host, "no_sunspec", "capability", f"{type(e).__name__}: {e}")
+        return _cap_out("no_sunspec", f"{type(e).__name__}: {e}")
     _record(host, "ready", "capability")
-    return _out("ready")
+    return _cap_out("ready")
 
 
 def status(host: str) -> dict:
@@ -954,17 +1003,27 @@ def cached_ratings(host: str) -> tuple:
     hit = _RATINGS_CACHE.get(host)
     if hit and hit[0] > now:
         return hit[1]
-    result: tuple = (None, None)
+    # Callers that arrive together wait for one read instead of each connecting (#1099).
+    lk = _modbus_lock(effective_target(host)[0])
+    if not lk.acquire(timeout=MODBUS_WAIT_S):
+        return (None, None)
     try:
-        c, _ = _connect(host)
+        hit = _RATINGS_CACHE.get(host)
+        if hit and hit[0] > _t.monotonic():
+            return hit[1]
+        result: tuple = (None, None)
         try:
-            result = _ratings(c)                # (chg, dis); (5000,5000) if discover fails
-        finally:
-            _close(c)
-    except Exception:                                           # noqa: BLE001
-        result = (None, None)                    # unreachable → fall back
-    _RATINGS_CACHE[host] = (now + _RATINGS_TTL, result)
-    return result
+            c, _ = _connect(host)
+            try:
+                result = _ratings(c)            # (chg, dis); (5000,5000) if discover fails
+            finally:
+                _close(c)
+        except Exception:                                       # noqa: BLE001
+            result = (None, None)                # unreachable → fall back
+        _RATINGS_CACHE[host] = (_t.monotonic() + _RATINGS_TTL, result)
+        return result
+    finally:
+        lk.release()
 
 
 def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
@@ -978,14 +1037,16 @@ def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
     """
     cmd = (command or "").strip()
     # The UI disables the controls, but the UI is not the gate — the API is. A force
-    # first confirms the path is ready. A release skips that check (refusing to STOP a
+    # first confirms the path is ready, on the same connection as the command (#1099: it
+    # used to connect and scan twice). A release skips that check (refusing to STOP a
     # dispatch because the path looks unhealthy is the wrong way round), but it still
     # needs a connection, so it cannot run with the Modbus client switched off (#174).
-    if cmd not in ("Release", "Not Active"):
-        cap = capability(host)
-        if not cap["ready"]:
-            return {"ok": False, "result": cap["reason"] or cap["state"],
-                    "state": cap["state"], "hint": cap["hint"]}
+    force = cmd not in ("Release", "Not Active")
+    if force:
+        pre = _not_configured(host)
+        if pre:
+            return {"ok": False, "result": pre, "state": "not_configured",
+                    "hint": CAPABILITY_HINTS["not_configured"]}
     else:
         ok, why = _gate(host)
         if not ok:
@@ -999,8 +1060,16 @@ def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
     try:
         c, BatteryCommand = _connect(host)
     except Exception as e:                                       # noqa: BLE001
+        if force:
+            return {"ok": False, "result": str(e), "state": "unreachable",
+                    "hint": CAPABILITY_HINTS["unreachable"]}
         return {"ok": False, "result": str(e)}
     try:
+        if force:
+            cap = _confirm(c, host)
+            if not cap["ready"]:
+                return {"ok": False, "result": cap["reason"] or cap["state"],
+                        "state": cap["state"], "hint": cap["hint"]}
         if cmd in ("Release", "Not Active"):
             if dry_run:
                 return {"ok": True, "result": "[dry-run] release", "active": "Not Active"}
@@ -1085,6 +1154,10 @@ def _close(c) -> None:
     finally:
         from . import conn_monitor
         conn_monitor.closed(getattr(c, "_fwh_conn_id", None))
+        lk = getattr(c, "_fwh_lock", None)
+        if lk is not None:
+            c._fwh_lock = None
+            lk.release()
 
 
 # ── Battery Command staging, shared by the Battery tab and Home Assistant (#705) ──────

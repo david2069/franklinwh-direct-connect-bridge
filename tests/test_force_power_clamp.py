@@ -33,7 +33,9 @@ def _fake_controller(rating_ch=5000, rating_dis=4000):
 @pytest.fixture
 def ctl(monkeypatch):
     c = _fake_controller()
-    monkeypatch.setattr(bc, "capability", lambda host: {"ready": True, "reason": "", "state": "ready", "hint": ""})
+    # a force confirms on its own connection (#1099): the gate and the SunSpec read
+    monkeypatch.setattr(bc, "_not_configured", lambda host: "")
+    monkeypatch.setattr(bc, "_confirm", lambda c, host: {"ready": True, "reason": "", "state": "ready", "hint": ""})
     monkeypatch.setattr(bc, "_connect", lambda host: (c, _Cmd))
     monkeypatch.setattr(bc, "_close", lambda c: None)
     return c

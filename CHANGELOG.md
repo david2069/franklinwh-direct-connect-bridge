@@ -19,6 +19,12 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Changed
 
+- **franklinwh-modbus 0.15.0 → 0.18.0** (#1099). No breaking changes in the library. What it
+  changes for this bridge: one connection per call (above); before each force and each
+  release it reads registers 17022–17027 (FranklinWH doesn't document them) and puts them back
+  at rest only if a battery dispatch through them is still on, and a firmware without them
+  answers with an exception, which counts as nothing to release; only network errors trigger
+  a reconnect.
 - **Home Assistant: TOU Schedule and TOU Dispatch are Unavailable outside Time-of-Use**
   (#1165). While the aGate is in another mode they show Unavailable rather than a schedule
   that isn't running; they come back as soon as it switches to Time-of-Use. They aren't
@@ -40,6 +46,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
   is kept. An aGate that answers with an empty or error reply doesn't end the poll. A failed
   read of the aGate's clock now waits a minute before anything asks again, instead of every
   caller trying at once.
+- **Far fewer Modbus connections for a force command** (#1099). The Modbus client (this bridge)
+  now opens one connection to the Modbus TCP Server (aGate :502) per operation instead of one
+  per register read or write: franklinwh-modbus 0.18.0 reuses the connection within a call,
+  and a Force Charge, Force Discharge or Force Standby checks that SunSpec answers on the
+  same connection as the command instead of connecting and scanning twice. The watchdog's
+  release, the hourly ratings read, the web UI's status and scheduled commands now take turns
+  on each aGate instead of connecting at the same time. A request that waits 30 s for its turn
+  reports the Modbus client as busy.
 
 ## Releases
 
