@@ -24,6 +24,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
   that isn't running; they come back as soon as it switches to Time-of-Use. They aren't
   removed, so cards and automations keep working. TOU Tariff Now and Next, and Tariff Type,
   stay available in every mode.
+- **Network: shorter descriptions** (#1149). The link-state legend, the topology's
+  definitions, the Wi-Fi strip explanation and the AWS IoT note are behind a **(?)**: hover on
+  a desktop, tap on a phone. The colour legend and the self-report warning stay visible.
 
 ## Releases
 

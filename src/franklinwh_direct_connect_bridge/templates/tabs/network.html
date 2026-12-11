@@ -1,3 +1,4 @@
+{% from "partials/help.html" import help %}
 <div x-data="networkTab()" class="space-y-4 max-w-5xl">
 
   <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -57,7 +58,7 @@
         </div>
         <!-- Active uplink to the FranklinWH cloud: which physical link carries traffic -->
         <div class="flex items-center gap-2 flex-wrap mt-2">
-          <span class="text-[11px]" style="color:var(--text-secondary)">Uplink to FranklinWH cloud</span>
+          <span class="text-[11px]" style="color:var(--text-secondary)">Uplink to FranklinWH cloud {% call help() %}active = carrying traffic · available = link up, standby · down = switched on, no link · off = disabled · not reported = the aGate sent no status{% endcall %}</span>
           <template x-for="l in links" :key="l.name">
             <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] border"
                   :style="'border-color:' + linkColor(l.state) + '66;background:' + linkColor(l.state) + '18;color:' + linkColor(l.state)">
@@ -66,7 +67,6 @@
               <span style="color:var(--text-secondary)" x-text="$store.app.sentence(l.state) + (l.signal != null ? (' · ' + l.signal) : '')"></span>
             </span>
           </template>
-          <span class="text-[10px]" style="color:var(--text-faint)">active = carrying traffic · available = link up, standby · down = switched on, no link · off = disabled · not reported = the aGate sent no status</span>
         </div>
         <div class="overflow-x-auto mt-2">
           <svg viewBox="0 0 980 350" width="100%" style="min-width:760px" font-family="ui-sans-serif,system-ui,sans-serif">
@@ -171,8 +171,8 @@
           </svg>
         </div>
         <p class="text-[10px] mt-1" style="color:var(--text-faint)">
-          Direct Connect = the aGate's local API (port <span x-text="$store.app.ports.dc"></span>) · Modbus TCP Server = the aGate's Modbus (port <span x-text="$store.app.ports.modbus"></span>) · AWS IoT = aGate firmware → FranklinWH cloud · Cloud API = FleetView (CloudFront PoP). Home Assistant gets aGate entities via MQTT discovery; the bridge sends it notifications and service calls, and receives button taps over a WebSocket it opens.
           Lines: <span style="color:#34d399">green</span> connected · <span style="color:#ef4444">red</span> set up but not connected · <span style="color:#f59e0b">orange</span> connection lost · grey, dashed: not configured or not measured.
+          {% call help() %}Direct Connect = the aGate's local API (port <span x-text="$store.app.ports.dc"></span>) · Modbus TCP Server = the aGate's Modbus (port <span x-text="$store.app.ports.modbus"></span>) · AWS IoT = aGate firmware → FranklinWH cloud · Cloud API = FleetView (CloudFront PoP). Home Assistant gets aGate entities via MQTT discovery; the bridge sends it notifications and service calls, and receives button taps over a WebSocket it opens.{% endcall %}
         </p>
       </div>
 
@@ -334,9 +334,9 @@
         </div>
         <div class="text-xs text-center" style="color:var(--text-secondary)" x-text="stripText" data-testid="wifi-strip-text"></div>
         <p class="text-[11px] pt-2 border-t" style="border-color:var(--border);color:var(--text-faint)">
-          The middle is the link in use: Wi-Fi, Ethernet or 4G. The left tick is the aGate's own side (its link to the
+          A red cross shows which side failed. {% call help() %}The middle is the link in use: Wi-Fi, Ethernet or 4G. The left tick is the aGate's own side (its link to the
           router or mobile network). The right tick is the outside network (the internet). A red cross shows which side
-          failed, for example aGate ✓ Wi-Fi ✕ Internet: the LAN is fine, the internet past the router isn't.</p>
+          failed, for example aGate ✓ Wi-Fi ✕ Internet: the LAN is fine, the internet past the router isn't.{% endcall %}</p>
       </div>
 
       <!-- Ethernet / Wi-Fi / 4G: the same four states as the Topology pills and the HA entities -->
@@ -684,8 +684,8 @@
 
 
       <p class="text-[11px] text-slate-500" x-show="view === 'cloud'">
-        The <span class="font-medium">AWS IoT</span> block is the aGate's real cloud uplink (endpoint + region, connected-state), read on-LAN.
-        A CloudFront edge/PoP — what the Cloud API CLI shows — reflects the <em>bridge's</em> path to AWS, not the aGate's, and lands here once the cloud path is wired.
+        The <span class="font-medium">AWS IoT</span> block is the aGate's own cloud uplink, read on the LAN. {% call help() %}The <span class="font-medium">AWS IoT</span> block is the aGate's real cloud uplink (endpoint + region, connected-state), read on-LAN.
+        A CloudFront edge/PoP — what the Cloud API CLI shows — reflects the <em>bridge's</em> path to AWS, not the aGate's, and lands here once the cloud path is wired.{% endcall %}
       </p>
     </div>
   </template>
