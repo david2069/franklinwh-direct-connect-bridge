@@ -1,3 +1,4 @@
+{% from "partials/help.html" import help %}
 {% from "partials/plan_card.html" import plan_card %}
 {% from "partials/prices_used.html" import prices_used_strip %}
 <div x-data="smartDispatchTab()" class="space-y-4 max-w-5xl">
@@ -7,7 +8,7 @@
   <div class="flex items-center justify-between gap-3 flex-wrap">
     <div>
       <h1 class="text-xl font-semibold" style="color:var(--text-primary)">Smart Dispatch <a :href="$store.app.guideUrl('hems/smart-dispatch/')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a></h1>
-      <p class="text-sm text-slate-500">A 24-hour battery plan for your target, from prices, solar, home load and SoC. The tab never controls the battery: Create schedules adds the plan to the Scheduler.</p>
+      <p class="text-sm text-slate-500">A 24-hour battery plan for your target. The tab never controls the battery. {% call help() %}The plan comes from prices, solar, home load and SoC. Create schedules adds the plan to the Scheduler.{% endcall %}</p>
     </div>
     <button class="btn btn-secondary btn-sm" data-testid="sd-reevaluate" x-show="sub === 'plan'" @click="load(true)" :disabled="loading">
       <span x-text="loading ? '…' : 'Re-evaluate'"></span>
@@ -39,7 +40,7 @@
           <button @click="load()" class="chip muted" style="font-size:.65rem" :disabled="loading" x-text="loading ? '…' : 'Refresh'"></button>
         </div>
       </div>
-      <p class="text-xs" style="color:var(--text-secondary)">Modelled from now: solar, home load, the battery and the grid, hour by hour, with what they cost. Read-only: nothing here changes the battery.</p>
+      <p class="text-xs" style="color:var(--text-secondary)">Modelled from now, hour by hour. Read-only. {% call help() %}Solar, home load, the battery and the grid, hour by hour, with what they cost. Nothing here changes the battery.{% endcall %}</p>
       <div x-show="error" x-cloak class="text-xs mt-2" style="color:#f87171" x-text="'Couldn\'t model the next 48 hours: ' + error"></div>
       <template x-for="mi in (m ? m.missing : [])" :key="mi.key">
         <div class="flex items-center gap-3 text-sm mt-2">
@@ -276,7 +277,7 @@
           <template x-for="k in bandTicks" :key="k.left"><span class="absolute" :style="`left:${k.left}%`" x-text="k.label"></span></template>
         </div>
       </div>
-      <p class="text-[11px]" style="color:var(--text-faint)">Times are the plan's (<span x-text="zoneShort"></span>). Export bonus: export pays more than its lowest rate in these 24 hours; export penalty: exporting costs money.</p>
+      <p class="text-[11px]" style="color:var(--text-faint)">Times are the plan's (<span x-text="zoneShort"></span>). {% call help() %}Export bonus: export pays more than its lowest rate in these 24 hours; export penalty: exporting costs money.{% endcall %}</p>
     </div>
   </div>
 
@@ -323,7 +324,7 @@
        one-off tasks tagged Smart Dispatch, replacing its own that haven't started. -->
   <div class="card overflow-x-auto" x-show="v && v.drafts" data-testid="sd-drafts">
     <div class="card-label">Draft schedules</div>
-    <p class="text-xs mb-2" style="color:var(--text-faint)">The plan as one-off Scheduler tasks. <b>Create schedules</b> adds them to the Scheduler; creating again keeps its own tasks still in the plan and replaces the rest that haven't started. Your own schedules are never changed.</p>
+    <p class="text-xs mb-2" style="color:var(--text-faint)">The plan as one-off Scheduler tasks. Your own schedules are never changed. {% call help() %}<b>Create schedules</b> adds them to the Scheduler; creating again keeps its own tasks still in the plan and replaces the rest that haven't started.{% endcall %}</p>
     <p class="text-sm" style="color:var(--text-secondary)" x-show="v && v.drafts && !v.drafts.tasks.length">Self-consumption all day: no tasks needed.</p>
     <table class="w-full text-xs" x-show="v && v.drafts && v.drafts.tasks.length">
       <thead><tr style="color:var(--text-faint)" class="text-left">

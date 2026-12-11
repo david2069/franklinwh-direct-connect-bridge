@@ -27,6 +27,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 - **Network: shorter descriptions** (#1149). The link-state legend, the topology's
   definitions, the Wi-Fi strip explanation and the AWS IoT note are behind a **(?)**: hover on
   a desktop, tap on a phone. The colour legend and the self-report warning stay visible.
+- **Smart Dispatch: shorter descriptions** (#1149). What the plan is built from, the Next 48 h
+  detail, the export bonus and penalty meanings, and how Create schedules replaces its own tasks
+  are behind a **(?)**. "The tab never controls the battery", "Read-only", "Your own schedules
+  are never changed" and the error messages stay visible.
 
 ## Releases
 
