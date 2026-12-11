@@ -518,6 +518,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
     extras_last = 0.0                # scheduler's circuit/V2L/generator read (#698)
     load_fc_last = 0.0               # Load Forecast to HA (#713)
     tou_last = 0.0                   # TOU entities to HA (#421)
+    tou_was: bool | None = None      # Time-of-Use active at the last TOU publish (#1165)
     prices_last = sd_last = 0.0      # price now and Smart Dispatch to HA (owner 2026-12-05)
     app_msg_last = 0.0               # Storm Hedge / app message entities to HA (#1047)
     cloud_solar_last = 0.0           # MPPT / remote solar entities to HA (round 3)
@@ -910,14 +911,21 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                             log.debug("[%s] Load forecast not published: %s", gw.id, e)
                     # TOU entities (#421, #656): from the latest copy of the schedule,
                     # no cloud read; only while the cloud is set up for this gateway.
-                    if (store is not None and time.time() - tou_last >= TOU_EVERY_S
+                    # At once when the aGate enters or leaves Time-of-Use (#1165).
+                    tou_on = entities.tou_mode_active(gw.last_summary)
+                    if (store is not None
+                            and (time.time() - tou_last >= TOU_EVERY_S
+                                 or (tou_on is not None and tou_on != tou_was))
                             and "tou_schedule" not in ha_skip(settings, gw)):
                         tou_last = time.time()
+                        if tou_on is not None:
+                            tou_was = tou_on
                         try:
                             from . import cloud_tou, site_time
                             tp = cloud_tou.ha_payload(
                                 cloud_tou.latest(store, gw.id),
-                                site_time.now_known(gw.active_host or gw.configured_host))
+                                site_time.now_known(gw.active_host or gw.configured_host),
+                                tou_on)
                             if tp is not None:
                                 pub.publish_tou(tp)
                         except Exception as e:  # noqa: BLE001

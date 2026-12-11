@@ -31,18 +31,18 @@ ENTITIES: list[dict[str, Any]] = [
     # The FranklinWH TOU schedule (#421, #656): worked out each minute from the bridge's
     # latest copy of it (cloud_tou), so no cloud read; published while the cloud is set up
     # for this gateway. Rates in the local currency per kWh (assumed, please confirm).
-    {"key": "tou_schedule", "name": "TOU Schedule", "unit": None, "device_class": None,
+    {"key": "tou_schedule", "tou_only": True, "name": "TOU Schedule", "unit": None, "device_class": None,
      "state_class": None, "group": "core", "topic": "tou", "source": "cloud",
      "value_key": "schedule",
      "attributes": "{{ {'utility': value_json.utility, 'cloud_updated': value_json.cloud_updated,"
                    " 'checked': value_json.checked, 'rate_unit': value_json.rate_unit,"
                    " 'today': value_json.today} | tojson }}"},
-    {"key": "tou_dispatch_now", "name": "TOU Dispatch Now", "unit": None, "device_class": None,
+    {"key": "tou_dispatch_now", "tou_only": True, "name": "TOU Dispatch Now", "unit": None, "device_class": None,
      "state_class": None, "group": "core", "topic": "tou", "source": "cloud",
      "value_key": "dispatch_now",
      "attributes": "{{ {'start': value_json.dispatch_now_start,"
                    " 'end': value_json.dispatch_now_end} | tojson }}"},
-    {"key": "tou_dispatch_next", "name": "TOU Dispatch Next", "unit": None, "device_class": None,
+    {"key": "tou_dispatch_next", "tou_only": True, "name": "TOU Dispatch Next", "unit": None, "device_class": None,
      "state_class": None, "group": "core", "topic": "tou", "source": "cloud",
      "value_key": "dispatch_next",
      "attributes": "{{ {'start': value_json.dispatch_next_start,"
@@ -50,15 +50,15 @@ ENTITIES: list[dict[str, Any]] = [
     # Round 3 (owner 2026-12-05): from the same copy as TOU Dispatch Now and Next. Minutes
     # until the dispatch changes, and when the next one starts and ends. Unavailable while
     # unknown (no block now, or no change ahead in the copy).
-    {"key": "tou_dispatch_remaining", "name": "TOU Dispatch Remaining", "unit": "min",
+    {"key": "tou_dispatch_remaining", "tou_only": True, "name": "TOU Dispatch Remaining", "unit": "min",
      "device_class": "duration", "state_class": None, "group": "core", "topic": "tou",
      "source": "cloud", "value_key": "dispatch_remaining_min",
      "available_key": "dispatch_remaining_min"},
-    {"key": "tou_dispatch_next_start", "name": "TOU Dispatch Next Start", "unit": None,
+    {"key": "tou_dispatch_next_start", "tou_only": True, "name": "TOU Dispatch Next Start", "unit": None,
      "device_class": "timestamp", "state_class": None, "group": "core", "topic": "tou",
      "source": "cloud", "value_key": "dispatch_next_start",
      "available_key": "dispatch_next_start"},
-    {"key": "tou_dispatch_next_end", "name": "TOU Dispatch Next End", "unit": None,
+    {"key": "tou_dispatch_next_end", "tou_only": True, "name": "TOU Dispatch Next End", "unit": None,
      "device_class": "timestamp", "state_class": None, "group": "core", "topic": "tou",
      "source": "cloud", "value_key": "dispatch_next_end",
      "available_key": "dispatch_next_end"},
@@ -602,6 +602,15 @@ def active_mode_name(summary: dict | None) -> str | None:
     for m in ((summary or {}).get("mode") or {}).get("modes") or []:
         if m.get("active") and isinstance(m.get("name"), str):
             return m["name"]
+    return None
+
+
+def tou_mode_active(summary: dict | None) -> bool | None:
+    """Whether the mode the aGate's mode list (1726) marks active is Time-of-Use
+    (scheduling type 1), or None while no mode is marked active (#1165)."""
+    for m in ((summary or {}).get("mode") or {}).get("modes") or []:
+        if m.get("active"):
+            return m.get("workmode") == 1
     return None
 
 
@@ -1333,14 +1342,21 @@ def discovery_configs(node: str, device: dict, prefix: str, discovery_prefix: st
         if e.get("attributes"):         # from its topic, or the state JSON (Site Timezone)
             cfg["json_attributes_topic"] = cfg["state_topic"]
             cfg["json_attributes_template"] = e["attributes"]
-        if e.get("available_key"):
+        if e.get("available_key") or e.get("tou_only"):
             # Unavailable, not 0 or unknown, while the value is not known: available only
-            # while the gateway (the bridge, for its own) is and the value is there.
+            # while the gateway (the bridge, for its own) is and the value is there. The
+            # TOU schedule and dispatch entities also only while the aGate is in
+            # Time-of-Use (#1165): ``tou_active`` false. Unknown (a drop-out, an older
+            # retained payload without it) keeps them available.
+            ok = []
+            if e.get("tou_only"):
+                ok.append("value_json.tou_active is not sameas false")
+            if e.get("available_key"):
+                ok.append("value_json.%s is not none" % e["available_key"])
             cfg["availability"] = [
                 {"topic": cfg.pop("availability_topic")},
                 {"topic": cfg["state_topic"],
-                 "value_template": ("{{ 'online' if value_json.%s is not none else 'offline' }}"
-                                    % e["available_key"])}]
+                 "value_template": ("{{ 'online' if %s else 'offline' }}" % " and ".join(ok))}]
             cfg["availability_mode"] = "all"
         unit = facts.get(e["unit_from"]) if e.get("unit_from") else e["unit"]
         if unit:

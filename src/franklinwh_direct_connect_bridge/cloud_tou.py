@@ -233,10 +233,13 @@ def _runs(sched: dict, now: dt.datetime, days: int = 2) -> list[dict]:
     return out
 
 
-def ha_payload(copy: dict | None, now: dt.datetime) -> dict | None:
+def ha_payload(copy: dict | None, now: dt.datetime,
+               tou_active: bool | None = None) -> dict | None:
     """Home Assistant's TOU entities from the latest copy (#421), no cloud read: the
     schedule, the dispatch and tariff band now (with their times and rates), and the next
-    change of each. None without a copy."""
+    change of each. None without a copy. ``tou_active``: whether the aGate is in
+    Time-of-Use now (None: unknown); the schedule and dispatch entities are unavailable
+    while it is false (#1165)."""
     if not copy:
         return None
     sched = copy["schedule"]
@@ -246,7 +249,7 @@ def ha_payload(copy: dict | None, now: dt.datetime) -> dict | None:
         "schedule": sched.get("name") or "Unnamed schedule", "utility": sched.get("utility") or "",
         "cloud_updated": sched.get("cloud_updated") or "",
         "checked": dt.datetime.fromtimestamp(copy.get("checked_ts") or 0, now.tzinfo).isoformat(),
-        "rate_unit": sched.get("rate_unit") or RATE_UNIT,
+        "rate_unit": sched.get("rate_unit") or RATE_UNIT, "tou_active": tou_active,
         "today": [{k: v for k, v in b.items() if not k.startswith("_")}
                   for b in runs if b["_s"].date() == now.date()]}
     for kind, field in (("dispatch", "dispatch"), ("tariff", "wave")):
