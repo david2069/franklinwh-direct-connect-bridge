@@ -1,0 +1,192 @@
+# Marketplace companion integration (design)
+
+**Status: design for review (#1186).** Nothing here is built yet. When it has been built,
+debugged and documented for the Direct Connect bridge, the FWH Modbus Bridge and the Modbus
+Connection Bridge follow the same design; [Template for the other bridges](#template-for-the-other-bridges)
+lists what each one changes.
+
+## Why
+
+People look for FranklinWH in Home Assistant's **Marketplace** (Settings → Marketplace).
+From Home Assistant 2026.11 that is HACS, built in; the catalog is still `hacs/default`
+([HACS docs, Marketplace](https://hacs.xyz/docs/marketplace/), 2026-10-17). Apps (add-ons)
+can't be listed there: only integrations, dashboards, themes and the like. So the bridge
+can't be found where people look.
+
+The companion is a small integration whose job is to be found, then to get the person to a
+working bridge: install the app, or open it, or connect to a bridge running in Docker or
+pip. It doesn't duplicate the bridge. Entities stay with the bridge's MQTT discovery, as
+today.
+
+## What the person sees
+
+1. Settings → Marketplace → search "FranklinWH" → **FranklinWH Direct Connect** → Download,
+   restart.
+2. Then one of three paths:
+   - **The app is already running:** Settings → Devices & services shows a **Discovered**
+     card, "FranklinWH Direct Connect Bridge". **Add** → confirm → done.
+   - **The app isn't installed (HAOS or Supervised):** **Add integration** → FranklinWH Direct
+     Connect. The flow explains the app, then **Install the app**: it adds the bridge's app
+     repository, installs and starts the app (after a confirm), waits for it and finishes as
+     above.
+   - **No apps (Container or Core):** the flow asks for the bridge's address
+     (`http://<host>:8101`), checks it answers, and finishes.
+3. The result is one device, **FranklinWH Direct Connect Bridge**, with **Visit** opening the
+   bridge's UI (`homeassistant://app/franklinwh_local_bridge` under ingress, or the address
+   given). Under it: the bridge's version, whether it's reachable, and how many gateways it
+   has. A Repairs issue appears if the app is stopped or the bridge stops answering.
+
+The aGates, batteries and all control keep coming from the bridge over MQTT discovery,
+unchanged.
+
+## Parts
+
+### 1. The bridge (this repository)
+
+- `config.yaml`: `discovery: ["franklinwh_direct_connect"]`. `hassio_api: true` is already
+  set.
+- At start (app only), the bridge POSTs to `http://supervisor/discovery`:
+  `{"service": "franklinwh_direct_connect", "config": {"host": "<app hostname>",
+  "port": 8101, "version": "<version>"}}`. No secret goes in it.
+- Supervisor accepts any service the app lists under `discovery:`. There is no allow-list
+  (`supervisor/api/discovery.py`, `supervisor/apps/validate.py`, read 2026-12-12). Since
+  Supervisor #7426 (2026-11-05), the message is pushed again after each app start.
+- A read-only `GET /api/companion` for the companion: version, gateway count, and whether
+  setup is complete. No token is needed from the Supervisor network; from anywhere else it
+  needs the same token the API already uses.
+
+### 2. The companion integration (new repository)
+
+- **Repository:** `david2069/franklinwh-direct-connect-ha` (name to confirm). It holds one
+  integration (the Marketplace manages only the first one in a repo) and is MIT licensed.
+- **Domain:** `franklinwh_direct_connect` (to confirm). It must equal the discovery service
+  name, because Home Assistant routes `async_step_hassio` by domain
+  (`homeassistant/components/hassio/discovery.py`). It must not clash with a core domain or
+  with this bridge's own identifiers (TEST_POLICY §5).
+- **Files:**
+  - `custom_components/franklinwh_direct_connect/`: `manifest.json` (with `config_flow`,
+    `after_dependencies: ["hassio"]`, `iot_class: local_polling`), `config_flow.py`,
+    `__init__.py`, `sensor.py`, `binary_sensor.py`, `strings.json`, `translations/en.json`.
+  - `brand/icon.png` and `logo.png`, with their `dark_` and double-size variants. Home Assistant 2026.3 and later
+    read these from the integration itself, so no PR to `home-assistant/brands` is needed
+    ([developer blog](https://developers.home-assistant.io/blog/2026/02/24/brands-proxy-api/),
+    2026-02-24).
+  - `hacs.json`: `{"name": "FranklinWH Direct Connect", "homeassistant": "2026.3.0"}`.
+- **Config flow steps:**
+  - `async_step_hassio`: `unique_id` is the app's discovery uuid. An existing entry has its
+    host and port updated, then `hassio_confirm`. This is the pattern in
+    `timmo001/ha-integration-opencode` and `FaserF/ha-whatsapp`, both in the catalog.
+  - `async_step_user`: under Supervisor, if the app is installed, it uses it; if not, it
+    offers **Install the app**. Elsewhere it asks for the address.
+  - `async_step_install_app`: adds the repository and installs and starts the app through the
+    Supervisor (the hassio app manager core uses for Z-Wave JS and Matter), with progress, then
+    continues as `hassio`. *To verify on the HAOS VM:* that a custom integration may add a
+    repository and install from it.
+- **Entities**, on one device whose identifier is `("franklinwh_direct_connect", "bridge")`,
+  never the bridge's `franklinwh_<node>`:
+  - Bridge version (sensor)
+  - Gateways (sensor)
+  - Bridge reachable (binary sensor, connectivity)
+  They are polled every 60 s through `/api/companion`, which is a read of the bridge only.
+  The companion never talks to an aGate.
+- **Repairs:** "The FranklinWH Direct Connect Bridge app is stopped" with a link to it, and
+  "The bridge isn't answering".
+
+### 3. aGate discovery (phase 2)
+
+The owner's idea (2026-12-12): show each aGate under **Discovered**, the way ESPHome devices
+appear, and start from there.
+
+- **What the aGate offers** (franklinwh-modbus `docs/AGATE_NETWORK_PROFILE.md`, 2026-10-09;
+  one site, one firmware, so a hypothesis): mDNS `_ssh._tcp.local.` with hostname
+  `imx6ull14x14evk`, and ports 22, 502 and 9000. Nothing advertises `_modbus._tcp`.
+- **The matcher:** `zeroconf: [{"type": "_ssh._tcp.local.", "name": "imx6ull14x14evk*"}]`
+  and `dhcp: [{"hostname": "imx6ull14x14evk*"}]`.
+- **That hostname is NXP's evaluation-board default**, so other products may show it too.
+  Before showing a card, the flow confirms the device with **one read-only Direct Connect
+  login on :9000**, which returns the serial. The serial is the `unique_id`, so each aGate
+  appears once and Ignore sticks. It **never touches :502**: the Modbus TCP Server (aGate :502)
+  takes one client at a time.
+- From an aGate card, the flow continues as `user`: install or open the app. Later it could
+  pass the aGate's address to the bridge, so the bridge's setup starts with it.
+- **Only this companion matches aGates.** The two Modbus companions don't add the matcher:
+  three integrations matching the same name would show every aGate three times, and they
+  can't confirm a device without opening :502.
+- **To check first:** the mDNS name on a second site or firmware. The HAOS test VM can't see
+  mDNS (QEMU user networking), and HA Live is never used for tests, so this needs a test HA on
+  the LAN or a capture from another site.
+
+### 4. Modbus companions: don't install without the Modbus TCP Server
+
+Owner, 2026-12-12: the two Modbus companions must not install their app if the aGate's
+Modbus TCP Server (aGate :502) isn't there.
+
+- **Not by opening :502.** A check on :502 is itself a client. The Modbus TCP Server takes
+  one client at a time, so a check could fail because another client is connected, or could
+  disturb that client.
+- **By reading the setting over Direct Connect instead:** 1205 `sunsMdEn` says whether the
+  aGate's Modbus TCP Server is switched on. The bridge already reads and shows it (SunSpec
+  Modbus card). It's one read-only login and read on :9000.
+- In the install step: the person gives or picks the aGate (from phase 2's Discovered card,
+  or an address). The companion reads `sunsMdEn`:
+  - **on:** install;
+  - **off:** don't install. Explain that this is an aGate setting, turned on by the installer
+    or in the FranklinWH app. The companion never offers to change it;
+  - **can't read** (no Direct Connect on this aGate or firmware): say so, and let the person
+    confirm that the Modbus TCP Server is on before installing.
+- *To verify on hardware:* that `sunsMdEn` = 1 matches :502 answering, on the reference aGate.
+
+## Getting into the Marketplace
+
+From [Include default repositories](https://hacs.xyz/docs/publish/include/) (2026-10-17) and
+the [contributors guide](https://contributors.home-assistant.io/marketplace/guides/catalog/):
+
+1. The repository is public, with a description, topics, issues on, a README, an OSI
+   licence, `hacs.json` in the root, and at least one **full GitHub release** published
+   after the checks passed.
+2. `manifest.json` has `domain`, `documentation`, `issue_tracker`, `codeowners`, `name` and
+   `version`.
+3. GitHub Actions: `hacs/action` with `category: integration` and no `ignore`, and hassfest.
+   Since `hacs/default` #13344 (2026-11-05), any hassfest `BRAND_IMAGES` warning fails a new
+   integration, so the `brand/` folder must be complete.
+4. A PR to `hacs/default` from **david2069's personal account**, not an organisation. It
+   adds `david2069/franklinwh-direct-connect-ha` to `integration` in alphabetical order and
+   fills in the template: links to the release, a passing HACS action run and a passing
+   hassfest run. Don't request reviewers: that closes the PR.
+5. Time to merge, measured on the last 1000 merged PRs (2026-12-12): median 2 days, 90 % within
+   9 days. The docs still say "months".
+
+## Tests
+
+- Unit: `pytest-homeassistant-custom-component`, covering every flow step, including
+  discovery for an existing entry, a refused install, an unreachable bridge, Container mode,
+  an aGate that isn't a FranklinWH device (phase 2), and an aGate discovered twice.
+- G1 on the HAOS VM:
+  - The companion is copied to `/config/custom_components`, and the app is a local app.
+  - Discovery appears after an app restart, Add finishes, Visit opens the ingress page,
+    stopping the app raises the Repair, and Install the app works from nothing.
+  - Screenshots at phone and desktop widths.
+- G1s: the Container path against a pip bridge.
+- Before the Marketplace PR: the HACS action and hassfest pass on the release.
+
+## Template for the other bridges
+
+The same repository layout, flows, entities, tests and Marketplace steps. Each bridge
+changes only this:
+
+| | Direct Connect | FWH Modbus Bridge | Modbus Connection Bridge |
+|---|---|---|---|
+| Repository | `franklinwh-direct-connect-ha` | that session's choice | that session's choice |
+| Domain = discovery service | `franklinwh_direct_connect` | own; no shared prefix | own; no shared prefix |
+| App slug | `franklinwh_local_bridge` | `franklinwh_modbus_bridge` | its own |
+| Bridge port | 8101 | its own | its own |
+| aGate discovery (phase 2) | yes, confirmed on :9000 | **no** | **no** |
+| Install gate | none | `sunsMdEn` on (read over :9000) | `sunsMdEn` on (read over :9000) |
+
+## Open decisions (owner)
+
+1. The repository name and the domain (`franklinwh-direct-connect-ha`,
+   `franklinwh_direct_connect`).
+2. Whether **Install the app** installs for the person after a confirm (proposed), or only
+   links to the app store.
+3. Phase 2 (aGate discovery) after phase 1 has shipped, or together.

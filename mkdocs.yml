@@ -183,6 +183,7 @@ nav:
       - developers/mqtt.md
       - developers/reading-home-assistant.md
       - developers/scheduler-integration.md
+      - developers/marketplace-companion.md
       - Scheduler test plan: dev/scheduler-test-plan.md
       - Scheduler parity: dev/scheduler-parity.md
       - Polling inventory: dev/polling-inventory.md
