@@ -78,6 +78,27 @@ in the tool, check the new one shows as used, then revoke the old one.
 **Revoke** next to the token stops it at once. Disabling or deleting its account stops all
 its tokens too, and an account's expiry date ends them as well.
 
+## The Home Assistant integration's account
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.88</span>
+On the Home Assistant app, once the **FranklinWH Direct Connect** integration is installed in
+Home Assistant (from the Marketplace), the bridge makes an account for it:
+**home-assistant-integration**, role admin, with one token named **Home Assistant
+integration**. It's in **Settings → Admin → Security → Accounts**.
+
+- **What it's for:** the integration uses it to find the bridge and to add the aGates you
+  choose during its setup. Adding a gateway is an admin call.
+- **Nobody signs in with it.** It has a random password nobody is told. It never counts as
+  your admin: a new install still asks for its first admin, and the last real admin still
+  can't be removed.
+- **How the token travels:** the bridge hands it to Home Assistant in its Supervisor discovery
+  message. Only Home Assistant Core can read those messages; other apps can't. The bridge
+  keeps only the token's hash.
+- **Every app start makes a new token and revokes the one before.** Revoking it by hand, or
+  deleting the account, stops the integration reaching the bridge until the app restarts.
+- **Nothing is made until the integration is installed.** Before that, there's no account,
+  no token and no announcement.
+
 ## Examples
 
 ### curl

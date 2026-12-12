@@ -1227,6 +1227,9 @@ def create_app() -> FastAPI:
         await asyncio.to_thread(apply_host_timezone)
         await asyncio.to_thread(apply_supervisor_mqtt, s)
         await asyncio.to_thread(_seed_self_ha_instance, s)
+        # The Marketplace companion integration finds the bridge from this (#1186).
+        from . import companion as _companion
+        _companion.start(s, db.get_store(s))
         # Push notifications stay off until there is a Home Assistant to send to.
         await asyncio.to_thread(notify.push_default, s)
         # Apply the persisted Modbus client (this bridge) switch: ratings + force dispatch.
