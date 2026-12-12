@@ -246,8 +246,15 @@ def _get(store, user_id: int) -> dict:
     return r[0]
 
 
+#: The account the bridge makes for Home Assistant's companion integration (#1186). Nobody
+#: signs in with it, so it never counts as "an admin": a new install still asks for its
+#: first admin, and the last real admin still can't be removed.
+INTEGRATION_ACCOUNT = "home-assistant-integration"
+
+
 def _active_admin(u: dict, now: float) -> bool:
     return (u["role"] == "admin" and u["enabled"] and bool(u["pw_hash"])
+            and u["username"] != INTEGRATION_ACCOUNT
             and not (u["expires_at"] and u["expires_at"] <= now))
 
 

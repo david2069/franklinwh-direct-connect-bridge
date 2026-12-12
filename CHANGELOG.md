@@ -14,6 +14,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ### Added
 
 - **A prebuilt Docker image for standalone installs** (#1178): `ghcr.io/david2069/franklinwh-direct-connect-bridge:<version>`, for amd64 and arm64, published with each release. `docker-compose.yml` now runs it: download that one file and `docker compose up -d`, with no clone and no build. Building your own still works, through `docker-compose.build.yml` (developers; `tools/dev.sh` uses it).
+- **The Home Assistant app announces itself to the FranklinWH Direct Connect integration** (#1186). Once that integration is installed in Home Assistant (from the Marketplace, coming), the app tells Home Assistant where it is, so the integration's setup finds it with no address to type. For that, it makes an account **home-assistant-integration** with one token, renewed at each start; it never counts as your admin. Until the integration is installed, nothing changes: no announcement, no account.
 
 ## Releases
 

@@ -39,6 +39,9 @@ watchdog: "http://[HOST]:[PORT:8101]/api/live"
 hassio_api: true
 services:
   - "mqtt:want"
+# Announced to Home Assistant at start, for the companion integration (#1186).
+discovery:
+  - "franklinwh_direct_connect"
 # Send (non-actionable) notifications through this add-on's own HA instance.
 homeassistant_api: true
 
