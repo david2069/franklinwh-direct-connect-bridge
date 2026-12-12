@@ -11,55 +11,21 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
-### Added
-
-- **A GitHub Release for each version.** Each release is now also published on the
-  repository's Releases page, with the same notes as its changelog page and the wheel and
-  sdist attached, so "Watch → Releases" notifies you of a new version.
-
-### Changed
-
-- **franklinwh-modbus 0.15.0 → 0.18.0** (#1099). No breaking changes in the library. What it
-  changes for this bridge: one connection per call (above); before each force and each
-  release it reads registers 17022–17027 (FranklinWH doesn't document them) and puts them back
-  at rest only if a battery dispatch through them is still on, and a firmware without them
-  answers with an exception, which counts as nothing to release; only network errors trigger
-  a reconnect.
-- **Home Assistant: TOU Schedule and TOU Dispatch are Unavailable outside Time-of-Use**
-  (#1165). While the aGate is in another mode they show Unavailable rather than a schedule
-  that isn't running; they come back as soon as it switches to Time-of-Use. They aren't
-  removed, so cards and automations keep working. TOU Tariff Now and Next, and Tariff Type,
-  stay available in every mode.
-- **Network: shorter descriptions** (#1149). The link-state legend, the topology's
-  definitions, the Wi-Fi strip explanation and the AWS IoT note are behind a **(?)**: hover on
-  a desktop, tap on a phone. The colour legend and the self-report warning stay visible.
-- **Smart Dispatch: shorter descriptions** (#1149). What the plan is built from, the Next 48 h
-  detail, the export bonus and penalty meanings, and how Create schedules replaces its own tasks
-  are behind a **(?)**. "The tab never controls the battery", "Read-only", "Your own schedules
-  are never changed" and the error messages stay visible.
-
-### Fixed
-
-- **Network no longer shows old results as current** (#1183). After a Wi-Fi change it kept showing the probe from before it ("the internet past it isn't reachable") with "probed just now" for minutes. Now the open tab probes again every 2 minutes, a minute after a Wi-Fi change, when the page comes back on screen, and at once when the bridge sees the network change: a different link in use, the aGate's cloud link going up or down, the aGate stopping or starting to answer, or a Wi-Fi change sent from the bridge. The age keeps moving, and results from before a change or more than 5 minutes old are marked Out of date and lose their green and red.
-- **Wi-Fi no longer says the aGate joins 2.4 GHz networks only.** It joins 5 GHz networks too (the FranklinWH app lists them, and a 5 GHz join has worked). The claim is gone from Choose a Wi-Fi network, the Health troubleshooting steps and the guide (#1182).
-- **Fewer connection attempts to an aGate that has stopped answering** (#1097). When a poll's
-  connection fails (a timeout, or the connection refused or dropped), the rest of that poll's
-  reads are skipped instead of each one connecting and retrying again; what was already read
-  is kept. An aGate that answers with an empty or error reply doesn't end the poll. A failed
-  read of the aGate's clock now waits a minute before anything asks again, instead of every
-  caller trying at once.
-- **Far fewer Modbus connections for a force command** (#1099). The Modbus client (this bridge)
-  now opens one connection to the Modbus TCP Server (aGate :502) per operation instead of one
-  per register read or write: franklinwh-modbus 0.18.0 reuses the connection within a call,
-  and a Force Charge, Force Discharge or Force Standby checks that SunSpec answers on the
-  same connection as the command instead of connecting and scanning twice. The watchdog's
-  release, the hourly ratings read, the web UI's status and scheduled commands now take turns
-  on each aGate instead of connecting at the same time. A request that waits 30 s for its turn
-  reports the Modbus client as busy.
-
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
+
+## 2026-12-12
+
+### [0.5.87](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.87.md)
+
+Added 1 · Changed 4 · Fixed 4
+
+- Modbus client
+- Network
+- Fewer connection attempts to an aGate that has stopped answering
+- Wi-Fi
+- A GitHub Release for each version
 
 ## 2026-12-10
 
