@@ -60,3 +60,9 @@ def test_the_install_guide_shows_the_prebuilt_image():
     users = guide[guide.index("## Docker"):guide.index("### Build the image yourself")]
     assert IMAGE in users and "docker build" not in users     # the path users follow
     assert "docker-compose.build.yml" in guide                 # developers' build still there
+
+
+def test_ci_smoke_still_tests_the_source_build():
+    smoke = (ROOT / ".github/workflows/install-smoke.yml").read_text()
+    assert "docker build -t franklinwh-direct-connect-bridge:dev ." in smoke
+    assert "-f docker-compose.yml -f docker-compose.build.yml -f docker-compose.override.yml up -d" in smoke

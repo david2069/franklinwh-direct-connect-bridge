@@ -59,7 +59,10 @@ jobs:
           # No aGate: docker-compose.yml leaves FWH_HOST empty by default (#154).
           printf 'services:\n  franklinwh-direct-connect-bridge:\n    environment:\n      - ADMIN_USERNAME=smoke\n      - ADMIN_PASSWORD=smoke-test-password\n' > docker-compose.override.yml
           docker build -t franklinwh-direct-connect-bridge:dev .
-          docker compose up -d
+          # The source build, through the developers' overlay (#1178): plain compose now pulls
+          # the published image. docker-compose.override.yml above is still read: -f names
+          # replace the default file list, so it's named too.
+          docker compose -f docker-compose.yml -f docker-compose.build.yml -f docker-compose.override.yml up -d
           for i in $(seq 1 45); do
             h=$(docker inspect -f '{{.State.Health.Status}}' franklinwh-direct-connect-bridge)
             [ "$h" = healthy ] && break; sleep 2
@@ -83,7 +86,7 @@ jobs:
       - name: Smoke checks
         run: |
           if [ "${{ matrix.install }}" = docker ]; then
-            log=(--log-cmd "docker compose logs --no-color --no-log-prefix")
+            log=(--log-cmd "docker compose -f docker-compose.yml -f docker-compose.build.yml -f docker-compose.override.yml logs --no-color --no-log-prefix")
             cert=data/tls/bridge.crt
           else
             log=(--log "$RUNNER_TEMP/bridge.log")
