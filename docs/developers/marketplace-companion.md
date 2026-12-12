@@ -184,7 +184,6 @@ Assistant's API drove the flows; the screenshots are of the same dialogs in the 
 
 **Second pass, same day: the findings folded in, plus step 3 and more choices.** Run from a
 fresh snapshot with no Mosquitto broker app.
-- The PoC code now has the fixes for findings 1–3 below (not yet tested; see there).
 - **Discovered card → confirm → MQTT question.** With no broker installed, the dialog offers
   **Install the Mosquitto broker app too** and **Skip: no Home Assistant entities**.
   - Installing Mosquitto (`core_mosquitto` 7.1.3) took 16 s.
@@ -206,6 +205,33 @@ fresh snapshot with no Mosquitto broker app.
 ![Installing Mosquitto](img/companion-poc-4b-mqtt-progress.png)
 ![The aGate choices](img/companion-poc-5b-choices-open.png)
 
+**Third pass, same day: the Discovered-card fixes, and several aGates.** Three FranklinWH
+Gateway Emulators on one host (ports 9000, 9001, 9002, made-up serials ending 0001, 0002 and
+0003). The real aGate wasn't involved. For this pass only, the PoC told the scan those three
+ports; real aGates each have their own address on 9000.
+1. **The Install menu, from no app:** the dialog now has an **Install the app** button
+   (desktop and phone). Pass.
+2. **Manual setup while a card waits:**
+   - Home Assistant's own **Add integration** dialog now shows "Want to add these discovered
+     devices?", with our card and "Set up another instance".
+   - The manual path itself (through the API) went straight to the aGate step. It's no longer
+     blocked. Pass.
+3. **Several aGates:** the scan found all three, each once, by serial. All three are ticked by
+   default. Adding two (…0001, …0002) put both in the bridge, and each got its own device in
+   Home Assistant within 40 s. Pass. (The screenshot script couldn't untick Home Assistant's
+   checkbox, so the two were submitted through the API on the same open dialog.)
+4. **A second setup:** it offered only …0003, and said 2 were already in the bridge. Pass.
+5. **A card whose app was uninstalled:**
+   - First try: **HTTP 500**. The check ran when the card was created; nothing checked again
+     when it was pressed, and the next call to the vanished bridge crashed.
+   - Fixed: check again at confirm, and an unreachable bridge gives a clear message.
+   - Retest: "The FranklinWH Direct Connect Bridge app that announced itself isn't installed
+     any more." Pass.
+
+![Install the app](img/companion-poc-install.png)
+![Add integration while a card waits (Home Assistant's own dialog)](img/companion-poc-7a-card-waiting.png)
+![Three aGates found](img/companion-poc-7-several.png)
+
 **Found, to fix in the build:**
 1. After the app was uninstalled, its Discovered card stayed. The confirm step must check that
    the app still exists.
@@ -213,9 +239,8 @@ fresh snapshot with no Mosquitto broker app.
    configured"), because both use the same unique ID. Manual setup has to work while a card
    waits.
 3. A form with no fields gets Home Assistant's **Submit** button. Use a menu step, so the
-   choice reads **Install the app**. 1, 2 and 3 are changed in the PoC code but **not yet
-   tested**: the second pass didn't uninstall the app with a card waiting, didn't start a manual
-   setup while a card waited, and didn't show the Install menu.
+   choice reads **Install the app**. 1, 2 and 3 are fixed and tested in the third pass
+   (1 needed a second fix: check again at confirm).
 4. No brand icon ("icon not available"): the `brand/` folder is needed, as the Marketplace
    check requires anyway.
 5. After installing Mosquitto, the bridge needs a restart to use it (#1192, above).
@@ -229,8 +254,10 @@ fresh snapshot with no Mosquitto broker app.
 
 **Not run yet:**
 - The step-2 variants (repository already added, install failing).
-- The other failure paths (bridge unreachable, a refused token).
-- The finished-dialog screenshot, and the phone width beyond the Install dialog.
+- The other failure paths (a refused or expired token). "Bridge unreachable" is handled,
+  but tested only through check 5.
+- Unticking an aGate in the browser, the finished-dialog screenshot, and phone widths beyond
+  the Install dialog.
 - The Container path.
 - aGate discovery (phase 2).
 
