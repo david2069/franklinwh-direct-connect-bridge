@@ -135,6 +135,13 @@ Modbus TCP Server (aGate :502) isn't there.
   - **can't read** (no Direct Connect on this aGate or firmware): say so, and let the person
     confirm that the Modbus TCP Server is on before installing.
 - *To verify on hardware:* that `sunsMdEn` = 1 matches :502 answering, on the reference aGate.
+- **Demo mode is never blocked** (owner, 2026-12-12). The install step offers two choices:
+  **A real aGate**, which runs the check above, and **Demo mode (no aGate)**, which installs
+  with no check. Demo mode uses the bridge's built-in mock, and an emulator on another port
+  (such as 5502) counts as demo mode too. The check is only about a real aGate.
+- **On a real aGate the port is always 502:** the aGate's Modbus TCP Server listens on TCP 502
+  only (owner, 2026-12-12: documented). The gate has no port setting. Ports other than 502
+  belong to emulators, so they count as demo mode.
 
 ## Getting into the Marketplace
 
