@@ -18,7 +18,8 @@ WANT="$(tools/source_stamp.sh)"
 if [ "${1:-}" != "--no-build" ]; then
   tools/build_image.sh
 fi
-docker compose up -d --force-recreate
+# The overlay swaps the published image for the :dev build (#1178).
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --force-recreate
 
 PORT="${BRIDGE_PORT:-8101}"
 for _ in $(seq 1 30); do

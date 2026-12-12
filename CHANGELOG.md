@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- **A prebuilt Docker image for standalone installs** (#1178): `ghcr.io/david2069/franklinwh-direct-connect-bridge:<version>`, for amd64 and arm64, published with each release. `docker-compose.yml` now runs it: download that one file and `docker compose up -d`, with no clone and no build. Building your own still works, through `docker-compose.build.yml` (developers; `tools/dev.sh` uses it).
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

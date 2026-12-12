@@ -149,6 +149,22 @@ say *Add-ons* and *Add-on Store*. Full text:
 
 ## Docker
 
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.88</span>
+**A prebuilt image** for each release, for amd64 and arm64:
+`ghcr.io/david2069/franklinwh-direct-connect-bridge:<version>`. Nothing is built on your
+machine:
+
+```bash
+mkdir franklinwh-bridge && cd franklinwh-bridge
+curl -fsSLO https://raw.githubusercontent.com/david2069/franklinwh-direct-connect-bridge/main/docker-compose.yml
+FWH_HOST=<your aGate IP> docker compose up -d
+```
+
+Then continue at step 4 below. To update, download the new release's `docker-compose.yml`
+(it names the new version), then `docker compose pull && docker compose up -d`.
+
+### Build the image yourself (developers)
+
 Taken on Debian 12 (arm64) with Docker Engine from Docker's own apt repository. Full text:
 [INSTALL.md → Docker](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/INSTALL.md#2-docker-standalone).
 
@@ -160,7 +176,9 @@ Taken on Debian 12 (arm64) with Docker Engine from Docker's own apt repository. 
 
     ![docker build, start and end of the output](../images/installing/31-docker-build.png)
 
-3. Start it with `FWH_HOST=<your aGate IP> docker compose up -d`. Here the address is
+3. Start it with
+   `FWH_HOST=<your aGate IP> docker compose -f docker-compose.yml -f docker-compose.build.yml up -d`
+   (the second file swaps in your build; before 0.5.88 a plain `docker compose up -d`). Here the address is
    `192.0.2.10`, a documentation address that stands in for a real aGate.
 
     ![docker compose up -d, and docker compose ps showing the container healthy](../images/installing/32-docker-compose-up.png)

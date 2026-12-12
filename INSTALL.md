@@ -64,11 +64,24 @@ Click the button above, or add the repository by hand:
 
 ## 2. Docker (standalone)
 
+A prebuilt image for each release (#1178), for amd64 and arm64:
+`ghcr.io/david2069/franklinwh-direct-connect-bridge:<version>`. Nothing is built on your machine.
+
+```bash
+mkdir franklinwh-bridge && cd franklinwh-bridge
+curl -fsSLO https://raw.githubusercontent.com/david2069/franklinwh-direct-connect-bridge/main/docker-compose.yml
+FWH_HOST=<your aGate IP> docker compose up -d
+```
+
+`docker-compose.yml` names the release it runs (`image: …:<version>`).
+
+To build the image yourself instead (developers):
+
 ```bash
 git clone https://github.com/david2069/franklinwh-direct-connect-bridge
 cd franklinwh-direct-connect-bridge
 docker build -t franklinwh-direct-connect-bridge:dev .
-FWH_HOST=<your aGate IP> docker compose up -d
+FWH_HOST=<your aGate IP> docker compose -f docker-compose.yml -f docker-compose.build.yml up -d
 ```
 
 Then open <http://localhost:8101>. Leave out `FWH_HOST` and the setup wizard opens instead:
@@ -83,9 +96,9 @@ A plain `docker build` resolves every dependency from PyPI, including
 sibling checkouts present, and the library, cloud and Modbus dependencies are confirmed
 importable inside it.
 
-> **Do not use `docker compose up --build`.** `docker-compose.yml` has no `build:` section
+> **Do not use `docker compose up --build`.** Neither compose file has a `build:` section
 > (the image needs its wheels staged first), so the `--build` flag is **silently ignored** and
-> any existing container keeps running. Build the image first, as above.
+> any existing container keeps running. Build the image first, as above (or `tools/dev.sh`).
 
 ### Without Docker
 
@@ -209,7 +222,9 @@ bridge.
 ## Upgrading
 
 - **Add-on:** Home Assistant offers the update in the App store (Add-on Store before 2026.10). Settings are preserved.
-- **Docker:** `git pull`, rebuild the image, `docker compose up -d --force-recreate`.
+- **Docker:** download the new release's `docker-compose.yml` (it names the new version), then
+  `docker compose pull && docker compose up -d`. Your own build: `git pull`, rebuild the image,
+  then `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --force-recreate`.
 - **Data** lives in `./data` (standalone) or the add-on's `/data`. The SQLite store migrates
   itself forward on start; there is no manual step.
 

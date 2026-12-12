@@ -27,7 +27,6 @@ import datetime
 import json
 import os
 import pathlib
-import platform
 import secrets
 import shutil
 import subprocess
@@ -39,7 +38,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import install_smoke  # noqa: E402
 
 REPO = "https://github.com/david2069/franklinwh-direct-connect-bridge"
-IMAGE = "ghcr.io/david2069/{arch}-franklinwh-direct-connect-bridge:{version}"
+#: The standalone image docker-compose.yml runs (#1178); one multi-arch tag.
+IMAGE = "ghcr.io/david2069/franklinwh-direct-connect-bridge:{version}"
 HTTP_PORT, HTTPS_PORT = 18201, 8102     # HTTPS keeps its own number: 8101 redirects to :8102
 NAME = "fwh-dc-standalone-acceptance"
 
@@ -53,8 +53,7 @@ def engine() -> str:
 
 def start_container(version: str, data: pathlib.Path, env: dict) -> tuple[list[str], str]:
     eng = engine()
-    arch = "aarch64" if platform.machine() in ("arm64", "aarch64") else "amd64"
-    image = IMAGE.format(arch=arch, version=version)
+    image = IMAGE.format(version=version)
     subprocess.run([eng, "rm", "-f", NAME], capture_output=True)
     subprocess.run([eng, "volume", "rm", "-f", NAME], capture_output=True)
     subprocess.run([eng, "pull", image], check=True)
