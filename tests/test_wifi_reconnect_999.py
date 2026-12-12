@@ -393,7 +393,7 @@ def test_the_dialogs_follow_the_mock():
     js = (PKG / "static/js/wifi.js").read_text()
     idx = (PKG / "templates/index.html").read_text()
     assert '{% include "partials/wifi_dialogs.html" %}' in idx and "static/js/wifi.js" in idx
-    for needle in ("Choose a Wi-Fi network", "Scan again", "too weak", "2.4 GHz",
+    for needle in ("Choose a Wi-Fi network", "Scan again", "too weak",
                    "Type its name", "Show", "Sent to the aGate once. The bridge doesn't keep, log or show it.",
                    "Check before sending", "Another link takes over if this fails",
                    "Signal at least", "Waiting for its internet to move off 4G", "Try again",
@@ -423,3 +423,16 @@ def test_troubleshoot_shows_the_route_and_choose():
                    "Choose another network…",
                    "When the aGate isn't on your LAN, this uses the FranklinWH cloud, as today."):
         assert needle in html, needle
+
+
+def test_no_2_4_ghz_only_claim():
+    """Owner, 2026-12-12: the aGate joins 5 GHz networks; the official app lists them and a
+    5 GHz join went through. FranklinWH's documents conflict on this (franklinwh-cloud #53).
+    The UI and the guide must not say the aGate joins 2.4 GHz only."""
+    import re
+    root = PKG.parents[1]
+    files = [*PKG.glob("templates/**/*.html"), *PKG.glob("static/js/*.js"),
+             *(root / "docs/guide").glob("*.md")]
+    bad = re.compile(r"2\.4\s*GHz[^.\n]{0,40}only|only[^.\n]{0,20}2\.4\s*GHz|5\s*GHz-only", re.I)
+    hits = [f"{f.name}: {m.group(0)}" for f in files for m in bad.finditer(f.read_text())]
+    assert hits == []

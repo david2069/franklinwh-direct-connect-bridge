@@ -740,8 +740,8 @@ together:
   Android, one at a time: Settings → Network → Wifi → Configure, choose your network, enter
   the password, and wait up to 5 minutes.
 - **Steps** — only those that fit what the bridge sees: **power** only when the aGate
-  answers nowhere (not on your LAN and not via the cloud); **router** (the aGate joins
-  2.4 GHz Wi-Fi only) when it has no internet; **Wi-Fi** when it is on 4G. With the aGate
+  answers nowhere (not on your LAN and not via the cloud); **router** when it has no
+  internet; **Wi-Fi** when it is on 4G. With the aGate
   online there are none, and the section isn't shown.
 
 The bridge also watches for 4G by itself: every 10 minutes its network read asks the aGate
@@ -791,8 +791,7 @@ cloud account. This is on **Network → Gateway to cloud**, and in Troubleshoot 
 - **Choose another network…** (admins) — the aGate scans (about 15 seconds; **Scan again**
   repeats it), so the list is what the aGate hears, not what your phone hears. Each network
   shows its signal and a lock when it needs a password; one under 30 % is shown as too weak
-  and can't be chosen. The aGate joins 2.4 GHz networks only, so a 5 GHz-only network won't
-  appear. **Type its name** is for a hidden network: it is never in a scan, so the check
+  and can't be chosen. **Type its name** is for a hidden network: it is never in a scan, so the check
   doesn't pass and **Connect** stays off. Below the password is **Check before sending**:
   another link takes over if this fails, and the signal is at least 30 %. **Connect** stays
   off until both pass. The progress and the result show in the same dialog as Reconnect.

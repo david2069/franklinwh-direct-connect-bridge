@@ -14,7 +14,7 @@
 // answers nowhere: on the LAN or via the cloud it is plainly on.
 const STEP_TEXT = {
   power: 'Power: check the aGate is powered and its light is on.',
-  router: 'Router: if other devices have lost internet too, restart the router. The aGate joins 2.4 GHz Wi-Fi only.',
+  router: 'Router: if other devices have lost internet too, restart the router.',
   wifi: 'Wi-Fi: the aGate is on 4G; put it back on Wi-Fi — above, or with the FranklinWH app.',
 };
 const STEP_FOR = {
