@@ -252,6 +252,22 @@ ports; real aGates each have their own address on 9000.
 8. The test VM's Home Assistant discovers devices on the owner's home network, so every
    screenshot is cropped to our own card or dialog.
 
+**Fourth check (2026-12-13): announce only when the integration is installed.**
+- **Found first** (HAOS test VM, 2026-12-12 23:56): with the integration **not** installed, each
+  announcement made Home Assistant log an **ERROR** with a traceback, twice per app start:
+  "Cannot find integration franklinwh_direct_connect". Most people won't have the integration
+  at first, so the app can't announce unconditionally.
+- **Fixed in the bridge:**
+  - The app asks Home Assistant first (websocket `manifest/get`). That answers for an
+    integration on disk whether or not it is set up, and says "not found" without logging an
+    error (core 2026.12.0 `websocket_api/commands.py`).
+  - It announces only when the answer is yes, and asks again every 5 minutes until it is.
+- **Measured on the second test VM:**
+  - App with no integration: nothing announced, 0 errors in Core's log.
+  - Integration installed, Home Assistant restarted at 02:21:07.
+  - The app announced at 02:25:00 (3 min 53 s), the Discovered card appeared, and still
+    0 errors.
+
 **Not run yet:**
 - The step-2 variants (repository already added, install failing).
 - The other failure paths (a refused or expired token). "Bridge unreachable" is handled,
