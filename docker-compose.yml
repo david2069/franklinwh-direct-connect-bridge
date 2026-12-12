@@ -1,9 +1,10 @@
-# Standalone run. Build the image first with
-# `docker build -t franklinwh-direct-connect-bridge:dev .`, then `docker compose up -d`
-# (INSTALL.md §2). With no FWH_HOST the setup wizard opens: find your aGate or add a mock.
+# Standalone run: `docker compose up -d` pulls the prebuilt image for this release (#1178;
+# INSTALL.md §2). With no FWH_HOST the setup wizard opens: find your aGate or add a mock.
+# To run your own build instead (developers): tools/dev.sh, which uses
+# docker-compose.build.yml on top of this file.
 services:
   franklinwh-direct-connect-bridge:
-    image: franklinwh-direct-connect-bridge:dev
+    image: ghcr.io/david2069/franklinwh-direct-connect-bridge:0.5.87
     container_name: franklinwh-direct-connect-bridge
     ports:
       - "8101:8101"

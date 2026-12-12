@@ -55,8 +55,11 @@ Reviewed by the franklinwh-modbus-bridge session on 2026-10-16. Its review is fo
   version pill, and the same at the top of `docs/changelog/X.Y.Z.md`. Anything a user on an older release
   must know (Breaking, a behaviour change) gets one; routine entries don't. How to write them:
   [Pills](dev/pills.md).
+- **The release moves `docker-compose.yml`'s image tag to the new version** (#1178): `image: ghcr.io/david2069/franklinwh-direct-connect-bridge:X.Y.Z`. `tests/test_standalone_image_1178.py` fails until it matches `pyproject.toml`.
 - **Publishing to PyPI (#782): a `vX.Y.Z` tag, before G1s.** The tag goes on the release branch head,
-  the same commit the GHCR image was built from (`publish-image.yml`), after the image is pushed and
+  the same commit the GHCR images were built from (`publish-image.yml`, run by hand with `ref=release/X.Y.Z`
+  and `push=true`; it builds the add-on image per arch and the standalone image, amd64 and arm64, #1178),
+  after the images are pushed and
   before G1s, so the G1s pip leg installs what users will get. `.github/workflows/release.yml` builds the
   sdist and wheel, checks that the tag matches `pyproject.toml`'s version, and then waits in the GitHub
   environment `pypi` until the owner approves; only then does it publish, by trusted publishing (no

@@ -25,6 +25,9 @@ def test_mqtt_is_off_until_configured_and_not_the_dev_broker():
 
 
 def test_one_build_command():
+    # #1178: compose runs the published image; building your own is for developers, through
+    # docker-compose.build.yml, and INSTALL.md still gives the one command for it.
     cmd = "docker build -t franklinwh-direct-connect-bridge:dev ."
-    assert cmd in INSTALL and cmd in COMPOSE
+    assert cmd in INSTALL
+    assert "docker-compose.build.yml" in COMPOSE
     assert "build_image.sh" not in COMPOSE
