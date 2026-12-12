@@ -13,6 +13,9 @@
       <!-- A failed probe must say so HERE. A toast scrolls away and leaves the tab
            looking as though the button simply did nothing. -->
       <p class="text-xs mt-1" style="color:var(--danger)" x-show="error" x-cloak x-text="error"></p>
+      <!-- #1183: old results never pass for current ones. -->
+      <p class="text-xs mt-1 font-semibold" style="color:var(--warn)" x-show="staleText()" x-cloak
+         data-testid="network-stale" x-text="staleText()"></p>
     </div>
     <div class="flex items-center gap-2">
       <button class="btn btn-secondary btn-sm" @click="exportJson()" :disabled="!net" x-show="net">Export JSON</button>
@@ -47,7 +50,8 @@
   </template>
 
   <template x-if="net">
-    <div class="space-y-4">
+    <!-- #1183: out-of-date results lose their green and red, so they can't be read as now. -->
+    <div class="space-y-4" :style="staleText() ? 'filter:grayscale(1)' : ''" data-testid="network-results">
 
       <!-- Topology diagram: aGate → Direct Connect Bridge → browser / MQTT ; + cloud uplinks -->
       <div class="card" x-show="view === 'overview'">

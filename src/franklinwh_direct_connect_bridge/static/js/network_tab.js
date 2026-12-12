@@ -5,6 +5,13 @@
  * see (ping/:9000/:502), interfaces + signal (1118), interface switches (1119), and the
  * AWS-IoT endpoint/region (1121, credentials redacted server-side).
  */
+// #1183: the open Network tab probes again on its own every 2 minutes, a minute after a
+// Wi-Fi change, and at once after any network change the bridge notes. Results older
+// than STALE_AFTER_MIN, or from before a change, are marked out of date.
+const AUTO_PROBE_MS = 120000;
+const AFTER_CHANGE_MS = 60000;
+const STALE_AFTER_MIN = 5;
+
 function networkTab() {
   // The Leaflet map stays out of the reactive data: Alpine's proxy breaks Leaflet objects.
   let leafletP = null, map = null, layer = null;
@@ -51,8 +58,18 @@ function networkTab() {
       this.$store.app.networkView = this.view;
       this.$watch('view', (v) => { this.$store.app.networkView = v; if (v === 'wifi') this.loadWifi(); });
       window.addEventListener('fwh-open-network', (e) => this.setView(e.detail && e.detail.view));
-      // A reconnect finished (#999): the tab shows the link it left the aGate on.
-      window.addEventListener('fwh-wifi-done', () => { if (this.$store.app.activeTab === 'network') this.load(); });
+      // A reconnect finished (#999): the tab shows the link it left the aGate on. Probed
+      // again a minute later (#1183): the internet and the aGate's cloud link take a while
+      // to come up after a join, and the first probe can land before they do.
+      window.addEventListener('fwh-wifi-done', () => {
+        if (this.$store.app.activeTab === 'network') this.load();
+        setTimeout(() => { if (this._onScreen()) this.load(); }, AFTER_CHANGE_MS);
+      });
+      // Back on screen (laptop woke, phone unlocked, tab switched back): probe again if
+      // the results are more than half a minute old (#1183).
+      document.addEventListener('visibilitychange', () => {
+        if (this._onScreen() && this.ranAt && Date.now() - this.ranAt > 30000) this.load();
+      });
       // Loads on first SHOW, not on page load — see lazyTab(). load() pulls the link
       // history in too, so the card arrives with the probes rather than separately.
       const t = lazyTab(this, 'network', () => this.load());
@@ -60,6 +77,40 @@ function networkTab() {
       // The history is a local DB read, not a device probe, so it can refresh on a
       // timer — but only while the tab is on screen.
       setInterval(() => { if (this.$store.app.activeTab === 'network') this.loadLink(); }, 15000);
+      // The age and the automatic probe (#1183): "probed just now" stayed on screen for
+      // minutes, over results from before a Wi-Fi change (owner, 2026-12-12).
+      setInterval(() => {
+        this.now = Date.now();
+        if (this._onScreen() && this.ranAt && this.now - this.ranAt >= AUTO_PROBE_MS) this.load();
+      }, 5000);
+    },
+
+    // Re-render clock for the age and the stale mark (#1183).
+    now: Date.now(),
+    // The change this tab last re-probed for, so one change probes once.
+    _probedFor: null,
+
+    _onScreen() {
+      return this.$store.app.activeTab === 'network' && document.visibilityState === 'visible'
+        && !this.loading;
+    },
+
+    /** The last network change the bridge noted, when it is newer than these results. */
+    _newerChange() {
+      const c = this.link && this.link.network_changed;
+      const at = this.net && this.net.probe_ts;
+      return (c && at && c.ts > at) ? c : null;
+    },
+
+    /** Why the results on screen are out of date, or '' when they are current (#1183). */
+    staleText() {
+      if (!this.net || !this.ranAt) return '';
+      const c = this._newerChange();
+      if (c) return 'Out of date: these results are from before ' + c.reason + ' at '
+        + new Date(c.ts * 1000).toLocaleTimeString() + '. Probing again…';
+      const min = Math.floor((this.now - this.ranAt) / 60000);
+      if (min >= STALE_AFTER_MIN) return 'Out of date: probed ' + min + ' min ago.';
+      return '';
     },
 
     // When the probes last actually ran. A panel of numbers with nothing saying when
@@ -218,6 +269,12 @@ function networkTab() {
         if (!r.ok) throw new Error(r.statusText);
         this.link = await r.json();
         this.linkError = '';
+        // The network changed after these results (#1183): probe again, once per change.
+        const c = this._newerChange();
+        if (c && this._probedFor !== c.ts && this._onScreen()) {
+          this._probedFor = c.ts;
+          this.load();
+        }
         this.loadDropouts();
         this.loadFourG();
       } catch (e) {
@@ -241,9 +298,9 @@ function networkTab() {
 
     ranText() {
       if (!this.ranAt) return '';
-      const age = Math.round((Date.now() - this.ranAt) / 1000);
+      const age = Math.round((this.now - this.ranAt) / 1000);
       const when = age < 60 ? (age < 5 ? 'just now' : age + 's ago')
-                            : new Date(this.ranAt).toLocaleTimeString();
+                            : Math.floor(age / 60) + ' min ago (' + new Date(this.ranAt).toLocaleTimeString() + ')';
       return `probed ${when} · took ${(this.ranMs / 1000).toFixed(1)}s`;
     },
 

@@ -40,6 +40,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Fixed
 
+- **Network no longer shows old results as current** (#1183). After a Wi-Fi change it kept showing the probe from before it ("the internet past it isn't reachable") with "probed just now" for minutes. Now the open tab probes again every 2 minutes, a minute after a Wi-Fi change, when the page comes back on screen, and at once when the bridge sees the network change: a different link in use, the aGate's cloud link going up or down, the aGate stopping or starting to answer, or a Wi-Fi change sent from the bridge. The age keeps moving, and results from before a change or more than 5 minutes old are marked Out of date and lose their green and red.
 - **Wi-Fi no longer says the aGate joins 2.4 GHz networks only.** It joins 5 GHz networks too (the FranklinWH app lists them, and a 5 GHz join has worked). The claim is gone from Choose a Wi-Fi network, the Health troubleshooting steps and the guide (#1182).
 - **Fewer connection attempts to an aGate that has stopped answering** (#1097). When a poll's
   connection fails (a timeout, or the connection refused or dropped), the rest of that poll's

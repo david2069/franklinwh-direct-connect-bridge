@@ -2344,8 +2344,11 @@ def create_app() -> FastAPI:
         outages = store.link_outages(gw, leg="local_9000", limit=limit)
         now = time.time()
         closed = [o for o in outages if o.get("duration_s") is not None]
+        from . import net_changes
         return {
             "gateway_id": gw,
+            # #1183: the last network change; the Network tab re-probes after it.
+            "network_changed": net_changes.last(gw),
             # Per leg, because "is it connected" has three different answers and the
             # single flattened one could not say which link it was describing.
             "legs": legs,
@@ -6346,6 +6349,9 @@ def create_app() -> FastAPI:
                 troubleshoot.note_fresh_network(gw, troubleshoot.net_state_from_reads(nb))
             except Exception as e:  # noqa: BLE001 — never fails the Network tab
                 log.debug("[%s] Network probe not noted: %s", gw.id, e)
+        # #1183: a change noted after this (not the one this read itself found) makes
+        # these results stale; the Network tab compares the two.
+        nb["probe_ts"] = time.time()
         raw_if = nb.pop("interfaces_raw", None)
         nb["interfaces"] = cloud_compat.network_from_interfaces(raw_if) if isinstance(raw_if, dict) else None
         nb["cloud"] = _redact_cloud_config(nb.get("cloud"))

@@ -96,6 +96,12 @@ def note_local_network(gateway_id: str, lan_ok: bool, net_state: dict | None,
     With the LAN down this is not the fault (GATEWAY_UNREACHABLE is), so the fact is
     good: one fault, one alert."""
     via = (net_state or {}).get("net_cloud_via")
+    if lan_ok and net_state:
+        try:                               # #1183: a different link or cloud state
+            from . import net_changes
+            net_changes.observe(gateway_id, net_state, now=now)
+        except Exception:  # noqa: BLE001
+            pass
     cfg = four_g_settings(gateway_id)
     if cfg["only"]:
         # A 4G-only site (#944): 4G is expected, so neither 4G alert; 4G down is the fault.
@@ -404,6 +410,11 @@ def start(gateway_id: str, run, on_done=None, route: str = "cloud") -> bool:
         with _jobs_lock:
             _jobs[gateway_id] = {**_jobs[gateway_id], "state": "done", "result": res,
                                  "ended_ts": time.time()}
+        try:                               # #1183: the Network tab's probes are now out of date
+            from . import net_changes
+            net_changes.note(gateway_id, "a Wi-Fi change" + (" (connected)" if res["ok"] else " (not confirmed)"))
+        except Exception:  # noqa: BLE001
+            pass
         if res["ok"]:
             # Connected, by the write's own check: the 4G facts change only from a
             # reading of 1118 currentNetType, so read it once shortly after.
