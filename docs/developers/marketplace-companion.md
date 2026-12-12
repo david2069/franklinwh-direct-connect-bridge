@@ -25,7 +25,7 @@ today.
 2. Then one of three paths:
    - **The app is already running:** Settings → Devices & services shows a **Discovered**
      card, "FranklinWH Direct Connect Bridge". **Add** → confirm → done.
-   - **The app isn't installed (HAOS or Supervised):** **Add integration** → FranklinWH Direct
+   - **The app isn't installed (Home Assistant OS, or an unsupported Supervised install):** **Add integration** → FranklinWH Direct
      Connect. The flow explains the app, then **Install the app**: it adds the bridge's app
      repository, installs and starts the app (after a confirm), waits for it and finishes as
      above.
@@ -142,6 +142,71 @@ Modbus TCP Server (aGate :502) isn't there.
 - **On a real aGate the port is always 502:** the aGate's Modbus TCP Server listens on TCP 502
   only (owner, 2026-12-12: documented). The gate has no port setting. Ports other than 502
   belong to emulators, so they count as demo mode.
+
+## Proof of concept (2026-12-12)
+
+Run on the HAOS test VM (QEMU, aarch64, Home Assistant 2026.12.0), from a snapshot, with a
+minimal integration (no entities) and, for step 4, this branch's bridge as a local app. Home
+Assistant's API drove the flows; the screenshots are of the same dialogs in the browser.
+
+**Step 2: install the app from the integration. Works.**
+- With no bridge repository and no bridge app, the integration added
+  `https://github.com/david2069/franklinwh-direct-connect-bridge`. Supervisor log, 21:50:43:
+  "Cloning app … repository from https://github.com/david2069/franklinwh-direct-connect-bridge".
+- It installed the published 0.5.87 app. Supervisor log: "Downloading docker image
+  ghcr.io/david2069/aarch64-franklinwh-direct-connect-bridge with tag 0.5.87" at 21:50:52,
+  "successfully installed" at 21:50:59. The image is 65.0 MB compressed (GHCR manifest).
+- It started the app (state `started`, 21:51:02) and finished setup. The whole flow took
+  30 s.
+- These are Home Assistant's own Supervisor calls (`get_supervisor_client`:
+  `store.add_repository`, `store.install_addon`, `addons.start_addon`). Core's Z-Wave JS and
+  Matter flows install their apps with the same calls (`hassio/addon_manager.py`, core
+  2026.12.0). No extra permission was needed.
+
+![The Install dialog](img/companion-poc-install.png)
+
+**Step 4: announce, discover, add an aGate. Works, with this branch's bridge.**
+- At start, the app posted its discovery message (bridge log 22:10:29: "announced this bridge
+  to the FranklinWH Direct Connect integration"). The message had the host
+  (`local-franklinwh-local-bridge`), the ports 8101 and 8102, Security on, the certificate
+  fingerprint and a token.
+- Home Assistant showed a Discovered card for the integration (`source: hassio`).
+- On confirm, the integration called the bridge over HTTPS with the token, pinned to the
+  announced fingerprint. The bridge's scan of the VM's network (10.0.2.0/24) found the
+  FranklinWH Gateway Emulator at 10.0.2.2:9000 in 2 s.
+- The choices offered: **Add the aGate at 10.0.2.2:9000**, **Enter its address**, **Demo mode
+  (no aGate)**, **Later, in the bridge**.
+- **Add**: the bridge added the gateway (HTTP 201), polled it and started publishing. The
+  device "FranklinWH Direct B6494384" (the emulator's serial, aGate X-01-AU) appeared in Home
+  Assistant over MQTT about 20 s later. Mosquitto was already running on this VM.
+
+![The Discovered card (no brand icon yet)](img/companion-poc-discovered.png)
+
+**Found, to fix in the build:**
+1. After the app was uninstalled, its Discovered card stayed. The confirm step must check that
+   the app still exists.
+2. A Discovered card that is waiting blocks **Add integration** ("This is already being
+   configured"), because both use the same unique ID. Manual setup has to work while a card
+   waits.
+3. A form with no fields gets Home Assistant's **Submit** button. Use a menu step, so the
+   choice reads **Install the app**.
+4. No brand icon ("icon not available"): the `brand/` folder is needed, as the Marketplace
+   check requires anyway.
+5. The published 0.5.87 doesn't announce itself, so the whole path from the Marketplace to an
+   aGate needs a bridge release that includes the announcement.
+6. The bridge's account for the integration (`home-assistant-integration`, admin) must not
+   count as the install's admin, or a new install skips its first-admin step. Handled in the
+   branch (`auth._active_admin`).
+7. The test VM's Home Assistant discovers devices on the owner's home network, so every
+   screenshot is cropped to our own card or dialog.
+
+**Not run yet:**
+- Step 3 (MQTT with no Mosquitto).
+- The step-2 variants (app already installed, repository already added, install failing).
+- The Demo and Address choices, and the failure paths.
+- Screenshots of the confirm and choices dialogs, and phone widths beyond the Install dialog.
+- The Container path.
+- aGate discovery (phase 2).
 
 ## Getting into the Marketplace
 
