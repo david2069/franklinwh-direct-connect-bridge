@@ -184,6 +184,7 @@ Assistant's API drove the flows; the screenshots are of the same dialogs in the 
 
 **Second pass, same day: the findings folded in, plus step 3 and more choices.** Run from a
 fresh snapshot with no Mosquitto broker app.
+- The PoC code now has the fixes for findings 1–3 below (not yet tested; see there).
 - **Discovered card → confirm → MQTT question.** With no broker installed, the dialog offers
   **Install the Mosquitto broker app too** and **Skip: no Home Assistant entities**.
   - Installing Mosquitto (`core_mosquitto` 7.1.3) took 16 s.
@@ -212,7 +213,9 @@ fresh snapshot with no Mosquitto broker app.
    configured"), because both use the same unique ID. Manual setup has to work while a card
    waits.
 3. A form with no fields gets Home Assistant's **Submit** button. Use a menu step, so the
-   choice reads **Install the app**. Done in the second pass, together with 1 and 2.
+   choice reads **Install the app**. 1, 2 and 3 are changed in the PoC code but **not yet
+   tested**: the second pass didn't uninstall the app with a card waiting, didn't start a manual
+   setup while a card waited, and didn't show the Install menu.
 4. No brand icon ("icon not available"): the `brand/` folder is needed, as the Marketplace
    check requires anyway.
 5. After installing Mosquitto, the bridge needs a restart to use it (#1192, above).
