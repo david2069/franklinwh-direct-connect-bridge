@@ -182,6 +182,29 @@ Assistant's API drove the flows; the screenshots are of the same dialogs in the 
 
 ![The Discovered card (no brand icon yet)](img/companion-poc-discovered.png)
 
+**Second pass, same day: the findings folded in, plus step 3 and more choices.** Run from a
+fresh snapshot with no Mosquitto broker app.
+- **Discovered card → confirm → MQTT question.** With no broker installed, the dialog offers
+  **Install the Mosquitto broker app too** and **Skip: no Home Assistant entities**.
+  - Installing Mosquitto (`core_mosquitto` 7.1.3) took 16 s.
+  - Then came the aGate choices, from a scan that found the emulator again.
+- **Demo mode.** The bridge added its mock aGate ("Demo aGate (mock) → added"). Mocks never
+  publish (#711), so there are no entities.
+- **Manual setup (Add integration), with the app already installed.** The flow found the
+  app, read its announcement and skipped the MQTT question (Mosquitto now present).
+  **Enter its address** with 10.0.2.2:9000 added the emulator.
+- **But no device reached Home Assistant until the app was restarted.**
+  - The bridge reads the broker from the Supervisor only at start. Its own log promises
+    "the Bridge connects on its own once it is running", and it didn't (#1192).
+  - After a restart, "MQTT auto-configured from Supervisor: core-mosquitto:1883", and the
+    device appeared.
+  - Until #1192 is fixed, the integration restarts the app after installing Mosquitto.
+
+![Confirm](img/companion-poc-3-confirm.png)
+![The MQTT question](img/companion-poc-4-mqtt.png)
+![Installing Mosquitto](img/companion-poc-4b-mqtt-progress.png)
+![The aGate choices](img/companion-poc-5b-choices-open.png)
+
 **Found, to fix in the build:**
 1. After the app was uninstalled, its Discovered card stayed. The confirm step must check that
    the app still exists.
@@ -189,22 +212,22 @@ Assistant's API drove the flows; the screenshots are of the same dialogs in the 
    configured"), because both use the same unique ID. Manual setup has to work while a card
    waits.
 3. A form with no fields gets Home Assistant's **Submit** button. Use a menu step, so the
-   choice reads **Install the app**.
+   choice reads **Install the app**. Done in the second pass, together with 1 and 2.
 4. No brand icon ("icon not available"): the `brand/` folder is needed, as the Marketplace
    check requires anyway.
-5. The published 0.5.87 doesn't announce itself, so the whole path from the Marketplace to an
+5. After installing Mosquitto, the bridge needs a restart to use it (#1192, above).
+6. The published 0.5.87 doesn't announce itself, so the whole path from the Marketplace to an
    aGate needs a bridge release that includes the announcement.
-6. The bridge's account for the integration (`home-assistant-integration`, admin) must not
+7. The bridge's account for the integration (`home-assistant-integration`, admin) must not
    count as the install's admin, or a new install skips its first-admin step. Handled in the
    branch (`auth._active_admin`).
-7. The test VM's Home Assistant discovers devices on the owner's home network, so every
+8. The test VM's Home Assistant discovers devices on the owner's home network, so every
    screenshot is cropped to our own card or dialog.
 
 **Not run yet:**
-- Step 3 (MQTT with no Mosquitto).
-- The step-2 variants (app already installed, repository already added, install failing).
-- The Demo and Address choices, and the failure paths.
-- Screenshots of the confirm and choices dialogs, and phone widths beyond the Install dialog.
+- The step-2 variants (repository already added, install failing).
+- The other failure paths (bridge unreachable, a refused token).
+- The finished-dialog screenshot, and the phone width beyond the Install dialog.
 - The Container path.
 - aGate discovery (phase 2).
 
