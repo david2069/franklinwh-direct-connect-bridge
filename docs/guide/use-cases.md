@@ -100,6 +100,15 @@ The **Health** tab shows each gateway's connection, and **Logs** keeps the Bridg
 searchable and with a live follow mode. To find where a value on screen comes from, use the
 **Probe** under **Settings → Integrations → Mapping**.
 
+<span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.87</span>
+While the **Network** tab is on screen, it probes again by itself: every 2 minutes, a minute
+after a Wi-Fi change, when the page comes back on screen, and at once when the Bridge sees
+the network change. That covers a different link in use (Wi-Fi, Ethernet or 4G), the aGate's
+cloud link going up or down, the aGate stopping or starting to answer, and a Wi-Fi change sent
+from the Bridge. The age under the title moves on ("probed 3 min ago"). Results from before
+a change, or more than 5 minutes old, are marked **Out of date** in amber and lose their green
+and red until the new probe is in. **Re-run probes** still probes at once.
+
 - [Tour of the UI → The tabs](tour.md#the-tabs) and
   [Integration → Mapping, and the Probe](tour.md#integration-mapping-and-the-probe)
 - [Home Assistant setup → Troubleshoot](ha-setup-and-notifications.md#troubleshoot)

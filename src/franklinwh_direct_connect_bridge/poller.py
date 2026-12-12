@@ -851,6 +851,8 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         if link["transition"] == "down":
                             log.warning("[%s] Link down after %d consecutive failed probes: %s",
                                         gw.id, link["consecutive_failures"], err or "unreachable")
+                            from . import net_changes            # #1183
+                            net_changes.note(gw.id, "the aGate stopped answering")
                             try:                       # #1095: what this bridge did before it
                                 from . import conn_monitor as _cm
                                 _cm.box_open(gw.id, [(h or "").split(":")[0] for h in
@@ -863,6 +865,9 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         elif link["transition"] == "up":
                             log.info("[%s] Link recovered after %s",
                                      gw.id, _fmt_outage(link.get("outage_s")))
+                            from . import net_changes            # #1183
+                            net_changes.note(gw.id, "the aGate answered again after "
+                                                    f"{_fmt_outage(link.get('outage_s'))}")
                             # The aGate may have restarted: read its DER switches afresh.
                             client.forget_der_comms(gw.active_host or gw.configured_host)
                             client.forget_slow_reads(gw.active_host or gw.configured_host)
