@@ -40,6 +40,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Fixed
 
+- **Wi-Fi no longer says the aGate joins 2.4 GHz networks only.** It joins 5 GHz networks too (the FranklinWH app lists them, and a 5 GHz join has worked). The claim is gone from Choose a Wi-Fi network, the Health troubleshooting steps and the guide (#1182).
 - **Fewer connection attempts to an aGate that has stopped answering** (#1097). When a poll's
   connection fails (a timeout, or the connection refused or dropped), the rest of that poll's
   reads are skipped instead of each one connecting and retrying again; what was already read
