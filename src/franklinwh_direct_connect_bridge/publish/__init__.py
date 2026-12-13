@@ -156,7 +156,7 @@ def handle_command(key: str, payload: str, *, settings, client, store=None,
         st = store if store is not None else _store(settings)
         out = battery_control.run_command(
             payload, host=host, gateway_id=getattr(gateway, "id", None), soc_getter=_soc,
-            store=st, source="ha")
+            store=st, source="ha", ended_by="released from Home Assistant")
         res = f"battery command -> {payload}: {out.get('result', '')}"
         _record(st, settings, gateway, "battery_command", payload, res, bool(out.get("ok")))
         return res

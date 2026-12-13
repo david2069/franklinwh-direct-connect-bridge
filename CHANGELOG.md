@@ -14,7 +14,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ### Added
 - **The top bar says which Wi-Fi network the aGate is on** (#1183). While the aGate is online the connection chip reads "Online · Wi-Fi &lt;network&gt;", "Online · Ethernet" or "Online · 4G". The network name also appears next to Active on Network → Overview and Gateway to cloud. During a Wi-Fi change it says "joining &lt;network&gt;" until the aGate has joined, and Saved network then shows the new name without a page refresh. The bridge reads the name with its 10-minute network read, not every poll, and keeps only the name, never the Wi-Fi password.
 
+- **The Audit trail records a person stepping in on the battery** (#1181). A schedule's Stop (one entry, saying whether the release worked), deleting a schedule while its force runs, and a Battery command from the web UI (Force or Release, the top bar's Release included) were missing. Each now has an entry with who did it.
+- **"Battery dispatch ended" says how it ended** (#1181) when this bridge ended it: "stopped by &lt;user&gt; from the Scheduler", "released by &lt;user&gt; (Battery)", "ran to the end", "released by the watchdog: target reached", "released from Home Assistant" or "released from a notification". The schedule History's dispatch-end line says the same.
+
 ### Fixed
+- **The History's dispatch-start line no longer reads as if a percentage was sent** (#1181). In percent mode it said "5000W (discharge), power_mode=pct"; it now says "5000 W (100 % of the 5000 W rating)". The watts were already the value sent.
 - **"WiFi" is spelled Wi-Fi** on the Network tab and in the Status dialog's Active transport row (#1183). Home Assistant's values are unchanged.
 
 ## Releases

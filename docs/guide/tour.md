@@ -394,7 +394,10 @@ get an implicit `--host`, and anything that writes requires `--yes`.
 The **Logs** tab has four sub-tabs. **Bridge log** shows the bridge's own log lines, newest
 first, in bridge-host time, and refreshes every 10 seconds. <span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.86</span> A day row (e.g. *Sunday, December 6, 2026*) goes before the first line and wherever the day changes, so lines either side of midnight don't read as one day. **Audit trail** lists every
 consequential control (off-grid, reconnect, reboot, mode and Modbus changes, cloud sign-ins,
-setup) with its source, detail and result; see [Control](control.md). **Notifications**
+setup) with its source, detail and result; see [Control](control.md). <span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">From 0.5.89</span>
+It also lists a person stepping in on the battery: a Battery command from the web UI (Force or
+Release, the top bar's Release included), a schedule's **Stop**, and deleting a schedule while
+its force runs, each with who did it and whether it worked. **Notifications**
 lists every notification the bridge sent, newest first, with its gateway, the device it
 went to and whether it was **sent** or **failed**; **Settings → Integrations →
 Notifications** shows only the latest few. **FranklinWH app messages**

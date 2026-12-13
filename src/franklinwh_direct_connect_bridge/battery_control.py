@@ -118,6 +118,32 @@ def holds_force(*hosts) -> bool:
     return bool(held & {_host_part(h) for h in hosts if h})
 
 
+#: How the last force on each host ended (#1181): {host: (ts, how)}, e.g. "stopped by
+#: admin from the Scheduler" or "released by the watchdog (duration 600s reached)". Read
+#: once by the VPP monitor when it sees the dispatch end, for its notification.
+_ended: dict[str, tuple[float, str]] = {}
+#: A note older than this is not about the dispatch end the monitor sees now.
+ENDED_NOTE_S = 600
+
+
+def note_end(host: str, how: str) -> None:
+    """Say how the force on ``host`` ended, for the dispatch-end notification (#1181)."""
+    if host and how:
+        with _lock:
+            _ended[_host_part(host)] = (time.time(), how)
+
+
+def ended_how(host: str, *, now: float | None = None) -> str | None:
+    """How the last force on ``host`` ended, once, if it was noted in the last
+    ENDED_NOTE_S; None when this bridge didn't end it (another controller did)."""
+    with _lock:
+        got = _ended.pop(_host_part(host), None) if host else None
+    if not got:
+        return None
+    ts, how = got
+    return how if (now if now is not None else time.time()) - ts <= ENDED_NOTE_S else None
+
+
 def _fire(status: str, detail: str, rec: dict | None = None, sink=None) -> None:
     """Record a dispatch event with the force's own sink, else the caller's (#355)."""
     sink = (rec or {}).get("on_event") or sink
@@ -142,6 +168,8 @@ def _release_now(host: str, key: float, reason: str) -> None:
         if rec and rec["key"] == key:
             del _active[_host_part(host)]
     log.warning("Battery force: released on %s (%s)", _host_part(host), reason)
+    note_end(host, f"ran to the end ({reason})" if reason.startswith("duration")
+             else f"released by the watchdog: {reason}")
     _fire("dispatch-end", f"released — {reason}", rec)
 
 
@@ -299,7 +327,7 @@ def reconcile_interrupted(store, host: str, policy: str, *, soc_getter=None,
 
         elif policy in ("release", "resume"):
             if forced and ended:
-                execute("Release", host=host)
+                execute("Release", host=host, ended_by="released after a bridge restart")
                 store.end_dispatch(d["id"], status="released")
                 action = "released"
                 detail = f"'{name}' {when}; battery was still forced — RELEASED (policy={policy})."
@@ -370,7 +398,7 @@ def release_held(reason: str, *, store=None) -> None:
         active = current(host).get("active")
         log.warning("Battery force: releasing %s on %s (%s)", active, host, reason)
         try:
-            out = execute("Release", host=host)
+            out = execute("Release", host=host, ended_by=f"released by the bridge ({reason})")
         except Exception as e:                                   # noqa: BLE001
             out = {"ok": False, "result": f"{type(e).__name__}: {e}"}
         log.warning("Battery force: release on %s: %s", host, out.get("result"))
@@ -1028,14 +1056,18 @@ def cached_ratings(host: str) -> tuple:
 
 def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
             power_mode: str = "pct", duration_s: int = 0, target_soc: int = 0,
-            soc_getter=None, on_event=None, dry_run: bool = False) -> dict:
+            soc_getter=None, on_event=None, dry_run: bool = False,
+            ended_by: str | None = None) -> dict:
     """Run a Battery Command. ``power_mode`` ('pct'|'w') = last-set-wins. A successful
     force arms the bridge's own watchdog which enforces BOTH ``duration_s`` and
     ``target_soc`` (charge stops at SoC>=target, discharge at SoC<=target), using
     ``soc_getter`` for live SoC. ``on_event(status, detail)`` records dispatch
-    start/end to the activity log. ``dry_run`` computes without writing.
+    start/end to the activity log. ``dry_run`` computes without writing. ``ended_by``:
+    for a Release, who or what ended the force ("stopped by admin from the Scheduler"),
+    for the History line and the dispatch-end notification (#1181).
     """
     cmd = (command or "").strip()
+    how = ended_by or "manual (Release)"
     # The UI disables the controls, but the UI is not the gate — the API is. A force
     # first confirms the path is ready, on the same connection as the command (#1099: it
     # used to connect and scan twice). A release skips that check (refusing to STOP a
@@ -1083,7 +1115,9 @@ def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
             except Exception as e:                               # noqa: BLE001
                 _clear_active(host)
                 if was not in (None, "Not Active"):
-                    _fire("dispatch-end", "released — manual (Release), not confirmed", held,
+                    if ended_by:
+                        note_end(host, ended_by)
+                    _fire("dispatch-end", f"released — {how}, not confirmed", held,
                           on_event)
                 return {"ok": True, "confirmed": False, "active": "Not Active",
                         "result": f"release sent; not confirmed (read-back failed: "
@@ -1096,7 +1130,9 @@ def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
                                   "enabled (WSetEna on)"}
             _clear_active(host)
             if was not in (None, "Not Active"):
-                _fire("dispatch-end", "released — manual (Release)", held, on_event)
+                if ended_by:
+                    note_end(host, ended_by)
+                _fire("dispatch-end", f"released — {how}", held, on_event)
             return {"ok": True, "confirmed": True, "result": "released",
                     "active": "Not Active"}
 
@@ -1132,9 +1168,15 @@ def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
         if okc and not dry_run:
             _arm_watchdog(host, cmd, watts, duration_s, target_soc,
                           soc_getter=soc_getter, on_event=on_event)
+            # The watts sent; in percent mode, what was asked as well (#1181: the line said
+            # "5000W … power_mode=pct", which read as if percent had been sent).
+            asked = (f" ({min(max(int(power_pct or 0), 0), 100)} % of the "
+                     f"{max_ch if cmd == 'Force Charge' else max_dis} W rating)"
+                     if power_mode != "w" and cmd != "Force Standby" else "")
             _fire("dispatch-start",
-                  f"{cmd} — {abs(watts)}W ({'charge' if watts > 0 else 'discharge' if watts < 0 else 'hold'}), "
-                  f"power_mode={power_mode}, duration={duration_s or 'none'}s, "
+                  f"{cmd} — {abs(watts)} W{asked} "
+                  f"({'charge' if watts > 0 else 'discharge' if watts < 0 else 'hold'}), "
+                  f"duration={duration_s or 'none'}s, "
                   f"target_soc={str(target_soc) + '%' if target_soc else 'off'}",
                   sink=on_event)
         active = None if dry_run else (cmd if okc else "Not Active")
@@ -1202,7 +1244,8 @@ def stage(slug: str, value) -> dict | None:
 
 
 def run_command(value: str, *, host: str, gateway_id: str | None, soc_getter=None,
-                store=None, dry_run: bool = False, source: str = "widget") -> dict:
+                store=None, dry_run: bool = False, source: str = "widget",
+                ended_by: str | None = None) -> dict:
     """Run a Battery Command with the staged values: ``execute``, then record the dispatch
     so the boot reconcile covers it, and log its start and end. The Battery tab's route and
     Home Assistant's Battery Command both come here (#705). Never raises for the record."""
@@ -1221,7 +1264,7 @@ def run_command(value: str, *, host: str, gateway_id: str | None, soc_getter=Non
         value, host=host, power_w=STAGED["power_w"], power_pct=STAGED["power_pct"],
         power_mode=STAGED["power_mode"], duration_s=STAGED["duration_s"],
         target_soc=STAGED["target_soc"], soc_getter=soc_getter, on_event=_log,
-        dry_run=dry_run)
+        dry_run=dry_run, ended_by=ended_by)
     # Persist a force so it, too, is covered by the boot reconcile policy (an
     # interrupted one no longer falls to the generic orphan alert).
     dirn = {"Force Charge": "charge", "Force Discharge": "discharge",

@@ -107,7 +107,7 @@ def test_release_tap_runs_the_bridges_release_on_that_host(running, sent, store,
     assert sent[-1]["targets"] == ["mobile_app_phone"]
     rid = sent[-1]["request_id"]
     assert running.tap("RELEASE", rid).status == "accepted"
-    assert calls == [("Release", {"host": "192.0.2.10"})]
+    assert calls == [("Release", {"host": "192.0.2.10", "ended_by": "released from a notification"})]
     assert _ledger(store, rid) == ["accepted: released"]
     assert running.tap("RELEASE", rid).status == "used"           # single use
     assert len(calls) == 1

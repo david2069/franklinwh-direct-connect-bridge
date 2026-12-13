@@ -121,12 +121,16 @@ def check(host: str, store, *, boot: bool = False, notify: bool = True,
         since, last["since"] = last["since"], None
         from .durations import fmt_duration       # "1h 39m 1s", not "5941 s" (owner 2026-12-07)
         took = f" after {fmt_duration(now - since)}" if since else ""
-        msg = (f"{who}battery dispatch ended{took} — VPP mode cleared, battery back to normal "
-               f"({_metrics(snap)}).")
+        # How it ended (#1181), when this bridge ended it: "stopped by admin from the
+        # Scheduler", "ran to the end (…)". Nothing is said when another controller did.
+        ended = battery_control.ended_how(host, now=now)
+        how = f", {ended}" if ended else ""
+        msg = (f"{who}battery dispatch ended{took}{how} — VPP mode cleared, battery back to "
+               f"normal ({_metrics(snap)}).")
         log.info(msg)
         _log_event(store, "vpp-stop", msg)
         if notify:                         # #173: "started / ended" sends both
-            notify_engine.fire(store, "dispatch_end", gateway=gw_name, took=took,
+            notify_engine.fire(store, "dispatch_end", gateway=gw_name, took=took, how=how,
                                metrics=_metrics(snap))
         return {"vpp": vpp, "changed": True, "event": "stop"}
 
