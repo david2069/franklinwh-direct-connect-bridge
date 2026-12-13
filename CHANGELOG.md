@@ -19,6 +19,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 - **A person stepping in, or a failure, stands out** (#1181). History, Logs → Audit trail and Logs → Bridge log share one colour code: failures red, Stop / Pause / Release / Delete while running bold violet, resumes green, routine rows unchanged. The Scheduler's Timeline marks where a window was stopped, paused or failed, with what happened, when and who in its tooltip. History's Paused line says who paused.
 - **What identifies each aGate is recorded** (#1189). Adding a gateway records how it was found (a scan, its address, or Home Assistant's discovery with the network name and service type Home Assistant saw). The Bridge log has one line per aGate when its poller starts (model, firmware, the serial's last 4, how it was found), and Settings → Support info shows how each was found, never the serial.
 
+### Changed
+- **franklinwh-direct-connect-api 0.10.5 → 0.11.1** (#1191). Neither release changes anything sent to the aGate. 0.11.0 adds a firmware and model quirks record (not used by the bridge yet); 0.11.1 documents Smart Energy Dispatch as cloud-only and corrects the record's drop-out entry.
+- **The RateRudder library plan is removed** (#1190): the published page and its backlog item. RateRudder is no longer planned.
+
 ### Fixed
 - **The Home Assistant app connects to a Mosquitto broker installed after it started** (#1192). It read the broker from the Supervisor only at start-up, so a gateway added after Mosquitto was installed connected with the start-up placeholder, was refused, and stayed unconnected until the app was restarted. It now asks the Supervisor before connecting and again every minute while not connected, as its log already promised ("the Bridge connects on its own once it is running").
 - **The History's dispatch-start line no longer reads as if a percentage was sent** (#1181). In percent mode it said "5000W (discharge), power_mode=pct"; it now says "5000 W (100 % of the 5000 W rating)". The watts were already the value sent.
