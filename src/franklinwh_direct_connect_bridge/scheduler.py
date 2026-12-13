@@ -1615,6 +1615,35 @@ def timeline_segments(entries: list[dict], now: dt.datetime,
 from .notify_engine import OFF_GRID_REASON as OFFGRID_REASON  # noqa: E402
 
 
+#: History statuses the Timeline marks on a window (#1181): a person stepping in, or a
+#: failure. "stopped" with nothing running is not an early end, so it is left out.
+_MARK_KIND = {"stopped": "user", "paused": "user", "error": "fail"}
+
+
+def timeline_marks(log_rows: list[dict], midnight: float,
+                   gateway_id: str | None) -> dict[str, list[dict]]:
+    """Today's stops, pauses and failures per schedule, for the Timeline (#1181):
+    ``{schedule_id: [{"min", "kind", "status", "text"}]}``. ``min`` is minutes from the
+    site's midnight; ``text`` says what happened and why, for the marker's tooltip.
+    ``gateway_id`` None: every gateway's (the Site row)."""
+    out: dict[str, list[dict]] = {}
+    for ev in log_rows:
+        kind = _MARK_KIND.get(ev.get("status") or "")
+        if not kind or float(ev.get("ts") or 0) < midnight:
+            continue
+        res = str(ev.get("result") or "")
+        if ev["status"] == "stopped" and res.startswith("no active dispatch"):
+            continue
+        if gateway_id is not None and ev.get("gateway_id") not in (None, "", gateway_id):
+            continue
+        m = round(max(0.0, min(1440.0, (float(ev["ts"]) - midnight) / 60.0)), 1)
+        hh, mm = divmod(int(m), 60)
+        out.setdefault(ev.get("schedule_id") or "", []).append(
+            {"min": m, "kind": kind, "status": ev["status"],
+             "text": f"{ev['status'].capitalize()} at {hh:02d}:{mm:02d}: {res}"})
+    return out
+
+
 def off_grid_since(prev: float | None, off_grid: Any, now_ts: float) -> float | None:
     """When the current off-grid period began, for ``grid.offgrid_min`` (#463).
 
