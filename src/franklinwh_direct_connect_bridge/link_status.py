@@ -52,6 +52,25 @@ def link_state(gw, *, enabled: bool = True) -> str | None:
     return RECONNECTING
 
 
+#: 1118 currentNetType as the bridge stores it (``net_cloud_via``, a machine value that
+#: Home Assistant publishes) → the word people read: the glossary's Wi-Fi.
+VIA_WORDS = {"WiFi": "Wi-Fi", "Ethernet 0": "Ethernet", "Ethernet 1": "Ethernet", "4G": "4G"}
+
+
+def link_via(gw) -> dict:
+    """The pill's link details (#1183): the link the aGate uses (1118 currentNetType, from
+    the last network read) and, on Wi-Fi, the network's name (1111) or the network a join
+    is being checked for. From what the bridge already holds: no device is read."""
+    if gw is None:
+        return {"via": None, "wifi_ssid": None, "wifi_joining": None}
+    from . import wifi_lan
+    net = gw.net_state or {}
+    raw = net.get("net_cloud_via") or (gw.last_state or {}).get("net_cloud_via")
+    via = VIA_WORDS.get(raw, raw)
+    n = wifi_lan.name(gw.id)
+    return {"via": via, "wifi_ssid": n["ssid"], "wifi_joining": n["joining"]}
+
+
 def _row(key, label, state, level, page, *, last_ok_ts=None, detail="", **extra) -> dict:
     return {"key": key, "label": label, "state": state, "level": level, "page": page,
             "last_ok_ts": last_ok_ts, "detail": detail, **extra}
@@ -77,7 +96,7 @@ def rows(settings, gw, store, *, enabled: bool = True) -> list[dict]:
         net = (gw.net_state if gw is not None else None) or {}
         via = net.get("net_cloud_via") or ((gw.last_state or {}).get("net_cloud_via")
                                            if gw is not None else None)
-        out.append(_row("transport", "Active transport", via or "Unknown",
+        out.append(_row("transport", "Active transport", VIA_WORDS.get(via, via) or "Unknown",
                         "warn" if via == "4G" else ("ok" if via else "muted"),
                         "network/interfaces",
                         last_ok_ts=getattr(gw, "net_read_ts", None) if gw is not None else None,

@@ -114,12 +114,13 @@
          click for the Status dialog (owner 2026-12-05). -->
     <button type="button" class="chip inline-flex items-center gap-1" style="order:-2"
             data-testid="topbar-connection" :class="$store.app.linkLevel"
-            :title="$store.app.linkTitle" :aria-label="'Connection: ' + $store.app.linkLabel + '. Open the status of each connection'"
+            :title="$store.app.linkTitle" :aria-label="'Connection: ' + $store.app.linkPill + '. Open the status of each connection'"
             aria-haspopup="dialog"
             @mouseenter="$store.app.loadStatusRows()" @focus="$store.app.loadStatusRows()"
             @click="$store.app.openStatus()">
       <span class="w-1.5 h-1.5 rounded-full" :class="$store.app.linkDot"></span>
-      <span x-text="$store.app.linkLabel"></span>
+      <span class="truncate" style="max-width:min(16rem,40vw)" data-testid="topbar-connection-text"
+            x-text="$store.app.linkPill"></span>
     </button>
 
     <!-- Alerts badge (#271), from the /api/status summary. Hidden while all is well. -->

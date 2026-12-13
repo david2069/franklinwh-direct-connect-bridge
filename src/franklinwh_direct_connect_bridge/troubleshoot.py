@@ -172,6 +172,9 @@ def confirm_read(gateway_id: str) -> bool:
         from . import client
         from .config import get_settings
         nb = client.network_light(get_settings(), gw.active_host or gw.configured_host)
+        if "wifi_ssid" in (nb or {}):            # 1111 answered (#1183)
+            from . import wifi_lan
+            wifi_lan.note_read(gw.id, nb["wifi_ssid"])
         return note_fresh_network(gw, net_state_from_reads(nb))
     except Exception as e:  # noqa: BLE001 — the poller's next read still comes
         log.debug("[%s] Confirming network read failed: %s", gateway_id, e)

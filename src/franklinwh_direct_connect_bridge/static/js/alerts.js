@@ -45,6 +45,7 @@ document.addEventListener('alpine:init', () => {
         if (!r.ok) return;
         const body = await r.json();
         if (app && mine && body.link_state !== undefined) app.linkState = body.link_state;
+        if (app && mine && body.link !== undefined) app.linkVia = body.link;   // #1183
         const s = body.alerts || {};
         this.summary = s;
         const sig = `${s.open}|${s.latest_id}|${s.changed_ts}`;

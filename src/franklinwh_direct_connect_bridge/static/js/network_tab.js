@@ -345,7 +345,7 @@ function networkTab() {
       const wifiSig = this.dig(c, 'WifiSignalStrength');
       const cellSig = this.dig(c, '4GSignalStrength');
       return [
-        { name: 'WiFi', d: n.wifi, extra: wifiSig != null ? ('signal ' + wifiSig) : null },
+        { name: 'Wi-Fi', d: n.wifi, extra: wifiSig != null ? ('signal ' + wifiSig) : null },
         { name: 'Ethernet 0', d: n.eth0, extra: null },
         { name: 'Ethernet 1', d: n.eth1, extra: null },
         { name: 'Cellular / 4G', d: n.operator, extra: (cellSig != null ? ('signal ' + cellSig)
@@ -388,7 +388,7 @@ function networkTab() {
                  signal: sigKey ? this.dig(c, sigKey) : null };
       };
       return [
-        mk('WiFi', 'WifiSignalStrength'),
+        mk('Wi-Fi', 'WifiSignalStrength'),
         mk('Ethernet', null, ['eth0', 'eth1']),
         mk('4G', '4GSignalStrength'),
       ];
@@ -454,7 +454,7 @@ function networkTab() {
       const specs = [
         { name: 'eth0', en: ['ethernet0NetSwitch'], link: 'EthConnectRouterStatus', o: ifc.eth0, sig: null, unit: '' },
         { name: 'eth1', en: ['ethernet1NetSwitch'], link: 'EthConnectRouterStatus', o: ifc.eth1, sig: null, unit: '' },
-        { name: 'WiFi', en: ['wifiNetSwitch'], link: 'wifiConnectRouterStatus', o: ifc.wifi, sig: g('WifiSignalStrength'), unit: '%' },
+        { name: 'Wi-Fi', en: ['wifiNetSwitch'], link: 'wifiConnectRouterStatus', o: ifc.wifi, sig: g('WifiSignalStrength'), unit: '%' },
         { name: '4G', en: ['4GNetSwitch'], link: '4GConnectBSStatus', o: ifc.operator, sig: g('4GSignalStrength'), unit: '/52' },
       ];
       // enabled / link are true, false, or null = not reported (#302).
@@ -509,7 +509,7 @@ function networkTab() {
         .toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
       return 'unknown · last ' + (p.modbus_502 ? 'OK ' : 'failed ') + hm;
     },
-    linkLabel(l) { return { wifi: 'WiFi', eth: 'Ethernet', '4g': '4G' }[l] || '—'; },
+    linkLabel(l) { return { wifi: 'Wi-Fi', eth: 'Ethernet', '4g': '4G' }[l] || '—'; },
 
     // Home Assistant node in the topology diagram. HA gets aGate entities via MQTT discovery
     // (broker → HA) and receives notifications/service calls over REST (bridge → HA).
@@ -627,14 +627,30 @@ function networkTab() {
     },
     // Ethernet / Wi-Fi / 4G as the mock lists them, each in the state the Topology pills,
     // the Interfaces table and the HA net_if_* entities use (links → mk → diag.rows).
+    //: The Wi-Fi network's name for the Active rows (#1183), from /api/status, which the
+    //  top bar polls every 10 s: the network a join is being checked for, or the name.
+    get wifiNameText() {
+      const v = this.$store.app.linkVia || {};
+      if (v.wifi_joining) return 'joining ' + v.wifi_joining;
+      return v.wifi_ssid || '';
+    },
+    //: Saved network: the newest name the bridge holds (a confirmed join updates it with no
+    //  page refresh), "Joining <name>" while a join is being checked.
+    get savedNetworkText() {
+      const v = this.$store.app.linkVia || {};
+      if (v.wifi_joining) return 'Joining ' + v.wifi_joining;
+      return v.wifi_ssid || (this.wifi && this.wifi.ssid) || 'None saved';
+    },
     get wifiLinks() {
       const by = {};
       this.links.forEach((l) => { by[l.name === 'Ethernet' || l.name === '4G' ? l.name : 'wifi'] = l; });
       const unit = { wifi: '%', '4G': '/52', Ethernet: '' };
       return [['Ethernet', 'Ethernet'], ['wifi', 'Wi-Fi'], ['4G', '4G']].filter(([k]) => by[k]).map(([k, label]) => {
         const l = by[k];
+        const name = k === 'wifi' && l.state === 'active' ? this.wifiNameText : '';
         return { key: k, label, state: l.state,
-                 text: { active: 'Active', available: 'Available, standby', down: 'Down', off: 'Off' }[l.state] || 'Not reported',
+                 text: ({ active: 'Active', available: 'Available, standby', down: 'Down', off: 'Off' }[l.state] || 'Not reported')
+                       + (name ? ' · ' + name : ''),
                  signal: l.signal != null ? (l.signal + unit[k]) : null };
       });
     },

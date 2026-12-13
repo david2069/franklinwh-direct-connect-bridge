@@ -68,7 +68,7 @@
                   :style="'border-color:' + linkColor(l.state) + '66;background:' + linkColor(l.state) + '18;color:' + linkColor(l.state)">
               <span class="w-1.5 h-1.5 rounded-full" :style="'background:' + linkColor(l.state)"></span>
               <span class="font-medium" x-text="l.name"></span>
-              <span style="color:var(--text-secondary)" x-text="$store.app.sentence(l.state) + (l.signal != null ? (' · ' + l.signal) : '')"></span>
+              <span style="color:var(--text-secondary)" x-text="$store.app.sentence(l.state) + (l.name === 'Wi-Fi' && l.state === 'active' && wifiNameText ? (' · ' + wifiNameText) : '') + (l.signal != null ? (' · ' + l.signal) : '')"></span>
             </span>
           </template>
         </div>
@@ -379,7 +379,7 @@
           <div class="space-y-2">
             <div class="flex items-center justify-between gap-3">
               <span style="color:var(--text-secondary)">Saved network</span>
-              <span class="font-mono text-xs" style="color:var(--text-primary)" x-text="wifi.ssid || 'None saved'"></span>
+              <span class="font-mono text-xs" style="color:var(--text-primary)" data-testid="wifi-saved-name" x-text="savedNetworkText"></span>
             </div>
             <div class="flex items-center justify-between gap-3" x-show="wifi.scan && wifi.scan.saved_signal_pct != null">
               <span style="color:var(--text-secondary)" x-text="'Signal (last scan ' + wifiScanTime(wifi.scan && wifi.scan.ts) + ')'"></span>
