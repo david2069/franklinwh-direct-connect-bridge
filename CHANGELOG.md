@@ -19,6 +19,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 - **A person stepping in, or a failure, stands out** (#1181). History, Logs → Audit trail and Logs → Bridge log share one colour code: failures red, Stop / Pause / Release / Delete while running bold violet, resumes green, routine rows unchanged. The Scheduler's Timeline marks where a window was stopped, paused or failed, with what happened, when and who in its tooltip. History's Paused line says who paused.
 
 ### Fixed
+- **The Home Assistant app connects to a Mosquitto broker installed after it started** (#1192). It read the broker from the Supervisor only at start-up, so a gateway added after Mosquitto was installed connected with the start-up placeholder, was refused, and stayed unconnected until the app was restarted. It now asks the Supervisor before connecting and again every minute while not connected, as its log already promised ("the Bridge connects on its own once it is running").
 - **The History's dispatch-start line no longer reads as if a percentage was sent** (#1181). In percent mode it said "5000W (discharge), power_mode=pct"; it now says "5000 W (100 % of the 5000 W rating)". The watts were already the value sent.
 - **"WiFi" is spelled Wi-Fi** on the Network tab and in the Status dialog's Active transport row (#1183). Home Assistant's values are unchanged.
 
