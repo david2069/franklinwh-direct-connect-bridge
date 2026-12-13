@@ -21,8 +21,19 @@
           x-text="(($store.app.gateways.find(g => g.id === $store.app.selectedGateway) || {}).label) || $store.app.selectedGateway"></span>
   </p>
 
+  <!-- Control sub-tabs (#1167): one per way the bridge commands the battery. Modbus
+       SunSpec only while this bridge's Modbus client is switched on; Modbus extensions only when
+       this aGate's firmware has 17000 dispatch as well (owner 2026-12-11). -->
+  <div class="flex flex-wrap gap-1.5" data-testid="control-subtabs">
+    <template x-for="t in $store.app.controlTabs" :key="t.key">
+      <button class="px-3 py-1.5 rounded-lg text-xs font-medium transition" :data-testid="'control-sub-' + t.key"
+              :class="$store.app.controlSub === t.key ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'"
+              @click="$store.app.setControlView(t.key)" x-text="t.label"></button>
+    </template>
+  </div>
+
   <!-- Operating mode -->
-  <div id="control-mode" class="card" style="padding:0;overflow:hidden">
+  <div id="control-mode" class="card" style="padding:0;overflow:hidden" x-show="$store.app.controlSub === 'mode'">
     <div class="px-5 py-3 border-b border-white/[0.06]">
       <div class="card-label" style="margin-bottom:0">Operating Mode</div>
     </div>
@@ -213,7 +224,10 @@
   </div>
 
   <!-- Battery Control — Force Charge/Discharge/Standby via direct Modbus (WSet) -->
-  <div id="control-battery" class="card space-y-4" x-data="batteryControl()">
+  <!-- One card for both Modbus sub-tabs (#1167): on Modbus extensions it sends through
+       registers 17022-17027 instead of Model 704; ids and the guide anchor stay as they were. -->
+  <div id="control-battery" class="card space-y-4" x-data="batteryControl()"
+       x-show="['sunspec', 'ext'].includes($store.app.controlSub)">
     <div class="flex items-center justify-between">
       <div class="card-label inline-flex items-center gap-2" style="margin-bottom:0">Battery Control <a :href="$store.app.guideUrl('control/#battery-force-two-paths-and-which-one-you-are-on')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Guide</a> <a :href="$store.app.guideUrl('battery-dispatch/#releasing-a-force')" target="_blank" rel="noopener" class="text-xs underline normal-case tracking-normal font-normal ml-2" style="color:var(--text-secondary)" title="Opens the user guide at this topic">Releasing a force</a>
         {% with kind='modbus', label='Modbus' %}{% include 'partials/cap-marker.html' %}{% endwith %}
@@ -222,6 +236,17 @@
                 class="text-xs underline normal-case tracking-normal font-normal" style="color:var(--text-secondary)"
                 @click="$store.app.setActiveTab('settings'); setTimeout(() => window.dispatchEvent(new CustomEvent('fwh-open-settings', { detail: { sub: 'integrations', tab: 'modbus', card: 'settings-modbus-client' } })), 50)">Set up</button>
       </div>
+    </div>
+
+    <!-- Modbus extensions (#1167): what this path is, and what it does differently. -->
+    <div x-show="ext" x-cloak data-testid="ctl-ext-note" class="text-xs rounded px-3 py-2 space-y-1"
+         style="background:var(--surface-1);color:var(--text-secondary)">
+      <div>Sends through the FranklinWH extension registers 17022–17027. FranklinWH does not
+        document them; franklinwh-modbus measured them on V12R02B60D00 and V12R02B65D00.</div>
+      <div style="color:var(--text-faint)">Force Charge and Force Discharge in watts only (a percentage is
+        sent as watts of the rating). The aGate itself stops at the Target SoC and ends the force at the
+        Duration, or after 10 min with no Duration. Force Standby is on Modbus SunSpec.
+        Smart Energy Dispatch must be off.</div>
     </div>
 
     <!-- Disabled controls must say WHICH problem and WHAT to do. Four states, four
@@ -255,7 +280,7 @@
         </button>
         <div x-show="open" x-cloak class="absolute z-40 mt-1 rounded-lg border shadow-xl py-1"
              style="background:var(--surface-0);border-color:var(--border);left:0;right:0">
-          <template x-for="opt in ['Not Active','Force Charge','Force Discharge','Force Standby','Release']" :key="opt">
+          <template x-for="opt in commandOptions" :key="opt">
             <button type="button" class="w-full text-left px-3 py-1.5 text-sm hover:bg-white/5"
                     :style="command===opt ? 'color:var(--accent);font-weight:600' : 'color:var(--text-primary)'"
                     @click="command=opt; open=false; sendCommand('battery_command', command)" x-text="opt"></button>
@@ -347,7 +372,7 @@
       <div class="flex items-baseline justify-between gap-2 flex-wrap">
         <span class="text-xs" style="color:var(--text-secondary)">Duration</span>
         <span class="text-xs" style="color:var(--text-faint)"
-              x-text="duration == 0 ? 'No limit (run until released)' : fmtHMS(duration)+' · '+duration+' sec'"></span>
+              x-text="duration == 0 ? (ext ? 'No Duration: the aGate ends it after 10 min' : 'No limit (run until released)') : fmtHMS(duration)+' · '+duration+' sec'"></span>
       </div>
       <div class="flex items-center gap-x-3 gap-y-1 flex-wrap">
       <div class="flex items-center gap-3 flex-1 min-w-[14rem]">
@@ -411,7 +436,8 @@
     <!-- Active + command log -->
     <div class="flex items-center justify-between text-sm pt-1 border-t" style="border-color:var(--border)">
       <span style="color:var(--text-secondary)">Active</span>
-      <span class="font-medium" :style="active !== 'Not Active' ? 'color:var(--accent)' : 'color:var(--text-secondary)'" x-text="active"></span>
+      <span class="font-medium" :style="active !== 'Not Active' ? 'color:var(--accent)' : 'color:var(--text-secondary)'"
+            x-text="active + (active !== 'Not Active' && activeBackend === '17000' ? ' (Modbus extensions)' : '')"></span>
     </div>
     <div x-ref="logScroll" class="rounded text-xs font-mono overflow-auto max-h-32 p-2"
          style="background:var(--surface-1)">
@@ -427,7 +453,7 @@
   </div>
 
   <!-- Gateway: an advanced tool (Reboot), shown only with Advanced tools on (#928) -->
-  <div id="control-gateway" class="card" style="padding:0;overflow:hidden" x-show="$store.app.advancedTools" x-cloak>
+  <div id="control-gateway" class="card" style="padding:0;overflow:hidden" x-show="$store.app.advancedTools && $store.app.controlSub === 'mode'" x-cloak>
     <div class="px-5 py-3 border-b border-white/[0.06]">
       <div class="card-label" style="margin-bottom:0">Gateway</div>
     </div>
@@ -459,7 +485,7 @@
   </div>
 
   <!-- Off-grid -->
-  <div id="control-offgrid" class="card" style="padding:0;overflow:hidden">
+  <div id="control-offgrid" class="card" style="padding:0;overflow:hidden" x-show="$store.app.controlSub === 'mode'">
     <div class="px-5 py-3 border-b border-white/[0.06] flex items-center justify-between gap-2">
       <div class="card-label" style="margin-bottom:0">Off-grid</div>
       <!-- Prominent current grid state (mirrors the top-nav badge). -->

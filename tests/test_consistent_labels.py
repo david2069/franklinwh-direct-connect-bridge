@@ -47,6 +47,8 @@ GLOSSARY = {
     "Cloud info": ["Cloud Info"],                   # Network sub-tab (#1078)
     "Gateway IoT service": ["Gateway IOT Service", "Gateway IoT Service"],   # Cloud info card (#1078)
     "Rebooting": ["Re-booting", "Rebooting…"],      # the connection pill during a reboot (#1077)
+    "Modbus SunSpec": ["Modbus Sunspec", "Modbus SUNSPEC"],   # Control sub-tab (#1167)
+    "Modbus extensions": ["Modbus Extensions"],               # Control sub-tab (#1167)
 }
 
 #: Variants in the code on 2026-12-01. No sweep: a change that touches one fixes it and lowers

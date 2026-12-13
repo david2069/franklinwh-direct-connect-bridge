@@ -11,6 +11,17 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+- **Control has sub-tabs: Operating mode, Modbus SunSpec and Modbus extensions** (#1167).
+  - **Operating mode** holds the mode buttons, Reserve SoC, Gateway and Off-grid.
+  - **Modbus SunSpec** holds Battery Control as it was. It is offered only while the Modbus client (this bridge) is switched on.
+  - **Modbus extensions** is new: Force Charge and Force Discharge through the FranklinWH extension registers 17022–17027 (franklinwh-modbus `backend='17000'`). On V12R02B60D00 and V12R02B65D00, Model 704 refuses a charge, and this is the only charge path found.
+  - Modbus extensions is offered when the aGate's firmware is V12R02B60D00 or newer (the lowest firmware franklinwh-modbus records a measurement for).
+  - On this path the aGate itself stops at the Target SoC and ends the force at the Duration (10 min when none is set). Each write is read back, and Release checks that both paths are off.
+  - It refuses while Smart Energy Dispatch is the Operating mode. Force Standby stays on Modbus SunSpec.
+  - `POST /api/battery/command` takes `"backend": "17000"`. The default is unchanged (`sunspec`).
+  - After a bridge restart, such a force is released or its auto-release re-armed. It is never re-sent.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

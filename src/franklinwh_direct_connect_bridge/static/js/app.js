@@ -2143,6 +2143,7 @@ document.addEventListener('alpine:init', () => {
       // Gateway (Reboot) is an advanced tool: its card and its link show only with Advanced tools on (#928).
       return (this.navChildren[key] || []).filter(c => (c.id !== 'systemview' || this.tabAllowed('systemview'))
         && (c.id !== 'control-gateway' || this.advancedTools)
+        && (c.id !== 'control-battery' || this.modbusEnabled)   // #1167: no Modbus client, no Modbus sub-tab
         && !(key === 'health' && c.id === 'firmware' && !this.advancedTools));   // #931: Advanced tools only
     },
     navGroupOpen(key) { return this.navOpen.includes(key); },
@@ -2189,6 +2190,7 @@ document.addEventListener('alpine:init', () => {
         this.logsView = c.id;                         // logs_tab.js loads it when shown
         if (c.id === 'audit') this.loadControlLog();
       } else if (group === 'control') {
+        this.setControlView(this.controlViewFor(c.id));   // #1167: the card's sub-tab first
         setTimeout(() => { const el = document.getElementById(c.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
       }
     },
@@ -2213,6 +2215,7 @@ document.addEventListener('alpine:init', () => {
       else if (tab === 'system') this.setActiveTab('systemview');      // #1084: the System view page
       else if (this.tabTitles[tab]) {
         if (tab === 'logs') this.logsView = view || 'log';
+        if (tab === 'control' && view) this.setControlView(['mode', 'sunspec', 'ext'].includes(view) ? view : this.controlViewFor(view));
         this.setActiveTab(tab);
       } else return;
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* sandboxed */ }
@@ -2521,6 +2524,30 @@ document.addEventListener('alpine:init', () => {
     deviceReadRequest: '',
     //: Logs tab sub-view: 'log' (bridge log lines) or 'audit' (the audit trail).
     logsView: 'log',
+    // ── Control sub-tabs (#1167): Operating mode, Modbus SunSpec, Modbus extensions ──
+    //  Owner 2026-12-11: no Modbus client (this bridge) → no Modbus sub-tabs; no 17000
+    //  dispatch on this aGate's firmware → no Modbus extensions. Remembered in this browser.
+    controlView: (function () { try { return localStorage.getItem('fwh-control-sub') || 'mode'; } catch (e) { return 'mode'; } })(),
+    //: The selected aGate's firmware is at or above the library's 17000 floor (/api/gateways).
+    get controlExtOn() {
+      const g = (this.gateways || []).find(x => x.id === this.selectedGateway) || {};
+      return this.modbusEnabled && !!g.ext_dispatch;
+    },
+    get controlTabs() {
+      return [{ key: 'mode', label: 'Operating mode' },
+              ...(this.modbusEnabled ? [{ key: 'sunspec', label: 'Modbus SunSpec' }] : []),
+              ...(this.controlExtOn ? [{ key: 'ext', label: 'Modbus extensions' }] : [])];
+    },
+    //: The sub-tab shown: the chosen one while it is offered, else Operating mode.
+    get controlSub() {
+      return this.controlTabs.some(t => t.key === this.controlView) ? this.controlView : 'mode';
+    },
+    setControlView(v) {
+      this.controlView = v;
+      try { localStorage.setItem('fwh-control-sub', v); } catch (e) { /* private mode */ }
+    },
+    //: Which sub-tab holds a Control card (the sidebar's and the status dialog's links).
+    controlViewFor(id) { return id === 'control-battery' ? 'sunspec' : 'mode'; },
 
     openDeviceRead(name) {
       this.deviceReadRequest = name;

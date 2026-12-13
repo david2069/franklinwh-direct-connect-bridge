@@ -81,7 +81,8 @@ def _view(rec: dict) -> dict:
         rem = max(0, int(rec["duration_s"] - (time.time() - rec["started"])))
     return {"active": rec["command"], "watts": rec.get("watts"),
             "duration_s": rec.get("duration_s"), "target_soc": rec.get("target_soc"),
-            "remaining_s": rem, "host": rec.get("host")}
+            "remaining_s": rem, "host": rec.get("host"),
+            "backend": rec.get("backend", "sunspec")}
 
 
 def current(host: str | None = None) -> dict:
@@ -231,7 +232,7 @@ def _watch(host: str, key: float, duration_s: int, target_soc: int, watts) -> No
 
 
 def _arm_watchdog(host: str, command: str, watts, duration_s: int, target_soc: int, *,
-                  soc_getter=None, on_event=None) -> None:
+                  soc_getter=None, on_event=None, backend: str = "sunspec") -> None:
     """Hold a force on ``host``: replaces only that aGate's earlier force, if any. The SoC
     reader and event sink are this call's own, never shared state, so two gateways'
     forces armed at the same moment can't swap them (#355)."""
@@ -243,7 +244,7 @@ def _arm_watchdog(host: str, command: str, watts, duration_s: int, target_soc: i
                        "started": time.time(), "duration_s": int(duration_s or 0),
                        "target_soc": int(target_soc or 0), "key": key,
                        "stop": threading.Event(), "soc_getter": soc_getter,
-                       "on_event": on_event}
+                       "on_event": on_event, "backend": backend}
     if old:
         old["stop"].set()             # end that aGate's prior loop; others keep running
     t = threading.Thread(target=_watchdog_loop,
@@ -312,6 +313,11 @@ def reconcile_interrupted(store, host: str, policy: str, *, soc_getter=None,
         cmd = ("Force Charge" if watts > 0 else
                "Force Discharge" if watts < 0 else "Force Standby")
         action, detail = "recorded", ""
+        # A force through the extensions (#1167): WSet does not show it, and the aGate holds
+        # it until its own timeout, which is the window end. Treated as still forced, so it
+        # is released or re-armed, and never re-forced.
+        is_ext = name == EXT_SOURCE_NAME
+        forced = bool(st.get("vpp_active")) or is_ext
 
         if policy == "none":
             store.end_dispatch(d["id"], status="interrupted")
@@ -333,7 +339,8 @@ def reconcile_interrupted(store, host: str, policy: str, *, soc_getter=None,
                 detail = f"'{name}' {when}; battery was still forced — RELEASED (policy={policy})."
             elif forced and not ended:
                 _arm_watchdog(host, current(host).get("active") or cmd, watts, remaining, tgt,
-                              soc_getter=soc_getter, on_event=on_event)
+                              soc_getter=soc_getter, on_event=on_event,
+                              backend="17000" if is_ext else "sunspec")
                 store.record_dispatch(
                     schedule_id=d.get("schedule_id"), name=name, gateway_id=d.get("gateway_id"),
                     host=host, direction=d.get("direction"), watts=watts,
@@ -1057,16 +1064,23 @@ def cached_ratings(host: str) -> tuple:
 def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
             power_mode: str = "pct", duration_s: int = 0, target_soc: int = 0,
             soc_getter=None, on_event=None, dry_run: bool = False,
-            ended_by: str | None = None) -> dict:
+            ended_by: str | None = None, backend: str = "sunspec",
+            active_mode: str | None = None) -> dict:
     """Run a Battery Command. ``power_mode`` ('pct'|'w') = last-set-wins. A successful
     force arms the bridge's own watchdog which enforces BOTH ``duration_s`` and
     ``target_soc`` (charge stops at SoC>=target, discharge at SoC<=target), using
     ``soc_getter`` for live SoC. ``on_event(status, detail)`` records dispatch
     start/end to the activity log. ``dry_run`` computes without writing. ``ended_by``:
     for a Release, who or what ended the force ("stopped by admin from the Scheduler"),
-    for the History line and the dispatch-end notification (#1181).
+    for the History line and the dispatch-end notification (#1181). ``backend``: "sunspec"
+    (Model 704, the default) or "17000" (registers 17022-17027, Control → Modbus extensions,
+    #1167); ``active_mode`` is the aGate's mode as the bridge reads it, for the 17000 check.
     """
     cmd = (command or "").strip()
+    from . import dispatch_ext
+    if backend not in dispatch_ext.BACKENDS:
+        return {"ok": False, "result": f"unknown backend '{backend}'"}
+    ext = backend == dispatch_ext.EXT
     how = ended_by or "manual (Release)"
     # The UI disables the controls, but the UI is not the gate — the API is. A force
     # first confirms the path is ready, on the same connection as the command (#1099: it
@@ -1074,6 +1088,16 @@ def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
     # dispatch because the path looks unhealthy is the wrong way round), but it still
     # needs a connection, so it cannot run with the Modbus client switched off (#174).
     force = cmd not in ("Release", "Not Active")
+    if force and ext:
+        if cmd == "Force Standby":
+            # 0 W on 17022-17027 releases the dispatch; it does not hold the battery.
+            return {"ok": False, "result": "Force Standby is not available through "
+                    f"{dispatch_ext.NAME}: use Modbus SunSpec, or Release"}
+        if active_mode == "Smart Energy Dispatch":
+            # Over Modbus Smart Energy Dispatch reads as Self-Consumption (franklinwh-modbus
+            # #164), so the library cannot see it: the bridge's own reading can.
+            return {"ok": False, "result": f"{dispatch_ext.NAME} needs another Operating "
+                    "mode: switch Smart Energy Dispatch off first"}
     if force:
         pre = _not_configured(host)
         if pre:
@@ -1109,9 +1133,13 @@ def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
             with _lock:
                 held = _active.get(_host_part(host))     # its own event sink, for the end
             c.reset_control_state()
-            # Report what the aGate says, not what was sent (#174).
+            # Report what the aGate says, not what was sent (#174). After a force through
+            # the extensions, 17022 must be off as well (#1167).
+            via_ext = ext or (held or {}).get("backend") == dispatch_ext.EXT
             try:
                 still = bool(c.read_control_status().get("wset_enabled"))
+                if via_ext and not still:
+                    still = bool(c.read_battery_dispatch_status().get("enabled"))
             except Exception as e:                               # noqa: BLE001
                 _clear_active(host)
                 if was not in (None, "Not Active"):
@@ -1127,7 +1155,8 @@ def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
                 log.warning("Battery release: the aGate still reports the force enabled")
                 return {"ok": False, "confirmed": True, "active": was or "Not Active",
                         "result": "release sent, but the aGate still reports a force "
-                                  "enabled (WSetEna on)"}
+                                  "enabled (" + ("WSetEna or 17022 on" if via_ext
+                                                 else "WSetEna on") + ")"}
             _clear_active(host)
             if was not in (None, "Not Active"):
                 if ended_by:
@@ -1162,19 +1191,35 @@ def execute(command: str, *, host: str, power_w: int = 0, power_pct: int = 0,
 
         # We own the timer via _arm_watchdog, so don't hand the library a duration
         # whose thread would die with this request.
-        okc, msg = c.send_command(BatteryCommand(power_watts=watts), dry_run=dry_run)
+        if ext:
+            # The aGate always gets a device timeout on this path: the Duration, else the
+            # library's default; the bridge's watchdog runs to the same end (#1167).
+            dflt = int(getattr(c, "DISP_DEFAULT_TIMEOUT_S", 600))
+            cap = int(getattr(c, "DISP_MAX_TIMEOUT_S", 86400))
+            duration_s = min(int(duration_s or 0) or dflt, cap)
+            okc, msg = c.send_command(BatteryCommand(power_watts=watts), dry_run=dry_run,
+                                      backend=dispatch_ext.EXT, duration_s=duration_s,
+                                      target_soc=target_soc or None)
+            # The library's own timer would fire on a closed connection: the bridge's
+            # watchdog ends the force, as on SunSpec.
+            try:
+                c.cancel_command_timer()
+            except Exception:                                    # noqa: BLE001
+                pass
+        else:
+            okc, msg = c.send_command(BatteryCommand(power_watts=watts), dry_run=dry_run)
         if okc:
             _record(host, "ready", "force")
         if okc and not dry_run:
             _arm_watchdog(host, cmd, watts, duration_s, target_soc,
-                          soc_getter=soc_getter, on_event=on_event)
+                          soc_getter=soc_getter, on_event=on_event, backend=backend)
             # The watts sent; in percent mode, what was asked as well (#1181: the line said
             # "5000W … power_mode=pct", which read as if percent had been sent).
             asked = (f" ({min(max(int(power_pct or 0), 0), 100)} % of the "
                      f"{max_ch if cmd == 'Force Charge' else max_dis} W rating)"
                      if power_mode != "w" and cmd != "Force Standby" else "")
             _fire("dispatch-start",
-                  f"{cmd} — {abs(watts)} W{asked} "
+                  f"{cmd}{' (' + dispatch_ext.NAME + ')' if ext else ''} — {abs(watts)} W{asked} "
                   f"({'charge' if watts > 0 else 'discharge' if watts < 0 else 'hold'}), "
                   f"duration={duration_s or 'none'}s, "
                   f"target_soc={str(target_soc) + '%' if target_soc else 'off'}",
@@ -1220,6 +1265,9 @@ COMMANDS = ("Not Active", "Force Charge", "Force Discharge", "Force Standby", "R
 
 #: Who ran a Battery Command -> its dispatch row's name.
 _SOURCE_NAME = {"widget": "Battery Control (widget)", "ha": "Battery Control (Home Assistant)"}
+#: A force through Control → Modbus extensions (#1167). The boot reconcile knows it by this
+#: name: the aGate's own timeout ends it, and status() (WSet) cannot see it.
+EXT_SOURCE_NAME = "Battery Control (Modbus extensions)"
 
 
 def reset_staged() -> None:
@@ -1245,7 +1293,8 @@ def stage(slug: str, value) -> dict | None:
 
 def run_command(value: str, *, host: str, gateway_id: str | None, soc_getter=None,
                 store=None, dry_run: bool = False, source: str = "widget",
-                ended_by: str | None = None) -> dict:
+                ended_by: str | None = None, backend: str = "sunspec",
+                active_mode: str | None = None) -> dict:
     """Run a Battery Command with the staged values: ``execute``, then record the dispatch
     so the boot reconcile covers it, and log its start and end. The Battery tab's route and
     Home Assistant's Battery Command both come here (#705). Never raises for the record."""
@@ -1264,7 +1313,7 @@ def run_command(value: str, *, host: str, gateway_id: str | None, soc_getter=Non
         value, host=host, power_w=STAGED["power_w"], power_pct=STAGED["power_pct"],
         power_mode=STAGED["power_mode"], duration_s=STAGED["duration_s"],
         target_soc=STAGED["target_soc"], soc_getter=soc_getter, on_event=_log,
-        dry_run=dry_run, ended_by=ended_by)
+        dry_run=dry_run, ended_by=ended_by, backend=backend, active_mode=active_mode)
     # Persist a force so it, too, is covered by the boot reconcile policy (an
     # interrupted one no longer falls to the generic orphan alert).
     dirn = {"Force Charge": "charge", "Force Discharge": "discharge",
@@ -1277,8 +1326,12 @@ def run_command(value: str, *, host: str, gateway_id: str | None, soc_getter=Non
             signed = (abs(mag) if dirn == "charge"
                       else -abs(mag) if dirn == "discharge" else 0)
             dur = int(STAGED["duration_s"] or 0)
+            if backend == "17000":           # the aGate always times this path out (#1167)
+                dur = int((current(host) or {}).get("duration_s") or dur)
             store.record_dispatch(
-                schedule_id="_widget", name=_SOURCE_NAME.get(source, _SOURCE_NAME["widget"]),
+                schedule_id="_widget",
+                name=(EXT_SOURCE_NAME if backend == "17000"
+                      else _SOURCE_NAME.get(source, _SOURCE_NAME["widget"])),
                 gateway_id=gateway_id or None,
                 host=host, direction=dirn, watts=signed, power_mode=mode,
                 target_soc=int(STAGED["target_soc"] or 0), window_start_ts=time.time(),
