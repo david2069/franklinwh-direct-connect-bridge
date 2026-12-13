@@ -21,6 +21,7 @@ documentation, which the bridge also bundles behind the in-app **Guide** button.
 | [Sending data to Home Assistant over MQTT](mqtt.md) | Discovery, state, availability and command topics, device identity, entity groups, retained messages and purging, with sample payloads. |
 | [Reading Home Assistant](reading-home-assistant.md) | How the bridge reads entity states and calls services in Home Assistant. It uses HA's REST API, not the websocket API. |
 | [Use case: integrating with the Scheduler](scheduler-integration.md) | End to end: a Home Assistant price sensor as a schedule condition, the schedule created over REST, what each tick does, a service call as an action, and how the result reaches Home Assistant. |
+| [Marketplace companion integration (design)](marketplace-companion.md) | Design for review (#1186): a small integration in Home Assistant's Marketplace that finds the bridge, installs or opens the app, or connects to a Docker or pip bridge. Shared with the two Modbus bridges. |
 
 ## How this guide was checked
 
