@@ -238,6 +238,16 @@ body {
 /* A smaller chip for dense tables, such as Logs (owner, 2026-12-10: the pill was too big
    on a phone). */
 .chip.chip-sm { padding: 0 6px; font-size: .6rem; line-height: 1.5; }
+/* One colour code for events in the Audit trail, schedule History and the Bridge log
+   (#1181), set by $store.app.eventKind(): a failure is red, a person stepping in (Stop,
+   Pause, Release, Delete while running) is bold violet, a resume is green. Routine rows
+   have no class. */
+.ev-row.ev-fail   { box-shadow: inset 3px 0 0 var(--danger); background: hsla(0,84%,60%,.08); }
+.ev-row.ev-user   { box-shadow: inset 3px 0 0 #d946ef; background: hsla(292,84%,61%,.08); font-weight: 600; }
+.ev-row.ev-resume { box-shadow: inset 3px 0 0 var(--ok); background: hsla(160,84%,39%,.07); }
+.chip.ev-fail     { background: hsla(0,84%,60%,.22);   color: #f87171; font-weight: 700; }
+.chip.ev-user     { background: hsla(292,84%,61%,.22); color: #e879f9; font-weight: 700; }
+.chip.ev-resume   { background: hsla(160,84%,39%,.2);  color: var(--ok); font-weight: 700; }
 
 /* (?) help: a page's description behind a small button, opened by hover on a desktop and
    by a tap on a phone, so a phone shows content rather than prose (owner, 2026-12-10). */

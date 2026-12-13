@@ -5428,7 +5428,7 @@ def create_app() -> FastAPI:
                 st.end_dispatch(d["id"], status="paused")
         st.pause_occurrence(occ["id"], reason="paused by user")
         st.log_schedule_event(sid, entry["name"], "paused",
-                              f"paused by user — control released, run kept{'; ' + released if released else ''}")
+                              f"paused {_by(request)} — control released, run kept{'; ' + released if released else ''}")
         _audit("schedule_pause", detail=sid, result="paused", ok=True)
         return {"paused": True, "occurrence_id": occ["id"], "released": released}
 
@@ -5629,8 +5629,12 @@ def create_app() -> FastAPI:
                         and ev["status"] in ("fired", "exit", "gated", "error")):
                     fires.append({"min": round(to_min(ev["ts"]), 1),
                                   "name": ev["name"], "status": ev["status"]})
+            marks = scheduler.timeline_marks(log_rows, midnight, gw.id)   # #1181
+            segs = [{**s, "marks": marks.get(s["schedule_id"], [])} for s in base["segments"]]
+            site = [{**s, "marks": scheduler.timeline_marks(log_rows, midnight, None)
+                     .get(s["schedule_id"], [])} for s in site]
             lanes.append({"gateway_id": gw.id, "name": gw.label or gw.id,
-                          "now_min": base["now_min"], "segments": base["segments"],
+                          "now_min": base["now_min"], "segments": segs,
                           "soc": soc, "modes": modes, "fires": fires})
         return {"now_min": lanes[0]["now_min"] if lanes else 0, "lanes": lanes, "site": site}
 

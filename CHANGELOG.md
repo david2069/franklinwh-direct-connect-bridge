@@ -16,6 +16,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 - **The Audit trail records a person stepping in on the battery** (#1181). A schedule's Stop (one entry, saying whether the release worked), deleting a schedule while its force runs, and a Battery command from the web UI (Force or Release, the top bar's Release included) were missing. Each now has an entry with who did it.
 - **"Battery dispatch ended" says how it ended** (#1181) when this bridge ended it: "stopped by &lt;user&gt; from the Scheduler", "released by &lt;user&gt; (Battery)", "ran to the end", "released by the watchdog: target reached", "released from Home Assistant" or "released from a notification". The schedule History's dispatch-end line says the same.
+- **A person stepping in, or a failure, stands out** (#1181). History, Logs → Audit trail and Logs → Bridge log share one colour code: failures red, Stop / Pause / Release / Delete while running bold violet, resumes green, routine rows unchanged. The Scheduler's Timeline marks where a window was stopped, paused or failed, with what happened, when and who in its tooltip. History's Paused line says who paused.
 
 ### Fixed
 - **The History's dispatch-start line no longer reads as if a percentage was sent** (#1181). In percent mode it said "5000W (discharge), power_mode=pct"; it now says "5000 W (100 % of the 5000 W rating)". The watts were already the value sent.

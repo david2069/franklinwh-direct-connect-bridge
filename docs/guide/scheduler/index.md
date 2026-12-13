@@ -240,7 +240,10 @@ The **Timeline** view shows today, 00:00 to 24:00, on each gateway's site clock,
 - a line at the current time.
 
 Below it, **Planned windows** lists that gateway's enabled schedules for today as bars
-(*(+1d)* when a window wraps past midnight). An Every N minutes or Custom cron schedule
+(*(+1d)* when a window wraps past midnight). <span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">From 0.5.89</span>
+A short upright mark on a bar shows where that window was **stopped** or **paused** by a
+person (violet) or **failed** (red); hover or long-press it for what happened, when and who
+(#1181). A Stop with nothing running leaves no mark. An Every N minutes or Custom cron schedule
 shows each of today's slots ("12× from 00:00"); an Always schedule is a faint bar across
 the day, "while its conditions hold". Schedules the calendar excludes today are not drawn.
 Rules set to **All gateways** are drawn once, on the **Site · All gateways** row at the
@@ -353,6 +356,17 @@ host's zone, named above the list): created,
 *fired*, *gated*, *waiting*, *deferred*, *exit*, *error*, *missed* and more. The status list
 and filter chips are on [Outcomes and audit](outcomes.md#activity-log-results). Times are in
 the bridge host's zone.
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">From 0.5.89</span>
+**One colour code** (#1181), the same in History, **Logs → Audit trail** and **Logs → Bridge
+log**:
+
+| Row | Means |
+|---|---|
+| Red bar and tint | A failure: an error, a release that failed, a refused command. |
+| Violet bar, bold | A person stepped in: Stop, Pause, a Release from the Battery tab or the top bar, Delete while a force runs, a command from Home Assistant or a notification. |
+| Green bar | A resume. |
+| No bar | A routine event. |
 
 The **Monitor** card above it shows, tick by tick, why each schedule is or is not
 running ([Monitor](outcomes.md#monitor)).

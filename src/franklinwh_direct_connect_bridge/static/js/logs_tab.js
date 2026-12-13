@@ -199,6 +199,7 @@ function logsTab() {
           statusCls: e.ok === 1 ? 'ok' : (e.ok === 0 ? 'error' : 'muted'),
           source: e.source || '', title: app.controlActionLabel(e.action),
           message: e.detail || '', sub: e.result ? String(e.result) : '', raw: e,
+          kind: app.eventKind ? app.eventKind({ action: e.action, ok: e.ok, source: e.source }) : '',   // #1181
         }));
       }
       if (v === 'notify') return this.notifySends();

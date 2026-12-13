@@ -1523,6 +1523,38 @@ document.addEventListener('alpine:init', () => {
       if (v.wifi_joining) return 'Wi-Fi · joining ' + v.wifi_joining;
       return v.wifi_ssid ? 'Wi-Fi ' + v.wifi_ssid : 'Wi-Fi';
     },
+    //: One colour code for events (#1181): 'fail', 'user' (a person stepping in on the
+    //  battery), 'resume', or '' for a routine row. ``e`` is an Audit trail row
+    //  ({action, ok, source}), a schedule History row ({status, result}) or a Bridge log
+    //  line ({level, message}). The classes are ev-fail / ev-user / ev-resume.
+    eventKind(e) {
+      if (!e) return '';
+      const text = String(e.result || e.message || e.detail || '');
+      const byHand = /\b(stopped|released|paused) by \S|released when the schedule was deleted|stopped by hand|released from (Home Assistant|a notification)/;
+      if ('action' in e) {                                          // Audit trail
+        if (e.ok === 0 || e.ok === false) return 'fail';
+        if (e.action === 'schedule_resume') return 'resume';
+        if (['schedule_stop', 'schedule_delete', 'schedule_pause'].includes(e.action)) return 'user';
+        if (['battery_command', 'release'].includes(e.action) && ['ui', 'ha', 'widget'].includes(e.source)) return 'user';
+        return '';
+      }
+      if ('status' in e) {                                          // schedule History
+        if (['error', 'orphan'].includes(e.status)) return 'fail';
+        if (e.status === 'resumed') return 'resume';
+        if (['stopped', 'paused', 'deleted', 'manual'].includes(e.status)) return 'user';
+        if (e.status === 'dispatch-end' && byHand.test(text)) return 'user';
+        return '';
+      }
+      const lvl = String(e.level || '').toUpperCase();              // Bridge log
+      if (lvl === 'ERROR' || lvl === 'CRITICAL') return 'fail';
+      // A control is logged at WARNING only when it failed (_audit), and a refusal alert
+      // names COMMAND_REFUSED: both are failures, not a person stepping in.
+      if (/COMMAND_REFUSED/.test(text) || (lvl === 'WARNING' && /control: /.test(text))) return 'fail';
+      if (/control: schedule_resume\b/.test(text)) return 'resume';
+      if (byHand.test(text) || /control: (schedule_stop|schedule_delete|schedule_pause|battery_command|release)\b/.test(text)) return 'user';
+      return '';
+    },
+    evRowClass(e) { const k = this.eventKind(e); return k ? 'ev-row ev-' + k : ''; },
     //: The pill: "Online · Wi-Fi Home" while online; the state alone otherwise.
     get linkPill() {
       const via = this.linkKey === 'online' ? this.linkViaText : '';
