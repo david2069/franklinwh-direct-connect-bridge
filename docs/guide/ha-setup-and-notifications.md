@@ -783,6 +783,13 @@ cloud account. This is on **Network → Gateway to cloud**, and in Troubleshoot 
   and the Home Assistant `net_if_*` entities use. A row opens **Interfaces**.
 - **Saved network** — the name of the network the aGate stores, its signal in the last scan,
   and what takes over if Wi-Fi fails (the library's check: another link must stay available).
+  <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">From 0.5.89</span>
+  After a Wi-Fi change it shows **Joining &lt;network&gt;** until the aGate has joined, then the
+  new name, without refreshing the page. The **Wi-Fi** row reads **Active · &lt;network&gt;**
+  while Wi-Fi is the link in use, as does the Wi-Fi chip on **Overview**. The aGate keeps one
+  Wi-Fi network, so the network it is on is the saved one. The bridge reads the name every
+  10 minutes with its other network reads, and after a change; it keeps the name only, never
+  the password the aGate sends with it.
 - **Reconnect to &lt;network&gt;** (admins) — sends the saved network back to the aGate, as the
   FranklinWH app's Confirm does. The dialog shows each step: the check, the network sent,
   the aGate joined with an address, then up to 3 minutes for its internet to move off 4G.

@@ -1171,7 +1171,7 @@ document.addEventListener('alpine:init', () => {
     },
     selectGateway(id) {
       this.selectedGateway = id;
-      this.linkState = null; this.status.rows = []; this.status.loaded = 0;   // the pill's
+      this.linkState = null; this.linkVia = null; this.status.rows = []; this.status.loaded = 0;   // the pill's
       this.poll();
       this._loadGeneratorInstalled();   // generator presence is per-gateway
       this._loadSolarInstalled();       // so is solar
@@ -1512,6 +1512,22 @@ document.addEventListener('alpine:init', () => {
       return this.isOnline ? 'online' : (this.summary && this.summary.ok === false ? 'offline' : 'starting');
     },
     get linkLabel() { return this.linkLabels[this.linkKey] || 'Offline'; },
+    //: /api/status `link` (#1183): the link the aGate uses and, on Wi-Fi, the network's
+    //  name, or the network a join is still being checked for.
+    linkVia: null,
+    //: "Wi-Fi Home", "Wi-Fi · joining Home", "Ethernet", "4G"; '' when not known.
+    get linkViaText() {
+      const v = this.linkVia;
+      if (!v || !v.via) return '';
+      if (v.via !== 'Wi-Fi') return v.via;
+      if (v.wifi_joining) return 'Wi-Fi · joining ' + v.wifi_joining;
+      return v.wifi_ssid ? 'Wi-Fi ' + v.wifi_ssid : 'Wi-Fi';
+    },
+    //: The pill: "Online · Wi-Fi Home" while online; the state alone otherwise.
+    get linkPill() {
+      const via = this.linkKey === 'online' ? this.linkViaText : '';
+      return via ? this.linkLabel + ' · ' + via : this.linkLabel;
+    },
     get linkLevel() { return this.linkLevels[this.linkKey] || 'error'; },
     get linkDot() {
       return { ok: 'bg-emerald-400', warn: 'bg-amber-400', error: 'bg-red-400' }[this.linkLevel] || 'bg-slate-400';
@@ -1552,8 +1568,8 @@ document.addEventListener('alpine:init', () => {
     //: The pill's hover text: one line per row, or the state alone before the rows load.
     get linkTitle() {
       const rows = this.status.rows || [];
-      if (!rows.length) return `aGate: ${this.linkLabel}. Click for the status of each connection.`;
-      return rows.map(r => `${r.label}: ${this.statusRowText(r)}`).join('\n') + '\nClick for details.';
+      if (!rows.length) return `aGate: ${this.linkPill}. Click for the status of each connection.`;
+      return `aGate: ${this.linkPill}\n` + rows.map(r => `${r.label}: ${this.statusRowText(r)}`).join('\n') + '\nClick for details.';
     },
     //: Open the page that holds a row, and close the dialog.
     statusGo(r) {

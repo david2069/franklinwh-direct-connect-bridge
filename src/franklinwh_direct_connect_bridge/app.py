@@ -8835,14 +8835,16 @@ def create_app() -> FastAPI:
         read, and the alert monitor's own liveness. A stale monitor is reported here as
         data; it never fails /api/live (RUNTIME_DESIGN decision 4). ``link_state`` is the
         top bar's connection pill for the gateway (starting, online, reconnecting, offline,
-        paused; None with no gateway), from the poller's state: no device is read."""
+        paused; None with no gateway), from the poller's state: no device is read.
+        ``link``: the link in use and, on Wi-Fi, the network's name (#1183)."""
         from . import link_status
         st = db.get_store(get_settings())
         summary = st.alert_summary() if st else {"level": "ok", "open": 0, "latest_id": None,
                                                "changed_ts": None}
         gw, enabled, _gid = _pill_gateway(gateway)
         return {"alerts": summary, "alert_monitor": alerts.monitor_status(),
-                "link_state": link_status.link_state(gw, enabled=enabled)}
+                "link_state": link_status.link_state(gw, enabled=enabled),
+                "link": link_status.link_via(gw)}
 
     @app.get("/api/status/connections")
     def api_status_connections(gateway: str | None = Query(

@@ -160,7 +160,10 @@ def test_topbar_pill_uses_the_link_state_and_opens_the_status_dialog():
     i = top.index("<!-- Connection (LOCKED) -->")
     pill = top[i:i + 1500]
     assert 'style="order:-2"' in pill
-    assert "$store.app.linkLabel" in pill and "$store.app.linkLevel" in pill
+    # #1183: the pill shows the state and, while online, the link ("Online · Wi-Fi <name>")
+    assert "$store.app.linkPill" in pill and "$store.app.linkLevel" in pill
+    js_ = (PKG / "static/js/app.js").read_text()
+    assert "get linkPill()" in js_ and "this.linkLabel" in js_
     assert "$store.app.openStatus()" in pill and ":title=" in pill
     dlg = (PKG / "templates/partials/status_dialog.html").read_text()
     assert 'role="dialog"' in dlg and "toast" not in dlg.lower()

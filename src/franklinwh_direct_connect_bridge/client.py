@@ -564,8 +564,12 @@ def device_alarms(s: Settings, host: str | None = None, *, events: bool = True) 
 
 def network_light(s: Settings, host: str | None = None) -> dict[str, Any]:
     """The network reads for Home Assistant (#134) in ONE session — connectivity (1113),
-    interfaces (1118), switches (1119), cloud endpoint (1121). Unlike network_bundle: no
-    ping and NO :502 probe (this runs in the background, every few minutes)."""
+    interfaces (1118), switches (1119), cloud endpoint (1121), and the Wi-Fi network's name
+    from 1111 (#1183). Unlike network_bundle: no ping and NO :502 probe (this runs in the
+    background, every few minutes).
+
+    ``wifi_ssid`` is present only when 1111 answered (None: no network saved). The rest of
+    the 1111 reply, the Wi-Fi password included, is dropped here and never returned."""
     out: dict[str, Any] = {"connectivity": None, "interfaces_raw": None,
                            "switches": None, "cloud": None}
     with _client(s, host) as c:
@@ -578,6 +582,10 @@ def network_light(s: Settings, host: str | None = None) -> dict[str, Any]:
                 out[key] = fn()
             except (OSError, TransportError, TimeoutError):
                 pass
+        try:
+            out["wifi_ssid"] = (c.wifi_config() or {}).get("wifi_SSID") or None
+        except (OSError, TransportError, TimeoutError):
+            pass
     return out
 
 

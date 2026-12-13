@@ -11,6 +11,12 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+- **The top bar says which Wi-Fi network the aGate is on** (#1183). While the aGate is online the connection chip reads "Online · Wi-Fi &lt;network&gt;", "Online · Ethernet" or "Online · 4G". The network name also appears next to Active on Network → Overview and Gateway to cloud. During a Wi-Fi change it says "joining &lt;network&gt;" until the aGate has joined, and Saved network then shows the new name without a page refresh. The bridge reads the name with its 10-minute network read, not every poll, and keeps only the name, never the Wi-Fi password.
+
+### Fixed
+- **"WiFi" is spelled Wi-Fi** on the Network tab and in the Status dialog's Active transport row (#1183). Home Assistant's values are unchanged.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

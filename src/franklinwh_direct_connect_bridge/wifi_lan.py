@@ -37,6 +37,8 @@ def reset() -> None:
     """Test hook."""
     with _lock:
         _scans.clear()
+        _names.clear()
+        _joining.clear()
 
 
 def _state_view(st: dict) -> dict:
@@ -52,6 +54,35 @@ def _pre_view(pre: dict) -> dict:
                                     "reasons")} | {"min_signal_pct": MIN_SIGNAL_PCT}
 
 
+#: The Wi-Fi network each aGate is set to join (1111 ``wifi_SSID``), from the poller's
+#: network read, the Network tab's read and a confirmed join (#1183), and the network a
+#: join is under way to: {gateway_id: name}. Names only; never a password.
+_names: dict[str, str | None] = {}
+_joining: dict[str, str] = {}
+
+
+def note_name(gateway_id: str, ssid: str | None) -> None:
+    """1111 answered: this is the network the aGate is set to join (None: none saved)."""
+    with _lock:
+        _names[gateway_id] = ssid or None
+
+
+def note_read(gateway_id: str, ssid: str | None) -> None:
+    """A 1111 read outside a join. Ignored while a join is being checked: 1111 already
+    names the new network then, before the aGate has joined it."""
+    with _lock:
+        if gateway_id in _joining:
+            return
+        _names[gateway_id] = ssid or None
+
+
+def name(gateway_id: str) -> dict:
+    """``{"ssid", "joining"}`` for the top bar and the Network tabs. ``ssid`` is None until
+    1111 has been read; ``joining`` is the network a join is being checked for, if any."""
+    with _lock:
+        return {"ssid": _names.get(gateway_id), "joining": _joining.get(gateway_id)}
+
+
 def last_scan(gateway_id: str) -> dict | None:
     with _lock:
         return _scans.get(gateway_id)
@@ -64,6 +95,7 @@ def saved(s, host: str, gateway_id: str) -> dict:
         c.login()
         ssid = (c.wifi_config() or {}).get("wifi_SSID") or None
         st = dcnet.network_state(c)
+    note_read(gateway_id, ssid)
     pre = dcnet.network_write_preflight(st, "wifi")
     sc = last_scan(gateway_id)
     scan = None
@@ -110,8 +142,8 @@ class _Steps:
     where Wi-Fi holds an address and 1111 names the requested network (joined). Only times,
     a flag and the address are kept; the 1111 read's password is passed back untouched."""
 
-    def __init__(self, c, ssid: str, note):
-        self._c, self._ssid, self._note = c, ssid, note
+    def __init__(self, c, ssid: str, note, gateway_id: str | None = None):
+        self._c, self._ssid, self._note, self._gid = c, ssid, note, gateway_id
         self._sent = self._joined = False
         self._ip = None
 
@@ -120,6 +152,9 @@ class _Steps:
 
     def call(self, cmd, data=None):
         write = int(cmd) == 1111 and isinstance(data, dict) and data.get("opt") == 1
+        if write and self._gid:
+            with _lock:
+                _joining[self._gid] = self._ssid     # "joining <name>" until it's checked
         try:
             reply = self._c.call(cmd, data)
         except Exception as e:  # noqa: BLE001 — noted, then raised on to the library
@@ -145,6 +180,8 @@ class _Steps:
                 and (got or {}).get("wifi_SSID") == self._ssid:
             self._joined = True
             self._note(joined_ts=time.time(), ip=self._ip)
+            if self._gid:
+                note_name(self._gid, self._ssid)     # joined, with an address (#1183)
         return got
 
 
@@ -167,13 +204,16 @@ def _run(s, host: str, gateway_id: str, ssid: str, password: str | None, scan: d
             if not pre["passed"]:
                 return {"preflight": pre, "write_ack": None,
                         "verification": {"state": "skipped", "reason": "preflight refused"}}
-            return dcnet.switch_to_wifi(_Steps(c, ssid, note), ssid, password,
+            return dcnet.switch_to_wifi(_Steps(c, ssid, note, gateway_id), ssid, password,
                                         use_stored=password is None, scan=scan,
                                         timeout_s=TIMEOUT_S)
     except ValueError:
         raise                       # the library's own refusal; its message names no secret
     except Exception as e:  # noqa: BLE001 — shown in the dialog, scrubbed first
         raise _Failed(_scrub(f"{type(e).__name__}: {e}", password)) from None
+    finally:
+        with _lock:
+            _joining.pop(gateway_id, None)       # checked: joined, or not
 
 
 def start(s, host: str, gateway_id: str, ssid: str, password: str | None = None,

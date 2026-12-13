@@ -705,6 +705,9 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                             client.network_light, settings,
                             gw.active_host or gw.configured_host), timeout=_poll_timeout)
                         net_state = troubleshoot.net_state_from_reads(nb)
+                        if "wifi_ssid" in nb:     # 1111 answered (#1183)
+                            from . import wifi_lan
+                            wifi_lan.note_read(gw.id, nb["wifi_ssid"])
                         # On 4G while the LAN works (#614): only the aGate's own
                         # report shows it, since :9000 keeps answering.
                         gw.net_state = dict(net_state)
