@@ -5311,7 +5311,7 @@ def create_app() -> FastAPI:
         return row
 
     @app.delete("/api/schedules/{sid}")
-    def api_schedule_delete(sid: str):
+    def api_schedule_delete(sid: str, request: Request):
         _guard_writes()
         st = _ha_store()
         prior = st.schedule(sid)
@@ -5321,11 +5321,18 @@ def create_app() -> FastAPI:
         # sent to. Its row stays open if the release fails, so a restart still sees it.
         from . import battery_control
         out: dict = {}
+        by = _by(request)
         for d in st.active_dispatches():
             if d.get("schedule_id") == sid and d.get("host"):
-                out = battery_control.execute("Release", host=d["host"])
+                out = battery_control.execute(
+                    "Release", host=d["host"],
+                    ended_by=f"released when the schedule was deleted {by}")
                 if out.get("ok"):
                     st.end_dispatch(d["id"], status="stopped")
+                # A person's write to the battery (#1181): in the Audit trail.
+                _audit("schedule_delete", gateway=d.get("gateway_id") or prior.get("gateway_id"),
+                       detail=f"'{prior.get('name') or sid}': running force released {by}",
+                       result=out.get("result", ""), ok=bool(out.get("ok")))
         st.delete_schedule(sid)
         detail = "removed" + (f"; force released: {out.get('result', '')}" if out else "")
         try:
@@ -5336,22 +5343,29 @@ def create_app() -> FastAPI:
                 "result": out.get("result", "")}
 
     @app.post("/api/schedules/{sid}/stop")
-    def api_schedule_stop(sid: str):
+    def api_schedule_stop(sid: str, request: Request):
         """Release just this schedule's running battery dispatch (leaves it enabled),
-        vs the global topbar Release. No-op with a clear message if it owns nothing."""
+        vs the global topbar Release. No-op with a clear message if it owns nothing.
+        Each Stop writes one Audit trail entry with its outcome (#1181)."""
         _guard_writes()
         st = _ha_store()
         entry = st.schedule(sid)
         if entry is None:
             raise HTTPException(status_code=404, detail=f"no schedule '{sid}'")
         from . import battery_control
+        by = _by(request)
+        gw_id = entry.get("gateway_id") or None
+        what = f"'{entry['name']}' stopped {by}"
         # Released on the aGate the force was sent to, not the default gateway (#192).
         mine = [d for d in st.active_dispatches()
                 if d.get("schedule_id") == sid and d.get("host")]
         if mine:
             failed = []
             for d in mine:
-                out = battery_control.execute("Release", host=d["host"])
+                gw_id = d.get("gateway_id") or gw_id
+                out = battery_control.execute(
+                    "Release", host=d["host"],
+                    ended_by=f"stopped {by} from the Scheduler")
                 # Like DELETE (#195): a failed release keeps the row active, so the boot
                 # reconcile and the conflict check still see the force (#366).
                 if out.get("ok"):
@@ -5362,13 +5376,19 @@ def create_app() -> FastAPI:
                 why = failed[-1].get("result") or failed[-1].get("error") or "release failed"
                 st.log_schedule_event(sid, entry["name"], "error",
                                       f"stop: release failed, the force may still be running: {why}")
+                _audit("schedule_stop", gateway=gw_id, detail=what,
+                       result=f"release failed: {why}", ok=False)
                 return {"stopped": False, "result": f"release failed: {why}"}
             st.log_schedule_event(sid, entry["name"], "stopped",
-                                  f"dispatch released by user: {out.get('result', '')}")
+                                  f"dispatch released {by}: {out.get('result', '')}")
+            _audit("schedule_stop", gateway=gw_id, detail=what,
+                   result=out.get("result", "") or "released", ok=True)
             scheduler.notify_run(st, "schedule_aborted", entry["name"],     # #581
                                  entry.get("gateway_id") or "", "stopped by hand")
             return {"stopped": True, "result": out.get("result", "")}
         st.log_schedule_event(sid, entry["name"], "stopped", "no active dispatch to stop")
+        _audit("schedule_stop", gateway=gw_id, detail=what,
+               result="no active dispatch for this schedule", ok=True)
         return {"stopped": False, "result": "no active dispatch for this schedule"}
 
     def _open_run(st, sid: str):
@@ -5384,7 +5404,7 @@ def create_app() -> FastAPI:
         return None
 
     @app.post("/api/schedules/{sid}/pause")
-    def api_schedule_pause(sid: str):
+    def api_schedule_pause(sid: str, request: Request):
         """Release control but keep this run, so Resume can re-enter it.
 
         Distinct from Stop, which ends the run (BR-18). One verb cannot mean both
@@ -5402,7 +5422,9 @@ def create_app() -> FastAPI:
         released = ""
         for d in st.active_dispatches():
             if d.get("schedule_id") == sid and d.get("host"):       # its own aGate (#192)
-                released = battery_control.execute("Release", host=d["host"]).get("result", "")
+                released = battery_control.execute(
+                    "Release", host=d["host"],
+                    ended_by=f"paused {_by(request)} from the Scheduler").get("result", "")
                 st.end_dispatch(d["id"], status="paused")
         st.pause_occurrence(occ["id"], reason="paused by user")
         st.log_schedule_event(sid, entry["name"], "paused",
@@ -5776,7 +5798,7 @@ def create_app() -> FastAPI:
                 "checked_at": hit["ts"] or None, "held": held}
 
     @app.post("/api/battery/command")
-    def api_battery_command(req: BatteryCmdReq, dry: bool = Query(False),
+    def api_battery_command(req: BatteryCmdReq, request: Request, dry: bool = Query(False),
                             gateway: str = Depends(_gateway_q)):
         """Store a control value, or (on the `battery_command` slug) execute it.
         Executing actually moves the battery, so it is gated on allow_writes and a
@@ -5807,8 +5829,13 @@ def create_app() -> FastAPI:
             store = _ha_store()
         except Exception:  # noqa: BLE001 — no store: the command still runs, unrecorded
             store = None
+        by = _by(request)
         out = battery_control.run_command(value, host=host, gateway_id=gw.id,
-                                          soc_getter=_batt_soc, store=store, dry_run=dry)
+                                          soc_getter=_batt_soc, store=store, dry_run=dry,
+                                          ended_by=f"released {by} (Battery)")
+        if not dry:   # a person's write to the battery, in the Audit trail (#1181)
+            _audit("battery_command", gateway=gw.id, detail=f"{value} {by}",
+                   result=out.get("result", ""), ok=bool(out.get("ok")))
         if not out.get("ok"):
             _avail_invalidate()      # the path may have changed: re-check on the next GET
         return out
@@ -7727,7 +7754,8 @@ def create_app() -> FastAPI:
             try:
                 out = _bc_mod.run_command(
                     "Release", host=f["host"], gateway_id=f["gateway_id"],
-                    store=_mb_store(), source="widget")
+                    store=_mb_store(), source="widget",
+                    ended_by=f"released by {_mb_by(request)} (Release and pause)")
             except Exception as e:  # noqa: BLE001
                 out = {"ok": False, "result": f"{type(e).__name__}: {e}"}
             ok = bool(out.get("ok"))

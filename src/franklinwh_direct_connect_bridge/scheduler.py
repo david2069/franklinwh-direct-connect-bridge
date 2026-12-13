@@ -2972,7 +2972,8 @@ def _force_dispatch(action: dict, *, host: str | None, window_min: int,
     if not host:
         return "force skipped: no gateway host to reach over Modbus"
     if release:
-        out = battery_control.execute("Release", host=host, dry_run=dry_run)
+        out = battery_control.execute("Release", host=host, dry_run=dry_run,
+                                      ended_by="ran to the end of its window")
         if out.get("ok") and not dry_run and schedule_id and hasattr(store, "active_dispatches"):
             for d in store.active_dispatches(host=host):
                 if d.get("schedule_id") == schedule_id:

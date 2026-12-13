@@ -114,7 +114,7 @@ def test_release_tapped_after_a_restart_releases(store, sent, monkeypatch):
     req, out = _ask_then_restart(store, notify_buttons.FORCE_RUNNING, RELEASE_BUTTONS, 900,
                                  {"host": "192.0.2.10"}, notify_buttons.RELEASE)
     assert out.status == "accepted"
-    assert calls == [("Release", {"host": "192.0.2.10"})]
+    assert calls == [("Release", {"host": "192.0.2.10", "ended_by": "released from a notification"})]
     assert _received(store, req.id) == ["accepted: released"]
 
 

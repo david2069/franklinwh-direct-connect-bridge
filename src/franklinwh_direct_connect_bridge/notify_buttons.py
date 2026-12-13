@@ -150,7 +150,8 @@ async def _on_release(request, answer) -> str:
             return "not released: the VPP is not a Modbus force this bridge can release"
         log.info("Release tapped for %s: no force is running there; nothing to do", host)
         return "already released"
-    out = await asyncio.to_thread(battery_control.execute, "Release", host=host)
+    out = await asyncio.to_thread(battery_control.execute, "Release", host=host,
+                                  ended_by="released from a notification")
     if not out.get("ok"):
         return f"not released: {out.get('result', '')}"
     st = _store()

@@ -256,8 +256,8 @@ EVENTS = (
           "{gateway}: battery dispatch started — VPP mode active (source: {source}; {metrics}).",
           ("source", "metrics")),
     Event("dispatch_end", "FranklinWH — battery dispatch ended",
-          "{gateway}: battery dispatch ended{took} — VPP mode cleared, battery back to normal "
-          "({metrics}).", ("took", "metrics")),
+          "{gateway}: battery dispatch ended{took}{how} — VPP mode cleared, battery back to "
+          "normal ({metrics}).", ("took", "how", "metrics")),
     Event("dispatch_reconcile", "FranklinWH — scheduled dispatch {action}",
           "{gateway}: {detail}", ("action", "detail")),
     Event("schedule_notify", "{title}", "{message} [{gateway}]", ("title", "message")),
