@@ -23,6 +23,69 @@ To try the bridge against an emulated aGate, with Modbus TCP and force dispatch,
 
 ---
 
+## From the Home Assistant Marketplace
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">From 0.5.88</span>
+
+The **FranklinWH Direct Connect** integration sets the bridge up for you: it installs the
+bridge app, offers the Mosquitto broker if you have none, and adds the aGates the bridge
+finds on your network. Its source:
+[franklinwh-direct-connect-ha](https://github.com/david2069/franklinwh-direct-connect-ha).
+
+It needs **Home Assistant OS or Supervised** (only these have apps), Home Assistant 2026.11
+or later, and bridge app **0.5.88** or later. On Home Assistant Container or Core, install
+the bridge with [Docker](#docker) or [pip](#standalone) instead.
+
+!!! note "Not listed in the Marketplace yet"
+    Until the Marketplace lists it, add it by its link: **Settings → Marketplace → Add from
+    link**, enter `https://github.com/david2069/franklinwh-direct-connect-ha`, then **Add**.
+    The Marketplace asks you to connect GitHub first. (Seen on Home Assistant 2026.12.0; the
+    download itself wasn't run on the test VM, which has no GitHub connection.)
+
+Taken on 2026-12-13 with integration 0.1.0 and bridge app 0.5.88, on Home Assistant
+2026.12.0 (Home Assistant OS, in a virtual machine), with the
+[Gateway Emulator](testing-with-the-emulator.md) as the aGate.
+
+1. Install **FranklinWH Direct Connect** from **Settings → Marketplace** (or by its link,
+   above), then restart Home Assistant.
+
+2. **Settings → Devices & services → Add integration**, then **FranklinWH Direct Connect**.
+   With no bridge app installed, it offers to install it. **Install the app** adds the
+   bridge's app repository, installs the app (a 65 MB download) and starts it. Nothing is
+   installed until you select it.
+
+    ![Install the FranklinWH Direct Connect Bridge: Install the app](../images/installing/marketplace-1-install.png)
+
+3. Wait while it installs and starts the app.
+
+    ![Adding the repository, installing and starting the app](../images/installing/marketplace-2-installing.png)
+
+4. **Home Assistant entities need an MQTT broker.** If the Mosquitto broker app is installed,
+   this step is skipped and the bridge uses it. If not, choose **Install the Mosquitto broker
+   app too**, or **Skip** to use the bridge without entities in Home Assistant.
+
+5. **Your aGates.** The bridge scans your network for aGates (port 9000) and lists the ones
+   it hasn't added yet. Tick any number, then **Add the ticked aGates**. Or choose **Enter an
+   address**, **Demo mode (no aGate)**, or **Later, in the bridge**.
+
+    ![Your aGates: one found, with the choices](../images/installing/marketplace-3-agates.png)
+
+6. Done. The aGate's entities appear in Home Assistant. The bridge's own page is under
+   **Settings → Apps → FranklinWH Direct Connect Bridge → Open Web UI**; turn on **Show in
+   sidebar** there for a sidebar entry.
+
+    ![Success](../images/installing/marketplace-4-done.png)
+
+**If the bridge app is already installed**, Home Assistant shows it under **Settings →
+Devices & services → Discovered** once the integration is installed. **Add** starts at
+step 4. An aGate already in the bridge isn't listed again.
+
+**If something fails**, the dialog says why: for example "The app started but didn't
+announce itself" (the app is older than 0.5.88: update it), or a port already in use by
+another copy of the bridge.
+
+---
+
 ## Home Assistant add-on
 
 On a phone, use the Home Assistant Companion app; the add-on is not installed on a home

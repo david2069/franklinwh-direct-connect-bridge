@@ -20,6 +20,11 @@ library installs from PyPI like any other dependency.
 
 ## 1. Home Assistant add-on
 
+**Or let the integration do it** (from 0.5.88): install **FranklinWH Direct Connect** from
+**Settings → Marketplace**, then **Settings → Devices & services → Add integration → FranklinWH Direct Connect**. It
+installs this app, offers the Mosquitto broker, and adds the aGates it finds. Step by step:
+[Installing → From the Home Assistant Marketplace](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/installing/#from-the-home-assistant-marketplace).
+The steps below are the manual way.
 
 [![Add repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdavid2069%2Ffranklinwh-direct-connect-bridge)
 

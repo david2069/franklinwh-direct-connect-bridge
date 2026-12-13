@@ -1,9 +1,12 @@
 # Marketplace companion integration (design)
 
-**Status: design for review (#1186).** Nothing here is built yet. When it has been built,
-debugged and documented for the Direct Connect bridge, the FWH Modbus Bridge and the Modbus
-Connection Bridge follow the same design; [Template for the other bridges](#template-for-the-other-bridges)
-lists what each one changes.
+**Status: phase 1 built and released (#1186), 2026-12-13.** The integration is
+[`david2069/franklinwh-direct-connect-ha`](https://github.com/david2069/franklinwh-direct-connect-ha)
+0.1.0; it needs bridge app 0.5.88 or later, the first that announces itself. How to install
+it: [Installing → From the Home Assistant Marketplace](../guide/installing.md#from-the-home-assistant-marketplace).
+What was built and measured, and what wasn't: [Built: phase 1](#built-phase-1). The FWH
+Modbus Bridge and the Modbus Connection Bridge follow the same design;
+[Template for the other bridges](#template-for-the-other-bridges) lists what each one changes.
 
 ## Why
 
@@ -324,10 +327,40 @@ changes only this:
 | aGate discovery (phase 2) | yes, confirmed on :9000 | **no** | **no** |
 | Install gate | none | `sunsMdEn` on (read over :9000) | `sunsMdEn` on (read over :9000) |
 
-## Open decisions (owner)
+## Decisions (owner, 2026-12-12)
 
-1. The repository name and the domain (`franklinwh-direct-connect-ha`,
-   `franklinwh_direct_connect`).
-2. Whether **Install the app** installs for the person after a confirm (proposed), or only
-   links to the app store.
-3. Phase 2 (aGate discovery) after phase 1 has shipped, or together.
+1. The repository and the domain: `franklinwh-direct-connect-ha`, `franklinwh_direct_connect`.
+2. **Install the app** installs for the person after one confirm, rather than only linking to
+   the app store.
+3. Phase 2 (aGate discovery by mDNS) comes after phase 1 has shipped.
+
+## Built: phase 1
+
+Integration 0.1.0, bridge app 0.5.88, Home Assistant 2026.12.0 on Home Assistant OS
+(generic-aarch64, the HAOS test VM), 2026-12-13. The aGate was the FranklinWH Gateway
+Emulator on the Mac, port 9000, reached from the VM as `10.0.2.2`.
+
+**Measured on the VM:**
+
+| Path | Result |
+|---|---|
+| Add integration with no app: adds the repository, installs 0.5.88 from the store, starts it | The app announced itself as it started; the dialog reached Your aGates. 23 s with the image already downloaded |
+| The scan | Found the emulator on `10.0.2.0/24`, port 9000 (the bridge's default; no test-only ports) |
+| Add the ticked aGate | Added; the bridge polled it and started publishing; its sensors appeared in Home Assistant |
+| Discovered card (app installed first) → confirm → aGates → add | Entry created; 91 entities for that aGate |
+| Add integration with the app installed and the aGate already added | Went straight to Your aGates: "0 not yet added, 1 already in the bridge" |
+| The store still offering 0.5.87 (before the release PR merged) | The app installed and started but never announced; the dialog said so after 90 s ("the app started but didn't announce itself"), no hang |
+| Port 8101 taken by another copy of the bridge | The dialog showed Supervisor's reason (`AppPortConflictError`) |
+
+**Tests:** 29 in the integration's repository (`pytest-homeassistant-custom-component`), on
+CI with hassfest and the HACS action. They found one defect before release: Home Assistant
+passes a menu choice on to the next step when a progress step finishes at once, and the aGate
+step crashed on it.
+
+**Not built or not tested yet:**
+
+- Container and Core installs: the integration stops with a link to the bridge's Installing
+  page. Connecting to a bridge run in Docker or pip is not built.
+- Visit (open the app's page from the entry) and a Repair when the app stops: not built.
+- A refused or expired token (the app renews it at each start): not tested on the VM.
+- Phase 2, aGate discovery by mDNS.
