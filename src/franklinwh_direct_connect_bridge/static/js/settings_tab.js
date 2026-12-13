@@ -588,7 +588,7 @@ function settingsTab(opts = {}) {
         const label = c.serial ? (kind + String(c.serial).slice(-4)) : c.host;
         const r = await fetch('api/gateways', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ label, host: c.host, port: c.port, enabled: true }) });
+          body: JSON.stringify({ label, host: c.host, port: c.port, enabled: true, found_by: 'scan' }) });
         if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
         c.already_added = true;
         await this.loadGateways();
@@ -620,7 +620,7 @@ function settingsTab(opts = {}) {
       try {
         const r = await fetch('api/gateways', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(this.gwAdd) });
+          body: JSON.stringify({ ...this.gwAdd, found_by: 'address' }) });
         if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
         this.gwAdd = null;
         await this.loadGateways();
