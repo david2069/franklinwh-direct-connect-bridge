@@ -29,6 +29,7 @@ function batteryControl() {
     state: 'not_configured',
     hint: '',
     active: 'Not Active',   // the currently-running dispatch, from the backend
+    activeBackend: null,    // the path it runs on: 'sunspec' or '17000' (#1167)
     sending: false,
     commandLog: [],
 
@@ -51,6 +52,7 @@ function batteryControl() {
         this.state = d.state || (d.available ? 'ready' : 'not_configured');
         this.hint = d.hint || '';
         this.active = d.active || 'Not Active';
+        this.activeBackend = d.backend || null;
         if (d.power_mode) this.powerMode = d.power_mode;
         if (d.max_charge_w) this.maxChargeW = d.max_charge_w;
         if (d.max_discharge_w) this.maxDischargeW = d.max_discharge_w;
@@ -58,6 +60,15 @@ function batteryControl() {
         this.available = false; this.reason = e.message;
         this.state = 'unreachable'; this.hint = '';
       }
+    },
+
+    // ── Control → Modbus extensions (#1167): this card on the third sub-tab sends through
+    //    registers 17022-17027 (backend '17000') instead of Model 704. ──
+    get ext() { return this.$store.app.controlSub === 'ext'; },
+    get backend() { return this.ext ? '17000' : 'sunspec'; },
+    // 0 W on 17022 releases the dispatch rather than holding the battery: no Force Standby.
+    get commandOptions() {
+      return ['Not Active', 'Force Charge', 'Force Discharge', ...(this.ext ? [] : ['Force Standby']), 'Release'];
     },
 
     // Site view is every gateway: a force needs one, so it is chosen first (#350).
@@ -143,23 +154,38 @@ function batteryControl() {
         const pwr = this.powerMode === 'w' ? `${this.powerW} W` : `${this.powerPct}%`;
         const dur = this.duration > 0 ? this.fmtHMS(this.duration) + ' (hh:mm:ss)' : 'no limit (until released)';
         const tgt = this.targetSoc > 0 ? `${this.targetSoc}%` : 'none';
+        const via = this.ext ? 'Modbus extensions (registers 17022–17027)' : 'Modbus';
         const ok = await this.$store.app.confirmDialog(
-          `${value} the battery now — this drives it directly over Modbus.\n\n` +
+          `${value} the battery now — this drives it directly over ${via}.\n\n` +
           `Power: ${pwr}\nDuration: ${dur}\nTarget SoC: ${tgt}`,
           { title: value, danger: true });
         if (!ok) { this.command = this.active; return; }  // revert the select to reality
+        // The values are staged once for the bridge (Home Assistant stages too): on Modbus
+        // extensions send what this card shows, so the force is what the dialog said.
+        if (this.ext) {
+          const stage = [this.powerMode === 'w' ? ['battery_command_power', this.powerW]
+                                                : ['battery_command_power_pct', this.powerPct],
+                         ['battery_command_duration', this.duration],
+                         ['battery_command_target_soc', this.targetSoc]];
+          for (const [sl, v] of stage) {
+            await fetch('api/battery/command' + this.$store.app.gwQuery('?'), {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ slug: sl, value: String(Math.round(Number(v) || 0)) }),
+            });
+          }
+        }
       }
 
       this.sending = true;
       try {
         const r = await fetch('api/battery/command' + this.$store.app.gwQuery('?'), {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ slug, value: String(value) }),
+          body: JSON.stringify({ slug, value: String(value), backend: this.backend }),
         });
         const d = await r.json();
         if (r.ok && d.ok) {
           this._log(slug, value, true, d.result || 'Sent');
-          if (d.active) this.active = d.active;
+          if (d.active) { this.active = d.active; this.activeBackend = d.active === 'Not Active' ? null : this.backend; }
           this.$store.app.toast(`${slug.replace(/^battery_command_?/, '') || 'command'}: ${d.result || 'ok'}`, 'success');
         } else {
           const msg = d.result || d.detail || d.error || 'Failed';

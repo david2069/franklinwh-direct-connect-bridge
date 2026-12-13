@@ -130,6 +130,14 @@ def _asset_version() -> str:
     return hashlib.sha1(f"{__version__}:{newest}".encode()).hexdigest()[:10]
 
 
+def _ext_supported(firmware) -> bool:
+    try:
+        from . import dispatch_ext
+        return dispatch_ext.supported(firmware)
+    except Exception:  # noqa: BLE001 — a roster row never raises
+        return False
+
+
 def _roster_entry(gw: GatewayState) -> dict:
     """One /api/gateways row, derived from the gateway's poller-maintained cache. Never
     raises — an empty/cold cache yields ok:false with null soc/mode."""
@@ -154,6 +162,9 @@ def _roster_entry(gw: GatewayState) -> dict:
         "serial": gw.serial,
         "identity_error": getattr(gw, "identity_error", None),
         "firmware": fwb.get("IBG_VER") or gw.firmware,
+        # Control → Modbus extensions is shown for this aGate (#1167): its firmware is at or
+        # above the lowest the library records 17000 dispatch on. No I/O.
+        "ext_dispatch": _ext_supported(fwb.get("IBG_VER") or gw.firmware),
         "ok": ok,
         "stale": bool(summ.get("stale")),
         "soc": power.get("soc"),
@@ -781,6 +792,9 @@ class BatteryCmdReq(BaseModel):
     # _power_pct / _duration / _target_soc) + its value.
     slug: str
     value: str = ""
+    # Which path a `battery_command` runs on (#1167): "sunspec" (Model 704, Control →
+    # Modbus SunSpec) or "17000" (registers 17022-17027, Control → Modbus extensions).
+    backend: str = "sunspec"
 
 
 class ConditionEvalReq(BaseModel):
@@ -5810,7 +5824,9 @@ def create_app() -> FastAPI:
                 "state": st.get("state", "not_configured"), "hint": st.get("hint", ""),
                 "max_charge_w": st.get("max_charge_w", 5000),
                 "max_discharge_w": st.get("max_discharge_w", 5000),
-                "checked_at": hit["ts"] or None, "held": held}
+                "checked_at": hit["ts"] or None, "held": held,
+                "backend": cur.get("backend") if cur.get("active", "Not Active") != "Not Active"
+                else None}
 
     @app.post("/api/battery/command")
     def api_battery_command(req: BatteryCmdReq, request: Request, dry: bool = Query(False),
@@ -5830,6 +5846,16 @@ def create_app() -> FastAPI:
         # Executing a Force/Release command — this MOVES the battery.
         _guard_writes()
         gw = _gw_or_404(gateway)       # the gateway on screen (#349), else the default
+        from . import dispatch_ext
+        from .publish import entities as _pub_entities
+        backend = (req.backend or dispatch_ext.SUNSPEC).strip()
+        if backend not in dispatch_ext.BACKENDS:
+            raise HTTPException(status_code=422, detail=f"unknown backend '{backend}'")
+        if backend == dispatch_ext.EXT and value not in ("Release", "Not Active"):
+            sup = dispatch_ext.support(dispatch_ext.firmware_of(gw))
+            if not sup["supported"]:
+                return {"ok": False, "result": f"{dispatch_ext.NAME}: {sup['reason']}",
+                        "active": _batt_cmd["active"]}
         host = _modbus_host(gateway)
         if not host:
             return {"ok": False, "result": "no gateway host to reach over Modbus",
@@ -5845,11 +5871,14 @@ def create_app() -> FastAPI:
         except Exception:  # noqa: BLE001 — no store: the command still runs, unrecorded
             store = None
         by = _by(request)
-        out = battery_control.run_command(value, host=host, gateway_id=gw.id,
-                                          soc_getter=_batt_soc, store=store, dry_run=dry,
-                                          ended_by=f"released {by} (Battery)")
+        out = battery_control.run_command(
+            value, host=host, gateway_id=gw.id, soc_getter=_batt_soc, store=store,
+            dry_run=dry, ended_by=f"released {by} (Battery)", backend=backend,
+            active_mode=_pub_entities.active_mode_name(getattr(gw, "last_summary", None)))
         if not dry:   # a person's write to the battery, in the Audit trail (#1181)
-            _audit("battery_command", gateway=gw.id, detail=f"{value} {by}",
+            _audit("battery_command", gateway=gw.id,
+                   detail=(f"{value} ({dispatch_ext.NAME}) {by}" if backend == dispatch_ext.EXT
+                           else f"{value} {by}"),
                    result=out.get("result", ""), ok=bool(out.get("ok")))
         if not out.get("ok"):
             _avail_invalidate()      # the path may have changed: re-check on the next GET

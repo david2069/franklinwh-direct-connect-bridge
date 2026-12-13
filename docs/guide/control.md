@@ -17,6 +17,20 @@ One page per gateway, scoped to the active gateway (the one the top-bar selector
 are in this order (#928): Operating Mode with Reserve SoC, Battery Control, Gateway (only
 with Advanced tools on), Off-grid. The sidebar's Control entry opens to each of them.
 
+**Sub-tabs.** <span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">From 0.5.90</span>
+Control has one sub-tab for each way the bridge commands the battery (#1167). Your choice is
+remembered in this browser.
+
+- **Operating mode** holds Operating Mode with Reserve SoC, Gateway and Off-grid.
+- **Modbus SunSpec** holds Battery Control, unchanged. It shows only while the Modbus client
+  (this bridge) is switched on.
+- **Modbus extensions** holds the same Battery Control card, sending through the FranklinWH
+  extension registers instead (see
+  [Modbus extensions](#modbus-extensions-registers-1702217027)). It shows only when the Modbus
+  client is on and the aGate's firmware is V12R02B60D00 or newer.
+
+The sidebar's Battery Control link opens Modbus SunSpec, and its other links open Operating mode.
+
 - **Operating Mode** — Self-Consumption, Time-of-Use, Emergency Backup. Tap a card, then
   confirm.
 - **Reserve SoC** — inside the Operating Mode card: the per-mode reserve floor.
@@ -276,6 +290,42 @@ dispatch. Battery Control and the Scheduler do not depend on the Modbus Bridge.
 `GET /api/capabilities` lists `force_charge_discharge` under **cloud**, keyed to the
 FranklinWH cloud sign-in. That flag describes the cloud API; it is not the route Battery
 Control or the Scheduler take, and it doesn't gate them.
+
+### Modbus extensions (registers 17022–17027)
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">From 0.5.90</span>
+**Control → Modbus extensions** sends Force Charge and Force Discharge through the battery
+dispatch registers 17022–17027, using franklinwh-modbus's `backend='17000'` (#1167).
+**FranklinWH does not document these registers.** The source is franklinwh-modbus
+`docs/BATTERY_DISPATCH_17000.md` and its `firmware_quirks.json` behaviour
+`disp_battery_dispatch`. There they are measured on V12R02B60D00 (2026-11-25) and
+V12R02B65D00 (2026-12-04), at one site with one aPower. On those firmware versions,
+Model 704 refuses a charge (franklinwh-modbus #92), so this is the only charge path found.
+
+- **Which aGates offer it:** firmware V12R02B60D00 or newer, comparing V, R, B and D as
+  numbers. The floor is the lowest firmware the library records. The bridge keeps no list
+  of its own. Firmware that hasn't been read yet gets no sub-tab.
+- **Power** is sent in watts. A percentage is converted to watts of the rating first, as on
+  SunSpec.
+- **The aGate stops it itself.** The Target SoC is written to the aGate (17027). With none
+  set, the library's default applies: maximum SoC for a charge, reserve plus a margin for a
+  discharge. The target must be beyond the current SoC, or the library refuses the command.
+  The **Duration** is written as the aGate's own timeout. With no Duration, the aGate ends the
+  force after 10 minutes (the library's default). The longest timeout is 24 hours. The
+  bridge's watchdog runs to the same end, as on SunSpec.
+- **Every write is read back.** If the read-back does not match, the library releases the
+  dispatch and the command fails. **Release** clears both paths, and is reported as done only
+  when WSetEna and 17022 both read off.
+- **Not offered on this path:** Force Standby (0 W here releases the dispatch rather than
+  holding the battery; it is on Modbus SunSpec). It is also refused while **Smart Energy
+  Dispatch** is the Operating mode: over Modbus that mode reads as Self-Consumption
+  (franklinwh-modbus #164), so switch it off first.
+- **After a bridge restart,** a force sent this way is released if its time has ended, or
+  its auto-release is re-armed. It is never re-sent, even with the `resume` policy, because
+  the aGate keeps running it until its own timeout.
+- **API:** `POST /api/battery/command` with `{"slug": "battery_command", "value": "Force
+  Charge", "backend": "17000"}`. The default backend is `sunspec`. The Scheduler, Home
+  Assistant and notifications use SunSpec.
 
 ### Stopping a force
 
