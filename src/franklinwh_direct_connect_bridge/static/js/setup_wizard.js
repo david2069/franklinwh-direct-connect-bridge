@@ -226,7 +226,7 @@ window.setupWizard = function setupWizard() {
       try {
         const r = await fetch('api/gateways', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ label: e.label || 'Gateway Emulator', host, port, enabled: true }),
+          body: JSON.stringify({ label: e.label || 'Gateway Emulator', host, port, enabled: true, found_by: 'address' }),
         });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) { e.msg = `Not added: ${d.detail || r.status}`; return; }
@@ -602,12 +602,12 @@ window.setupWizard = function setupWizard() {
       } catch (e) { this.error = String(e); this.found = []; } finally { this.busy = false; }
     },
 
-    async addFound(c) { await this._addGateway({ host: c.host, port: c.port, label: c.label || '' }); },
+    async addFound(c) { await this._addGateway({ host: c.host, port: c.port, label: c.label || '', found_by: 'scan' }); },
 
     async addManual() {
       if (!this.manual.host) return;
       await this._addGateway({
-        label: 'aGate', host: this.manual.host.trim(), port: window.FWH_BOOT.ports.dc, enabled: true });
+        label: 'aGate', host: this.manual.host.trim(), port: window.FWH_BOOT.ports.dc, enabled: true, found_by: 'address' });
     },
 
     // NB the roster field is `is_mock`, not `mock`. Sending the wrong key creates a REAL

@@ -457,6 +457,11 @@ class GatewayCreate(BaseModel):
     label: str
     host: str = ""
     port: int = 9000
+    # How it was found (#1189): "scan", "address" or "ha_discovery", and for the last,
+    # what Home Assistant saw ({"hostname", "type"}). Recorded for the Bridge log and
+    # Support info; anything else is ignored.
+    found_by: str | None = None
+    discovery: dict | None = None
     enabled: bool = True
     is_default: bool = False
     is_mock: bool = False
@@ -2753,6 +2758,12 @@ def create_app() -> FastAPI:
         # A mock is never published (#711); a real gateway is unless the caller says not.
         publish_ha = False if req.is_mock else (True if req.publish_ha is None
                                                 else bool(req.publish_ha))
+        if not req.is_mock:
+            try:
+                from . import agate_identity
+                agate_identity.note_found(st, gid, req.found_by, req.discovery)
+            except Exception as e:  # noqa: BLE001 — a record never blocks adding a gateway
+                log.debug("Gateway %s: how it was found not recorded: %s", gid, e)
         row = st.create_gateway(
             gw_id=gid, label=req.label, host=("127.0.0.1" if req.is_mock else req.host),
             port=req.port, is_default=(current is None), enabled=(req.enabled or current is None),
@@ -9540,6 +9551,13 @@ def create_app() -> FastAPI:
                     row["contacted_at"] = int(_t.time())   # this read proves last contact
                 except Exception:  # noqa: BLE001
                     row["model"] = "unknown (read failed)"
+                # How it was found, and what Home Assistant saw (#1189). No serial.
+                try:
+                    from . import agate_identity
+                    row["identity"] = agate_identity.support_view(
+                        agate_identity.found(store, g.id))
+                except Exception:  # noqa: BLE001 - the bundle must still be produced
+                    pass
                 _host = g.active_host or g.configured_host
                 # Grid connection + import/export power-plane (1701) — service vs air-switch amps
                 try:

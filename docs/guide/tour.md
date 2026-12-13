@@ -504,6 +504,13 @@ first start, how the bridge was installed (Home Assistant add-on on HAOS or Supe
 Docker, Podman, pip, or a source checkout), the OS and CPU, the Python version, the Home
 Assistant version on an add-on, the install date with the version first installed, and
 the version now. The id never leaves the bridge unless you paste the support info.
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">From 0.5.89</span>
+Each aGate's **identity** line says how it was found (by a scan, by its address, or
+discovered by Home Assistant) and, for Home Assistant's discovery, what Home Assistant saw:
+the network name and service type (#1189). It never includes the serial. A gateway added
+before 0.5.89 says "how it was found was not recorded". The **Bridge log** has one line per
+aGate each time its poller starts: "aGate identity: &lt;model&gt;, firmware &lt;version&gt;,
+serial …1234, found by a scan", with the serial's last 4 digits only.
 
 ### Integration → Mapping, and the Probe
 

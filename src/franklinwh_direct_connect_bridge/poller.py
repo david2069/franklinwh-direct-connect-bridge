@@ -370,6 +370,18 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
     await _resolve_identity()
     if gw.identity_error:
         return
+    # One line per aGate when its poller starts (#1189): model, firmware, the serial's
+    # last 4 and how it was found. Never for a mock.
+    if not getattr(gw, "is_mock", False):
+        try:
+            from . import agate_identity, devicedb as _ddb
+            _hw = getattr(gw, "sy_hd_version", None)
+            _m = (_ddb.gateway(_hw) or {}).get("model") if _hw is not None else None
+            log.info("[%s] %s", gw.id, agate_identity.log_line(
+                model=_m, firmware=fw, serial=serial,
+                rec=agate_identity.found(get_store(settings), gw.id)))
+        except Exception as e:  # noqa: BLE001 — a log line never stops the poller
+            log.debug("[%s] Identity line skipped: %s", gw.id, e)
 
     # Publishing OFF means nothing of ours is left in Home Assistant. Until #98 a gateway
     # with publishing off (every mock, by default) was published anyway; once the flag is
