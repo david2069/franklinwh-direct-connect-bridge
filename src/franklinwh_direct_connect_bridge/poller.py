@@ -279,6 +279,11 @@ def _with_today(settings, gw, extras: dict | None) -> dict | None:
 EARLY_POLL_S = 2.0
 
 
+#: How often a gateway retries MQTT, and re-asks the Supervisor for the broker, while it
+#: isn't connected (s).
+MQTT_RETRY_S = 60
+
+
 async def _wait_next(stop: asyncio.Event, wake: asyncio.Event, interval: float) -> None:
     """Wait for the next poll: ``interval`` seconds, or less when ``stop`` or ``wake`` (an
     early poll after an HA write) is set. Clears ``wake``."""
@@ -481,7 +486,17 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
 
     pub = None
     last_mqtt_try = 0.0
-    _MQTT_RETRY_S = 60          # don't hammer a down broker — retry at most once a minute
+    _MQTT_RETRY_S = MQTT_RETRY_S   # don't hammer a down broker — at most once a minute
+
+    async def _recheck_supervisor_broker() -> bool:
+        """Re-ask the Supervisor for the broker (#1192). True when it filled in a broker
+        the bridge didn't have; no-op off the add-on, or with credentials the user set."""
+        try:
+            from .ha_supervisor import apply_supervisor_mqtt as _apply_sup
+            return bool(await asyncio.to_thread(_apply_sup, settings))
+        except Exception as e:  # noqa: BLE001 — never break the poll loop
+            log.debug("[%s] Supervisor MQTT re-check failed: %s", gw.id, e)
+            return False
     if settings.mqtt_enabled and getattr(gw, 'publish_ha', True) and not serial:
         # Do NOT publish discovery under the "agate" fallback. The node id IS the
         # Home Assistant device identity, so publishing it would:
@@ -494,6 +509,10 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                     "manifest reads (retrying every %ds)", gw.id, _MQTT_RETRY_S)
         last_mqtt_try = time.time()
     elif settings.mqtt_enabled and getattr(gw, 'publish_ha', True):
+        # Ask the Supervisor first (#1192): the broker is read at start-up, so a gateway
+        # added after Mosquitto was installed otherwise connected with the start-up
+        # placeholder (core-mosquitto, no login), was refused, and never asked again.
+        await _recheck_supervisor_broker()
         try:
             pub = await asyncio.to_thread(_start_mqtt)
             gw.published_entities = len(pub.configs)
@@ -554,11 +573,7 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                 # add-on installed before Mosquitto kept retrying the SAME unset broker
                 # for ever and never noticed when Mosquitto appeared. No-op off-add-on,
                 # and it leaves user-supplied credentials alone.
-                try:
-                    from .ha_supervisor import apply_supervisor_mqtt as _apply_sup
-                    await asyncio.to_thread(_apply_sup, settings)
-                except Exception as e:  # noqa: BLE001 — never break the poll loop
-                    log.debug("[%s] Supervisor MQTT re-check failed: %s", gw.id, e)
+                await _recheck_supervisor_broker()
                 if not serial:
                     await _resolve_identity()
                     if gw.identity_error:
@@ -571,6 +586,26 @@ async def run_gateway(settings: Settings, gw: GatewayState, stop: asyncio.Event)
                         gw.published_entities = len(pub.configs)
                         log.info("[%s] MQTT publisher started for node=%s", gw.id, node)
                     except Exception as e:  # noqa: BLE001 — quiet on repeated failures
+                        log.debug("[%s] MQTT still unreachable: %s", gw.id, e)
+                        pub = None
+            # Started, but not connected (#1192): the broker the bridge had (the start-up
+            # placeholder) refused it. When the Supervisor now names a broker, start again
+            # with it, without waiting for a restart. Throttled like the retry above.
+            elif (pub is not None and not pub.is_connected()
+                    and (time.time() - last_mqtt_try) >= _MQTT_RETRY_S):
+                last_mqtt_try = time.time()
+                if await _recheck_supervisor_broker():
+                    log.info("[%s] MQTT broker found via the Supervisor: reconnecting to "
+                             "%s:%s", gw.id, settings.mqtt_host, settings.mqtt_port)
+                    try:
+                        await asyncio.to_thread(pub.stop)
+                    except Exception:  # noqa: BLE001 — replaced below either way
+                        pass
+                    try:
+                        pub = await asyncio.to_thread(_start_mqtt)
+                        gw.published_entities = len(pub.configs)
+                        log.info("[%s] MQTT publisher started for node=%s", gw.id, node)
+                    except Exception as e:  # noqa: BLE001 — the self-heal above retries
                         log.debug("[%s] MQTT still unreachable: %s", gw.id, e)
                         pub = None
             # Honor UI-requested (re-)publish / clear of HA discovery. Never crash the loop.

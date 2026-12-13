@@ -132,9 +132,13 @@ def test_poller_rechecks_the_supervisor_inside_its_retry():
     src = (Path(__file__).resolve().parents[1]
            / "src/franklinwh_direct_connect_bridge/poller.py").read_text()
     heal = src.split("Self-heal:", 1)[1].split("Honor UI-requested", 1)[0]
-    assert "apply_supervisor_mqtt" in heal, (
+    # The re-ask goes through one helper since #1192 (also used before the first start
+    # and while a started publisher isn't connected): tests/test_mqtt_broker_after_start_1192.py
+    helper = src.split("async def _recheck_supervisor_broker", 1)[1].split("\n\n", 1)[0]
+    assert "apply_supervisor_mqtt" in helper
+    assert "_recheck_supervisor_broker()" in heal, (
         "the retry no longer re-asks the Supervisor; a broker installed after this add-on "
         "will never be discovered"
     )
-    assert heal.index("apply_supervisor_mqtt") < heal.index("_start_mqtt"), \
+    assert heal.index("_recheck_supervisor_broker()") < heal.index("_start_mqtt"), \
         "re-config must happen before the connection attempt it is meant to fix"
