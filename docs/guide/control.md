@@ -307,12 +307,20 @@ Model 704 refuses a charge (franklinwh-modbus #92), so this is the only charge p
   of its own. Firmware that hasn't been read yet gets no sub-tab.
 - **Power** is sent in watts. A percentage is converted to watts of the rating first, as on
   SunSpec.
-- **The aGate stops it itself.** The Target SoC is written to the aGate (17027). With none
-  set, the library's default applies: maximum SoC for a charge, reserve plus a margin for a
-  discharge. The target must be beyond the current SoC, or the library refuses the command.
-  The **Duration** is written as the aGate's own timeout. With no Duration, the aGate ends the
-  force after 10 minutes (the library's default). The longest timeout is 24 hours. The
-  bridge's watchdog runs to the same end, as on SunSpec.
+- **The aGate stops at the target, and holds.** The Target SoC is written to the aGate
+  (17027). With none set, the library's default applies: maximum SoC for a charge, reserve
+  plus a margin for a discharge. The target must be beyond the current SoC, or the library
+  refuses the command. The **Duration** is written as the aGate's own timeout. With no
+  Duration, the aGate ends the force after 10 minutes (the library's default). The longest
+  timeout is 24 hours. The bridge's watchdog runs to the same end, as on SunSpec, and
+  releases the force at the Target SoC.
+  <span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">From 0.5.92</span>
+  Measured on the reference aGate (V12R02B65D00, one run, 2026-12-14), with the bridge
+  stopped: the aGate stopped charging at exactly the target (89.0 %). It then held the
+  battery at about 0 W, with the dispatch still on (17022 = 1), until the device timeout,
+  and only then went back to the Operating mode. So if this bridge is not running when the
+  target is reached, the battery sits idle until the Duration ends. Earlier text said the
+  aGate ends the force at the target; it doesn't.
 - **Every write is read back.** If the read-back does not match, the library releases the
   dispatch and the command fails. **Release** clears both paths, and is reported as done only
   when WSetEna and 17022 both read off.

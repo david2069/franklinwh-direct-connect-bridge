@@ -244,8 +244,9 @@
       <div>Sends through the FranklinWH extension registers 17022–17027. FranklinWH does not
         document them; franklinwh-modbus measured them on V12R02B60D00 and V12R02B65D00.</div>
       <div style="color:var(--text-faint)">Force Charge and Force Discharge in watts only (a percentage is
-        sent as watts of the rating). The aGate itself stops at the Target SoC and ends the force at the
-        Duration, or after 10 min with no Duration. Force Standby is on Modbus SunSpec.
+        sent as watts of the rating). At the Target SoC the aGate stops charging or discharging but keeps
+        the battery idle until the Duration ends (10 min with no Duration); this bridge releases it at
+        the target. Force Standby is on Modbus SunSpec.
         Smart Energy Dispatch must be off.</div>
     </div>
 

@@ -216,3 +216,16 @@ def test_support_info_carries_the_nameplate_without_the_serial():
     block = block[:block.index("except Exception")]
     assert "_bc.nameplate(_host)" in block and "_bc._NAMEPLATE_FIELDS" in block
     assert "serial" not in block.lower().replace("no serial", "")
+
+
+def test_the_regular_status_check_records_the_nameplate_too(clean_np, monkeypatch):
+    """The availability check the Battery tab and the API use is status(), not
+    capability(); found on the reference aGate 2026-12-14, Support info said 'not read'."""
+    c = _NpCtl()
+    monkeypatch.setattr(bc, "_gate", lambda h: (True, ""))
+    monkeypatch.setattr(bc, "is_mock_target", lambda h: False)
+    monkeypatch.setattr(bc, "_connect", lambda h: (c, None))
+    monkeypatch.setattr(bc, "_close", lambda c_: None)
+    monkeypatch.setattr(bc, "_ratings", lambda c_: (5000, 5000))
+    assert bc.status("192.0.2.14")["state"] == "ready"
+    assert c.np_reads == 1 and bc.nameplate("192.0.2.14")["model"] == "aGate"
