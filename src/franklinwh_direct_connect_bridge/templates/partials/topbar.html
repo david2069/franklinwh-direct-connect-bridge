@@ -74,7 +74,10 @@
               <span x-show="g.vpp_kind === 'vpp' && !g.off_grid" class="chip vpp" style="padding:0 6px;font-size:.6rem">VPP</span>
               <span x-show="g.vpp_kind === 'force' && !g.off_grid" class="chip vpp" style="padding:0 6px;font-size:.6rem"
                     title="This bridge is holding a force on this gateway">FORCE</span>
-              <span x-show="g.vpp && !['vpp', 'force'].includes(g.vpp_kind) && !g.off_grid" class="chip vpp" style="padding:0 6px;font-size:.6rem">VPP</span>
+              <span x-show="g.vpp_kind === 'remote_force' && !g.off_grid" class="chip vpp" style="padding:0 6px;font-size:.6rem"
+                    title="Another controller is forcing this gateway's battery (seen in its registers)"
+                    x-text="'FORCE · ' + (((g.remote_force || {}).kind === '17000') ? 'Extensions' : 'SunSpec')">FORCE</span>
+              <span x-show="g.vpp && !['vpp', 'force', 'remote_force'].includes(g.vpp_kind) && !g.off_grid" class="chip vpp" style="padding:0 6px;font-size:.6rem">VPP</span>
 
               <!-- Operating mode + battery direction, per gateway. On a multi-gateway site
                    these differ, and the switcher is where you choose between them — so it
@@ -222,8 +225,17 @@
       <span x-text="'FORCE' + ($store.app.batteryBackend === '17000' ? ' · Extensions'
                                 : $store.app.batteryBackend === 'sunspec' ? ' · SunSpec' : '')">FORCE</span>
     </button>
+    <!-- Another controller's force, from the aGate's registers (#1216): FORCE with its path,
+         tap to release (confirmed first). -->
+    <button type="button" data-testid="remote-force-pill" class="chip vpp inline-flex items-center gap-1"
+         :style="{order: $store.app.topbarOrder('status')}"
+         x-show="$store.app.isRemoteForce && !$store.app.isOwnForce && !$store.app.isOffGrid && !$store.app.isDebugMode && $store.app.topbarShow('status')" x-cloak
+         @click="$store.app.releaseRemoteForce()"
+         :title="'FORCE — ' + $store.app.remoteForceText + '. Tap to release.'">
+      <span class="w-1.5 h-1.5 rounded-full bg-current"></span><span x-text="$store.app.remoteForcePill">FORCE</span>
+    </button>
     <div class="chip vpp inline-flex items-center gap-1" :style="{order: $store.app.topbarOrder('status')}"
-         x-show="$store.app.isForced && !$store.app.isVpp && !$store.app.isOwnForce && !$store.app.isOffGrid && $store.app.topbarShow('status')" x-cloak
+         x-show="$store.app.isForced && !$store.app.isVpp && !$store.app.isOwnForce && !$store.app.isRemoteForce && !$store.app.isOffGrid && $store.app.topbarShow('status')" x-cloak
          title="VPP — 1707 programme id 9. The programme name needs the Cloud API.">
       <span class="w-1.5 h-1.5 rounded-full bg-current"></span><span>VPP</span>
     </div>

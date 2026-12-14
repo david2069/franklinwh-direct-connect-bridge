@@ -73,6 +73,9 @@ class GatewayState:
     # a dispatch — it stays Charging/Discharging). Set by the VPP monitor loop; None until
     # first observed / when Modbus is unavailable. Read by the summary + roster for the badge.
     vpp_active: bool | None = None
+    #: Another controller's force found in the registers while programme 9 shows (#1216):
+    #: franklinwh-modbus dispatch_source() {"kind", "mode", "w", "target_soc_pct", "ts"}.
+    remote_force: dict | None = None
     # Authoritative run-status / VPP from the Cloud API (cloud_status.poll). The local/Modbus
     # APIs can't identify a VPP — only the cloud can (effective_mode + run_status/tou_mode==9).
     # None until first cloud read; stale reads (see cloud_status.STALE_AFTER_S) are ignored.
