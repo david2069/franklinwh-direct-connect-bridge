@@ -1523,6 +1523,14 @@ document.addEventListener('alpine:init', () => {
       if (v.wifi_joining) return 'Wi-Fi · joining ' + v.wifi_joining;
       return v.wifi_ssid ? 'Wi-Fi ' + v.wifi_ssid : 'Wi-Fi';
     },
+    //: The same without the network's name, for the top bar pill: a name can be long, so it
+    //  is in the pill's hover text and the Status dialog only (owner, 2026-12-14).
+    get linkViaShort() {
+      const v = this.linkVia;
+      if (!v || !v.via) return '';
+      if (v.via !== 'Wi-Fi') return v.via;
+      return v.wifi_joining ? 'Wi-Fi · joining' : 'Wi-Fi';
+    },
     //: One colour code for events (#1181): 'fail', 'user' (a person stepping in on the
     //  battery), 'resume', or '' for a routine row. ``e`` is an Audit trail row
     //  ({action, ok, source}), a schedule History row ({status, result}) or a Bridge log
@@ -1555,8 +1563,13 @@ document.addEventListener('alpine:init', () => {
       return '';
     },
     evRowClass(e) { const k = this.eventKind(e); return k ? 'ev-row ev-' + k : ''; },
-    //: The pill: "Online · Wi-Fi Home" while online; the state alone otherwise.
+    //: The pill: "Online · Wi-Fi" while online; the state alone otherwise.
     get linkPill() {
+      const via = this.linkKey === 'online' ? this.linkViaShort : '';
+      return via ? this.linkLabel + ' · ' + via : this.linkLabel;
+    },
+    //: The pill's text with the network's name: "Online · Wi-Fi Home" (hover and dialog).
+    get linkFull() {
       const via = this.linkKey === 'online' ? this.linkViaText : '';
       return via ? this.linkLabel + ' · ' + via : this.linkLabel;
     },
@@ -1587,7 +1600,7 @@ document.addEventListener('alpine:init', () => {
     //: "Connected · last OK 14:02 (2 min ago)", in the site zone.
     statusRowText(r) {
       // The aGate line follows the pill, which the alerts poll keeps current.
-      let t = r.key === 'agate' ? this.linkLabel : r.state;
+      let t = r.key === 'agate' ? this.linkFull : r.state;
       if (r.key === 'agate' && r.latency_ms != null) {
         t += ` · ${r.latency_ms < 10 ? Number(r.latency_ms).toFixed(1) : Math.round(r.latency_ms)} ms`;
       }
@@ -1600,8 +1613,8 @@ document.addEventListener('alpine:init', () => {
     //: The pill's hover text: one line per row, or the state alone before the rows load.
     get linkTitle() {
       const rows = this.status.rows || [];
-      if (!rows.length) return `aGate: ${this.linkPill}. Click for the status of each connection.`;
-      return `aGate: ${this.linkPill}\n` + rows.map(r => `${r.label}: ${this.statusRowText(r)}`).join('\n') + '\nClick for details.';
+      if (!rows.length) return `aGate: ${this.linkFull}. Click for the status of each connection.`;
+      return `aGate: ${this.linkFull}\n` + rows.map(r => `${r.label}: ${this.statusRowText(r)}`).join('\n') + '\nClick for details.';
     },
     //: Open the page that holds a row, and close the dialog.
     statusGo(r) {

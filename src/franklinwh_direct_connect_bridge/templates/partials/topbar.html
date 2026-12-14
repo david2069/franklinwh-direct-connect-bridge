@@ -114,7 +114,7 @@
          click for the Status dialog (owner 2026-12-05). -->
     <button type="button" class="chip inline-flex items-center gap-1" style="order:-2"
             data-testid="topbar-connection" :class="$store.app.linkLevel"
-            :title="$store.app.linkTitle" :aria-label="'Connection: ' + $store.app.linkPill + '. Open the status of each connection'"
+            :title="$store.app.linkTitle" :aria-label="'Connection: ' + $store.app.linkFull + '. Open the status of each connection'"
             aria-haspopup="dialog"
             @mouseenter="$store.app.loadStatusRows()" @focus="$store.app.loadStatusRows()"
             @click="$store.app.openStatus()">

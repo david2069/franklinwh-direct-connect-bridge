@@ -11,6 +11,12 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Changed
+- **The top bar pill no longer shows the Wi-Fi network's name**: it reads "Online · Wi-Fi". A name can be long and filled the bar on a phone. The name is in the pill's hover text and in the Status dialog's aGate row ("Online · Wi-Fi <network>").
+
+### Fixed
+- **Control → Registers no longer cuts off a value on a phone** ("Dischargir" for Discharging). The Name column wraps instead (#1209).
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
