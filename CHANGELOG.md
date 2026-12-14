@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Fixed
+- **Support info shows the nameplate after the bridge's regular Modbus check** (#1189). Before 0.5.92 was released, the nameplate was read only on a force or a connection test, so Support info said "not read". Found on the reference aGate.
+- **Control → Modbus extensions describes the Target SoC correctly.** At the target the aGate stops charging or discharging but keeps the battery idle until the Duration ends; this bridge releases it at the target. The note said the aGate ends the force at the target. Measured on the reference aGate (V12R02B65D00, 2026-12-14).
+
 ### Added
 - **Another controller's force shows as FORCE, with its path** (#1216). When Direct Connect reports programme 9 and this bridge holds no force, the Modbus client (this bridge) makes one short read (franklinwh-modbus `dispatch_source()`), at most once a minute and only while that lasts. A force set in the aGate's registers then shows as **FORCE · Extensions** (17022–17027) or **FORCE · SunSpec** (Model 704) in the top bar, the gateway list and Run status. The hover text says what was sent, for example "Force Charge 3000 W, target 80% … sent by another controller", and tapping the pill offers Release, after a confirmation. The "dispatch started" notification names the source the same way. Without the Modbus client, or when the registers show nothing, it stays VPP as before. Measured on one aGate (V12R02B65D00, 2026-12-14): during a 17000 force, Direct Connect reads programme 9 with no name, so it looked like a VPP.
 

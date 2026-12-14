@@ -1087,6 +1087,9 @@ def status(host: str) -> dict:
                       else "Force Discharge" if val > 0 else "Force Standby")
         rated = _ratings(c)
         _record(host, "ready", "status")
+        # The bridge's regular check is this one, not capability(): read the nameplate here
+        # too, on this same connection (#1189; 0.5.92 pre-release fix).
+        _note_nameplate(c, host)
         return {"available": True, "reason": "", "active": active,
                 "state": "ready", "hint": "",
                 "vpp_active": bool(cs.get("wset_enabled")),
