@@ -57,6 +57,9 @@ def test_a_force_keeps_its_own_soc_reader_when_another_arms_meanwhile(monkeypatc
                                                      "reason": "", "hint": ""})
     monkeypatch.setattr(bc, "_connect", lambda h: (_Ctl(), lambda power_watts: power_watts))
     monkeypatch.setattr(bc, "_ratings", lambda c: (5000, 5000))
+    # Its own precondition (#1207): the Modbus client (this bridge) is on and not paused.
+    # It used to pass only when an earlier test had left the client switched on.
+    monkeypatch.setattr(bc, "_gate", lambda h: (True, ""))
     sinks = {"a": [], "b": []}
     # While A's command is on the wire, B's force runs start to finish.
     _Ctl.during_send = lambda: bc.execute(
