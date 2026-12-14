@@ -990,6 +990,69 @@ def _note_nameplate(c, host: str | None) -> None:
              ", ".join(f"{k} {v}" for k, v in rec.items() if v))
 
 
+#: Which path another controller is forcing through (#1216): franklinwh-modbus
+#: ``dispatch_source()``, read only while Direct Connect reports programme 9 and this bridge
+#: holds no force, at most once a minute per aGate. host part -> (ts, result or None).
+_SOURCE: dict[str, tuple] = {}
+SOURCE_MIN_GAP_S = 60.0
+#: The kinds that mean a force is set in the aGate's registers.
+FORCE_KINDS = ("sunspec", "17000", "both")
+
+
+def dispatch_source(host: str | None, *, now: float | None = None) -> dict | None:
+    """``{"kind", "mode", "w", "target_soc_pct", "ts"}`` from one read, or None when the
+    Modbus client (this bridge) is off, paused, has nothing to reach, or the read failed.
+    Reads the aGate at most once per ``SOURCE_MIN_GAP_S``; between reads the last answer is
+    returned. The library reports; naming the sender is the caller's job."""
+    if _not_configured(host):
+        return None
+    eff_host, _ = effective_target(host)
+    now = time.time() if now is None else now
+    hit = _SOURCE.get(eff_host)
+    if hit and now - hit[0] < SOURCE_MIN_GAP_S:
+        return hit[1]
+    out = None
+    try:
+        c, _ = _connect(host)
+    except Exception as e:                                       # noqa: BLE001
+        log.debug("Modbus client: dispatch source not read on %s: %s", eff_host, e)
+        _SOURCE[eff_host] = (now, None)
+        return None
+    try:
+        d = c.dispatch_source() or {}
+        out = {"kind": d.get("kind"), "mode": d.get("mode"), "w": d.get("w"),
+               "target_soc_pct": d.get("target_soc_pct"), "ts": now}
+    except Exception as e:                                       # noqa: BLE001
+        log.debug("Modbus client: dispatch source read failed on %s: %s", eff_host, e)
+    finally:
+        _close(c)
+    _SOURCE[eff_host] = (now, out)
+    return out
+
+
+def forget_dispatch_source(host: str | None) -> None:
+    """Drop the last answer, so the next dispatch is read afresh."""
+    eff_host, _ = effective_target(host)
+    _SOURCE.pop(eff_host, None)
+
+
+def source_text(src: dict | None) -> str | None:
+    """"another controller, through Modbus extensions: Force Charge 5000 W, target 80%"."""
+    if not src or src.get("kind") not in FORCE_KINDS:
+        return None
+    path = {"17000": "Modbus extensions", "sunspec": "Modbus SunSpec",
+            "both": "Modbus SunSpec and Modbus extensions"}[src["kind"]]
+    what = {"charge": "Force Charge", "discharge": "Force Discharge"}.get(src.get("mode") or "")
+    bits = [what] if what else []
+    if isinstance(src.get("w"), (int, float)) and src["w"]:
+        bits.append(f"{abs(src['w']):.0f} W")
+    tgt = src.get("target_soc_pct")
+    if src["kind"] == "17000" and isinstance(tgt, (int, float)) and what:
+        bits.append(f"target {tgt:g}%")
+    return f"another controller, through {path}" + (": " + " ".join(bits[:2]) if bits else "") \
+        + (f", {bits[2]}" if len(bits) > 2 else "")
+
+
 def nameplate(host: str | None) -> dict | None:
     """The Model 1 nameplate read for this target, or None if none has been read yet."""
     eff_host, _ = effective_target(host)

@@ -1708,6 +1708,9 @@ document.addEventListener('alpine:init', () => {
         return ['Force',
                 'FORCE — this bridge is holding a force (Battery force or a schedule)'];
       }
+      if (this.isRemoteForce) {          // another controller's, from the registers (#1216)
+        return ['Force', 'FORCE — ' + this.remoteForceText];
+      }
       if (this.isForced) {
         // 1707 programme id 9 is VPP (owner, 2026-10-24: a WSet force sets it too). The
         // cloud adds the app's mode label and the programme name when it confirms one.
@@ -1751,6 +1754,45 @@ document.addEventListener('alpine:init', () => {
     //  the bridge does not poll SunSpec Model 704, so it cannot tell whose it is.
     get isOwnForce() {
       return this.power.vpp_kind === 'force';
+    },
+    //: Another controller's force, seen in the aGate's registers while Direct Connect shows
+    //  programme 9 (#1216). Without the Modbus client (this bridge) it stays VPP, as before.
+    get isRemoteForce() {
+      return this.power.vpp_kind === 'remote_force' && !!this.power.remote_force;
+    },
+    get remoteForcePill() {
+      const k = (this.power.remote_force || {}).kind;
+      return 'FORCE · ' + (k === '17000' ? 'Extensions' : k === 'sunspec' ? 'SunSpec' : 'SunSpec + Extensions');
+    },
+    //: "Force Charge 5000 W, target 80% (Modbus extensions, registers 17022–17027), sent by
+    //  another controller"
+    get remoteForceText() {
+      const f = this.power.remote_force || {};
+      const what = { charge: 'Force Charge', discharge: 'Force Discharge' }[f.mode] || 'A force';
+      const w = (typeof f.w === 'number' && f.w) ? ` ${Math.abs(Math.round(f.w))} W` : '';
+      const tgt = (f.kind === '17000' && typeof f.target_soc_pct === 'number' && f.mode) ? `, target ${f.target_soc_pct}%` : '';
+      const path = f.kind === '17000' ? 'Modbus extensions, registers 17022–17027'
+                 : f.kind === 'sunspec' ? 'Modbus SunSpec, Model 704 WSet'
+                 : 'Modbus SunSpec and Modbus extensions';
+      return `${what}${w}${tgt} (${path}), sent by another controller`;
+    },
+    //: Release another controller's force: the user's own decision, confirmed first. Release
+    //  clears both paths whatever was set (franklinwh-modbus reset_control_state).
+    async releaseRemoteForce() {
+      const f = this.power.remote_force || {};
+      if (!await this.confirmDialog(
+            `Release this force and return the battery to normal operation?\n\n• ${this.remoteForceText}\n\n`
+            + 'Another controller sent it, and may send it again.',
+            { title: 'Release force dispatch', danger: true })) return;
+      try {
+        const r = await fetch('api/battery/command' + this.gwQuery('?'), { method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slug: 'battery_command', value: 'Release',
+                                 backend: f.kind === '17000' ? '17000' : 'sunspec' }) });
+        const d = await r.json();
+        if (r.ok && d.ok) this.toast('Battery released', 'success');
+        else this.toast('Release failed — ' + (d.result || d.detail || r.status), 'error');
+      } catch (e) { this.toast('Release failed — ' + e.message, 'error'); }
     },
     //: Cloud-CONFIRMED VPP (getDeviceCompositeInfo run_status/tou_mode==9). Only the Cloud API
     //  can tell a genuine VPP from a local force; without it we only claim FORCE.

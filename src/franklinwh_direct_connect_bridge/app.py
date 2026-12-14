@@ -180,11 +180,15 @@ def _roster_entry(gw: GatewayState) -> dict:
                      else rs in (5, 6, 7)),
         "off_grid_signals": power.get("off_grid_signals"),
         "off_grid_kind": power.get("off_grid_kind"),      # 'simulated' | 'outage' | None
-        # Dispatch badge: "force" (this bridge's own) | "vpp" (cloud-confirmed) |
+        # Dispatch badge: "force" (this bridge's own) | "remote_force" (another
+        # controller's, seen in the registers, #1216) | "vpp" (cloud-confirmed) |
         # "remote" (1707 programme id 9, another remote controller) | None (#333).
         "vpp": _dk_kind is not None,
         "vpp_kind": _dk_kind,
         "vpp_programme": _dk_prog,
+        "remote_force": ({k: (gw.remote_force or {}).get(k)
+                          for k in ("kind", "mode", "w", "target_soc_pct")}
+                         if _dk_kind == "remote_force" else None),
         "mqtt_connected": gw.mqtt_connected,
         "link_state": getattr(gw, "link_state", "unknown"),   # debounced: up / down / unknown
         "cached": bool(gw.last_summary),
@@ -222,6 +226,11 @@ def _dispatch_kind(gw) -> tuple:
     hosts = [getattr(gw, "active_host", None), getattr(gw, "configured_host", None)]
     if _bc.holds_force(*hosts):
         return "force", None
+    # Another controller's force, seen in the aGate's registers (#1216): a fact about the
+    # registers, so it wins over a cloud "VPP" label, which nothing has compared it with.
+    rf = getattr(gw, "remote_force", None)
+    if getattr(gw, "vpp_active", None) and rf and rf.get("kind") in _bc.FORCE_KINDS:
+        return "remote_force", None
     cloud_fresh = (getattr(gw, "cloud_vpp", None) is not None
                    and (_t.time() - (getattr(gw, "cloud_ts", 0) or 0)) < _cs.STALE_AFTER_S)
     if cloud_fresh and gw.cloud_vpp:
@@ -1421,6 +1430,7 @@ def create_app() -> FastAPI:
                                 # The VPP truth (local 1707 programme id == 9), on this
                                 # gateway, for its badges.
                                 _gw.vpp_active = _res.get("vpp")
+                                _gw.remote_force = _res.get("remote_force")
                             except Exception as e:  # noqa: BLE001 — one gateway never stops the rest
                                 log.debug("VPP monitor pass failed for %s: %s", _gw.id, e)
                 except Exception as e:  # noqa: BLE001
@@ -1907,9 +1917,13 @@ def create_app() -> FastAPI:
             return summ
         power = dict(summ.get("power") or {})
         power["vpp"] = kind is not None
-        power["vpp_kind"] = kind                # "force" | "vpp" | "remote" | None
-        power["vpp_label"] = ("Force dispatch" if kind == "force"
+        power["vpp_kind"] = kind     # "force" | "remote_force" | "vpp" | "remote" | None
+        power["vpp_label"] = ("Force dispatch" if kind in ("force", "remote_force")
                               else (gw.cloud_mode or "VPP Mode") if kind == "vpp" else None)
+        # Which path and what, for another controller's force (#1216).
+        rf = getattr(gw, "remote_force", None) if kind == "remote_force" else None
+        power["remote_force"] = ({k: rf.get(k) for k in ("kind", "mode", "w", "target_soc_pct")}
+                                 if rf else None)
         power["vpp_programme"] = programme
         # The cloud's app-matching operating-mode label, when a fresh read exists.
         power["effective_mode"] = (gw.cloud_mode or None) if cloud_fresh else None

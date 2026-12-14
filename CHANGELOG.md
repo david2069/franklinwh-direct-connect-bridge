@@ -12,6 +12,12 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 ## [Unreleased]
 
 ### Added
+- **Another controller's force shows as FORCE, with its path** (#1216). When Direct Connect reports programme 9 and this bridge holds no force, the Modbus client (this bridge) makes one short read (franklinwh-modbus `dispatch_source()`), at most once a minute and only while that lasts. A force set in the aGate's registers then shows as **FORCE · Extensions** (17022–17027) or **FORCE · SunSpec** (Model 704) in the top bar, the gateway list and Run status. The hover text says what was sent, for example "Force Charge 3000 W, target 80% … sent by another controller", and tapping the pill offers Release, after a confirmation. The "dispatch started" notification names the source the same way. Without the Modbus client, or when the registers show nothing, it stays VPP as before. Measured on one aGate (V12R02B65D00, 2026-12-14): during a 17000 force, Direct Connect reads programme 9 with no name, so it looked like a VPP.
+
+### Changed
+- **franklinwh-modbus 0.19.0 → 0.20.0.** No breaking changes. It adds `dispatch_source()`, used above. It also fixes a late reply after a read timeout being taken as the next read's answer, which garbled values such as scale factors until the session reconnected (franklinwh-modbus #191).
+
+### Added
 - **Support info shows each aGate's SunSpec Model 1 nameplate** (manufacturer, model, version, options), and the Bridge log has one line when it is first read (#1189). It is read once, on a connection the Modbus client (this bridge) already makes for its own check, never on one of its own, and the serial in it is not kept.
 
 ## Releases

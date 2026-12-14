@@ -73,6 +73,19 @@ def check(host: str, store, *, boot: bool = False, notify: bool = True,
 
     vpp = bool(snap.get("vpp"))
     ours = battery_control.current(host).get("active") not in (None, "Not Active")
+    # Programme 9 on Direct Connect also means a force set in the aGate's registers, by
+    # whoever (measured 2026-12-14, one site: a 17000 force reads 9 in 1301, 1707 and 1835).
+    # When it isn't ours, one short read says which path (#1216): at most once a minute,
+    # never while nothing is dispatching.
+    rf = None
+    if vpp and not ours:
+        try:
+            src = battery_control.dispatch_source(host)
+            rf = src if src and src.get("kind") in battery_control.FORCE_KINDS else None
+        except Exception:                                       # noqa: BLE001
+            rf = None
+    elif not vpp:
+        battery_control.forget_dispatch_source(host)
     last = _last.setdefault(host, {"vpp": None, "since": None})
     who = f"{label}: " if label else ""     # which gateway, in every message
     gw_name = label or host                 # the same, for the notification (#361)
@@ -101,13 +114,14 @@ def check(host: str, store, *, boot: bool = False, notify: bool = True,
                     and notify_buttons.ask_release(store, host, title, msg,
                                                      about=notify_buttons.VPP)):
                 notify_engine.fire(store, "dispatch_at_boot", gateway=gw_name, **vals)
-        return {"vpp": vpp, "changed": True, "event": "vpp-at-boot"}
+        return {"remote_force": rf, "vpp": vpp, "changed": True, "event": "vpp-at-boot"}
 
     if prev is None:
-        return {"vpp": vpp, "changed": False, "event": "observed"}
+        return {"remote_force": rf, "vpp": vpp, "changed": False, "event": "observed"}
 
     if vpp and not prev:
-        src = "this bridge" if ours else "an external controller (Modbus bridge / app / cloud VPP)"
+        src = ("this bridge" if ours else battery_control.source_text(rf)
+               or "an external controller (Modbus bridge / app / cloud VPP)")
         vals = {"source": src, "metrics": _metrics(snap)}
         msg = render("dispatch_start", gateway=gw_name, **vals)[1]
         log.warning(msg)
@@ -115,7 +129,7 @@ def check(host: str, store, *, boot: bool = False, notify: bool = True,
         # Ours too (#173): the trigger is "VPP / force", and a force is this bridge's.
         if notify:
             notify_engine.fire(store, "dispatch_start", gateway=gw_name, **vals)
-        return {"vpp": vpp, "changed": True, "event": "start"}
+        return {"remote_force": rf, "vpp": vpp, "changed": True, "event": "start"}
 
     if prev and not vpp:
         since, last["since"] = last["since"], None
@@ -132,6 +146,6 @@ def check(host: str, store, *, boot: bool = False, notify: bool = True,
         if notify:                         # #173: "started / ended" sends both
             notify_engine.fire(store, "dispatch_end", gateway=gw_name, took=took, how=how,
                                metrics=_metrics(snap))
-        return {"vpp": vpp, "changed": True, "event": "stop"}
+        return {"remote_force": rf, "vpp": vpp, "changed": True, "event": "stop"}
 
-    return {"vpp": vpp, "changed": False}
+    return {"remote_force": rf, "vpp": vpp, "changed": False}
