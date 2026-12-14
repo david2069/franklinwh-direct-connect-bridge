@@ -1277,6 +1277,22 @@ def _ext_rows(c) -> list[dict]:
     ]
 
 
+#: Solar beside either path (owner, 2026-12-14): it changes what a force does to the grid.
+#: 15502 is always shown; the per-input ones only when they read non-zero. Names follow
+#: franklinwh-modbus ``ext_15502_15505_pv_power``: total, proximal, remote 1 and 2.
+_SOLAR = ((15502, "Solar power (total)"), (15503, "Solar power (proximal)"),
+          (15504, "Solar power (remote 1)"), (15505, "Solar power (remote 2)"))
+
+
+def _solar_rows(c) -> list[dict]:
+    try:
+        v = c.read_registers(15502, 4)
+    except Exception:                                            # noqa: BLE001
+        return [_reg_row("15502", "Solar power (total)", None, "Not read")]
+    return [_reg_row(str(a), n, raw, f"{raw} W") for (a, n), raw in zip(_SOLAR, v)
+            if a == 15502 or raw]
+
+
 def _sunspec_rows(c) -> list[dict]:
     from franklinwh_modbus.constants import PICS_ENUMS
     st = c.read_control_status()
@@ -1317,6 +1333,7 @@ def register_view(host: str | None, backend: str = "sunspec") -> dict:
         return {"ok": False, "backend": backend, "reason": str(e)}
     try:
         rows = _ext_rows(c) if backend == dispatch_ext.EXT else _sunspec_rows(c)
+        rows += _solar_rows(c)
     except Exception as e:                                       # noqa: BLE001
         return {"ok": False, "backend": backend, "reason": str(e) or type(e).__name__}
     finally:

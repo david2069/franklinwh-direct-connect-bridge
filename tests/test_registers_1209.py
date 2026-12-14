@@ -17,8 +17,10 @@ CTL = (PKG / "templates" / "tabs" / "control.html").read_text()
 BC_JS = (PKG / "static" / "js" / "battery_control.js").read_text()
 
 # 13:18:44 AEDT, a 17000 Force Discharge 2000 W with a 120 s device timeout.
-DISCHARGING = {17010: [1999, 2379, 529, 557, 2], 17022: [1, 2, 2000, 0, 120, 100], 15016: [6]}
-AT_REST = {17010: [65024, 2374, 532, 554, 1], 17022: [0, 0, 0, 65535, 65535, 200], 15016: [2]}
+DISCHARGING = {17010: [1999, 2379, 529, 557, 2], 17022: [1, 2, 2000, 0, 120, 100], 15016: [6],
+               15502: [874, 874, 0, 0]}
+AT_REST = {17010: [65024, 2374, 532, 554, 1], 17022: [0, 0, 0, 65535, 65535, 200], 15016: [2],
+           15502: [0, 0, 0, 0]}
 
 
 class _Pt:
@@ -108,6 +110,8 @@ def test_extensions_during_a_dispatch(wire):
         "17013": ("Battery SoC", 557, "55.7%"),
         "17014": ("Battery state", 2, "Discharging"),
         "15016": ("Operating status", 6, "Dispatch (inferred)"),
+        "15502": ("Solar power (total)", 874, "874 W"),
+        "15503": ("Solar power (proximal)", 874, "874 W"),
     }
     assert wire["closed"] == 1 and wire["ctl"].writes == []
 
@@ -138,8 +142,34 @@ def test_sunspec_reads_model_704(wire):
         "M704 WSet": ("Power setpoint", -2000, "-2000 W"),
         "M704 WSetPct": ("Power setpoint %", 0, "0%"),
         "M704 WSetRvrtRem": ("Revert time left", 95, "95 s"),
+        "15502": ("Solar power (total)", 0, "0 W"),
     }
-    assert wire["ctl"].reads == []          # no 17000 reads on the SunSpec path
+    assert wire["ctl"].reads == [(15502, 4)]   # no 17000 reads on the SunSpec path
+
+
+@pytest.mark.parametrize("pv,want", [
+    ([0, 0, 0, 0], {"15502": "0 W"}),                       # total always shown
+    ([3100, 1200, 1900, 0], {"15502": "3100 W", "15503": "1200 W", "15504": "1900 W"}),
+    ([500, 0, 0, 500], {"15502": "500 W", "15505": "500 W"}),
+])
+def test_solar_shows_the_total_and_any_input_that_is_not_zero(wire, pv, want):
+    wire["ctl"] = _Ctl(regs={**AT_REST, 15502: pv})
+    rows = _rows(bc.register_view("h", "17000"))
+    assert {a: v for a, (n, r, v) in rows.items() if a.startswith("155")} == want
+
+
+def test_an_unread_solar_block_does_not_hide_the_rest(wire, monkeypatch):
+    c = _Ctl()
+    orig = c.read_registers
+
+    def _rr(addr, count, table="holding"):
+        if addr == 15502:
+            raise ConnectionError("illegal address")
+        return orig(addr, count)
+    c.read_registers = _rr
+    wire["ctl"] = c
+    out = bc.register_view("h", "sunspec")
+    assert out["ok"] and _rows(out)["15502"] == ("Solar power (total)", None, "Not read")
 
 
 def test_sunspec_at_rest(wire):
@@ -226,6 +256,8 @@ def test_the_card_has_a_registers_section_that_reads_on_open_and_refresh_only():
     assert 'data-testid="ctl-registers-refresh"' in CTL and '@click="loadRegisters()"' in CTL
     # never polled: no timer anywhere in the card's script
     assert "setInterval" not in BC_JS and "setTimeout" not in BC_JS
+    # a read that waits its turn on the aGate gives up with a reason (owner saw "Reading…")
+    assert "fetchTimeout(\n          'api/battery/registers?backend='" in BC_JS and "45000" in BC_JS
 
 
 sync_api = pytest.importorskip("playwright.sync_api")
@@ -256,12 +288,13 @@ def test_the_section_reads_the_path_of_its_sub_tab(page, sub, backend):
     js = ("(async () => { const urls = [];"
           " window.fetch = async (u) => { urls.push(u); return {ok: true, json: async () =>"
           " ({ok: true, backend: '" + backend + "', read_at: 1, rows: [{addr: '17022'}]})}; };"
-          " const o = {" + _method(BC_JS, "loadRegisters") + ","
+          " const o = {" + _method(BC_JS, "loadRegisters") + ", regsKey() { return 'k'; },"
           " get ext() { return this.$store.app.controlSub === 'ext'; },"
           " get backend() { return this.ext ? '17000' : 'sunspec'; },"
           " regs: null, regsError: '', regsLoading: false,"
           " $store: {app: {selectedGateway: 'g1', controlSub: " + json.dumps(sub) + ","
-          " gwQuery: (p) => p + 'gateway=g1'}}};"
+          " gwQuery: (p) => p + 'gateway=g1',"
+          " fetchTimeout: (u, ms) => { window.__ms = ms; return window.fetch(u); }}}};"
           " await o.loadRegisters(); return {urls, rows: o.regs.rows.length, err: o.regsError,"
           " loading: o.regsLoading}; })()")
     got = page.evaluate(js)
@@ -273,8 +306,42 @@ def test_a_refused_read_shows_its_reason(page):
     js = ("(async () => {"
           " window.fetch = async () => ({ok: true, json: async () =>"
           " ({ok: false, reason: 'the Modbus client (this bridge) is off'})});"
-          " const o = {" + _method(BC_JS, "loadRegisters") + ", backend: 'sunspec',"
+          " const o = {" + _method(BC_JS, "loadRegisters") + ", regsKey() { return 'k'; }, backend: 'sunspec',"
           " regs: {rows: []}, regsError: '', regsLoading: false,"
-          " $store: {app: {selectedGateway: 'g1', gwQuery: (p) => p + 'gateway=g1'}}};"
+          " $store: {app: {selectedGateway: 'g1', gwQuery: (p) => p + 'gateway=g1',"
+          " fetchTimeout: (u, ms) => { window.__ms = ms; return window.fetch(u); }}}};"
           " await o.loadRegisters(); return [o.regs, o.regsError]; })()")
     assert page.evaluate(js) == [None, "the Modbus client (this bridge) is off"]
+
+
+def test_the_poll_replacing_the_gateway_list_does_not_re_read(page):
+    """0.5.90 re-read the registers about three times every 10 s while the section was open:
+    controlSub is a getter over the gateway list, the poll replaces that list, and Alpine
+    re-ran the sub-tab watcher each time. Real Alpine, the real card script."""
+    alpine = (PKG / "static" / "js" / "alpinejs-3.14.1.min.js").read_text()
+    html = ("<!doctype html><html><body><div id='c' x-data='batteryControl()'></div>"
+            "<script>window.__reads = []; window.fetch = async (u) => { window.__reads.push(String(u));"
+            " return {ok: true, json: async () => (String(u).includes('registers')"
+            " ? {ok: true, backend: 'x', read_at: 1, rows: []} : {active: 'Not Active'})}; };"
+            "</script><script>" + BC_JS + "</script><script>"
+            "document.addEventListener('alpine:init', () => { Alpine.store('app', {"
+            " selectedGateway: 'g1', gateways: [{id: 'g1', ext_dispatch: true}], controlView: 'ext',"
+            " batteryActive: 'Not Active', batteryBackend: null, summary: {writes_enabled: true},"
+            " get controlSub() { return this.gateways.some(g => g.ext_dispatch) ? this.controlView : 'mode'; },"
+            " gwQuery: (p) => p + 'gateway=' + 'g1',"
+            " fetchTimeout: (u) => window.fetch(u), toast: () => {}, capState: () => ({ok: true}) }); });"
+            "</script><script>" + alpine + "</script></body></html>")
+    page.set_content(html)
+    page.wait_for_timeout(300)
+    page.evaluate("Alpine.$data(document.getElementById('c')).toggleRegisters(true)")
+    page.wait_for_timeout(200)
+    for _ in range(3):                      # three 10 s polls: a new list, same gateway
+        page.evaluate("Alpine.store('app').gateways = [{id: 'g1', ext_dispatch: true}]")
+        page.wait_for_timeout(100)
+    reads = [u for u in page.evaluate("window.__reads") if "registers" in u]
+    assert reads == ["api/battery/registers?backend=17000&gateway=g1"]
+    # a real change of path still re-reads
+    page.evaluate("Alpine.store('app').controlView = 'sunspec'")
+    page.wait_for_timeout(200)
+    reads = [u for u in page.evaluate("window.__reads") if "registers" in u]
+    assert reads[-1] == "api/battery/registers?backend=sunspec&gateway=g1" and len(reads) == 2
