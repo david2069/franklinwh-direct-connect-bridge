@@ -21,6 +21,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
   - It refuses while Smart Energy Dispatch is the Operating mode. Force Standby stays on Modbus SunSpec.
   - `POST /api/battery/command` takes `"backend": "17000"`. The default is unchanged (`sunspec`).
   - After a bridge restart, such a force is released or its auto-release re-armed. It is never re-sent.
+- **Control → Registers shows what the aGate holds for each dispatch path** (#1209). It is an expandable section under Battery Control on Modbus SunSpec (Model 704 WSet points) and Modbus extensions (17022–17027, battery power, SoC and state, and 15016), raw and decoded. It reads once when opened and on Refresh, never on a timer. `GET /api/battery/registers?backend=sunspec|17000`.
 
 ## Releases
 

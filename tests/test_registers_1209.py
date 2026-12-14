@@ -1,0 +1,274 @@
+"""#1209: Control → Registers. The registers one dispatch path uses, read on request.
+
+The controller is a fake that serves the raw registers read on the reference aGate
+(V12R02B65D00) during the #1167 hardware test, 2026-12-14, and decodes them with the
+library's own decoder. It proves what the bridge shows for given registers; it is not
+evidence of what the registers mean."""
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from franklinwh_direct_connect_bridge import battery_control as bc
+
+PKG = Path(__file__).resolve().parents[1] / "src" / "franklinwh_direct_connect_bridge"
+CTL = (PKG / "templates" / "tabs" / "control.html").read_text()
+BC_JS = (PKG / "static" / "js" / "battery_control.js").read_text()
+
+# 13:18:44 AEDT, a 17000 Force Discharge 2000 W with a 120 s device timeout.
+DISCHARGING = {17010: [1999, 2379, 529, 557, 2], 17022: [1, 2, 2000, 0, 120, 100], 15016: [6]}
+AT_REST = {17010: [65024, 2374, 532, 554, 1], 17022: [0, 0, 0, 65535, 65535, 200], 15016: [2]}
+
+
+class _Pt:
+    def __init__(self, v):
+        self.value = v
+
+
+class _M704:
+    def __init__(self, vals):
+        for k, v in vals.items():
+            setattr(self, k, _Pt(v))
+
+    def read(self):
+        pass
+
+
+class _Ctl:
+    from franklinwh_modbus.controller import FranklinWHController as _L
+    DISP_MODES = _L.DISP_MODES
+    DISP_BATTERY_STATES = _L.DISP_BATTERY_STATES
+
+    def __init__(self, regs=None, m704=None, fail=None):
+        self.regs = regs or AT_REST
+        self.m704 = m704 or {"WSetEna": 0, "WSetMod": 0, "WSet": 0, "WSetPct": 0,
+                             "WSetRvrtRem": None}
+        self.fail, self.reads, self.writes = fail, [], []
+
+    def read_registers(self, addr, count, table="holding"):
+        if self.fail:
+            raise self.fail
+        self.reads.append((addr, count))
+        return list(self.regs[addr][:count])
+
+    def read_battery_dispatch_status(self):
+        from franklinwh_modbus.controller import FranklinWHController
+        r = {17010 + i: v for i, v in enumerate(self.regs[17010])}
+        r.update({17022 + i: v for i, v in enumerate(self.regs[17022])})
+        return FranklinWHController._dispatch_from_regs(self, r)
+
+    def read_control_status(self):
+        m = self.m704
+        return {"wset_enabled": m["WSetEna"], "wset_mode": m["WSetMod"],
+                "wset_watts": m["WSet"], "wset_pct": m["WSetPct"],
+                "wset_revert_remain_s": m["WSetRvrtRem"]}
+
+    def get_model(self, mid):
+        assert mid == 704
+        return _M704(self.m704)
+
+    def __getattr__(self, name):            # any write the bridge might try is recorded
+        if name.startswith(("write", "send", "set_", "reset", "cancel")):
+            return lambda *a, **k: self.writes.append(name)
+        raise AttributeError(name)
+
+
+@pytest.fixture
+def wire(monkeypatch):
+    box = {"ctl": _Ctl(), "closed": 0, "connects": 0}
+
+    def _connect(h):
+        box["connects"] += 1
+        return box["ctl"], None
+
+    def _close(c):
+        box["closed"] += 1
+    monkeypatch.setattr(bc, "_not_configured", lambda h: "")
+    monkeypatch.setattr(bc, "_connect", _connect)
+    monkeypatch.setattr(bc, "_close", _close)
+    return box
+
+
+def _rows(out):
+    return {r["addr"]: (r["name"], r["raw"], r["value"]) for r in out["rows"]}
+
+
+def test_extensions_during_a_dispatch(wire):
+    wire["ctl"] = _Ctl(regs=DISCHARGING)
+    out = bc.register_view("h", "17000")
+    assert out["ok"] and out["backend"] == "17000" and out["read_at"]
+    assert _rows(out) == {
+        "17022": ("Dispatch enable", 1, "On"),
+        "17023": ("Dispatch mode", 2, "Discharge"),
+        "17024": ("Dispatch power", 2000, "2000 W"),
+        "17025-17026": ("Device timeout", [0, 120], "120 s"),
+        "17027": ("Target SoC", 100, "10%"),
+        "17010": ("Battery power", 1999, "1999 W"),
+        "17013": ("Battery SoC", 557, "55.7%"),
+        "17014": ("Battery state", 2, "Discharging"),
+        "15016": ("Operating status", 6, "Dispatch (inferred)"),
+    }
+    assert wire["closed"] == 1 and wire["ctl"].writes == []
+
+
+def test_extensions_at_rest(wire):
+    rows = _rows(bc.register_view("h", "17000"))
+    assert rows["17022"][2] == "Off"
+    assert rows["17025-17026"] == ("Device timeout", [65535, 65535], "At rest")
+    assert rows["17027"][2] == "20%"
+    assert rows["17010"][2] == "-512 W"
+    assert rows["17014"][2] == "Charging"
+    assert rows["15016"][2] == "Normal"
+
+
+def test_an_unknown_status_is_shown_as_unknown(wire):
+    wire["ctl"] = _Ctl(regs={**AT_REST, 15016: [9]})
+    assert _rows(bc.register_view("h", "17000"))["15016"][2] == "Unknown (9)"
+
+
+def test_sunspec_reads_model_704(wire):
+    wire["ctl"] = _Ctl(m704={"WSetEna": 1, "WSetMod": 1, "WSet": -2000, "WSetPct": 0,
+                             "WSetRvrtRem": 95})
+    out = bc.register_view("h", "sunspec")
+    assert out["ok"] and out["backend"] == "sunspec"
+    assert _rows(out) == {
+        "M704 WSetEna": ("Setpoint enable", 1, "On"),
+        "M704 WSetMod": ("Setpoint mode", 1, "Watts"),
+        "M704 WSet": ("Power setpoint", -2000, "-2000 W"),
+        "M704 WSetPct": ("Power setpoint %", 0, "0%"),
+        "M704 WSetRvrtRem": ("Revert time left", 95, "95 s"),
+    }
+    assert wire["ctl"].reads == []          # no 17000 reads on the SunSpec path
+
+
+def test_sunspec_at_rest(wire):
+    rows = _rows(bc.register_view("h", "sunspec"))
+    assert rows["M704 WSetEna"][2] == "Off" and rows["M704 WSetMod"][2] == "% of WMax"
+    assert rows["M704 WSetRvrtRem"][2] == "Not set"
+
+
+def test_nothing_to_reach_never_connects(wire, monkeypatch):
+    monkeypatch.setattr(bc, "_not_configured", lambda h: "the Modbus client (this bridge) is off")
+    out = bc.register_view("h", "17000")
+    assert out == {"ok": False, "backend": "17000",
+                   "reason": "the Modbus client (this bridge) is off"}
+    assert wire["connects"] == 0
+
+
+def test_a_paused_or_unreachable_client_says_why(wire, monkeypatch):
+    def _boom(h):
+        raise bc.PausedError("Modbus client (this bridge) paused until 14:00")
+    monkeypatch.setattr(bc, "_connect", _boom)
+    out = bc.register_view("h", "sunspec")
+    assert out["ok"] is False and "paused until 14:00" in out["reason"]
+
+
+def test_a_failed_read_still_closes_the_connection(wire):
+    wire["ctl"] = _Ctl(fail=ConnectionError("no reply"))
+    out = bc.register_view("h", "17000")
+    assert out["ok"] is False and wire["closed"] == 1
+
+
+def test_an_unknown_backend_is_refused(wire):
+    with pytest.raises(ValueError):
+        bc.register_view("h", "m999")
+    assert wire["connects"] == 0
+
+
+# ── API ────────────────────────────────────────────────────────────────────────────
+@pytest.fixture
+def api(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from franklinwh_direct_connect_bridge import app as app_module, config, environment, db, state
+    from franklinwh_direct_connect_bridge.db import MetricsStore
+    store = MetricsStore(str(tmp_path / "m.db"))
+    monkeypatch.setattr(environment, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(config, "_settings", None)
+    monkeypatch.setattr(db, "get_store", lambda s: store)
+    seen = []
+
+    def _view(host, backend="sunspec"):
+        seen.append((host, backend))
+        return {"ok": True, "backend": backend, "read_at": 1.0, "rows": []}
+    monkeypatch.setattr(bc, "register_view", _view)
+    gw = state.GatewayState(id="gw-x", label="Home", configured_host="testhost",
+                            active_host="testhost")
+    monkeypatch.setitem(state._gateways, "gw-x", gw)
+    yield TestClient(app_module.create_app()), seen
+    config._settings = None
+
+
+def test_the_api_reads_the_asked_path_of_the_gateway_on_screen(api):
+    client, seen = api
+    r = client.get("/api/battery/registers?backend=17000&gateway=gw-x")
+    assert r.status_code == 200 and r.json()["backend"] == "17000"
+    assert seen == [("testhost", "17000")]
+    assert client.get("/api/battery/registers?gateway=gw-x").json()["backend"] == "sunspec"
+
+
+def test_the_api_rejects_an_unknown_backend(api):
+    client, seen = api
+    assert client.get("/api/battery/registers?backend=x&gateway=gw-x").status_code == 422
+    assert seen == []
+
+
+# ── Page ───────────────────────────────────────────────────────────────────────────
+def test_the_card_has_a_registers_section_that_reads_on_open_and_refresh_only():
+    assert 'data-testid="ctl-registers"' in CTL
+    assert '@toggle="toggleRegisters($event.target.open)"' in CTL
+    assert 'data-testid="ctl-registers-refresh"' in CTL and '@click="loadRegisters()"' in CTL
+    # never polled: no timer anywhere in the card's script
+    assert "setInterval" not in BC_JS and "setTimeout" not in BC_JS
+
+
+sync_api = pytest.importorskip("playwright.sync_api")
+
+
+def _method(src: str, name: str) -> str:
+    m = re.search(r"\n    (?:async )?" + name + r"\([^)]*\) \{.*?\n    \},", src, re.S)
+    assert m, name
+    return m.group(0).strip().rstrip(",")
+
+
+@pytest.fixture(scope="module")
+def page():
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch(channel="chrome", headless=True)
+        except Exception:  # noqa: BLE001
+            try:
+                b = p.chromium.launch(headless=True)
+            except Exception as e:  # noqa: BLE001
+                pytest.skip(f"no browser: {e}")
+        yield b.new_page()
+        b.close()
+
+
+@pytest.mark.parametrize("sub,backend", [("sunspec", "sunspec"), ("ext", "17000")])
+def test_the_section_reads_the_path_of_its_sub_tab(page, sub, backend):
+    js = ("(async () => { const urls = [];"
+          " window.fetch = async (u) => { urls.push(u); return {ok: true, json: async () =>"
+          " ({ok: true, backend: '" + backend + "', read_at: 1, rows: [{addr: '17022'}]})}; };"
+          " const o = {" + _method(BC_JS, "loadRegisters") + ","
+          " get ext() { return this.$store.app.controlSub === 'ext'; },"
+          " get backend() { return this.ext ? '17000' : 'sunspec'; },"
+          " regs: null, regsError: '', regsLoading: false,"
+          " $store: {app: {selectedGateway: 'g1', controlSub: " + json.dumps(sub) + ","
+          " gwQuery: (p) => p + 'gateway=g1'}}};"
+          " await o.loadRegisters(); return {urls, rows: o.regs.rows.length, err: o.regsError,"
+          " loading: o.regsLoading}; })()")
+    got = page.evaluate(js)
+    assert got == {"urls": [f"api/battery/registers?backend={backend}&gateway=g1"],
+                   "rows": 1, "err": "", "loading": False}
+
+
+def test_a_refused_read_shows_its_reason(page):
+    js = ("(async () => {"
+          " window.fetch = async () => ({ok: true, json: async () =>"
+          " ({ok: false, reason: 'the Modbus client (this bridge) is off'})});"
+          " const o = {" + _method(BC_JS, "loadRegisters") + ", backend: 'sunspec',"
+          " regs: {rows: []}, regsError: '', regsLoading: false,"
+          " $store: {app: {selectedGateway: 'g1', gwQuery: (p) => p + 'gateway=g1'}}};"
+          " await o.loadRegisters(); return [o.regs, o.regsError]; })()")
+    assert page.evaluate(js) == [None, "the Modbus client (this bridge) is off"]

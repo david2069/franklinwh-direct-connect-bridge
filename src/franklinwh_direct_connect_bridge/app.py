@@ -5884,6 +5884,17 @@ def create_app() -> FastAPI:
             _avail_invalidate()      # the path may have changed: re-check on the next GET
         return out
 
+    @app.get("/api/battery/registers")
+    def api_battery_registers(backend: str = Query("sunspec"),
+                              gateway: str = Depends(_gateway_q)):
+        """Control → Registers (#1209): the registers one dispatch path uses, read now.
+        Opens the Modbus TCP Server (aGate :502) once, for reads only, and only when asked
+        (the section opened, or Refresh): never polled."""
+        from . import battery_control, dispatch_ext
+        if backend not in dispatch_ext.BACKENDS:
+            raise HTTPException(status_code=422, detail=f"unknown backend '{backend}'")
+        return battery_control.register_view(_modbus_host(gateway), backend)
+
     @app.get("/api/ha/published")
     def api_ha_published():
         """What this bridge publishes to HA, so the two directions are not confused."""
