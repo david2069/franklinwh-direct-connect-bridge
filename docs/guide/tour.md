@@ -511,6 +511,12 @@ the network name and service type (#1189). It never includes the serial. A gatew
 before 0.5.89 says "how it was found was not recorded". The **Bridge log** has one line per
 aGate each time its poller starts: "aGate identity: &lt;model&gt;, firmware &lt;version&gt;,
 serial …1234, found by a scan", with the serial's last 4 digits only.
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">From 0.5.92</span>
+Each aGate also has a **nameplate**: the SunSpec Model 1 manufacturer, model, version and
+options. It is read once, when the Modbus client (this bridge) connects for its own check,
+never on a connection of its own. Until then Support info says "not read". The serial in
+Model 1 is not kept. The Bridge log has one "aGate nameplate (SunSpec Model 1)" line
+when it is first read.
 
 ### Integration → Mapping, and the Probe
 

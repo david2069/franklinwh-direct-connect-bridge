@@ -961,7 +961,40 @@ def _confirm(c, host: str) -> dict:
         _record(host, "no_sunspec", "capability", f"{type(e).__name__}: {e}")
         return _cap_out("no_sunspec", f"{type(e).__name__}: {e}")
     _record(host, "ready", "capability")
+    _note_nameplate(c, host)
     return _cap_out("ready")
+
+
+#: SunSpec Model 1 nameplate per Modbus target (#1189 item 4): read once, on a connection
+#: the bridge has already opened for its own check, never on one of its own. No serial is
+#: kept: the Bridge log and Support info are pasted into public issues.
+#: host part -> {"manufacturer", "model", "version", "options", "ts"}
+_NAMEPLATE: dict[str, dict] = {}
+_NAMEPLATE_FIELDS = ("manufacturer", "model", "version", "options")
+
+
+def _note_nameplate(c, host: str | None) -> None:
+    eff_host, _ = effective_target(host)
+    if not eff_host or eff_host in _NAMEPLATE:
+        return
+    try:
+        np = c.read_nameplate() or {}
+    except Exception as e:                                       # noqa: BLE001
+        log.debug("Modbus client: nameplate (Model 1) not read on %s: %s", eff_host, e)
+        return
+    rec = {k: str(np.get(k) or "") for k in _NAMEPLATE_FIELDS}
+    if not any(rec.values()):
+        return
+    _NAMEPLATE[eff_host] = {**rec, "ts": time.time()}
+    log.info("aGate nameplate (SunSpec Model 1) on %s: %s", eff_host,
+             ", ".join(f"{k} {v}" for k, v in rec.items() if v))
+
+
+def nameplate(host: str | None) -> dict | None:
+    """The Model 1 nameplate read for this target, or None if none has been read yet."""
+    eff_host, _ = effective_target(host)
+    hit = _NAMEPLATE.get(eff_host) if eff_host else None
+    return dict(hit) if hit else None
 
 
 def status(host: str) -> dict:

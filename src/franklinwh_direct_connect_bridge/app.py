@@ -9599,6 +9599,16 @@ def create_app() -> FastAPI:
                 except Exception:  # noqa: BLE001 - the bundle must still be produced
                     pass
                 _host = g.active_host or g.configured_host
+                # SunSpec Model 1 nameplate (#1189 item 4), as last read on a connection the
+                # Modbus client (this bridge) made anyway. No serial; nothing is read here.
+                try:
+                    from . import battery_control as _bc
+                    _np = _bc.nameplate(_host)
+                    row["nameplate"] = ({k: _np[k] for k in _bc._NAMEPLATE_FIELDS if _np.get(k)}
+                                        if _np else "not read: the Modbus client (this bridge) "
+                                                    "has not connected yet")
+                except Exception:  # noqa: BLE001 - the bundle must still be produced
+                    pass
                 # Grid connection + import/export power-plane (1701) — service vs air-switch amps
                 try:
                     prof = client.read(settings, "install_profile", host=_host) or {}
