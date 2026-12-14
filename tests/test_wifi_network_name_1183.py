@@ -248,32 +248,56 @@ def page():
         b.close()
 
 
-@pytest.mark.parametrize("key,via,want", [
+_VIAS = [
+    # key, linkVia, pill (no network name: owner 2026-12-14), full (hover text and Status dialog)
     ("online", {"via": "Wi-Fi", "wifi_ssid": "Example-Net", "wifi_joining": None},
-     "Online · Wi-Fi Example-Net"),
+     "Online · Wi-Fi", "Online · Wi-Fi Example-Net"),
     ("online", {"via": "Wi-Fi", "wifi_ssid": "Old-Net", "wifi_joining": "New-Net"},
-     "Online · Wi-Fi · joining New-Net"),
-    ("online", {"via": "Wi-Fi", "wifi_ssid": None, "wifi_joining": None}, "Online · Wi-Fi"),
+     "Online · Wi-Fi · joining", "Online · Wi-Fi · joining New-Net"),
+    ("online", {"via": "Wi-Fi", "wifi_ssid": None, "wifi_joining": None},
+     "Online · Wi-Fi", "Online · Wi-Fi"),
     ("online", {"via": "Ethernet", "wifi_ssid": "Example-Net", "wifi_joining": None},
-     "Online · Ethernet"),
-    ("online", {"via": "4G", "wifi_ssid": "Example-Net", "wifi_joining": None}, "Online · 4G"),
-    ("online", None, "Online"),
+     "Online · Ethernet", "Online · Ethernet"),
+    ("online", {"via": "4G", "wifi_ssid": "Example-Net", "wifi_joining": None},
+     "Online · 4G", "Online · 4G"),
+    ("online", None, "Online", "Online"),
     ("reconnecting", {"via": "Wi-Fi", "wifi_ssid": "Example-Net", "wifi_joining": None},
-     "Reconnecting"),
-])
-def test_pill_text(page, key, via, want):
+     "Reconnecting", "Reconnecting"),
+]
+
+
+def _link_obj(key, via):
     src = (PKG / "static/js/app.js").read_text()
-    obj = "({ linkLabels: { online: 'Online', reconnecting: 'Reconnecting' }, linkKey: %r, " \
-          "linkVia: %s, get linkLabel() { return this.linkLabels[this.linkKey]; }, %s, %s })" % (
-              key, "null" if via is None else __import__("json").dumps(via),
-              _getter(src, "linkViaText"), _getter(src, "linkPill"))
-    assert page.evaluate(f"() => {obj}.linkPill") == want
+    return "({ linkLabels: { online: 'Online', reconnecting: 'Reconnecting' }, linkKey: %r, " \
+           "linkVia: %s, get linkLabel() { return this.linkLabels[this.linkKey]; }, " \
+           "%s, %s, %s, %s })" % (
+               key, "null" if via is None else __import__("json").dumps(via),
+               _getter(src, "linkViaText"), _getter(src, "linkViaShort"),
+               _getter(src, "linkPill"), _getter(src, "linkFull"))
+
+
+@pytest.mark.parametrize("key,via,pill,full", _VIAS)
+def test_pill_text_has_no_network_name(page, key, via, pill, full):
+    assert page.evaluate(f"() => {_link_obj(key, via)}.linkPill") == pill
+
+
+@pytest.mark.parametrize("key,via,pill,full", _VIAS)
+def test_hover_and_dialog_text_has_the_name(page, key, via, pill, full):
+    assert page.evaluate(f"() => {_link_obj(key, via)}.linkFull") == full
+
+
+def test_the_hover_text_and_the_dialogs_agate_row_use_the_full_text():
+    src = (PKG / "static/js/app.js").read_text()
+    title = _getter(src, "linkTitle")
+    assert "${this.linkFull}" in title and "linkPill" not in title
+    assert "let t = r.key === 'agate' ? this.linkFull : r.state;" in src
 
 
 def test_the_pill_uses_the_text_and_truncates_on_a_phone():
     top = (PKG / "templates/partials/topbar.html").read_text()
     assert 'x-text="$store.app.linkPill"' in top and 'class="truncate"' in top
-    assert "$store.app.linkPill + '. Open the status" in top
+    assert ':title="$store.app.linkTitle"' in top
+    assert "$store.app.linkFull + '. Open the status" in top
 
 
 def test_network_tab_shows_the_name_next_to_active_and_saved_network():

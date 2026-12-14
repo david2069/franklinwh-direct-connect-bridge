@@ -214,6 +214,12 @@ def test_the_api_rejects_an_unknown_backend(api):
 
 
 # ── Page ───────────────────────────────────────────────────────────────────────────
+def test_values_never_wrap_and_names_may():
+    # a phone cut "Discharging" to "Dischargir" when the name could not wrap (owner, 2026-12-14)
+    assert '<td class="whitespace-nowrap" x-text="row.value"></td>' in CTL
+    assert '<td class="pr-3" style="font-family:inherit" x-text="row.name"></td>' in CTL
+
+
 def test_the_card_has_a_registers_section_that_reads_on_open_and_refresh_only():
     assert 'data-testid="ctl-registers"' in CTL
     assert '@toggle="toggleRegisters($event.target.open)"' in CTL

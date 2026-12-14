@@ -481,9 +481,9 @@
               <template x-for="row in (regs ? regs.rows : [])" :key="row.addr">
                 <tr style="color:var(--text-secondary)">
                   <td class="pr-3 whitespace-nowrap" x-text="row.addr"></td>
-                  <td class="pr-3 whitespace-nowrap" style="font-family:inherit" x-text="row.name"></td>
+                  <td class="pr-3" style="font-family:inherit" x-text="row.name"></td>
                   <td class="pr-3 text-right" x-text="rawText(row.raw)"></td>
-                  <td x-text="row.value"></td>
+                  <td class="whitespace-nowrap" x-text="row.value"></td>
                 </tr>
               </template>
             </tbody>
