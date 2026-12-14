@@ -4,7 +4,7 @@
 # docker-compose.build.yml on top of this file.
 services:
   franklinwh-direct-connect-bridge:
-    image: ghcr.io/david2069/franklinwh-direct-connect-bridge:0.5.89
+    image: ghcr.io/david2069/franklinwh-direct-connect-bridge:0.5.90
     container_name: franklinwh-direct-connect-bridge
     ports:
       - "8101:8101"
