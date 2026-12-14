@@ -32,14 +32,46 @@ function batteryControl() {
     activeBackend: null,    // the path it runs on: 'sunspec' or '17000' (#1167)
     sending: false,
     commandLog: [],
+    // Registers section (#1209): read only when opened or on Refresh, never polled.
+    regsOpen: false,
+    regsLoading: false,
+    regs: null,             // {backend, read_at, rows:[{addr, name, raw, value}]}
+    regsError: '',
 
     async init() {
       // One fresh availability check when the control is shown. The server rate-limits
       // it; plain polls read a cache and never open the aGate's :502 (#223).
       await this.refresh(true);
       // The widget acts on the gateway on screen (#349): re-read it when that changes.
-      this.$watch('$store.app.selectedGateway', () => this.refresh(true));
+      this.$watch('$store.app.selectedGateway', () => { this.refresh(true); this.regs = null; if (this.regsOpen) this.loadRegisters(); });
+      // The two Modbus sub-tabs show different registers: re-read when it changes while open.
+      this.$watch('$store.app.controlSub', () => { this.regs = null; if (this.regsOpen && this.$store.app.controlSub !== 'mode') this.loadRegisters(); });
     },
+
+    toggleRegisters(open) {
+      this.regsOpen = open;
+      if (open && !this.regsLoading) this.loadRegisters();
+    },
+
+    async loadRegisters() {
+      if (!this.$store.app.selectedGateway) return;
+      this.regsLoading = true; this.regsError = '';
+      try {
+        const r = await fetch('api/battery/registers?backend=' + this.backend + this.$store.app.gwQuery('&'));
+        const d = await r.json();
+        if (r.ok && d.ok) { this.regs = d; }
+        else { this.regs = null; this.regsError = d.reason || d.detail || 'Read failed'; }
+      } catch (e) {
+        this.regs = null; this.regsError = e.message;
+      } finally {
+        this.regsLoading = false;
+      }
+    },
+
+    get regsReadAt() {
+      return this.regs && this.regs.read_at ? new Date(this.regs.read_at * 1000).toLocaleTimeString() : '';
+    },
+    rawText(v) { return Array.isArray(v) ? v.join(', ') : String(v); },
 
     async refresh(check = false) {
       if (!this.$store.app.selectedGateway) return;   // no gateway yet: nothing to ask (#379)

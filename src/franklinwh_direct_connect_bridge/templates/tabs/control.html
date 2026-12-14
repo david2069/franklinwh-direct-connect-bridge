@@ -450,6 +450,52 @@
         </div>
       </template>
     </div>
+
+    <!-- Registers (#1209): read when opened and on Refresh only, so the Modbus TCP Server
+         (aGate :502) is not held open. -->
+    <details class="text-xs border-t pt-3" style="border-color:var(--border)" data-testid="ctl-registers"
+             @toggle="toggleRegisters($event.target.open)">
+      <summary class="cursor-pointer" style="color:var(--text-secondary)">Registers</summary>
+      <div class="mt-2 space-y-2">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span style="color:var(--text-faint)"
+                x-text="(ext ? 'Modbus extensions' : 'Modbus SunSpec (Model 704)') + (regsReadAt ? ' · read ' + regsReadAt : '')"></span>
+          <button type="button" data-testid="ctl-registers-refresh" class="px-2 py-0.5 rounded border"
+                  style="border-color:var(--border);color:var(--text-secondary)"
+                  :disabled="regsLoading" @click="loadRegisters()"
+                  x-text="regsLoading ? 'Reading…' : 'Refresh'"></button>
+        </div>
+        <div x-show="regsError" x-cloak data-testid="ctl-registers-error" style="color:var(--danger)"
+             x-text="regsError"></div>
+        <div class="overflow-x-auto" x-show="regs && regs.rows" x-cloak>
+          <table class="w-full font-mono" data-testid="ctl-registers-table">
+            <thead>
+              <tr style="color:var(--text-faint)">
+                <th class="text-left font-normal pr-3">Register</th>
+                <th class="text-left font-normal pr-3">Name</th>
+                <th class="text-right font-normal pr-3">Raw</th>
+                <th class="text-left font-normal">Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="row in (regs ? regs.rows : [])" :key="row.addr">
+                <tr style="color:var(--text-secondary)">
+                  <td class="pr-3 whitespace-nowrap" x-text="row.addr"></td>
+                  <td class="pr-3 whitespace-nowrap" style="font-family:inherit" x-text="row.name"></td>
+                  <td class="pr-3 text-right" x-text="rawText(row.raw)"></td>
+                  <td x-text="row.value"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+        <div style="color:var(--text-faint)">
+          <span x-show="ext">Battery power is positive when discharging. </span>Read once when
+          opened and on Refresh. Names and decoding come from franklinwh-modbus; values marked
+          inferred are not confirmed by FranklinWH.
+        </div>
+      </div>
+    </details>
   </div>
 
   <!-- Gateway: an advanced tool (Reboot), shown only with Advanced tools on (#928) -->

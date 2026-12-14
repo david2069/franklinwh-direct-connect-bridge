@@ -1247,6 +1247,82 @@ def _close(c) -> None:
             lk.release()
 
 
+
+# ── Control → Registers (#1209): what the aGate holds for each dispatch path, read on
+#    request only. Names and decoding are franklinwh-modbus's; nothing here writes. ──
+def _reg_row(addr: str, name: str, raw, value) -> dict:
+    return {"addr": addr, "name": name, "raw": raw, "value": value}
+
+
+def _ext_rows(c) -> list[dict]:
+    from franklinwh_modbus.constants import EXTENSION_REGISTRY
+    d = c.read_battery_dispatch_status()
+    if not d:
+        raise ConnectionError("the 17000 dispatch block did not answer")
+    a = c.read_registers(17010, 5)
+    b = c.read_registers(17022, 6)
+    op = c.read_registers(15016, 1)[0]
+    op_sym = (EXTENSION_REGISTRY.get(15016) or {}).get("symbols", {})
+    return [
+        _reg_row("17022", "Dispatch enable", b[0], "On" if d["enabled"] else "Off"),
+        _reg_row("17023", "Dispatch mode", b[1], d["mode_name"]),
+        _reg_row("17024", "Dispatch power", b[2], f"{d['power_w']} W"),
+        _reg_row("17025-17026", "Device timeout", [b[3], b[4]],
+                 "At rest" if d["timeout_s"] is None else f"{d['timeout_s']} s"),
+        _reg_row("17027", "Target SoC", b[5], f"{d['target_soc_pct']:g}%"),
+        _reg_row("17010", "Battery power", a[0], f"{d['battery_power_w']} W"),
+        _reg_row("17013", "Battery SoC", a[3], f"{d['battery_soc_pct']:g}%"),
+        _reg_row("17014", "Battery state", a[4], d["battery_state_name"]),
+        _reg_row("15016", "Operating status", op, op_sym.get(op, f"Unknown ({op})")),
+    ]
+
+
+def _sunspec_rows(c) -> list[dict]:
+    from franklinwh_modbus.constants import PICS_ENUMS
+    st = c.read_control_status()
+    if not st:
+        raise ConnectionError("Model 704 did not answer")
+    m = c.get_model(704)
+    raw = {p: getattr(m, p).value for p in ("WSetEna", "WSetMod", "WSet", "WSetPct",
+                                             "WSetRvrtRem")}
+    en = PICS_ENUMS.get(704, {})
+    return [
+        _reg_row("M704 WSetEna", "Setpoint enable", raw["WSetEna"],
+                 {"ENABLED": "On", "DISABLED": "Off"}.get(
+                     en.get("WSetEna", {}).get(raw["WSetEna"]), f"Unknown ({raw['WSetEna']})")),
+        _reg_row("M704 WSetMod", "Setpoint mode", raw["WSetMod"],
+                 {"W_MAX_PCT": "% of WMax", "WATTS": "Watts"}.get(
+                     en.get("WSetMod", {}).get(raw["WSetMod"]), f"Unknown ({raw['WSetMod']})")),
+        _reg_row("M704 WSet", "Power setpoint", raw["WSet"], f"{st['wset_watts']:g} W"),
+        _reg_row("M704 WSetPct", "Power setpoint %", raw["WSetPct"], f"{st['wset_pct']:g}%"),
+        _reg_row("M704 WSetRvrtRem", "Revert time left", raw["WSetRvrtRem"],
+                 "Not set" if st.get("wset_revert_remain_s") is None
+                 else f"{st['wset_revert_remain_s']} s"),
+    ]
+
+
+def register_view(host: str | None, backend: str = "sunspec") -> dict:
+    """The registers one dispatch path uses, read now (#1209): ``{"ok", "backend",
+    "read_at", "rows"}`` or ``{"ok": False, "reason"}``. One connection, reads only;
+    refused while the Modbus client (this bridge) is off, paused or has nothing to reach."""
+    from . import dispatch_ext
+    if backend not in dispatch_ext.BACKENDS:
+        raise ValueError(f"unknown backend '{backend}'")
+    pre = _not_configured(host)
+    if pre:
+        return {"ok": False, "backend": backend, "reason": pre}
+    try:
+        c, _ = _connect(host)
+    except Exception as e:                                       # noqa: BLE001
+        return {"ok": False, "backend": backend, "reason": str(e)}
+    try:
+        rows = _ext_rows(c) if backend == dispatch_ext.EXT else _sunspec_rows(c)
+    except Exception as e:                                       # noqa: BLE001
+        return {"ok": False, "backend": backend, "reason": str(e) or type(e).__name__}
+    finally:
+        _close(c)
+    return {"ok": True, "backend": backend, "read_at": time.time(), "rows": rows}
+
 # ── Battery Command staging, shared by the Battery tab and Home Assistant (#705) ──────
 #: The staged values the next Battery Command uses, and its last result. One set per
 #: bridge, as the Battery tab has always had; Home Assistant's numbers stage into it too.

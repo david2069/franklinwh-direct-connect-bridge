@@ -327,6 +327,29 @@ Model 704 refuses a charge (franklinwh-modbus #92), so this is the only charge p
   Charge", "backend": "17000"}`. The default backend is `sunspec`. The Scheduler, Home
   Assistant and notifications use SunSpec.
 
+### Registers
+
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">From 0.5.90</span>
+Under the Battery Control card on both Modbus sub-tabs, **Registers** shows what the aGate
+holds for that path, raw and decoded (#1209). It helps when a force does not do what you
+expected.
+
+- **Modbus SunSpec:** Model 704 WSetEna, WSetMod, WSet, WSetPct and WSetRvrtRem.
+- **Modbus extensions:** 17022–17027 (enable, mode, power, device timeout, target SoC),
+  17010 battery power, 17013 battery SoC, 17014 battery state, and 15016 operating status.
+- **When it reads:** once when you open the section, and again on **Refresh**. It is never
+  polled, so it does not hold the Modbus TCP Server (aGate :502). It reads only, and is
+  refused, with the reason, while the Modbus client (this bridge) is off or paused.
+- **Names and decoding** come from franklinwh-modbus. FranklinWH documents none of the
+  extension registers. Values the library marks as inferred say so, such as 15016 = 6
+  "Dispatch (inferred)".
+- **What to expect after the device timeout:** 17022 goes to 0 and 17023–17027 keep the
+  last command. This was read on V12R02B65D00, one site, 2026-12-14. A Release from the
+  bridge puts the whole block back at rest.
+- **API:** `GET /api/battery/registers?backend=sunspec|17000` returns
+  `{"ok", "backend", "read_at", "rows": [{"addr", "name", "raw", "value"}]}`, or
+  `{"ok": false, "reason"}`.
+
 ### Stopping a force
 
 ![A scheduled force runs for its window and auto-releases at the end](../images/control/07-stopping-a-force.png)
