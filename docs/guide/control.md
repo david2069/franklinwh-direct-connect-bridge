@@ -384,6 +384,12 @@ recorded and never released, so another Modbus client's force is left alone. `no
 alerts you **without touching the battery**. The other settings are `none` and `resume`.
 A policy you saved before `release` became the default is kept.
 
+A Modbus extensions force may already have been ended by the aGate's own timeout, which
+clears 17022 and leaves 17023–17027 holding the last command. The bridge reads 17022
+before it reports one whose window has ended. Its message then says the force was still on,
+that the aGate's timeout had already ended it, or that this could not be read. The Release is sent in every
+case, because it puts the block back at rest. *From 0.5.93.*
+
 The reconcile is why a persisted dispatch row exists at all: both a widget force and a
 scheduled one are written to the database when they start, with their direction, power,
 power mode, target SoC and window end, so a restart mid-window has something to reconcile

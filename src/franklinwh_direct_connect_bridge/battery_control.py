@@ -271,6 +271,16 @@ def _hhmm(ts) -> str:
         return "?"
 
 
+def _ext_force_state(host: str) -> str:
+    """'on' (17022 = 1, or Model 704 WSet on), 'off' (both read and off) or 'unknown'
+    (not read), from one fresh read-only ``dispatch_source`` (#1222)."""
+    forget_dispatch_source(host)
+    src = dispatch_source(host)
+    if not src or src.get("kind") == "unknown":
+        return "unknown"
+    return "off" if src.get("kind") is None else "on"
+
+
 def reconcile_interrupted(store, host: str, policy: str, *, soc_getter=None,
                           on_event=None, notify=None) -> list[dict]:
     """On boot, reconcile scheduled dispatches the DB still marks 'active' — i.e. a
@@ -333,10 +343,23 @@ def reconcile_interrupted(store, host: str, policy: str, *, soc_getter=None,
 
         elif policy in ("release", "resume"):
             if forced and ended:
+                # #1222: the aGate's own timeout ends an extensions force by clearing 17022
+                # (17023-17027 keep the last command), so read it before saying the battery
+                # was still forced. The Release is sent either way: it puts the block at rest.
+                ext_state = _ext_force_state(host) if is_ext and not st.get("vpp_active") else "on"
                 execute("Release", host=host, ended_by="released after a bridge restart")
                 store.end_dispatch(d["id"], status="released")
                 action = "released"
-                detail = f"'{name}' {when}; battery was still forced — RELEASED (policy={policy})."
+                if ext_state == "off":
+                    detail = (f"'{name}' {when}; the aGate's own timeout had already ended the "
+                              f"force — Modbus extensions put back at rest (RELEASED, "
+                              f"policy={policy}).")
+                elif ext_state == "unknown":
+                    detail = (f"'{name}' {when}; whether the force was still on could not be "
+                              f"read — RELEASED (policy={policy}).")
+                else:
+                    detail = (f"'{name}' {when}; battery was still forced — RELEASED "
+                              f"(policy={policy}).")
             elif forced and not ended:
                 _arm_watchdog(host, current(host).get("active") or cmd, watts, remaining, tgt,
                               soc_getter=soc_getter, on_event=on_event,
