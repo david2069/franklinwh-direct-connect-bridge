@@ -142,3 +142,77 @@ def test_no_identity_line_for_a_mock(st, monkeypatch, caplog):
     caplog.set_level("INFO", logger="franklinwh_direct_connect_bridge.poller")
     _poll(monkeypatch, st, is_mock=True)
     assert not [r for r in caplog.records if "aGate identity:" in r.getMessage()]
+
+
+# ── Item 4: SunSpec Model 1 nameplate, only on a connection made anyway ────────────
+from franklinwh_direct_connect_bridge import battery_control as bc  # noqa: E402
+
+NP = {"manufacturer": "FranklinWH", "model": "aGate", "serial": "SN-EXAMPLE-0001",
+      "version": "V12R02B65D00", "options": ""}
+
+
+class _NpCtl:
+    def __init__(self, np=None, fail_status=False, fail_np=False):
+        self.np, self.fail_status, self.fail_np, self.np_reads = np, fail_status, fail_np, 0
+
+    def read_control_status(self):
+        if self.fail_status:
+            raise ConnectionError("no SunSpec")
+        return {"wset_enabled": 0}
+
+    def read_nameplate(self):
+        self.np_reads += 1
+        if self.fail_np:
+            raise ConnectionError("Model 1 refused")
+        return dict(self.np if self.np is not None else NP)
+
+
+@pytest.fixture
+def clean_np(monkeypatch):
+    monkeypatch.setattr(bc, "_NAMEPLATE", {})
+    monkeypatch.setattr(bc, "_override_for", lambda h: None)
+    return bc._NAMEPLATE
+
+
+def test_the_check_records_the_nameplate_once_and_never_the_serial(clean_np, caplog):
+    import logging
+    caplog.set_level(logging.INFO)
+    c = _NpCtl()
+    assert bc._confirm(c, "192.0.2.10")["state"] == "ready"
+    assert bc._confirm(c, "192.0.2.10")["state"] == "ready"
+    assert c.np_reads == 1                                   # once per aGate
+    got = bc.nameplate("192.0.2.10")
+    assert {k: got[k] for k in bc._NAMEPLATE_FIELDS} == {
+        "manufacturer": "FranklinWH", "model": "aGate", "version": "V12R02B65D00", "options": ""}
+    assert "serial" not in got
+    assert not any("SN-EXAMPLE-0001" in r.getMessage() for r in caplog.records)
+    assert any("aGate nameplate (SunSpec Model 1) on 192.0.2.10: manufacturer FranklinWH, "
+               "model aGate, version V12R02B65D00" == r.getMessage() for r in caplog.records)
+
+
+def test_no_sunspec_means_no_nameplate_read(clean_np):
+    c = _NpCtl(fail_status=True)
+    assert bc._confirm(c, "192.0.2.11")["state"] == "no_sunspec"
+    assert c.np_reads == 0 and bc.nameplate("192.0.2.11") is None
+
+
+@pytest.mark.parametrize("ctl", [_NpCtl(fail_np=True), _NpCtl(np={})])
+def test_a_refused_or_empty_nameplate_is_not_kept_and_the_check_still_passes(clean_np, ctl):
+    assert bc._confirm(ctl, "192.0.2.12")["state"] == "ready"
+    assert bc.nameplate("192.0.2.12") is None
+
+
+def test_reading_the_nameplate_back_opens_nothing(clean_np, monkeypatch):
+    def _boom(*a, **k):
+        raise AssertionError("nameplate() must not connect")
+    monkeypatch.setattr(bc, "_connect", _boom)
+    assert bc.nameplate("192.0.2.13") is None
+
+
+def test_support_info_carries_the_nameplate_without_the_serial():
+    src = (Path(__file__).resolve().parents[1] / "src" / "franklinwh_direct_connect_bridge"
+           / "app.py").read_text()
+    block = src[src.index("# SunSpec Model 1 nameplate (#1189 item 4)"):]
+    block = block[:block.index("except Exception")]
+    assert "_bc.nameplate(_host)" in block and "_bc._NAMEPLATE_FIELDS" in block
+    assert "serial" not in block.lower().replace("no serial", "")

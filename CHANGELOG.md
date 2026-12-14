@@ -11,6 +11,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+- **Support info shows each aGate's SunSpec Model 1 nameplate** (manufacturer, model, version, options), and the Bridge log has one line when it is first read (#1189). It is read once, on a connection the Modbus client (this bridge) already makes for its own check, never on one of its own, and the serial in it is not kept.
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
