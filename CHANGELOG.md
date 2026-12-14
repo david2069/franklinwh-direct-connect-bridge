@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Fixed
+
+- **After a restart, the bridge no longer says a Modbus extensions force was "still forced" when the aGate had already ended it.** The aGate's own timeout ends an extensions force by clearing its enable register (17022) and leaves the rest of the block holding the last command. On restart, the bridge released that force (rightly: the Release puts the block back at rest) but reported "battery was still forced". It now reads 17022 first. The message says the aGate's own timeout had already ended the force, or that it could not be read, and the Release is sent as before. (#1222)
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

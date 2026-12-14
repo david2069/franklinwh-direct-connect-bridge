@@ -217,6 +217,8 @@ def recon(monkeypatch):
                         or {"ok": True, "result": "ok"})
     monkeypatch.setattr(bc, "_arm_watchdog", lambda *a, **k: calls["arm"].append((a, k)))
     monkeypatch.setattr(bc, "current", lambda host=None: {"active": "Not Active"})
+    # #1222: an ended extensions force reads 17022 for its wording; never the network here.
+    monkeypatch.setattr(bc, "dispatch_source", lambda h, **k: {"kind": "17000"})
     return calls
 
 
