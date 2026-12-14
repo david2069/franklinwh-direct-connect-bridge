@@ -337,8 +337,13 @@ expected.
 - **Modbus SunSpec:** Model 704 WSetEna, WSetMod, WSet, WSetPct and WSetRvrtRem.
 - **Modbus extensions:** 17022–17027 (enable, mode, power, device timeout, target SoC),
   17010 battery power, 17013 battery SoC, 17014 battery state, and 15016 operating status.
-- **When it reads:** once when you open the section, and again on **Refresh**. It is never
-  polled, so it does not hold the Modbus TCP Server (aGate :502). It reads only, and is
+- **Solar, on both:** <span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">From 0.5.91</span>
+  15502 total solar power, and 15503–15505 (proximal, remote 1 and 2) when they read
+  above zero. Solar changes what a force does at the grid.
+- **When it reads:** once when you open the section, on **Refresh**, and when you change
+  gateway or sub-tab. It is never polled, so it does not hold the Modbus TCP Server
+  (aGate :502). <span class="fwh-pill fwh-pill--version">0.5.90</span> re-read it every 10 s
+  while open (#1213). A read that waits more than 45 s gives up and says why. It reads only, and is
   refused, with the reason, while the Modbus client (this bridge) is off or paused.
 - **Names and decoding** come from franklinwh-modbus. FranklinWH documents none of the
   extension registers. Values the library marks as inferred say so, such as 15016 = 6

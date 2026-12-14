@@ -209,11 +209,19 @@
          :title="'VPP dispatch active' + ($store.app.vppProgramme ? ' — ' + $store.app.vppProgramme : '')">
       <span class="w-1.5 h-1.5 rounded-full bg-current"></span><span>VPP</span>
     </div>
-    <div class="chip vpp inline-flex items-center gap-1" :style="{order: $store.app.topbarOrder('status')}"
+    <!-- FORCE names its path (SunSpec Model 704 or the extension registers 17022-17027) and
+         opens the Release confirmation, which releases that path (owner, 2026-12-14). -->
+    <button type="button" data-testid="force-pill" class="chip vpp inline-flex items-center gap-1"
+         :style="{order: $store.app.topbarOrder('status')}"
          x-show="$store.app.isOwnForce && !$store.app.isOffGrid && !$store.app.isDebugMode && $store.app.topbarShow('status')" x-cloak
-         title="FORCE — this bridge is holding a force (Battery force or a schedule)">
-      <span class="w-1.5 h-1.5 rounded-full bg-current"></span><span>FORCE</span>
-    </div>
+         @click="$store.app.batteryActive !== 'Not Active' ? $store.app.releaseBattery() : $store.app.setActiveTab('control')"
+         :title="$store.app.batteryActive !== 'Not Active'
+                 ? 'FORCE — ' + $store.app.batteryActiveText + ', ' + $store.app.batteryRegsText + '. Tap to release.'
+                 : 'FORCE — this bridge is holding a force (Battery force or a schedule)'">
+      <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
+      <span x-text="'FORCE' + ($store.app.batteryBackend === '17000' ? ' · Extensions'
+                                : $store.app.batteryBackend === 'sunspec' ? ' · SunSpec' : '')">FORCE</span>
+    </button>
     <div class="chip vpp inline-flex items-center gap-1" :style="{order: $store.app.topbarOrder('status')}"
          x-show="$store.app.isForced && !$store.app.isVpp && !$store.app.isOwnForce && !$store.app.isOffGrid && $store.app.topbarShow('status')" x-cloak
          title="VPP — 1707 programme id 9. The programme name needs the Cloud API.">
@@ -304,7 +312,7 @@
             @click="$store.app.releaseBattery()"
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold text-white animate-pulse"
             style="background:var(--danger)"
-            :title="'Force active: ' + $store.app.batteryActive + ($store.app.batteryRemaining != null ? ' (' + $store.app.batteryRemaining + 's left)' : '')">
+            :title="'Force active: ' + $store.app.batteryActiveText + ', ' + $store.app.batteryRegsText + ($store.app.batteryRemaining != null ? ' (' + $store.app.batteryRemaining + 's left)' : '')">
       <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
         <rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
       Release

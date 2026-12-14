@@ -37,15 +37,36 @@ function batteryControl() {
     regsLoading: false,
     regs: null,             // {backend, read_at, rows:[{addr, name, raw, value}]}
     regsError: '',
+    _regsKey: '',           // the gateway|path last read, so a watcher re-reads only on a change
 
     async init() {
       // One fresh availability check when the control is shown. The server rate-limits
       // it; plain polls read a cache and never open the aGate's :502 (#223).
       await this.refresh(true);
       // The widget acts on the gateway on screen (#349): re-read it when that changes.
-      this.$watch('$store.app.selectedGateway', () => { this.refresh(true); this.regs = null; if (this.regsOpen) this.loadRegisters(); });
+      this.$watch('$store.app.selectedGateway', () => {
+        this.refresh(true);
+        if (this.regsKey() === this._regsKey) return;
+        this.regs = null;
+        if (this.regsOpen) this.loadRegisters();
+      });
+      // A force ends without this card (its Duration, the Target SoC, the aGate's own timeout,
+      // a Release elsewhere): follow the top bar's poll, which reads no Modbus (#223).
+      this.$watch('$store.app.batteryActive', (v) => {
+        if (!v || v === this.active) return;
+        this.active = v;
+        this.activeBackend = v === 'Not Active' ? null : this.$store.app.batteryBackend;
+        if (v === 'Not Active') this.command = 'Not Active';
+      });
       // The two Modbus sub-tabs show different registers: re-read when it changes while open.
-      this.$watch('$store.app.controlSub', () => { this.regs = null; if (this.regsOpen && this.$store.app.controlSub !== 'mode') this.loadRegisters(); });
+      // controlSub is a getter over the gateway list, which the 10 s poll replaces: Alpine
+      // re-runs this watcher on every poll even when the sub-tab is unchanged. Re-read only
+      // when the path really changed, or the section polled :502 every 10 s (0.5.90).
+      this.$watch('$store.app.controlSub', (v) => {
+        if (v === 'mode' || this.regsKey() === this._regsKey) return;
+        this.regs = null;
+        if (this.regsOpen) this.loadRegisters();
+      });
     },
 
     toggleRegisters(open) {
@@ -53,11 +74,18 @@ function batteryControl() {
       if (open && !this.regsLoading) this.loadRegisters();
     },
 
+    //: Which gateway and path the section shows: a read is for one of each.
+    regsKey() { return this.$store.app.selectedGateway + '|' + this.backend; },
+
     async loadRegisters() {
       if (!this.$store.app.selectedGateway) return;
+      this._regsKey = this.regsKey();
       this.regsLoading = true; this.regsError = '';
       try {
-        const r = await fetch('api/battery/registers?backend=' + this.backend + this.$store.app.gwQuery('&'));
+        // One connection, but it waits its turn on the aGate: give up after 45 s (the bridge waits up to 30 s for its turn) with a reason
+        // rather than "Reading…" for ever.
+        const r = await this.$store.app.fetchTimeout(
+          'api/battery/registers?backend=' + this.backend + this.$store.app.gwQuery('&'), 45000);
         const d = await r.json();
         if (r.ok && d.ok) { this.regs = d; }
         else { this.regs = null; this.regsError = d.reason || d.detail || 'Read failed'; }

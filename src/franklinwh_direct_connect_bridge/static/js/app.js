@@ -594,6 +594,7 @@ document.addEventListener('alpine:init', () => {
     batteryActive: 'Not Active',   // active WSet force dispatch (topbar Release)
     batteryHeld: [],               // every force this bridge holds (Site view's Release)
     batteryRemaining: null,
+    batteryBackend: null,          // the path of that force: 'sunspec' or '17000' (#1167)
     toasts: [],
     _toastId: 0,
     _interval: null,
@@ -1227,11 +1228,23 @@ document.addEventListener('alpine:init', () => {
         this.batteryHeld = d.held || [];
         this.batteryActive = d.active || 'Not Active';   // the gateway on screen
         this.batteryRemaining = d.remaining_s ?? null;
+        this.batteryBackend = this.batteryActive !== 'Not Active' ? (d.backend || 'sunspec') : null;
       } catch (e) { /* leave last value */ }
+    },
+    //: The force with its path, as people read it: "Force Charge (Modbus extensions)".
+    get batteryActiveText() {
+      if (!this.batteryActive || this.batteryActive === 'Not Active') return 'Not Active';
+      return this.batteryActive + (this.batteryBackend === '17000' ? ' (Modbus extensions)'
+                                                                     : ' (Modbus SunSpec)');
+    },
+    //: The registers that force sits in, for the FORCE pill's hover text.
+    get batteryRegsText() {
+      return this.batteryBackend === '17000' ? 'registers 17022–17027' : 'Model 704 WSet';
     },
     /** Release the force on the gateway on screen. */
     async releaseBattery() {
-      const targets = [{ q: this.gwQuery('?'), what: this.batteryActive }];
+      const targets = [{ q: this.gwQuery('?'), what: this.batteryActiveText,
+                         backend: this.batteryBackend || 'sunspec' }];
       if (!targets.length) return;
       if (!await this.confirmDialog(
             `Release ${targets.length > 1 ? 'these battery forces' : 'the battery force'} and return to normal operation?\n\n`
@@ -1242,13 +1255,13 @@ document.addEventListener('alpine:init', () => {
         try {
           const r = await fetch('api/battery/command' + t.q, { method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ slug: 'battery_command', value: 'Release' }) });
+            body: JSON.stringify({ slug: 'battery_command', value: 'Release', backend: t.backend }) });
           const d = await r.json();
           if (!(r.ok && d.ok)) failed.push(`${t.what}: ${d.result || d.detail || r.status}`);
         } catch (e) { failed.push(`${t.what}: ${e.message}`); }
       }
       if (failed.length) this.toast('Release failed — ' + failed.join('; '), 'error');
-      else { this.batteryActive = 'Not Active'; this.batteryRemaining = null; this.toast('Battery released', 'success'); }
+      else { this.batteryActive = 'Not Active'; this.batteryRemaining = null; this.batteryBackend = null; this.toast('Battery released', 'success'); }
       this.pollBattery();
     },
 
