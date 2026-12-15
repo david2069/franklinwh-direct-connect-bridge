@@ -233,6 +233,13 @@ its own, is independently measurable, and does not depend on anyone else's sched
 session object should be built for the **local** channel first, where we own the whole
 path, and extended to Modbus when the library can keep a socket.
 
+*From 0.5.93 (#1099):* the Modbus client (this bridge) keeps one socket for one operation
+(`_connect` to `_close`, under the per-aGate lock) by running the library controller with
+`persistent=True` and disconnecting in `_close`. Between operations no socket is held.
+Measured on the reference aGate (2026-12-15, franklinwh-modbus 0.20.0, read-only): 5–9
+connects per operation before, 3 after. All 3 are made inside the library's `connect()`
+(its model scan); the reads and `disconnect()` add none. Those 3 are the library's to reduce.
+
 ### 4.2 Connection lifetime and liveness
 
 * **Opened lazily**, on first use, not at boot. A gateway nobody reads costs nothing.
