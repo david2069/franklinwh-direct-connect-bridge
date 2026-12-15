@@ -578,6 +578,16 @@ severity, a short time (for example `15 Nov 2:30–3:32 PM`) and its state (reso
 ongoing, or how many times it fired), with **Acknowledge**. The title and the message
 follow on their own lines.
 
+<span class="fwh-pill fwh-pill--added">Added</span> <span class="fwh-pill fwh-pill--version">0.5.94</span>
+**Several at once** (#1230). Above the list, the total and a count for each severity
+(Critical, Warning), then a **Severity** drop-down: untick a severity to hide its alerts.
+Each alert has a checkbox, and **Select all** ticks every alert shown. **Acknowledge
+selected** and **Dismiss selected** act on the ticked alerts that are shown, each by the
+same rules as its own buttons: a critical alert is acknowledged only in its window
+(**I understand**), and only an ongoing condition can be dismissed. The number on each
+button is how many of the ticked alerts it will act on. The result stays at the top of the
+list, for example "Acknowledged 4. Skipped 1: already acknowledged (1)."
+
 Once the fault has cleared but has not yet held for its "Clears when" time, the bar turns
 amber and says so: "Reconnecting — confirming (resolves in 95 s)" for an unreachable aGate.
 When the link dropped more than once during the alert, the bar adds the count, for example
@@ -1119,7 +1129,7 @@ tokens.
 | Push notifications switch | `ha_notify` setting; `actionable.build()` | — |
 | Triggers and Send to | `notify_engine.py`; `actionable.targets()` | `PUT /api/notify/triggers` (`target`, and `asks` for alerts and Release / Keep), `POST /api/notify/triggers/test`, `GET /api/notify/log`, `GET /api/notify/recent` (`hours`, default 24: the Open alerts list's Recent notifications, one row per send) |
 | Persistent notifications | `Notifier` in `notify.py`; `poller.py` | `POST /api/notify/test` |
-| Alerts | `alerts.py` (`alerts` table; `off_grid_outage()` publishes `OFF_GRID_OUTAGE` from the poll's `off_grid_kind`) | `GET /api/alerts` (`open=1`, `kind=event\|condition`, `since=<epoch>`), `POST /api/alerts/{id}/ack` (`source`: `ui`, `api`, `ha`), `POST /api/alerts/{id}/dismiss` (same `source`; also acknowledges), `GET /api/status` (`alerts`) |
+| Alerts | `alerts.py` (`alerts` table; `off_grid_outage()` publishes `OFF_GRID_OUTAGE` from the poll's `off_grid_kind`) | `GET /api/alerts` (`open=1`, `kind=event\|condition`, `since=<epoch>`), `POST /api/alerts/{id}/ack` (`source`: `ui`, `api`, `ha`), `POST /api/alerts/{id}/dismiss` (same `source`; also acknowledges), `POST /api/alerts/bulk` (`ids`, `action`: `ack` or `dismiss`, `source`; each alert by the single-alert rules, the rest listed in `skipped` with the reason, #1230), `GET /api/status` (`alerts`) |
 | Buttons | `notify_buttons.py` (`ask_alert()`, `ask_release()`), `actionable.py`; `franklinwh-ha-notify` (`send.py`, `listener.py`, `notify_requests` and `notify_ledger` tables) | — |
 | Tap targets and link buttons | `notify_links.py` (`url_kw()`: none with answer buttons; `LINK_LABEL`); `addon_slug()` in `ha_supervisor.py`; `openFromHash()` in `app.js` (a page opened directly) | `/app/<slug>` |
 | Running force at start-up | `vpp_monitor.py`; `reconcile_interrupted()` in `battery_control.py` (`dispatch_interrupt_policy`) | — |

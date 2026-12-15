@@ -23,6 +23,9 @@ document.addEventListener('alpine:init', () => {
     recent: [],          // GET /api/notify/recent: the last 24 h of sends, newest first
     recentLoaded: false,
     busy: false,
+    // #1230: the Open alerts dialog's severity filter (ticked = shown) and selection.
+    sevShown: { critical: true, warning: true },
+    selected: {},        // alert id -> ticked
     _sig: '',
     _timer: null,
 
@@ -61,6 +64,9 @@ document.addEventListener('alpine:init', () => {
         const r = await fetch('api/alerts?open=1', { cache: 'no-store' });
         if (!r.ok) return false;
         this.list = (await r.json()).alerts || [];
+        // An alert that left the list leaves the selection too (#1230).
+        const ids = new Set(this.list.map(a => a.id));
+        for (const id of Object.keys(this.selected)) if (!ids.has(Number(id))) delete this.selected[id];
         return true;
       } catch (e) { return false; }
     },
@@ -161,6 +167,61 @@ document.addEventListener('alpine:init', () => {
         // Re-read now rather than on the next 10 s poll.
         await this.poll(true);
       }
+    },
+
+    // ── Open alerts: counts, severity filter, several at once (#1230) ──────────
+    severities: ['critical', 'warning'],
+    /** How many open alerts have this severity (all of them, whatever the filter). */
+    count(sev) { return this.list.filter(a => a.severity === sev).length; },
+    /** The rows the dialog shows: the ticked severities. */
+    get shown() { return this.list.filter(a => this.sevShown[a.severity] !== false); },
+    /** The filter's button text: "All", or the ticked severities. */
+    get sevSummary() {
+      const on = this.severities.filter(s => this.sevShown[s] !== false);
+      if (on.length === this.severities.length) return 'All';
+      return on.length ? on.map(s => Alpine.store('app').sentence(s)).join(', ') : 'None';
+    },
+    /** Selected and showing: a row hidden by the filter is not acted on. */
+    get picked() { return this.shown.filter(a => this.selected[a.id]); },
+    get allPicked() { return this.shown.length > 0 && this.shown.every(a => this.selected[a.id]); },
+    pickAll(on) { for (const a of this.shown) this.selected[a.id] = on; },
+    /** The selected rows that each action applies to, by the single-alert rules. */
+    canAck(a) { return !a.acked_ts && a.severity !== 'critical'; },
+    get pickedAck() { return this.picked.filter(a => this.canAck(a)); },
+    get pickedDismiss() { return this.picked.filter(a => this.canDismiss(a)); },
+    /** Acknowledge or dismiss the selected rows in one call; the result stays in the dialog. */
+    async bulk(action) {
+      const ids = this.picked.map(a => a.id);
+      if (!ids.length || this.busy) return;
+      this.busy = true; this.ackMsg = null;
+      try {
+        const r = await fetch('api/alerts/bulk', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids, action, source: 'ui' }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          const what = action === 'ack' ? 'acknowledge' : 'dismiss';
+          this.ackMsg = { kind: 'danger', text: `Could not ${what} the selected alerts: ${d.detail || r.statusText}` };
+          return;
+        }
+        this.ackMsg = { kind: d.done.length ? 'ok' : 'warn', text: this.bulkText(d) };
+        for (const id of d.done) this.selected[id] = false;   // unticks its checkbox too
+      } finally {
+        this.busy = false;
+        await this.poll(true);
+      }
+    },
+    /** "Acknowledged 20. Skipped 4: critical: acknowledge it in its own dialog (4)." */
+    bulkText(d) {
+      const verb = d.action === 'ack' ? 'Acknowledged' : 'Dismissed';
+      let t = `${verb} ${d.done.length}.`;
+      if (d.skipped.length) {
+        const why = {};
+        for (const s of d.skipped) why[s.reason] = (why[s.reason] || 0) + 1;
+        t += ` Skipped ${d.skipped.length}: ` + Object.entries(why).map(([r, n]) => `${r} (${n})`).join(', ') + '.';
+      }
+      return t;
     },
 
     // ── formatting (SITE time, spec §5/§8) ──────────────────────────────────

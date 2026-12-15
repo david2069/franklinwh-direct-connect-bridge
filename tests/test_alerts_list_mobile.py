@@ -10,7 +10,7 @@ JS = (PKG / "static/js/alerts.js").read_text()
 
 def test_each_alert_is_stacked_lines_with_a_short_time():
     lst = HTML[HTML.index("<!-- Open alerts"):]
-    row = lst[lst.index('x-for="a in $store.alerts.list"'):]
+    row = lst[lst.index('x-for="a in $store.alerts.shown"'):]
     assert "w-40" not in row                          # no fixed time column
     assert "$store.alerts.short(a)" in row and "$store.alerts.state(a)" in row
     assert 'data-testid="alert-row"' in row

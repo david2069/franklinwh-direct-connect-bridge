@@ -399,6 +399,39 @@ def dismiss(store, alert_id: int, source: str, now: float | None = None) -> dict
     return row
 
 
+def bulk(store, ids, action: str, source: str, now: float | None = None) -> dict:
+    """Acknowledge or dismiss several alerts at once (#1230), each by the single-alert
+    rules: a critical alert not yet acknowledged is acknowledged only in its own dialog
+    ("I understand"), and only an active condition whose bar is still shown can be
+    dismissed. The rest are skipped with the reason, never refused as a whole."""
+    if action not in ("ack", "dismiss"):
+        raise ValueError("action must be ack or dismiss")
+    if source not in ACK_SOURCES:
+        raise ValueError(f"source must be one of {', '.join(ACK_SOURCES)}")
+    ts = float(now if now is not None else time.time())
+    done: list[int] = []
+    skipped: list[dict] = []
+    for aid in dict.fromkeys(ids):                     # each id once, in the order given
+        row = store.alert(aid)
+        if row is None:
+            skipped.append({"id": aid, "reason": "not found"})
+        elif action == "ack":
+            if row.get("acked_ts") is not None:
+                skipped.append({"id": aid, "reason": "already acknowledged"})
+            elif row.get("severity") == CRITICAL:
+                skipped.append({"id": aid, "reason": "critical: acknowledge it in its own dialog"})
+            else:
+                ack(store, aid, source, now=ts)
+                done.append(aid)
+        elif (row.get("kind") != CONDITION or row.get("resolved_ts") is not None
+              or row.get("dismissed_ts") is not None):
+            skipped.append({"id": aid, "reason": "not an active condition with its bar shown"})
+        else:
+            dismiss(store, aid, source, now=ts)
+            done.append(aid)
+    return {"action": action, "done": done, "skipped": skipped}
+
+
 # ── delivery (the outbox) ───────────────────────────────────────────────────────
 def retry_delay_s(attempts: int) -> float:
     if attempts <= 0:
