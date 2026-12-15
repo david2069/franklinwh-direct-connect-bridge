@@ -11,14 +11,18 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
-### Fixed
-
-- **After a restart, the bridge no longer says a Modbus extensions force was "still forced" when the aGate had already ended it.** The aGate's own timeout ends an extensions force by clearing its enable register (17022) and leaves the rest of the block holding the last command. On restart, the bridge released that force (rightly: the Release puts the block back at rest) but reported "battery was still forced". It now reads 17022 first. The message says the aGate's own timeout had already ended the force, or that it could not be read, and the Release is sent as before. (#1222)
-- **The Modbus client (this bridge) opens fewer connections to the Modbus TCP Server (aGate :502).** Each read inside an operation was opening its own connection: 5 to 9 per operation. The reads now share one connection, closed when the operation ends, and nothing is held open between operations. One operation now makes 3 connections, all of them from the library's connect (its model scan), measured on the reference aGate on 2026-12-15; reducing those is for franklinwh-modbus. (#1099)
-
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
+
+## 2026-12-16
+
+### [0.5.93](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.93.md)
+
+Fixed 2
+
+- After a restart, the bridge no longer says a Modbus extensions force was "still forced" when the aGate had already ended it
+- The Modbus client (this bridge) opens fewer connections to the Modbus TCP Server (aGate :502)
 
 ## 2026-12-14
 
