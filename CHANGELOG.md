@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Changed
+
+- **The Modbus client (this bridge) now makes one connection to the Modbus TCP Server (aGate :502) per operation** (3 in 0.5.93, 5 to 9 before). franklinwh-modbus 0.20.1 runs its model scan on the operation's own connection and no longer opens one to close it. Measured on the reference aGate on 2026-12-16: 1 connection for each of 12 read-only operations. (#1099, franklinwh-modbus #201)
+
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.

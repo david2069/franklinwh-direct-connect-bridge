@@ -891,7 +891,8 @@ def _connect(host: str):
         # operation makes, and _close's disconnect() closes it, so the aGate's Modbus TCP
         # Server is still free between operations (#895). Measured on the reference aGate
         # 2026-12-15 (franklinwh-modbus 0.20.0, read-only): 5-9 connects per operation
-        # with persistent=False, 3 with this; all 3 are inside the library's connect().
+        # with persistent=False, 3 with this on 0.20.0 (all inside connect()), and 1 with
+        # franklinwh-modbus 0.20.1 (2026-12-16, its #201).
         c = FranklinWHController(eff_host, port=eff_port, unit_id=unit_id_for(host),
                                  persistent=True)
         _no_connect_writes(c)

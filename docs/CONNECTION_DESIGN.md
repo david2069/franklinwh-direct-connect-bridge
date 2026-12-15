@@ -240,6 +240,10 @@ Measured on the reference aGate (2026-12-15, franklinwh-modbus 0.20.0, read-only
 connects per operation before, 3 after. All 3 are made inside the library's `connect()`
 (its model scan); the reads and `disconnect()` add none. Those 3 are the library's to reduce.
 
+*From 0.5.94:* franklinwh-modbus 0.20.1 (its #201) scans on the shared socket and
+`disconnect()` opens none. Measured on the reference aGate (2026-12-16, read-only, 12
+operations): **1 connect per operation**.
+
 ### 4.2 Connection lifetime and liveness
 
 * **Opened lazily**, on first use, not at boot. A gateway nobody reads costs nothing.

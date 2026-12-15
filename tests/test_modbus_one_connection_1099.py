@@ -106,3 +106,25 @@ def test_a_failed_connect_releases_the_lock_and_leaves_no_socket(box, monkeypatc
     lk = bc._modbus_lock("192.0.2.9")
     assert lk.acquire(timeout=0)
     lk.release()
+
+
+def test_the_library_scan_shares_the_connection(box, monkeypatch):
+    """franklinwh-modbus 0.20.1 (#201): connect() scans on the shared socket, one connect.
+    The fake scan has pysunspec2's signature: it connects and disconnects for itself unless
+    told connect=False, and calls ``progress``. 0.20.0 passed the base address as
+    ``progress``; this fake then makes 0.20.0 open 3, as measured on the aGate."""
+    def _scan(self, progress=None, delay=None, connect=True, full_model_read=True):
+        if connect:
+            self.client.connect()
+        try:
+            if progress is not None:
+                progress("scanning")
+        finally:
+            if connect:
+                self.client.disconnect()
+    monkeypatch.setattr(_Dev, "scan", _scan)
+    c, _ = bc._connect("192.0.2.9")
+    _io_call(c)
+    bc._close(c)
+    assert box["connects"] == 1
+
