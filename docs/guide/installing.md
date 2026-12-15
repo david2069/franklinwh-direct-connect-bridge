@@ -226,6 +226,61 @@ FWH_HOST=<your aGate IP> docker compose up -d
 Then continue at step 4 below. To update, download the new release's `docker-compose.yml`
 (it names the new version), then `docker compose pull && docker compose up -d`.
 
+### Pull the image by hand (no Compose)
+
+For developers and testers: another way to deploy, quicker than Compose when you switch
+between versions.
+
+**Pick the version.** There is no `latest` tag: every image is tagged with its release
+version (`0.5.92`). The versions are listed on the
+[package page](https://github.com/david2069/franklinwh-direct-connect-bridge/pkgs/container/franklinwh-direct-connect-bridge)
+and under [Releases](https://github.com/david2069/franklinwh-direct-connect-bridge/releases).
+Pull the version you mean to test, and name it in any bug report. The images are public:
+no `docker login`. One tag covers amd64 and arm64; Docker picks yours.
+
+```bash
+docker pull ghcr.io/david2069/franklinwh-direct-connect-bridge:X.Y.Z
+docker run -d --name franklinwh-direct-connect-bridge --restart unless-stopped \
+  -p 8101:8101 -p 8102:8102 \
+  -v fwh-dc-data:/data \
+  -e TZ=<your time zone> \
+  -e ADMIN_USERNAME=<admin> -e ADMIN_PASSWORD=<password> \
+  ghcr.io/david2069/franklinwh-direct-connect-bridge:X.Y.Z
+```
+
+- **Settings** are the same environment variables as in
+  [`docker-compose.yml`](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docker-compose.yml)
+  (`FWH_HOST`, `MQTT_ENABLED`, `MQTT_HOST`, …): pass each with `-e`, or put them in a file and
+  pass `--env-file <file>`. With no `FWH_HOST` the setup wizard opens.
+- **Keep the same volume** (`fwh-dc-data` here) on every run: it holds the database,
+  settings and backups. A new volume is a new install.
+- **Check what is running:**
+  `docker image inspect ghcr.io/david2069/franklinwh-direct-connect-bridge:X.Y.Z --format '{{ index .Config.Labels "org.opencontainers.image.version" }}'`
+  gives the image's version. In the web UI, `/api/version` gives the version and `source_sha`,
+  the commit it was built from.
+
+**Change version:**
+
+1. Back up: **Settings → Admin → Storage & Admin → Backups → Create backup**, then
+   **Download** it.
+2. `docker pull ghcr.io/david2069/franklinwh-direct-connect-bridge:<new version>`
+3. `docker rm -f franklinwh-direct-connect-bridge`
+4. Run `docker run` as above with the new tag and **the same volume**.
+
+Going back to an older version after a newer one has updated the database is not a tag
+change: restore the backup taken before the update into a fresh volume.
+
+!!! warning "One Modbus client at a time"
+    Don't point a test container at an aGate that another bridge is already polling. Its
+    Modbus client (this bridge) and the other bridge would share the aGate's Modbus TCP
+    Server (aGate :502). Use a mock gateway (the setup wizard offers one), or stop the
+    other bridge first.
+
+!!! note "The add-on images are for Home Assistant only"
+    The `{arch}-franklinwh-direct-connect-bridge` images are what the Home Assistant
+    Supervisor installs as the add-on. Outside Home Assistant, use
+    `franklinwh-direct-connect-bridge`.
+
 ### Build the image yourself (developers)
 
 Taken on Debian 12 (arm64) with Docker Engine from Docker's own apt repository. Full text:

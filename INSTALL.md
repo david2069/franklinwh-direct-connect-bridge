@@ -80,6 +80,9 @@ FWH_HOST=<your aGate IP> docker compose up -d
 
 `docker-compose.yml` names the release it runs (`image: …:<version>`).
 
+To pull and run a version by hand without Compose (developers and testers), see
+[Pull the image by hand](https://david2069.github.io/franklinwh-direct-connect-bridge/guide/installing/#pull-the-image-by-hand-no-compose).
+
 To build the image yourself instead (developers):
 
 ```bash
