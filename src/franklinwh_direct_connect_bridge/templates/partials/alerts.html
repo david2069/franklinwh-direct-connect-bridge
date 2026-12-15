@@ -1,4 +1,5 @@
 {% from "partials/dialog_msg.html" import dialog_msg %}
+{% from "partials/device_multiselect.html" import device_multiselect %}
 <!-- ── Alerts (#271, shared alert spec v1 §5) ─────────────────────────────
      The critical-alert modal stays until it is acknowledged: no Escape handler and no
      backdrop click, on purpose. Every alert in the queue has its own "I understand";
@@ -70,11 +71,52 @@
     <div class="px-5 py-3 overflow-y-auto min-h-0 space-y-1">
       {{ dialog_msg('$store.alerts.ackMsg') }}
       <div x-show="!$store.alerts.list.length" class="text-xs" style="color:var(--text-secondary)">No open alerts.</div>
-      <template x-for="a in $store.alerts.list" :key="a.id">
+      <!-- #1230 (owner, 2026-12-16): counts by severity, a severity filter, and several
+           alerts acknowledged or dismissed at once, by the single-alert rules. -->
+      <div x-show="$store.alerts.list.length" class="space-y-2 pb-2 border-b border-white/[0.06]" data-testid="alerts-bulk">
+        <div class="flex items-center gap-2 flex-wrap text-xs" data-testid="alerts-counts">
+          <span class="font-semibold" style="color:var(--text-primary)"
+                x-text="$store.alerts.list.length + ($store.alerts.list.length === 1 ? ' alert' : ' alerts')"></span>
+          <template x-for="s in $store.alerts.severities" :key="s">
+            <span class="chip" :class="s === 'critical' ? 'error' : 'warn'" style="font-size:.6rem"
+                  x-text="$store.app.sentence(s) + ' ' + $store.alerts.count(s)"></span>
+          </template>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <label class="text-xs" style="color:var(--text-secondary)">Severity</label>
+          {% call device_multiselect('$store.alerts.sevSummary', 'w-44') %}
+            <template x-for="s in $store.alerts.severities" :key="s">
+              <label class="flex items-center gap-2 text-xs cursor-pointer" data-testid="alerts-sev-option">
+                <input type="checkbox" class="accent-current" x-model="$store.alerts.sevShown[s]">
+                <span x-text="$store.app.sentence(s) + ' (' + $store.alerts.count(s) + ')'"></span>
+              </label>
+            </template>
+          {% endcall %}
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <label class="flex items-center gap-2 text-xs cursor-pointer" style="color:var(--text-secondary)">
+            <input type="checkbox" data-testid="alerts-select-all" :checked="$store.alerts.allPicked"
+                   :disabled="!$store.alerts.shown.length" @change="$store.alerts.pickAll($event.target.checked)">
+            Select all
+          </label>
+          <button class="btn btn-secondary btn-sm ml-auto" data-testid="alerts-ack-selected"
+                  :disabled="$store.alerts.busy || !$store.alerts.pickedAck.length"
+                  title="Critical alerts are acknowledged in their own dialog"
+                  @click="$store.alerts.bulk('ack')" x-text="'Acknowledge selected (' + $store.alerts.pickedAck.length + ')'"></button>
+          <button class="btn btn-secondary btn-sm" data-testid="alerts-dismiss-selected"
+                  :disabled="$store.alerts.busy || !$store.alerts.pickedDismiss.length"
+                  title="Hides the bar of each active condition until it clears"
+                  @click="$store.alerts.bulk('dismiss')" x-text="'Dismiss selected (' + $store.alerts.pickedDismiss.length + ')'"></button>
+        </div>
+        <div x-show="$store.alerts.list.length && !$store.alerts.shown.length" class="text-xs" style="color:var(--text-secondary)">No alerts of the chosen severity.</div>
+      </div>
+      <template x-for="a in $store.alerts.shown" :key="a.id">
         <!-- Lines, not columns (owner, 2026-11-15): on a phone a fixed time column left the
              message one word per line. -->
         <div class="text-xs py-2 border-b border-white/[0.06] space-y-1" data-testid="alert-row">
           <div class="flex items-center gap-2 flex-wrap">
+            <input type="checkbox" data-testid="alert-select" :aria-label="'Select ' + a.title"
+                   x-model="$store.alerts.selected[a.id]">
             <span class="chip" :class="a.severity === 'critical' ? 'error' : 'warn'" style="font-size:.55rem"
                   x-text="$store.app.sentence(a.severity)"></span>
             <span class="font-mono" style="color:var(--text-secondary)" x-text="$store.alerts.short(a)"

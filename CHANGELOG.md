@@ -11,6 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
+### Added
+
+- **Open alerts: act on several at once, with counts and a severity filter.** Each alert has a checkbox and **Select all** ticks every alert shown; **Acknowledge selected** and **Dismiss selected** act on them together, each by its own rules (a critical alert is still acknowledged in its own window, and only an ongoing condition can be dismissed). The list shows the total and a count per severity, and a **Severity** drop-down hides the severities you untick. New endpoint `POST /api/alerts/bulk`. (#1230)
+
 ### Changed
 
 - **The Modbus client (this bridge) now makes one connection to the Modbus TCP Server (aGate :502) per operation** (3 in 0.5.93, 5 to 9 before). franklinwh-modbus 0.20.1 runs its model scan on the operation's own connection and no longer opens one to close it. Measured on the reference aGate on 2026-12-16: 1 connection for each of 12 read-only operations. (#1099, franklinwh-modbus #201)

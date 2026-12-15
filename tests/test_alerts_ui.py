@@ -68,7 +68,7 @@ def _order(block: str, *needles: str) -> list[int]:
 
 
 def test_lists_show_time_first_then_message_then_delivery():
-    row = PARTIAL[PARTIAL.index('x-for="a in $store.alerts.list"'):]
+    row = PARTIAL[PARTIAL.index('x-for="a in $store.alerts.shown"'):]
     pos = _order(row, "$store.alerts.when(a)", "a.message", "$store.alerts.delivery(a)")
     assert pos == sorted(pos)
     settings = (PKG / "templates/tabs/settings.html").read_text()

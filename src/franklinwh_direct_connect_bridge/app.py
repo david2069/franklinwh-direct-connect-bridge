@@ -969,6 +969,13 @@ class AlertAck(BaseModel):
     source: str = "api"
 
 
+class AlertBulk(BaseModel):
+    """Several alerts at once (#1230): acknowledge or dismiss."""
+    ids: list[int] = Field(..., min_length=1, max_length=500)
+    action: Literal["ack", "dismiss"]
+    source: str = "api"
+
+
 class BmsRecordReq(BaseModel):
     """Start a BMS recording session. Defined at module scope — a model nested in
     create_app() cannot have its forward reference resolved by FastAPI."""
@@ -8878,6 +8885,15 @@ def create_app() -> FastAPI:
             return None
         first = min(float(o["started_ts"]) for o in outs)
         return {"count": len(outs), "window_s": int(now - first)}
+
+    @app.post("/api/alerts/bulk")
+    def api_alerts_bulk(req: AlertBulk):
+        """Acknowledge or dismiss several alerts (#1230), each by the single-alert rules.
+        Alerts those rules don't allow are listed in ``skipped`` with the reason."""
+        _guard_writes()
+        if req.source not in alerts.ACK_SOURCES:
+            raise HTTPException(400, f"source must be one of {', '.join(alerts.ACK_SOURCES)}")
+        return alerts.bulk(_ha_store(), req.ids, req.action, req.source)
 
     @app.post("/api/alerts/{alert_id}/ack")
     def api_alert_ack(alert_id: int, req: AlertAck | None = None):
