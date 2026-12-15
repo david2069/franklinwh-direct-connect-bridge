@@ -887,11 +887,13 @@ def _connect(host: str):
                  eff_host)
     from . import conn_monitor
     try:
-        # persistent=False (#895): the bridge connects per call so the aGate's Modbus TCP
-        # Server stays free for others. From franklinwh-modbus 0.17.0 one call uses one
-        # TCP connection for all its reads and writes (#1099 B4).
+        # #1099: persistent=True keeps one socket open across the library calls this
+        # operation makes, and _close's disconnect() closes it, so the aGate's Modbus TCP
+        # Server is still free between operations (#895). Measured on the reference aGate
+        # 2026-12-15 (franklinwh-modbus 0.20.0, read-only): 5-9 connects per operation
+        # with persistent=False, 3 with this; all 3 are inside the library's connect().
         c = FranklinWHController(eff_host, port=eff_port, unit_id=unit_id_for(host),
-                                 persistent=False)
+                                 persistent=True)
         _no_connect_writes(c)
         try:
             ok = c.connect()
