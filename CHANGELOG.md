@@ -11,25 +11,21 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ## [Unreleased]
 
-### Added
-
-- **Open alerts: act on several at once, with counts and a severity filter.** Each alert has a checkbox and **Select all** ticks every alert shown; **Acknowledge selected** and **Dismiss selected** act on them together, each by its own rules (a critical alert is still acknowledged in its own window, and only an ongoing condition can be dismissed). The list shows the total and a count per severity, and a **Severity** drop-down hides the severities you untick. New endpoint `POST /api/alerts/bulk`. (#1230)
-
-### Changed
-
-- **The Modbus client (this bridge) now makes one connection to the Modbus TCP Server (aGate :502) per operation** (3 in 0.5.93, 5 to 9 before). franklinwh-modbus 0.20.1 runs its model scan on the operation's own connection and no longer opens one to close it. Measured on the reference aGate on 2026-12-16: 1 connection for each of 12 read-only operations. (#1099, franklinwh-modbus #201)
-
-### Fixed
-
-- **A control that timed out is no longer alerted as "Command refused".** Nothing said no, and the aGate may still have applied it, so the alert is now titled "Command timed out (outcome unknown)". Its code is still `COMMAND_REFUSED`, so automations that match the code are unaffected. (#1105)
-- **The 4G alerts name the aGate once.** With a gateway named "aGate 1234" they said "The aGate aGate 1234 has been on 4G…"; they now say "The aGate 1234 has been on 4G…". A gateway named anything else still reads "The aGate <name>".
-- **Asking for a mode the aGate doesn't have now answers 422, not 502, and no longer raises a "Command refused" alert.** `POST /api/mode` with an unknown name (for example "Turbo") was reported as if the aGate had failed. It is the caller's value, and nothing is written; the answer still lists the modes the aGate has. A 502 now always means the aGate didn't answer. (#1170)
-
 ## Releases
 
 Full notes for each release are on the [docs site](https://david2069.github.io/franklinwh-direct-connect-bridge) and in [`docs/changelog/`](https://github.com/david2069/franklinwh-direct-connect-bridge/tree/main/docs/changelog). One entry per release below: counts, then highlights.
 
 ## 2026-12-16
+
+### [0.5.94](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.94.md)
+
+Added 1 · Changed 1 · Fixed 3
+
+- Open alerts: act on several at once, with counts and a severity filter
+- A control that timed out is no longer alerted as "Command refused"
+- The 4G alerts name the aGate once
+- Asking for a mode the aGate doesn't have now answers 422, not 502, and no longer raises a "Command refused" alert
+- The Modbus client (this bridge) now makes one connection to the Modbus TCP Server (aGate :502) per operation
 
 ### [0.5.93](https://github.com/david2069/franklinwh-direct-connect-bridge/blob/main/docs/changelog/0.5.93.md)
 
