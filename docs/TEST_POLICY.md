@@ -112,11 +112,16 @@ A **failed or skipped gate is stated in the PR**. It is never left out.
 
 ### Prove the build is the code under test
 
-Installing from `repo#branch` builds whatever the Dockerfile builds. **Before judging a run, prove the
-running code is the branch.** If you can't, the run tested something else and does not count.
+**Before judging a run, prove the running code is the branch.** If you can't, the run tested
+something else and does not count.
 
-- **Direct Connect bridge:** the Dockerfile builds the checked-out repository. `/api/live` must report
-  the branch's version. (A source commit in `/api/version` is still to come.)
+- **Direct Connect bridge:** `config.yaml` names a prebuilt image (`image:`), so a store install from
+  `repo#branch` makes the Supervisor pull the image of the version `config.yaml` names, and nothing
+  is built: **it runs the release, not the branch**, and does not count (#1225; reported by the
+  Modbus Bridge session 2026-12-15, which hit the same with its own `image:`). Test a branch as a
+  **local app** instead: its source copied to `/local_apps` with no `image:` line, so the VM builds
+  it ([HAOS test VM → Install a branch as a local app](dev/haos-test-vm.md)). Prove it with
+  `/api/version`, which reports `version` and `source_sha`: the commit must be the branch's.
 - **Modbus bridge:** a store install from `repo#branch` builds the **last release tag** (pinned
   `BRIDGE_REF`, its #140), so it does not count. Until its build provenance ships, prove the build
   with a local add-on built with `BRIDGE_REF=<commit>` plus the `Bridge started (env=ha_addon, v…)`
