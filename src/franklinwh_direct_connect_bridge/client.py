@@ -708,6 +708,11 @@ def writes_enabled(s: Settings) -> bool:
     return True
 
 
+class UnknownMode(ValueError):
+    """The caller asked for a mode this aGate's mode list doesn't have (#1170): a bad
+    request, not a failed aGate. Nothing was written."""
+
+
 def set_mode(s: Settings, mode: str, host: str | None = None) -> dict[str, Any]:
     """Switch operating mode (1727) — accepts id / full name / alias (tou/self/backup),
     the same convention as the CLI and franklinwh-cloud. Verified by the current_id change.
@@ -720,7 +725,13 @@ def set_mode(s: Settings, mode: str, host: str | None = None) -> dict[str, Any]:
     with _client(s, host) as c:
         c.login()
         before = c.mode_list().get("current_id")
-        reply = c.set_mode(mode)                        # DirectConnectClient.set_mode
+        # Resolve first, so an unknown name is told apart from a transport failure (#1170).
+        # The id is then passed on, so set_mode reads no second mode list.
+        try:
+            mode_id = c.resolve_mode_id(mode)
+        except ValueError as e:
+            raise UnknownMode(str(e)) from e
+        reply = c.set_mode(mode_id)                     # DirectConnectClient.set_mode
         after = c.mode_list().get("current_id")
         mode_list_due(host)                             # the next poll reads it (#1107)
         return {"ok": reply.get("result") == 0, "result": reply.get("result"),

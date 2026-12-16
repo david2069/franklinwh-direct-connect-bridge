@@ -7454,6 +7454,9 @@ def create_app() -> FastAPI:
             _audit("set_mode", gateway=gateway, detail=f"mode={req.mode}",
                    result=res, ok=bool(res.get("ok", True)) if isinstance(res, dict) else True)
             return res
+        except client.UnknownMode as e:
+            # #1170: the caller's value, not the aGate: 422, and no Command refused alert.
+            raise HTTPException(status_code=422, detail=str(e))
         except (OSError, TransportError, TimeoutError, ValueError) as e:
             _audit("set_mode", gateway=gateway, detail=f"mode={req.mode}", result=str(e), ok=False)
             raise HTTPException(status_code=502, detail=str(e))

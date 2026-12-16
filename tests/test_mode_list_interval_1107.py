@@ -24,6 +24,10 @@ HOST = "192.0.2.10"
 
 
 class FakeAgate:
+    #: The library's own resolver over this fake's mode list (#1170 resolves before writing).
+    from franklinwh_direct_connect_api.client import DirectConnectClient as _DC
+    resolve_mode_id = _DC.resolve_mode_id
+
     def __init__(self, st):
         self.st = st
 
