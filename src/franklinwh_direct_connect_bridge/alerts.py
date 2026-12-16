@@ -216,6 +216,19 @@ def _gw_tag(gateway_id: str) -> str:
 
 
 # ── events ──────────────────────────────────────────────────────────────────────
+#: Words that mean nothing answered. "no frame" is franklinwh-direct-connect-api's own
+#: TimeoutError text ("no frame 1728 within 20s", transport.py).
+_TIMED_OUT = ("timeout", "timed out", "time out", "no frame")
+
+
+def command_alert_title(result) -> str | None:
+    """COMMAND_REFUSED's title for a control that failed (#1105): "Command timed out
+    (outcome unknown)" when nothing answered, since the aGate may still have applied it;
+    None (the catalogue's "Command refused") otherwise. The code stays COMMAND_REFUSED."""
+    text = str(result or "").lower()
+    return "Command timed out (outcome unknown)" if any(t in text for t in _TIMED_OUT) else None
+
+
 def raise_event(store, gateway_id: str | None, code: str, message: str, *,
                 title: str | None = None, severity: str | None = None,
                 now: float | None = None) -> int | None:

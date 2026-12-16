@@ -36,9 +36,16 @@ def gateway_name(gateway_id: str) -> str:
     return _name(gateway_id)
 
 
+def the_agate(gateway_id: str) -> str:
+    """"The aGate House", or "The aGate 1234" when the gateway's own name already starts
+    with "aGate" (not "The aGate aGate 1234", owner screenshot 2026-12-16)."""
+    name = gateway_name(gateway_id)
+    return f"The {name}" if name.lower().startswith("agate") else f"The aGate {name}"
+
+
 def on_4g_detail(gateway_id: str) -> str:
     """AGATE_ON_4G in plain words (owner 2026-12-02), the same whichever source saw it."""
-    return (f"The aGate {gateway_name(gateway_id)} answers locally, and reaches the internet "
+    return (f"{the_agate(gateway_id)} answers locally, and reaches the internet "
             "over 4G for now. Allow some time for it to reconnect over its usual Wi-Fi or "
             "Ethernet. See Network in the sidebar for troubleshooting.")
 
@@ -85,7 +92,7 @@ def _still_on_4g_detail(gateway_id: str, net: dict, after_min: int) -> str:
         other = "Its Ethernet is available but it hasn't switched back."
     else:
         other = "Neither Wi-Fi nor Ethernet is available."
-    return (f"The aGate {gateway_name(gateway_id)} has been on 4G for more than {after_min} min. "
+    return (f"{the_agate(gateway_id)} has been on 4G for more than {after_min} min. "
             f"{other} Reconnect it in the FranklinWH app. If this site has only 4G, turn on "
             "\"This site uses 4G only\" in Network.")
 
@@ -110,7 +117,7 @@ def note_local_network(gateway_id: str, lan_ok: bool, net_state: dict | None,
         if lan_ok and net_state:
             down = (net_state or {}).get("net_if_4g") != "Active"
             alerts.set_condition(gateway_id, "AGATE_4G_DOWN", down, now=now, detail=(
-                f"The aGate {gateway_name(gateway_id)} is set as 4G only, and its 4G isn't "
+                f"{the_agate(gateway_id)} is set as 4G only, and its 4G isn't "
                 "active, so it has no way to the internet. Check the SIM and the 4G signal in "
                 "the FranklinWH app.") if down else "")
         return
