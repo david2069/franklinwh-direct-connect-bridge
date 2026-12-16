@@ -572,11 +572,13 @@ HTTP 200  {"ok":true,"result":0,"current_id_before":29287,"current_id_after":292
 A mode the gateway doesn't have is refused, with the modes it has:
 
 ```text
-HTTP 502  {"detail":"unknown mode 'Turbo'; available: ['Self-Consumption', 'Time-of-Use', 'Emergency Backup']"}
+HTTP 422  {"detail":"unknown mode 'Turbo'; available: ['Self-Consumption', 'Time-of-Use', 'Emergency Backup']"}
 ```
 
-This should be **422**, a bad value, not 502; it's queued as #1170. A script should treat
-both as "not done".
+<span class="fwh-pill fwh-pill--changed">Changed</span> <span class="fwh-pill fwh-pill--version">0.5.94</span>
+This is a **422**: the value was wrong, nothing was written, and no "Command refused" alert
+is raised (#1170). Up to 0.5.93 it was a 502 with that alert. A **502** now always means the
+aGate didn't answer; a script should treat both as "not done".
 
 The summary shows the new mode after the next poll.
 
