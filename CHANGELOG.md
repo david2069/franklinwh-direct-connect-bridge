@@ -21,6 +21,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); this pro
 
 ### Fixed
 
+- **A control that timed out is no longer alerted as "Command refused".** Nothing said no, and the aGate may still have applied it, so the alert is now titled "Command timed out (outcome unknown)". Its code is still `COMMAND_REFUSED`, so automations that match the code are unaffected. (#1105)
+- **The 4G alerts name the aGate once.** With a gateway named "aGate 1234" they said "The aGate aGate 1234 has been on 4G…"; they now say "The aGate 1234 has been on 4G…". A gateway named anything else still reads "The aGate <name>".
 - **Asking for a mode the aGate doesn't have now answers 422, not 502, and no longer raises a "Command refused" alert.** `POST /api/mode` with an unknown name (for example "Turbo") was reported as if the aGate had failed. It is the caller's value, and nothing is written; the answer still lists the modes the aGate has. A 502 now always means the aGate didn't answer. (#1170)
 
 ## Releases

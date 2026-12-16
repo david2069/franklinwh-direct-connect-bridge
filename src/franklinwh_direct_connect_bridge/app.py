@@ -7395,7 +7395,8 @@ def create_app() -> FastAPI:
                 # not a command.
                 if ok is False and action not in _NOT_COMMANDS \
                         and not action.startswith("cloud_"):
-                    alerts.raise_event(store, gateway, "COMMAND_REFUSED", f"control: {msg}")
+                    alerts.raise_event(store, gateway, "COMMAND_REFUSED", f"control: {msg}",
+                                       title=alerts.command_alert_title(result))   # #1105
         except Exception:  # pragma: no cover — auditing must never break a control
             pass
 
